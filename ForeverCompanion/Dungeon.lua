@@ -190,7 +190,7 @@ end)
 local function addBossLines(tooltip)
     if not current or tooltip ~= GameTooltip then return end
     local _, unit = tooltip:GetUnit()
-    local name = unit and UnitName(unit)
+    local name = unit and ns.Readable(UnitName(unit))
     local list = name and wantedByBoss[name]
     if not list then return end
     tooltip:AddLine(" ")

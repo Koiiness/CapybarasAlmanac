@@ -253,9 +253,10 @@ end
 local countedCorpses = {}
 ns:On("LOOT_READY", function()
     if not GetNumLootItems then return end
-    local who = UnitExists("target") and UnitIsDead("target") and UnitName("target") or nil
+    local who = UnitExists("target") and UnitIsDead("target") and ns.Readable(UnitName("target")) or nil
     -- Count each looted corpse once, to work out drop rates from what you see.
-    local guid = who and UnitGUID("target")
+    -- (In instances WoW may hide the name and GUID; then we skip counting.)
+    local guid = who and ns.Readable(UnitGUID("target"))
     local inInstance = IsInInstance()
     if guid and inInstance and not countedCorpses[guid] then
         countedCorpses[guid] = true
