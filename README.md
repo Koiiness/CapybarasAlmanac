@@ -67,7 +67,13 @@ Type `/fc help` in game for every command.
 
 ## Updating
 
-Download the ZIP again and replace the `ForeverCompanion` folder in your AddOns folder with the new one. Your settings, notes and saved data are kept; they live in a separate folder (`WTF`).
+Your settings, notes and saved data are always kept; they live in a separate folder (`WTF`).
+
+**Windows: one-click updater.** In the `tools` folder of the download there's **`Update Forever Companion.bat`**. Double-click it any time: it downloads the latest version from GitHub and installs it into WoW: Forever. The first time, it finds your `_forever_` folder (or asks you to pick it) and remembers it.
+
+To update automatically every time you log in to Windows, press **Win+R**, type `shell:startup`, press Enter, and put a shortcut to `Update Forever Companion.bat` in the folder that opens.
+
+**Mac, or by hand:** download the ZIP again and replace the `ForeverCompanion` folder in your AddOns folder with the new one.
 
 ## Feedback: send notes to the author
 
