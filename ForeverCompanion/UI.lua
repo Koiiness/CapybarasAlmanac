@@ -408,7 +408,8 @@ function P.Row(opts)
     w.right:SetText(opts.right or "")
     local rightW = opts.right and math.min(200, w.right:GetStringWidth() + 4) or 0
     w.right:SetWidth(math.max(rightW, 1))
-    w.right:SetPoint("TOPRIGHT", -rightPad, -7)
+    -- Centered vertically, in line with the arrow.
+    w.right:SetPoint("RIGHT", -rightPad, 0)
     local textW = rowW - x - rightPad - 6
     local titleW = textW - (rightW > 0 and (rightW + 10) or 0)
 
@@ -843,7 +844,7 @@ function P.Meter(opts)
     w.label:SetTextColor(0.62, 0.63, 0.66)
     local fmt = opts.money and M or tostring
     w.value:SetText(fmt(opts.value) .. color(GRAY, "  /  ") .. fmt(opts.max))
-    w.pct:SetText(done and color(GREEN, "Covered") or color("ffffff", string.format("%d%%", math.floor(pct * 100))))
+    w.pct:SetText(done and color(GREEN, opts.doneText or "Covered") or color("ffffff", string.format("%d%%", math.floor(pct * 100))))
     w.bg:SetColorTexture(1, 1, 1, 0.08)
     if done then w.fill:SetColorTexture(0.50, 0.83, 0.35, 1) else w.fill:SetColorTexture(rgb(t.accentLight)) end
     w.fill:SetWidth(math.max(2, CONTENT_W * pct))
@@ -1429,17 +1430,7 @@ pages.Professions = function()
         return
     end
 
-    -- Overview tiles: each profession's skill, plus Merchant's Favor.
-    local tiles = {}
-    for _, p in ipairs(profs) do
-        if #tiles < 3 then
-            local capped = (p.rank or 0) >= (p.max or 1)
-            tiles[#tiles + 1] = { string.format("%d/%d", p.rank or 0, p.max or 0), p.name .. (capped and "  (trainer raises the cap)" or ""), capped and "ff8040" or nil }
-        end
-    end
     local favor = CR.Favor()
-    tiles[#tiles + 1] = { favor or "?", "Merchant's Favor", GOLD }
-    P.Tiles(tiles)
 
     local CHANCE = { optimal = "always a skill point", medium = "usually a skill point", easy = "sometimes a skill point" }
     local function recipeRow(name, r, chance)
@@ -1448,18 +1439,18 @@ pages.Professions = function()
         local short, long = PR.Verdict(plan)
         local mp = ns.Mats.Plan(r, plan.value)
         local link = r.item and select(2, ns.C.GetItemInfo(r.item))
-        local make = plan.canMake and color(GREEN, "  ·  can make now") or color(GRAY, "  ·  need materials")
-        P.Row({ link = link, icon = (not link) and ICONS.Professions or nil,
-                title = color(PR.DiffColor[r.diff] or "ffffff", name) .. (chance and color(GRAY, "  ·  " .. chance) or "") .. make,
-                sub = ns.Mats.Line(mp), sub2 = ns.Mats.Summary(mp) .. color(GRAY, "   ·   Then: ") .. long, right = short })
+        P.Row({ key = "recipe:" .. name, link = link, icon = (not link) and ICONS.Professions or nil,
+                title = color(PR.DiffColor[r.diff] or "ffffff", name) .. (chance and color(GRAY, "  ·  " .. chance) or ""),
+                sub = plan.canMake and color(GREEN, "You can make it now") or color(GRAY, "Needs materials"), right = short,
+                more = { ns.Mats.Line(mp), ns.Mats.Summary(mp), long ~= "" and (color(GRAY, "Then: ") .. long) or nil } })
     end
 
     for pi, p in ipairs(profs) do
-        P.Section(p.name, p.name, pi)
         local rank, max = p.rank or 0, p.max or 0
-        P.Header(p.name, string.format("skill %d of %d", rank, max))
+        P.Section(p.name, p.name .. " " .. rank, pi)
         P.Tip("professions", "You can learn two main professions, plus Cooking, First Aid and Fishing. Recipe colors show skill points: orange always gives one, yellow usually, green sometimes, gray never.")
-        P.Bar("Skill", rank, max, rank >= max and "ff8040" or "4cc94c")
+        P.Meter({ label = p.name .. " skill", value = rank, max = max, doneText = "At the limit",
+                  note = rank >= max and "At the limit for your rank: a trainer raises it." or nil })
         local rec = c.recipes[p.name]
         local gathering = p.name == "Herbalism" or p.name == "Mining" or p.name == "Skinning" or p.name == "Fishing"
         local hint = PR.TrainerHint(p)
@@ -1489,7 +1480,7 @@ pages.Professions = function()
             if #steps > 0 then
                 P.SubHeader(string.format("Path to %d", path.reached))
                 local CHANCE_WORD = { optimal = "orange", medium = "yellow", easy = "green" }
-                for i = 1, math.min(6, #steps) do
+                for i = 1, math.min(3, #steps) do
                     local s = steps[i]
                     local link = s.r.item and select(2, ns.C.GetItemInfo(s.r.item))
                     P.Row({ link = link, icon = (not link) and ICONS.Professions or nil,
@@ -1497,12 +1488,20 @@ pages.Professions = function()
                             sub = string.format("Skill %d to %d  ·  %s", s.from, s.to, CHANCE_WORD[s.color] or s.color),
                             right = color(GRAY, "+" .. (s.to - s.from)) })
                 end
+                if #steps > 3 then
+                    local rest = {}
+                    for i = 4, #steps do
+                        local st = steps[i]
+                        rest[#rest + 1] = string.format("%d.  Make %d x %s", i, st.crafts, color(PR.DiffColor[st.color] or "ffffff", st.name))
+                            .. color(GRAY, string.format("  ·  skill %d to %d", st.from, st.to))
+                    end
+                    P.Row({ key = "path-rest:" .. p.name, title = color(GRAY, string.format("%d more step%s", #steps - 3, #steps > 4 and "s" or "")), more = rest })
+                end
                 if path.stuck then
-                    P.Note(string.format("After %d none of your recipes give points: learn new ones (see Trainer and Recipes to get).", path.reached), GOLD)
+                    P.Note(string.format("After %d none of your recipes give points: learn new ones (see Trainer and Recipes to get).", path.reached), GRAY)
                 end
 
-                -- One combined shopping list for the whole path.
-                P.SubHeader("Shopping list")
+                -- One combined shopping list for the whole path, in a row that opens.
                 local list, spend = {}, 0
                 for id, qty in pairs(path.mats) do
                     local s = ns.Mats.Source(id, qty)
@@ -1513,14 +1512,14 @@ pages.Professions = function()
                     if a.effort ~= b.effort then return a.effort > b.effort end
                     return (a.name or "") < (b.name or "")
                 end)
-                for _, s in ipairs(list) do
-                    local how = ns.Mats.Text(s)
-                    P.Row({ title = how, right = (s.cost or 0) > 0 and M(s.cost) or color(GREEN, "covered") })
+                local lines = {}
+                for _, it in ipairs(list) do
+                    lines[#lines + 1] = ns.Mats.Text(it) .. "  " .. ((it.cost or 0) > 0 and M(it.cost) or color(GREEN, "covered"))
                 end
                 local ok = ns.Gold.Affordable(spend)
-                P.Note(spend > 0 and (string.format("About %s to buy what you're missing.", M(spend))
-                        .. (ok and "" or "  That would dip into your safety net, so go step by step."))
-                    or "You have everything for this path.", ok and GRAY or GOLD)
+                P.Row({ key = "shop:" .. p.name, icon = ICONS.Coin, title = "Shopping list for the path",
+                        sub = spend > 0 and (#list .. " materials" .. (ok and "" or color(GOLD, "  ·  uses some of your safety net"))) or color(GREEN, "You have everything for this path"),
+                        right = spend > 0 and M(spend) or nil, more = lines })
             elseif rank < max then
                 P.Note("Nothing you know gives skill points right now.", GRAY)
             end
@@ -1533,7 +1532,7 @@ pages.Professions = function()
             end
             local toGet = PR.ToGet(p.name, 5)
             if P.Fold(p.name .. "-toget", "Recipes to get", #toGet > 0 and (#toGet .. " worth learning") or "none yet") then
-                P.Note("Upgrades you can wear soon come first, then recipes that make money. Recipes far beyond your skill are left out.", GRAY)
+                P.Note(color(GRAY, "Upgrades you can wear soon first, then money makers. Tap one to see where to get it."))
                 if #toGet == 0 then
                     P.Note("No recipe within reach of your skill makes an upgrade for you or a profit right now (with the prices known so far).", GRAY)
                 end
@@ -1555,16 +1554,18 @@ pages.Professions = function()
                     local getIt = ways[1] or "source unknown"
                     if #ways > 1 then getIt = getIt .. color(GRAY, string.format("  +%d more way%s", #ways - 1, #ways > 2 and "s" or "")) end
                     local link = select(2, ns.C.GetItemInfo(g.r.item))
-                    P.Row({ link = link, title = g.name, sub = why, sub2 = color(GRAY, "Get it: ") .. getIt,
-                            tip = #ways > 1 and ("Ways to get it:\n" .. table.concat(ways, "\n")) or nil,
-                            right = g.cost and (ns.Gold.Affordable(g.costCopper) and color(GOLD, g.cost) or color(GRAY, g.cost .. " · uses safety net")) or nil })
+                    local wayLines = {}
+                    for _, wy in ipairs(ways) do wayLines[#wayLines + 1] = color(GRAY, "Get it: ") .. wy end
+                    P.Row({ key = "toget:" .. g.name, link = link, title = g.name, sub = why,
+                            right = g.cost and (ns.Gold.Affordable(g.costCopper) and g.cost or color(GRAY, g.cost .. " · uses safety net")) or nil,
+                            more = #wayLines > 0 and wayLines or { color(GRAY, "Where to get it isn't known yet.") } })
                 end
             end
             local tiers = PR.TrainerTiers(p.name)
             local now, nowCost = PR.TrainableNow(p.name)
             local trainerNote = (#now > 0 and (#now .. " to learn now")) or (hint and "rank up") or nil
             if P.Fold(p.name .. "-trainer", "Trainer", trainerNote) then
-                if hint then P.Row({ icon = ICONS.Trainer, title = color(GOLD, hint) }) end
+                if hint then P.Row({ icon = ICONS.Trainer, title = hint }) end
                 for _, t in ipairs(tiers) do
                     local done = (t.skill or 0) <= max - 75 and max > 75
                     P.Row({ icon = ICONS.Trainer, title = t.name, sub = string.format("Needs %s %d%s", p.name, t.skill or 0,
@@ -1582,10 +1583,10 @@ pages.Professions = function()
                 end
             end
         elseif not gathering then
-            if hint then P.Row({ icon = ICONS.Trainer, title = color(GOLD, hint) }) end
-            P.Note("Open your " .. p.name .. " window once so its recipes are recorded; then this tab shows your path and shopping list.", GOLD)
+            if hint then P.Row({ icon = ICONS.Trainer, title = hint }) end
+            P.Tip("open-" .. p.name, "Open your " .. p.name .. " window once so its recipes are recorded; then this tab shows your path and shopping list.")
         else
-            if hint then P.Row({ icon = ICONS.Trainer, title = color(GOLD, hint) }) end
+            if hint then P.Row({ icon = ICONS.Trainer, title = hint }) end
             P.Note(p.name .. " levels as you gather. The Money page shows what's most valuable to gather at your skill.", GRAY)
         end
     end
@@ -1594,8 +1595,8 @@ pages.Professions = function()
     local wanted = CR.WantedRecipes()
     local sealed, fillable = CR.Todo()
     if sealed > 0 or #fillable > 0 or #wanted > 0 then
-        P.Section("Favor", "Merchant's Favor", 90)
-        P.Header("Merchant's Favor", favor and (favor .. " Favor") or nil)
+        P.Section("Favor", "Merchant's Favor" .. (favor and (" (" .. favor .. ")") or ""), 90)
+        P.Tip("favor", "Merchant's Favor is earned by turning in filled Waylaid Crates. Spend it on special recipes from the crate merchants.")
         if sealed > 0 then
             P.Row({ icon = ICONS.Bags, title = string.format("Turn in %d sealed crate%s", sealed, sealed > 1 and "s" or ""),
                     sub = CR.TurnIn[UnitFactionGroup("player")] or "" })
@@ -1607,7 +1608,7 @@ pages.Professions = function()
             local w = wanted[i]
             P.Row({ link = w.link, icon = (not w.link) and ICONS.Trainer or nil, title = w.name .. color(GRAY, "  ·  " .. w.prof),
                     sub = w.upgrade and color(GREEN, "Makes an upgrade for you (" .. ns.Gear.UpText(w.cmp) .. ")") or color(GRAY, "Doesn't make an upgrade for you right now"),
-                    right = w.cost and color(GOLD, w.cost .. " Favor") or nil })
+                    right = w.cost and (w.cost .. " Favor") or nil })
         end
     end
 
@@ -1621,22 +1622,14 @@ pages.Professions = function()
     end
     if #others > 0 then
         P.Section("Alts", "Other characters", 95)
-        P.Header("Your other characters")
         for _, o in ipairs(others) do P.Row({ title = o[1], sub = o[2] }) end
     end
 end
 
 pages.Money = function()
     local plan = ns.MoneyPlan.Plan()
-    local best = plan.crafts[1]
-    P.Tiles({
-        { M(plan.totalGold), "Gold, all characters", GOLD },
-        { M(plan.totalCash), "Ready to cash in", GREEN },
-        { best and M(best.profit) or "--", "Best craft profit" },
-        { plan.enchanter and plan.enchanter.rank or "none", "Enchanting", PURPLE },
-    })
     if not next(ns.db.prices) and not TSM_API and not (Auctionator and Auctionator.API) then
-        P.Note("No auction prices yet. Open the auction house once and a price scan runs by itself; this page fills in after that.", GOLD)
+        P.Tip("money-prices", "No auction prices yet. Open the auction house once and a price scan runs by itself; this page fills in after that.")
     end
 
     -- Safety net: gold to keep for training and repairs, and your savings goal.
@@ -1646,7 +1639,6 @@ pages.Money = function()
         local reserve, parts = GO.Reserve()
         local spendable = GO.Spendable()
         P.Section("Safety", "Safety net", 0)
-        P.Header("Your gold safety net", "on this character")
         P.Tip("safety", "Your safety net keeps gold for what every character needs: new spells from your class trainer, and repairs. Gold above it is yours to spend on fun.")
         do
             local note
@@ -1660,53 +1652,47 @@ pages.Money = function()
                     or (cash > 0 and ("Selling your bag items (~" .. M(cash) .. ") gets you closer; quest rewards and loot cover the rest.")
                     or "Quest rewards and vendoring loot will close the gap as you play."))
             end
-            P.Meter({ label = "Safety net", value = money, max = math.max(reserve, 1), money = true, note = note })
+            P.Meter({ label = "Safety net on this character", value = money, max = math.max(reserve, 1), money = true, note = note })
         end
-        P.Row({ icon = ICONS.Coin, title = "Spendable", sub = "What you can spend on crafting and the AH without touching your safety net",
+        P.Row({ icon = ICONS.Coin, title = "Yours to spend", sub = "On crafting and the auction house, without touching your safety net",
                 right = spendable > 0 and color(GREEN, M(spendable)) or color(GRAY, "0, all set aside") })
-        P.SubHeader("What it covers")
         for _, p in ipairs(parts) do
             local note = p.note or (not p.known and "estimate until your next repair") or nil
-            P.Row({ icon = p.label == "Repairs" and ICONS.Repair or ICONS.Trainer, title = p.label,
-                    sub = note and note:gsub("^%((.*)%)$", "%1") or nil, right = M(p.amount) })
-        end
-        local _, upcoming, known, _, skippedTalents = GO.Training()
-        if known and #upcoming > 0 then
-            P.SubHeader("Coming up at your class trainer")
-            if skippedTalents and #skippedTalents > 0 then
-                P.Note("Not counted: " .. table.concat(skippedTalents, ", ", 1, math.min(4, #skippedTalents))
-                    .. (#skippedTalents > 4 and (" and " .. (#skippedTalents - 4) .. " more") or "")
-                    .. ". They need a talent you don't have, so you can skip them.", GRAY)
-            end
-            for i = 1, math.min(6, #upcoming) do
-                local s = upcoming[i]
-                P.Row({ icon = ICONS.Trainer, title = s.name .. ((s.rank and s.rank ~= "" and not s.talent) and color(GRAY, "  " .. s.rank) or ""),
-                        sub = s.level <= UnitLevel("player") and color(GREEN, "you can learn this now") or ("at level " .. s.level),
-                        right = M(s.cost) })
-            end
-            if #upcoming > 6 then
-                local rest = 0
-                for i = 7, #upcoming do rest = rest + (upcoming[i].cost or 0) end
-                P.Note(string.format("+%d more (%s)", #upcoming - 6, M(rest)), GRAY)
+            if p.label == "Repairs" then
+                P.Row({ icon = ICONS.Repair, title = "Repairs", sub = note and note:gsub("^%((.*)%)$", "%1") or nil, right = M(p.amount) })
+            else
+                -- Class training: one row; tap to see each spell.
+                local _, upcoming, known, _, skippedTalents = GO.Training()
+                local more = {}
+                for _, sp in ipairs(upcoming or {}) do
+                    more[#more + 1] = sp.name .. ((sp.rank and sp.rank ~= "" and not sp.talent) and color(GRAY, " " .. sp.rank) or "")
+                        .. color(GRAY, "  ·  " .. (sp.level <= UnitLevel("player") and "learn now" or ("level " .. sp.level)) .. "  ·  ") .. M(sp.cost)
+                end
+                if skippedTalents and #skippedTalents > 0 then
+                    more[#more + 1] = color(GRAY, "Not counted (need a talent you don't have): " .. table.concat(skippedTalents, ", "))
+                end
+                P.Row({ key = "training", icon = ICONS.Trainer, title = p.label,
+                        sub = (known and #upcoming > 0) and (#upcoming .. " spell rank" .. (#upcoming > 1 and "s" or "") .. ", tap to see them")
+                            or (note and note:gsub("^%((.*)%)$", "%1")) or nil,
+                        right = M(p.amount), more = (#more > 0) and more or nil })
             end
         end
         local goal = GO.Goal()
         if goal then
-            P.SubHeader("Saving for")
-            P.Bar(goal.name .. (goal.default and color(GRAY, "  (Classic price: type /fc goal 120 Mount to change)") or ""), math.min(money, goal.amount), goal.amount,
-                money >= goal.amount and "4cff4c" or "ffd100", M(money) .. " / " .. M(goal.amount))
             local rate, eta = GO.Rate(), GO.TimeTo(goal.amount)
             local msg
-            if money >= goal.amount then msg = color(GREEN, "You can afford it now.")
-            elseif eta then msg = string.format("At this session's pace (%s per hour) you'll have it in about %s of play.", M(rate), ns.Duration(eta))
-            else msg = "Play a little longer this session and the addon will estimate how long it'll take." end
-            P.Note(msg, GRAY)
+            if money >= goal.amount then msg = "You can afford it now."
+            elseif eta then msg = string.format("At this session's pace (%s per hour), about %s of play.", M(rate), ns.Duration(eta))
+            else msg = "Play a little longer this session for an estimate of how long it'll take." end
+            if goal.default then msg = msg .. "  Classic price; type /fc goal 120 Mount to change it." end
+            y = y + 8
+            P.Meter({ label = "Saving for: " .. goal.name, value = money, max = goal.amount, money = true, note = msg, doneText = "Ready" })
         end
     end
 
-    P.Section("Cash", "Cash in", 1)
-    P.Header("Cash in", M(plan.totalCash))
-    P.Note("Other characters' numbers are from the last time you logged in on them. Log in on each once (and open their bank and profession windows) to include them.", GRAY)
+    -- Cash in: what each character could sell.
+    P.Section("Cash", plan.totalCash > 0 and ("Cash in (~" .. M(plan.totalCash) .. ")") or "Cash in", 1)
+    P.Tip("money-alts", "Other characters' numbers are from the last time you logged in on them. Log in on each once, and open their bank and profession windows, to include them.")
     local any = false
     for _, row in ipairs(plan.chars) do
         if row.total > 0 then
@@ -1716,36 +1702,30 @@ pages.Money = function()
             if row.mailDE > 0 then parts[#parts + 1] = "disenchant ~" .. M(row.mailDE) end
             if row.junk > 0 then parts[#parts + 1] = "vendor junk " .. M(row.junk) end
             local me = row.char == ns.char
-            P.Row({ icon = ICONS.Coin, title = row.label .. color(GRAY, "  ·  " .. M(row.gold) .. " on hand") .. (me and color(BLUE, "  (you)") or ""),
-                    sub = table.concat(parts, ", "), right = color(GREEN, M(row.total)), onClick = me and go("Bags") or nil })
+            P.Row({ icon = ICONS.Coin, title = row.label .. (me and color(GRAY, "  (you)") or ""),
+                    sub = table.concat(parts, ", ") .. color(GRAY, "  ·  " .. M(row.gold) .. " on hand"),
+                    right = color(GREEN, M(row.total)), onClick = me and go("Bags") or nil })
         end
     end
     if not any then P.Note("Nothing to sell right now on any character (as of their last login).", GRAY) end
+    P.Row({ title = color(GRAY, "All characters' gold"), right = M(plan.totalGold) })
 
     if plan.enchanter and #plan.mail > 0 then
         P.Section("Mail", "Mail to enchanter", 2)
-        P.Header("Mail to your enchanter", ns.CharLabel(plan.enchanter.char))
-        P.Note("These unbound items are worth more as enchanting materials than sold. Mail them to "
-            .. ns.CharLabel(plan.enchanter.char) .. " to disenchant.", GRAY)
+        P.Note(color(GRAY, "Worth more as enchanting materials than sold. Mail them to " .. ns.CharLabel(plan.enchanter.char) .. " to disenchant."))
         for _, row in ipairs(plan.mail) do
             local links = {}
-            for i = 1, math.min(3, #row.mailItems) do links[#links + 1] = row.mailItems[i].link or row.mailItems[i].name end
-            local more = #row.mailItems - 3
-            P.Row({ icon = ICONS.Bags, title = "From " .. row.label,
-                    sub = table.concat(links, ", ") .. (more > 0 and color(GRAY, " and " .. more .. " more") or ""),
-                    right = color(PURPLE, "~" .. M(row.mailDE)) })
+            for i = 1, #row.mailItems do links[#links + 1] = row.mailItems[i].link or row.mailItems[i].name end
+            P.Row({ key = "mail:" .. row.label, icon = ICONS.Bags, title = "From " .. row.label,
+                    sub = #links .. " item" .. (#links > 1 and "s" or "") .. ", tap to see them",
+                    right = color(PURPLE, "~" .. M(row.mailDE)), more = table.concat(links, ", ") })
         end
     end
 
-    P.Section("Craft", "Craft & sell", 3)
-    P.Header("Craft and sell", "profit after materials")
-    P.Choices("Slow farming of low-level mobs:", {
-        { label = "Skip it", active = ns.db.settings.noGrind, onClick = function() ns.db.settings.noGrind = true ns.RenderUI() end },
-        { label = "Show everything", active = not ns.db.settings.noGrind, onClick = function() ns.db.settings.noGrind = false ns.RenderUI() end },
-    })
+    P.Section("Craft", "Craft and sell", 3)
     if (plan.hiddenGrind or 0) > 0 then
-        P.Note(string.format("%d recipe%s hidden because the materials mean grinding mobs far below your level.",
-            plan.hiddenGrind, plan.hiddenGrind > 1 and "s" or ""), GRAY)
+        P.Note(color(GRAY, string.format("%d recipe%s hidden because the materials mean slow farming far below your level (Settings changes this).",
+            plan.hiddenGrind, plan.hiddenGrind > 1 and "s" or "")))
     end
     if #plan.crafts == 0 then
         P.Note("No profitable recipes found yet. Open each character's profession windows once so recipes are recorded, and open the auction house once for prices.", GRAY)
@@ -1753,16 +1733,14 @@ pages.Money = function()
     for i = 1, math.min(6, #plan.crafts) do
         local cr = plan.crafts[i]
         local link = select(2, ns.C.GetItemInfo(cr.item))
-        P.Row({ link = link, title = color(GOLD, cr.recipe) .. color(GRAY, "  ·  " .. cr.who .. ", " .. cr.prof),
-                sub = cr.mp and ns.Mats.Line(cr.mp) or nil,
-                sub2 = (cr.mp and (ns.Mats.Summary(cr.mp) .. color(GRAY, "   ·   ")) or "")
-                    .. string.format("sells ~%s after the AH fee, materials worth ~%s", M(cr.value), M(cr.cost)),
-                right = color(GREEN, "+" .. M(cr.profit)) })
+        P.Row({ key = "craft:" .. cr.recipe .. cr.who, link = link, title = cr.recipe .. color(GRAY, "  ·  " .. cr.who),
+                sub = string.format("Sells ~%s, materials ~%s", M(cr.value), M(cr.cost)),
+                right = color(GREEN, "+" .. M(cr.profit)),
+                more = { cr.mp and ns.Mats.Line(cr.mp) or nil, cr.mp and ns.Mats.Summary(cr.mp) or nil, color(GRAY, cr.prof .. ", after the auction house's 5% fee") } })
     end
 
     if #plan.gather > 0 then
-        P.Section("Gather", "Gather & sell", 4)
-        P.Header("Gather and sell")
+        P.Section("Gather", "Gather and sell", 4)
         for _, g in ipairs(plan.gather) do
             local parts = {}
             for i = 1, math.min(3, #g.best) do parts[#parts + 1] = g.best[i].name .. " ~" .. M(g.best[i].price) end
@@ -1788,7 +1766,6 @@ pages.Settings = function()
     end
 
     P.Section("Play", "How you play", 1)
-    P.Header("How you play")
     local style = s.playStyle or "both"
     P.Choices("Leveling:", {
         { label = "Mostly solo", active = style == "solo", onClick = set("playStyle", "solo") },
@@ -1811,7 +1788,6 @@ pages.Settings = function()
     })
 
     P.Section("Gold", "Gold", 2)
-    P.Header("Gold safety net")
     local levels = s.reserveLevels or 4
     P.Choices("Keep gold for training:", {
         { label = "Next 2 levels", active = levels == 2, onClick = set("reserveLevels", 2) },
@@ -1839,7 +1815,6 @@ pages.Settings = function()
     P.Note(((goal and not goal.default) and ("Custom goal: " .. goal.name .. ", " .. M(goal.amount) .. ".  ") or "")
         .. "For your own goal type /fc goal <gold> <name>, e.g. /fc goal 50 Epic staff.", GRAY)
     P.Section("Selling", "Selling", 2.5)
-    P.Header("Selling and prices")
     P.Choices("Sell gray items at vendors:", {
         { label = "Automatically", active = onOff("autoSellJunk", false), onClick = set("autoSellJunk", true) },
         { label = "I'll press the button", active = not onOff("autoSellJunk", false), onClick = set("autoSellJunk", false) },
@@ -1849,8 +1824,7 @@ pages.Settings = function()
         { label = "Only when I ask", active = not onOff("autoScan", true), onClick = set("autoScan", false) },
     })
 
-    P.Section("Alerts", "Alerts & display", 3)
-    P.Header("Look")
+    P.Section("Alerts", "Look and alerts", 3)
     do
         local theme = s.theme or "auto"
         local function setTheme(v) return function() s.theme = v ns.ApplyTheme() ns.RenderUI() end end
@@ -1860,7 +1834,7 @@ pages.Settings = function()
             { label = "Alliance", active = theme == "Alliance", onClick = setTheme("Alliance") },
         })
     end
-    P.Header("Alerts")
+    P.SubHeader("Alerts")
     P.Choices("Upgrade and level-up cards:", {
         { label = "On", active = onOff("celebrate", true), onClick = set("celebrate", true) },
         { label = "Off", active = not onOff("celebrate", true), onClick = set("celebrate", false) },
@@ -1874,7 +1848,7 @@ pages.Settings = function()
         { label = "On", active = onOff("tooltip", true), onClick = set("tooltip", true) },
         { label = "Off", active = not onOff("tooltip", true), onClick = set("tooltip", false) },
     })
-    P.Header("Display")
+    P.SubHeader("Display")
     P.Choices("Touch mode (bigger window):", {
         { label = "On", active = onOff("touch", false), onClick = function() ns:SetTouch(true) ns.RenderUI() end },
         { label = "Off", active = not onOff("touch", false), onClick = function() ns:SetTouch(false) ns.RenderUI() end },
@@ -1886,10 +1860,10 @@ pages.Settings = function()
     })
 
     P.Section("Data", "Data", 4)
-    P.Header("Feedback")
+    P.SubHeader("Feedback")
     P.Row({ icon = ICONS.Quest, title = "Share notes and errors", sub = "Opens your notes, ready to copy and paste into Discord for the addon's author.",
             onClick = function() ns.Share.Open() end })
-    P.Header("Saved data")
+    P.SubHeader("Saved data")
     P.Note("Each character's bags, bank, gear and recipes are saved so pages can plan across characters. Prices, notes and settings are shared.", GRAY)
     P.Row({ icon = ICONS.Bags, title = "Reset this character's data", sub = "Bags and gear refresh right away; open your bank and profession windows again.",
             onClick = function() SlashCmdList.FOREVERCOMPANION("reset") end })
@@ -1912,19 +1886,21 @@ pages.Talents = function()
         for _, line in ipairs(ns.Spec.SaveDiagnostics()) do P.Row({ title = line }) end
         return
     end
-    local tiles = { { spec.name .. "  " .. color(GRAY, spec.role), label, r.guess and "ff8040" or BLUE } }
-    for i, tree in ipairs(r.trees) do
-        if #tiles >= 3 then break end
-        tiles[#tiles + 1] = { tree.points, (tree.name or ("Tree " .. i)) .. (i == r.specTree and "  (your spec)" or ""),
-                              i == r.specTree and GOLD or nil }
+    -- One summary line instead of tiles.
+    do
+        local spent, parts = 0, {}
+        for i, tree in ipairs(r.trees) do
+            spent = spent + (tree.points or 0)
+            if (tree.points or 0) > 0 then parts[#parts + 1] = (tree.name or ("Tree " .. i)) .. " " .. tree.points end
+        end
+        P.Note(spec.name .. color(GRAY, "  ·  " .. spent .. " points spent" .. (#parts > 1 and (" (" .. table.concat(parts, ", ") .. ")") or "")
+            .. (r.guess and "  ·  spec guessed, pick yours on Gear" or ""))
+            .. (r.unspent > 0 and color(GREEN, "  ·  " .. r.unspent .. " to spend") or ""))
+        y = y + 4
     end
-    tiles[#tiles + 1] = { r.unspent, "Unspent points", r.unspent > 0 and GREEN or nil }
-    P.Tiles(tiles)
-    P.Note("Gear is scored for " .. ns:SpecLabel() .. ", " .. tostring(r.how) .. ".", r.guess and "ff8040" or GRAY)
 
     local tree = r.specTree and r.trees[r.specTree]
     P.Section("Taken", "Your talents", 2)
-    P.Header("Your " .. spec.name .. " talents", tree and (tree.points .. " points") or nil)
     local any = false
     for _, t in ipairs(tree and tree.talents or {}) do
         if t.rank > 0 then
@@ -1945,13 +1921,11 @@ pages.Talents = function()
             return #parts > 0 and table.concat(parts, ". ") or nil
         end
         P.Section("Next", "Best next", 1)
-        P.Header("Best talent to take next", g.build.name)
         P.Tip("talents", "You get a talent point every level from 10. This shows the next pick in a proven leveling build; your class trainer can reset talents for a small fee if you change your mind.")
         if g.best then
             local b = g.best
-            P.Row({ icon = ICONS.Talents, title = color(GOLD, b.name) .. string.format("   rank %d of %d", b.rank + 1, b.max),
-                    sub = why(b) or ("Next step in the " .. spec.name .. " build"),
-                    right = string.format("%d / %d", b.rank, b.max) })
+            P.Hero({ icon = ICONS.Talents, title = "Take " .. b.name .. string.format(", rank %d of %d", b.rank + 1, b.max),
+                     sub = why(b) or ("Next step in the " .. g.build.name .. " build") })
             if b.tree and b.tree ~= spec.tree and g.bestInTree then
                 local s = g.bestInTree
                 P.Row({ title = "Rather stay in " .. spec.name .. "?  " .. s.name .. string.format("   rank %d of %d", s.rank + 1, s.max),
@@ -1962,25 +1936,29 @@ pages.Talents = function()
                 or "You've finished this build.", GRAY)
         end
         if #g.remaining > 1 then
-            P.Header("Coming up in this build")
-            local shown = 0
+            P.SubHeader("Then")
+            local shown, rest = 0, {}
             for _, s in ipairs(g.remaining) do
-                if s ~= g.best and shown < 6 then
-                    shown = shown + 1
-                    P.Row({ title = s.name .. color(GRAY, string.format("  to %d/%d", s.target, s.max)), sub = why(s),
-                            right = s.open and string.format("%d / %d", s.rank, s.max) or color(GRAY, "locked") })
+                if s ~= g.best then
+                    if shown < 4 then
+                        shown = shown + 1
+                        P.Row({ title = s.name .. color(GRAY, string.format("  to %d/%d", s.target, s.max)), sub = why(s),
+                                right = s.open and string.format("%d / %d", s.rank, s.max) or color(GRAY, "locked") })
+                    else
+                        rest[#rest + 1] = s.name .. color(GRAY, string.format("  to %d/%d", s.target, s.max))
+                    end
                 end
             end
+            if #rest > 0 then P.Row({ key = "build-rest", title = color(GRAY, #rest .. " more in this build"), more = rest }) end
         end
-        local missing = {}
-        for _, s in ipairs(g.steps) do if not s.found then missing[s.name] = true end end
-        local m = {}
-        for name in pairs(missing) do m[#m + 1] = name end
-        if #m > 0 then P.Note("Not in your talent tree (renamed or removed in Forever): " .. table.concat(m, ", "), GRAY) end
-        P.Note("Build: " .. g.build.name .. ", from " .. g.build.source .. ". Points are listed in the order to take them.", GRAY)
+        if ns.db.settings.debug then
+            local m = {}
+            for _, s in ipairs(g.steps) do if not s.found then m[#m + 1] = s.name end end
+            if #m > 0 then P.Note("Not in your talent tree: " .. table.concat(m, ", "), GRAY) end
+        end
+        P.Note(color(GRAY, "Build: " .. g.build.name .. ", from " .. g.build.source .. "."))
     else
         P.Section("Next", "Best next", 1)
-        P.Header("What you can take next", "from the game's " .. spec.name .. " tree")
         local shown = 0
         for _, t in ipairs(r.next or {}) do
             if shown >= 8 then break end
@@ -2007,21 +1985,18 @@ end
 pages.Quests = function()
     local s = ns.Quests.XPStats()
     local t = ns.Quests.Triage()
-    P.Tiles({
-        { s.toGo, "XP to next level", PURPLE },
-        { s.perHour and math.floor(s.perHour) or "--", "XP per hour" },
-        { ns.Duration(s.eta), "Time to level" },
-        { t.completeXP, "XP waiting to turn in", t.completeXP > 0 and GREEN or nil },
-    })
+    -- One line instead of tiles.
+    P.Note(color(PURPLE, s.toGo .. " XP") .. color(GRAY, " to the next level")
+        .. (s.perHour and color(GRAY, "  ·  " .. math.floor(s.perHour) .. " XP an hour  ·  about " .. ns.Duration(s.eta)) or color(GRAY, "  ·  play a few minutes for a time estimate")))
+    y = y + 4
     if #t.complete > 0 then
         P.Section("Turn in", "Turn in (" .. #t.complete .. ")", 1)
-        P.Header("Ready to turn in", color(GREEN, string.format("%.0f%% of a level", s.max > 0 and t.completeXP / s.max * 100 or 0)))
+        P.Note(color(GREEN, t.completeXP .. " XP") .. color(GRAY, string.format(" waiting, %.0f%% of a level", s.max > 0 and t.completeXP / s.max * 100 or 0)))
         for _, q in ipairs(t.complete) do
             P.Row({ icon = ICONS.Quest, title = q.title, right = q.xp > 0 and (q.xp .. " XP") or nil })
         end
     end
     P.Section("Active", "In progress (" .. #t.active .. ")", 2)
-    P.Header("In progress", "best first")
     P.Tip("quests", "Quest colors compare the quest to your level: yellow and orange give the best XP, green is quick and easy, gray gives little XP, red is too hard for now.")
     if #t.active == 0 then P.Note("Your quest log is empty. The Zones tab shows good places to pick some up.", GRAY) end
     for _, q in ipairs(t.active) do
@@ -2030,7 +2005,6 @@ pages.Quests = function()
                 right = q.xp > 0 and (q.xp .. " XP") or nil })
     end
     P.Section("Zones", "Zones", 3)
-    P.Header("Zones for your level")
     local zones = ns.Quests.ZoneList()
     if #zones == 0 then
         local QD = ns.QuestDB
@@ -2044,8 +2018,16 @@ pages.Quests = function()
         local bits = {}
         if z.lo then bits[#bits + 1] = ns.LevelRange(z.lo, z.hi) end
         bits[#bits + 1] = z.count > 0 and (z.count .. " quests for you") or "fits your level"
-        P.Row({ icon = ICONS.Zone, title = (i == 1 and z.count > 0) and color(GOLD, z.name) or z.name,
-                sub = table.concat(bits, "  ·  ") })
+        local more
+        if z.qz then
+            local ok, names = pcall(ns.QuestDB.SampleNames, z.qz, 10)
+            if ok and #names > 0 then
+                more = {}
+                for _, n in ipairs(names) do more[#more + 1] = n end
+                if z.count > #names then more[#more + 1] = color(GRAY, "and " .. (z.count - #names) .. " more") end
+            end
+        end
+        P.Row({ key = "zone:" .. z.name, icon = ICONS.Zone, title = z.name, sub = table.concat(bits, "  ·  "), more = more })
     end
 end
 

@@ -113,7 +113,7 @@ function Q.ZoneList()
     for _, z in ipairs(QD and QD.zones or {}) do
         if z.count >= 3 then
             local b = band[z.name]
-            out[#out + 1] = { name = z.name, lo = b and b.lo, hi = b and b.hi, count = z.count }
+            out[#out + 1] = { name = z.name, lo = b and b.lo, hi = b and b.hi, count = z.count, qz = z }
             seen[z.name] = true
         end
     end
