@@ -8,12 +8,12 @@ local M = ns.Money
 -- Two window sizes: full, and compact (about the character panel's width,
 -- with an icon-only sidebar). Settings > Look and alerts, or the button in
 -- the title bar, switches between them.
-local SIZES = { full = { 780, 560, 160 }, compact = { 470, 560, 54 } }
+local SIZES = { full = { 780, 560, 160 }, compact = { 470, 560, 54 }, docked = { 420, 560, 0 } }
 local WIDTH, HEIGHT, SIDEBAR = 780, 560, 160
 local CONTENT_W = WIDTH - SIDEBAR - 46
 local docked   -- the WoW window Forever Companion is attached to, if any
 local function sizeMode()
-    if docked then return "compact" end
+    if docked then return "docked" end
     return (ns.db and ns.db.settings.windowSize == "compact") and "compact" or "full"
 end
 local function applySizeVars()
@@ -1586,7 +1586,14 @@ pages.Professions = function()
                 more = { ns.Mats.Line(mp), ns.Mats.Summary(mp), long ~= "" and (color(GRAY, "Then: ") .. long) or nil } })
     end
 
-    for pi, p in ipairs(profs) do
+    -- Beside the game's profession window: only the profession you opened.
+    local shownProfs = profs
+    if docked and sectionState.Professions then
+        shownProfs = {}
+        for _, p in ipairs(profs) do if p.name == sectionState.Professions then shownProfs[#shownProfs + 1] = p end end
+        if #shownProfs == 0 then shownProfs = profs end
+    end
+    for pi, p in ipairs(shownProfs) do
         local rank, max = p.rank or 0, p.max or 0
         P.Section(p.name, p.name .. " " .. rank, pi)
         P.Tip("professions", "You can learn two main professions, plus Cooking, First Aid and Fishing. Recipe colors show skill points: orange always gives one, yellow usually, green sometimes, gray never.")
@@ -1756,6 +1763,7 @@ pages.Professions = function()
     local wanted = CR.WantedRecipes()
     local sealed, fillable = CR.Todo()
     if sealed > 0 or #fillable > 0 or #wanted > 0 then
+        if docked then return end
         P.Section("Favor", "Merchant's Favor" .. (favor and (" (" .. favor .. ")") or ""), 90)
         P.Tip("favor", "Merchant's Favor is earned by turning in filled Waylaid Crates. Spend it on special recipes from the crate merchants.")
         if sealed > 0 then
@@ -1782,6 +1790,7 @@ pages.Professions = function()
         end
     end
     if #others > 0 then
+        if docked then return end
         P.Section("Alts", "Other characters", 95)
         for _, o in ipairs(others) do P.Row({ title = o[1], sub = o[2] }) end
     end
@@ -2585,9 +2594,13 @@ local function build()
     -- Puts everything in place for the current size.
     relayout = function()
         applySizeVars()
-        local compact = sizeMode() == "compact"
+        local mode = sizeMode()
+        local compact = mode ~= "full"
+        -- Beside a WoW window: just that page, no sidebar or size switch.
+        side:SetShown(mode ~= "docked")
+        sizeBtn:SetShown(mode ~= "docked")
         frame:SetSize(WIDTH, HEIGHT)
-        side:SetWidth(SIDEBAR)
+        side:SetWidth(math.max(SIDEBAR, 1))
         for _, nb in pairs(navButtons) do
             nb:SetWidth(SIDEBAR - 16)
             nb.label:SetShown(not compact)
@@ -2608,7 +2621,7 @@ local function build()
         end
         subtitle:SetShown(not compact)
         scroll:ClearAllPoints()
-        scroll:SetPoint("TOPLEFT", SIDEBAR + 14, -54)
+        scroll:SetPoint("TOPLEFT", SIDEBAR + 14 + (mode == "docked" and 0 or 0), -54)
         scroll:SetPoint("BOTTOMRIGHT", -32, 58)
         content:SetWidth(CONTENT_W)
         line:ClearAllPoints()
