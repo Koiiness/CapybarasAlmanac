@@ -459,7 +459,7 @@ function P.Row(opts)
             lines = table.concat(kept, "\n")
         end
         if lines and lines ~= "" then P.Detail(lines, (opts.indent or 0) + 46) end
-        if opts.actions then P.Choices(nil, opts.actions, (opts.indent or 0) + 46) end
+        if opts.actions then P.Choices(nil, opts.actions, (opts.indent or 0) + 46, true) end
         y = y + 4
     end
 end
@@ -485,7 +485,7 @@ end
 
 
 -- A label followed by toggle buttons: { { label, active, onClick } ... }
-function P.Choices(label, choices, indent)
+function P.Choices(label, choices, indent, compact)
     if sec.skipping then return end
     -- The label sits on its own line so long labels never run into the buttons.
     if label and label ~= "" then
@@ -511,17 +511,20 @@ function P.Choices(label, choices, indent)
             f:SetScript("OnClick", function(self) if not wasDrag() and self.fn then self.fn() end end)
             return f
         end)
+        -- Compact buttons inside an opened row; regular ones for settings.
+        b.text:SetFontObject(fontOf(compact and "small" or "body"))
         b:SetLabel(ch.label)
-        local w = math.max(64, b.text:GetStringWidth() + 26)
-        if x + w > CONTENT_W and x > indent then x, rowY = indent, rowY + 38 end
+        local w = math.max(compact and 48 or 64, b.text:GetStringWidth() + (compact and 18 or 26))
+        local bh = compact and 22 or 30
+        if x + w > CONTENT_W and x > indent then x, rowY = indent, rowY + bh + 8 end
         b:SetPoint("TOPLEFT", content, "TOPLEFT", x, -rowY)
-        b:SetSize(w, 30)
+        b:SetSize(w, bh)
         -- kind: "primary", "danger", "plain"; toggles show the chosen one as selected.
         b:SetKind(ch.kind or (ch.active and "selected" or "secondary"))
         b.fn = ch.onClick
-        x = x + w + 8
+        x = x + w + (compact and 6 or 8)
     end
-    y = rowY + 40
+    y = rowY + (compact and 28 or 40)
 end
 
 
