@@ -93,10 +93,10 @@ function QD.StartScan()
     local I = L.Item
     local out, i = {}, 0
     local ticker
-    ticker = C_Timer.NewTicker(0.05, function()
+    ticker = C_Timer.NewTicker(0.05, ns.Timed("background quest scan", function()
         if InCombatLockdown() then return end
         local n = 0
-        while i < #ids and n < 400 do
+        while i < #ids and n < 150 do
             i, n = i + 1, n + 1
             local id = ids[i]
             pcall(function()
@@ -123,7 +123,7 @@ function QD.StartScan()
             if ns.Research then ns.Research.Invalidate() end
             if ns.RefreshUI then ns.RefreshUI() end
         end
-    end)
+    end))
 end
 
 -- Start a little after login; rescan when you level up or finish a quest.
@@ -183,10 +183,10 @@ function QD.StartZoneScan()
         if f == "A" or f == "H" then return f end
     end
     local ticker
-    ticker = C_Timer.NewTicker(0.05, function()
+    ticker = C_Timer.NewTicker(0.05, ns.Timed("background quest scan", function()
         if InCombatLockdown() then return end
         local n = 0
-        while i < #ids and n < 300 do
+        while i < #ids and n < 120 do
             i, n = i + 1, n + 1
             local q = ids[i]
             pcall(function()
@@ -279,7 +279,7 @@ function QD.StartZoneScan()
             QD.zones = list
             if ns.RefreshUI then ns.RefreshUI() end
         end
-    end)
+    end))
 end
 
 ----------------------------------------------------------------------
@@ -301,7 +301,7 @@ function QD.BuildNameIndex()
     QD.nameIndexBuilding = true
     local co = coroutine.create(function() I.BuildNameIndexAsync(400) end)
     local ticker
-    ticker = C_Timer.NewTicker(0.05, function()
+    ticker = C_Timer.NewTicker(0.05, ns.Timed("background quest scan", function()
         if InCombatLockdown() then return end
         local ok = coroutine.resume(co)
         if not ok or coroutine.status(co) == "dead" then
@@ -311,7 +311,7 @@ function QD.BuildNameIndex()
             if ns.Research then ns.Research.Invalidate() end
             if ns.RefreshUI then ns.RefreshUI() end
         end
-    end)
+    end))
 end
 
 local sourceCache = {}

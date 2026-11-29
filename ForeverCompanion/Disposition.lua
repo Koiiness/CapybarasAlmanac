@@ -239,8 +239,27 @@ function DS.SetKept(id, on, name)
     ns:Fire("KEEP_CHANGED")
 end
 
+-- Advice is worked out once per item until something it depends on changes
+-- (bags, prices, keep list, gear, professions). The Bags page, bag badges,
+-- Money and tooltips all share it.
+local evalCache = {}
+for _, msg in ipairs({ "BAGS_CHANGED", "PRICES_CHANGED", "KEEP_CHANGED", "GEAR_CHANGED", "PROFESSIONS_CHANGED" }) do
+    ns:Listen(msg, function() wipe(evalCache) end)
+end
+local evaluate
 -- item: { id, link, count, quality, bound, noValue }
 function DS.Evaluate(item)
+    if not item then return end
+    local key = tostring(item.link or item.id) .. "#" .. tostring(item.count or 1) .. (item.bound and "b" or "") .. (item.noValue and "n" or "")
+    local hit = evalCache[key]
+    if hit ~= nil then return hit or nil end
+    local a = evaluate(item)
+    -- Items still loading aren't cached, so they're looked at again later.
+    if a then evalCache[key] = a end
+    return a
+end
+
+evaluate = function(item)
     local id = item.id or C.ItemID(item.link)
     if not id then return end
     local name, link, quality, _, reqLevel, _, _, _, equipLoc, _, sellPrice, classID, subclassID = C.GetItemInfo(item.link or id)

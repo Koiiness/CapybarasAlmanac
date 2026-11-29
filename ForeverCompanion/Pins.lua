@@ -145,7 +145,7 @@ local function scanFlightMasters()
     ticker = C_Timer.NewTicker(0.05, function()
         if InCombatLockdown() then return end
         local n = 0
-        while i < #ids and n < 400 do
+        while i < #ids and n < 150 do
             i, n = i + 1, n + 1
             local id = ids[i]
             local okF, flags = pcall(N.npcFlags, id)
