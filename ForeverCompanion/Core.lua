@@ -55,6 +55,15 @@ function ns:Recorded(kind, text)
     print("|cff7fd4ffForever Companion|r |cff9a9ca3recorded:|r " .. text)
 end
 
+-- WoW hides some unit details in instances (secret values); they can't be
+-- used as table keys or compared. Returns nil for those.
+function ns.Readable(v)
+    if v == nil then return nil end
+    if issecretvalue and issecretvalue(v) then return nil end
+    if canaccessvalue and not canaccessvalue(v) then return nil end
+    return v
+end
+
 function ns:Debug(...)
     if ns.db and ns.db.settings.debug then
         print("|cff888888[FC debug]|r " .. strjoin(" ", tostringall(...)))
@@ -355,6 +364,13 @@ do
             pcall(function()
                 local text = tostring(msg)
                 local stack = debugstack and debugstack(3, 8, 0) or ""
+                -- Leave out this handler's own lines, or every error in the game
+                -- (Blizzard's included) would look like ours.
+                local ours = {}
+                for line in stack:gmatch("[^\n]+") do
+                    if not line:find("ForeverCompanion/Core.lua", 1, true) then ours[#ours + 1] = line end
+                end
+                stack = table.concat(ours, "\n")
                 if text:find("ForeverCompanion", 1, true) or text:find("AtlasLoot", 1, true) or text:find("AtlasBIS", 1, true)
                     or stack:find("ForeverCompanion", 1, true) then
                     local entry = text .. (stack ~= "" and ("\n" .. stack) or "")
