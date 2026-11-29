@@ -220,6 +220,60 @@ function PN.Directions(spot)
 end
 
 ----------------------------------------------------------------------
+-- Our own pin on the world map, drawn on the map canvas, so it shows even
+-- when the client doesn't draw the game's waypoint pin.
+----------------------------------------------------------------------
+local current      -- { map, x, y (0-1), label }
+local mapPin
+local function ensureMapPin()
+    if mapPin or not (WorldMapFrame and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child) then return mapPin end
+    local canvas = WorldMapFrame.ScrollContainer.Child
+    mapPin = CreateFrame("Button", nil, canvas)
+    mapPin:SetSize(36, 36)
+    mapPin:SetFrameLevel(canvas:GetFrameLevel() + 50)
+    mapPin.glow = mapPin:CreateTexture(nil, "BACKGROUND")
+    mapPin.glow:SetTexture("Interface\\Cooldown\\star4")
+    mapPin.glow:SetBlendMode("ADD")
+    mapPin.glow:SetPoint("CENTER")
+    mapPin.glow:SetSize(64, 64)
+    mapPin.glow:SetVertexColor(1, 0.85, 0.3, 0.9)
+    mapPin.icon = mapPin:CreateTexture(nil, "ARTWORK")
+    mapPin.icon:SetTexture("Interface\\WorldMap\\UI-WorldMap-QuestIcon")
+    mapPin.icon:SetAllPoints()
+    mapPin.label = mapPin:CreateFontString(nil, "OVERLAY", "GameFontNormalOutline")
+    mapPin.label:SetPoint("TOP", mapPin, "BOTTOM", 0, -2)
+    mapPin:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(current and current.label or "Forever Companion pin", 1, 1, 1)
+        GameTooltip:AddLine("Click to clear this pin.", 0.7, 0.7, 0.7)
+        GameTooltip:Show()
+    end)
+    mapPin:SetScript("OnLeave", GameTooltip_Hide)
+    mapPin:SetScript("OnClick", function() PN.Clear() end)
+    mapPin:Hide()
+    -- Keep it placed and sized while the map is open (cheap; only runs when shown).
+    WorldMapFrame:HookScript("OnUpdate", function()
+        if not current then mapPin:Hide() return end
+        if WorldMapFrame:GetMapID() ~= current.map then mapPin:Hide() return end
+        local w, h = canvas:GetWidth(), canvas:GetHeight()
+        local scale = WorldMapFrame.ScrollContainer.GetCanvasScale and WorldMapFrame.ScrollContainer:GetCanvasScale() or 1
+        mapPin:SetScale(1 / math.max(scale, 0.1))
+        mapPin:ClearAllPoints()
+        mapPin:SetPoint("CENTER", canvas, "TOPLEFT", current.x * w * scale, -current.y * h * scale)
+        mapPin.label:SetText(current.label or "")
+        mapPin:Show()
+    end)
+    return mapPin
+end
+
+function PN.Clear()
+    current = nil
+    if mapPin then mapPin:Hide() end
+    if C_Map and C_Map.ClearUserWaypoint then pcall(C_Map.ClearUserWaypoint) end
+end
+ns:Command("clearpin", "remove the Forever Companion map pin", function() PN.Clear() ns:Print("pin cleared.") end)
+
+----------------------------------------------------------------------
 -- Show it
 ----------------------------------------------------------------------
 -- Pins the spot, opens the map there, and prints the directions.
@@ -236,11 +290,21 @@ function PN.Show(spot)
     if not pinned and _G.TomTom and _G.TomTom.AddWaypoint and map then
         pinned = pcall(_G.TomTom.AddWaypoint, _G.TomTom, map, spot.x / 100, spot.y / 100, { title = spot.label })
     end
+    if map then
+        current = { map = map, x = spot.x / 100, y = spot.y / 100, label = spot.label }
+        ensureMapPin()
+        pinned = true
+    end
     local dir = PN.Directions(spot)
     ns:Print((spot.label and (spot.label .. ": ") or "") .. (dir or "") .. (pinned and " Pinned on your map." or ""))
-    if pinned and map and not InCombatLockdown() and OpenWorldMap then pcall(OpenWorldMap, map) end
+    if map and not InCombatLockdown() then
+        if OpenWorldMap then pcall(OpenWorldMap, map)
+        elseif WorldMapFrame and ShowUIPanel then ShowUIPanel(WorldMapFrame) WorldMapFrame:SetMapID(map) end
+    end
     ns.db.diag = ns.db.diag or {}
-    ns.db.diag.lastPin = { map = map, area = spot.area, x = spot.x, y = spot.y, pinned = pinned }
+    ns.db.diag.lastPin = { map = map, area = spot.area, x = spot.x, y = spot.y, pinned = pinned,
+        shownMap = WorldMapFrame and WorldMapFrame.GetMapID and WorldMapFrame:GetMapID() or nil,
+        canvas = WorldMapFrame and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child ~= nil }
     return pinned
 end
 
