@@ -221,8 +221,87 @@ local function traitTalents()
         end
     end
     if #trees == 0 then return end
+    if #trees == 1 then
+        local ok, parts = pcall(splitTree, trees[1])
+        if ok and parts then trees = parts end
+    end
     for i, t in ipairs(trees) do t.name = t.name or ((#trees == 1) and "Talents" or ("Tree " .. i)) end
     return { trees = trees, unspent = unspent, modernTrees = true }
+end
+
+-- Trainer filters: Forever's client wants true/false; older clients 1/0.
+function C.SetTrainerFilter(f, on)
+    if not SetTrainerServiceTypeFilter then return end
+    if not pcall(SetTrainerServiceTypeFilter, f, on and true or false) then
+        pcall(SetTrainerServiceTypeFilter, f, on and 1 or 0)
+    end
+end
+
+-- Forever shows all three talent trees as one big tree, side by side. Split
+-- it back into three by column position (the two widest gaps between
+-- columns), then name each part after the spec whose talents it holds
+-- (Data.lua ForeverTalentTree), or by left-to-right order.
+local function splitTree(tree)
+    -- Leave out stray nodes placed far outside the tree (Forever has one).
+    local tiers = {}
+    for _, t in ipairs(tree.talents) do tiers[#tiers + 1] = t.tier end
+    table.sort(tiers)
+    local median = tiers[math.max(1, math.floor(#tiers / 2))] or 0
+    local talents = {}
+    for _, t in ipairs(tree.talents) do
+        if median <= 0 or t.tier <= median * 4 then talents[#talents + 1] = t end
+    end
+    local cols, seen = {}, {}
+    for _, t in ipairs(talents) do
+        if not seen[t.col] then seen[t.col] = true cols[#cols + 1] = t.col end
+    end
+    if #cols < 3 then return end
+    table.sort(cols)
+    local gaps = {}
+    for i = 2, #cols do gaps[#gaps + 1] = { at = i, size = cols[i] - cols[i - 1] } end
+    table.sort(gaps, function(a, b) return a.size > b.size end)
+    local cut1, cut2 = math.min(gaps[1].at, gaps[2].at), math.max(gaps[1].at, gaps[2].at)
+    -- The two cuts must clearly stand out from the spacing inside each tree.
+    if gaps[3] and gaps[2].size < gaps[3].size * 1.5 then return end
+    local function part(col)
+        if col < cols[cut1] then return 1 elseif col < cols[cut2] then return 2 else return 3 end
+    end
+    local parts = { { points = 0, talents = {} }, { points = 0, talents = {} }, { points = 0, talents = {} } }
+    for _, t in ipairs(talents) do
+        local p = parts[part(t.col)]
+        p.talents[#p.talents + 1] = t
+        p.points = p.points + t.rank
+    end
+    for _, p in ipairs(parts) do if #p.talents < 5 then return end end
+    local class = select(2, UnitClass("player"))
+    local D = ns.Data
+    local known = D and D.ForeverTalentTree and D.ForeverTalentTree[class] or {}
+    local specs = D and D.Specs and D.Specs[class] or {}
+    local function specName(idx)
+        for _, sp in ipairs(specs) do if sp.tree == idx then return sp.name end end
+    end
+    local used = {}
+    for i, p in ipairs(parts) do
+        local votes = {}
+        for _, t in ipairs(p.talents) do
+            local idx = known[t.name:lower()]
+            if idx then votes[idx] = (votes[idx] or 0) + 1 end
+        end
+        local best
+        for idx, n in pairs(votes) do if not used[idx] and (not best or n > votes[best]) then best = idx end end
+        p.index = best
+        if best then used[best] = true end
+    end
+    for i, p in ipairs(parts) do
+        if not p.index then
+            p.index = (not used[i]) and i or nil
+            for j = 1, 3 do if not p.index and not used[j] then p.index = j end end
+            used[p.index] = true
+        end
+    end
+    table.sort(parts, function(a, b) return a.index < b.index end)
+    for _, p in ipairs(parts) do p.name = specName(p.index) or ("Tree " .. p.index) end
+    return parts
 end
 
 -- Returns { trees = { {name, points, talents = { {name, rank, max} } } }, unspent }

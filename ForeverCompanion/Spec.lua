@@ -116,7 +116,7 @@ function S.SaveDiagnostics()
     local talents = C.GetTalentTrees()
     for i, t in ipairs(talents and talents.trees or {}) do
         local names = {}
-        for _, tl in ipairs(t.talents) do names[#names + 1] = string.format("%s %d/%d r%s", tl.name, tl.rank, tl.max, tostring(tl.tier)) end
+        for _, tl in ipairs(t.talents) do names[#names + 1] = string.format("%s %d/%d r%s c%s", tl.name, tl.rank, tl.max, tostring(tl.tier), tostring(tl.col)) end
         lines[#lines + 1] = string.format("tree %d '%s' points %d: %s", i, tostring(t.name), t.points, table.concat(names, ", "))
     end
     local spec, manual, how = ns:GetSpec()

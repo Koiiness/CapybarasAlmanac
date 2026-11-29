@@ -432,8 +432,8 @@ local function recordTrainer()
     local saved = {}
     if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
         for _, f in ipairs({ "available", "unavailable", "used" }) do
-            saved[f] = GetTrainerServiceTypeFilter(f)
-            SetTrainerServiceTypeFilter(f, 1)
+            saved[f] = GetTrainerServiceTypeFilter(f) or false
+            ns.C.SetTrainerFilter(f, true)
         end
     end
     local npc, zone = UnitName("npc"), GetZoneText and GetZoneText()
@@ -454,7 +454,7 @@ local function recordTrainer()
             end
         end
     end
-    for f, v in pairs(saved) do SetTrainerServiceTypeFilter(f, v and 1 or 0) end
+    for f, v in pairs(saved) do ns.C.SetTrainerFilter(f, v and v ~= 0) end
     if count > 0 then
         ns:Debug(string.format("recorded %d %s recipes from %s.", count, prof or "trainer", npc or "this trainer"))
         if ns.Research then ns.Research.Invalidate() end
