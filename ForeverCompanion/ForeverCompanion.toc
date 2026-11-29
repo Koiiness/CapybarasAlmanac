@@ -32,5 +32,6 @@ Theme.lua
 UI.lua
 Dungeon.lua
 ProfessionPanel.lua
+BagBadges.lua
 Minimap.lua
 Share.lua

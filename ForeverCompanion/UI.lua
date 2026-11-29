@@ -11,7 +11,11 @@ local M = ns.Money
 local SIZES = { full = { 780, 560, 160 }, compact = { 470, 560, 54 } }
 local WIDTH, HEIGHT, SIDEBAR = 780, 560, 160
 local CONTENT_W = WIDTH - SIDEBAR - 46
-local function sizeMode() return (ns.db and ns.db.settings.windowSize == "compact") and "compact" or "full" end
+local docked   -- the WoW window Forever Companion is attached to, if any
+local function sizeMode()
+    if docked then return "compact" end
+    return (ns.db and ns.db.settings.windowSize == "compact") and "compact" or "full"
+end
 local function applySizeVars()
     local sz = SIZES[sizeMode()]
     WIDTH, HEIGHT, SIDEBAR = sz[1], sz[2], sz[3]
@@ -1588,6 +1592,11 @@ pages.Professions = function()
         P.Tip("professions", "You can learn two main professions, plus Cooking, First Aid and Fishing. Recipe colors show skill points: orange always gives one, yellow usually, green sometimes, gray never.")
         P.Meter({ label = p.name .. " skill", value = rank, max = max, doneText = "At the limit",
                   note = rank >= max and "At the limit for your rank: a trainer raises it." or nil })
+        -- Docked beside the game's profession window: advice for the recipe you've selected there.
+        if docked and ns.ProfessionPanel and ns.ProfessionPanel.SelectedText then
+            local ok, txt = pcall(ns.ProfessionPanel.SelectedText, p.name)
+            if ok and txt then P.Detail(txt, 0) y = y + 6 end
+        end
         local rec = c.recipes[p.name]
         local gathering = p.name == "Herbalism" or p.name == "Mining" or p.name == "Skinning" or p.name == "Fishing"
         local hint = PR.TrainerHint(p)
@@ -1999,6 +2008,14 @@ pages.Settings = function()
         })
         P.Choices(nil, { { label = "Preview", kind = "secondary", onClick = function() SlashCmdList.FOREVERCOMPANION("testcard") end } })
     end
+    P.Choices("Open beside WoW's windows (Character, Bags, Professions, Talents...):", {
+        { label = "Yes", active = onOff("dock", true), onClick = set("dock", true) },
+        { label = "No, only when I open it", active = not onOff("dock", true), onClick = set("dock", false) },
+    })
+    P.Choices("Badges on items in your bags (sell, auction, disenchant, keep, upgrade):", {
+        { label = "Show", active = onOff("bagBadges", true), onClick = function() s.bagBadges = true ns.BagBadges.Refresh() ns.RenderUI() end },
+        { label = "Hide", active = not onOff("bagBadges", true), onClick = function() s.bagBadges = false ns.BagBadges.Refresh() ns.RenderUI() end },
+    })
     P.Choices("Window size:", {
         { label = "Full", active = sizeMode() == "full", onClick = function() ns.SetWindowSize("full") end },
         { label = "Compact (character panel size)", active = sizeMode() == "compact", onClick = function() ns.SetWindowSize("compact") end },
@@ -2629,8 +2646,111 @@ end
 
 function ns:ToggleUI()
     if not frame then build() end
+    if docked then ns.Undock() return end
     frame:SetShown(not frame:IsShown())
 end
+
+----------------------------------------------------------------------
+-- Docking: open beside WoW's own windows, on the matching page, and close
+-- with them. Opening /fc yourself undocks it back to its own spot.
+----------------------------------------------------------------------
+local DOCK = {
+    -- frame name, page, tab (or a function returning one)
+    { "CharacterFrame", "Gear" },
+    { "ContainerFrameCombinedBags", "Bags" },
+    { "ContainerFrame1", "Bags" },
+    { "MerchantFrame", "Bags", "VENDOR" },
+    { "ProfessionsFrame", "Professions", function()
+        local T = C_TradeSkillUI
+        local ok, base = pcall(function() return T and T.GetBaseProfessionInfo and T.GetBaseProfessionInfo() end)
+        return ok and base and base.professionName or nil
+    end },
+    { "TradeSkillFrame", "Professions", function() return GetTradeSkillLine and GetTradeSkillLine() or nil end },
+    { "ClassTalentFrame", "Talents", "Next" },
+    { "PlayerTalentFrame", "Talents", "Next" },
+    { "TalentFrame", "Talents", "Next" },
+    { "QuestLogFrame", "Quests", "Active" },
+}
+local dockClosed = {}   -- WoW windows you closed Forever Companion beside (until they close)
+local savedPoint
+
+local function placeDocked(host)
+    frame:ClearAllPoints()
+    -- Beside the window, on whichever side has room.
+    local cx = host:GetCenter()
+    local onRight = not cx or cx < (UIParent:GetWidth() / 2)
+    if onRight then frame:SetPoint("TOPLEFT", host, "TOPRIGHT", 6, 0)
+    else frame:SetPoint("TOPRIGHT", host, "TOPLEFT", -6, 0) end
+end
+
+function ns.Undock()
+    docked = nil
+    if not frame then return end
+    if relayout then relayout() end
+    frame:ClearAllPoints()
+    if savedPoint then frame:SetPoint(unpack(savedPoint)) else frame:SetPoint("CENTER") end
+    frame:Show()
+    ns.RenderUI()
+end
+
+local function dockTo(host, page, tab)
+    if InCombatLockdown() or ns.db.settings.dock == false or dockClosed[host] then return end
+    if not frame then build() end
+    -- Opened on its own already: leave it where it is.
+    if frame:IsShown() and not docked then return end
+    if not docked then
+        local p = { frame:GetPoint(1) }
+        if p[1] then savedPoint = p end
+    end
+    docked = host
+    current = page
+    if type(tab) == "function" then tab = tab() end
+    if tab then sectionState[page] = tab end
+    if relayout then relayout() end
+    placeDocked(host)
+    frame:Show()
+    ns.RenderUI()
+end
+
+local function onHostHide(host)
+    dockClosed[host] = nil
+    if docked ~= host then return end
+    docked = nil
+    -- Another docked window still open? Move there; otherwise close.
+    for _, d in ipairs(DOCK) do
+        local f = _G[d[1]]
+        if f and f ~= host and f:IsShown() then dockTo(f, d[2], d[3]) return end
+    end
+    if frame then frame:Hide() if relayout then relayout() end end
+end
+
+local hooked = {}
+local function hookHosts()
+    for _, d in ipairs(DOCK) do
+        local f = _G[d[1]]
+        if f and not hooked[f] then
+            hooked[f] = true
+            f:HookScript("OnShow", function(self) C_Timer.After(0.05, function() if self:IsShown() then dockTo(self, d[2], d[3]) end end) end)
+            f:HookScript("OnHide", function(self) onHostHide(self) end)
+            if f:IsShown() then dockTo(f, d[2], d[3]) end
+        end
+    end
+end
+ns:Listen("READY", function() C_Timer.After(1, hookHosts) end)
+-- Professions and talents load on demand: hook them when they appear.
+ns:On("ADDON_LOADED", function(_, name)
+    if name and (name:find("Professions") or name:find("TradeSkill") or name:find("Talent")) then C_Timer.After(0.1, hookHosts) end
+end)
+-- Closing Forever Companion beside a WoW window keeps it closed until that window closes.
+ns:Listen("READY", function()
+    C_Timer.After(1.2, function()
+        if not frame then build() end
+        frame:HookScript("OnHide", function()
+            if docked then dockClosed[docked] = true docked = nil if relayout then relayout() end end
+        end)
+        frame:HookScript("OnDragStart", function() if docked then docked = nil end end)
+    end)
+end)
 
 for _, msg in ipairs({ "GEAR_CHANGED", "BAGS_CHANGED", "PROFESSIONS_CHANGED", "PRICES_CHANGED", "TRAINING_CHANGED", "KEEP_CHANGED" }) do
     ns:Listen(msg, ns.RefreshUI)

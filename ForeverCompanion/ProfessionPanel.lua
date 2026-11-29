@@ -132,8 +132,38 @@ local function content(profName, recipeName)
     return table.concat(lines, "\n")
 end
 
+-- The selected recipe's advice, for the docked Professions page.
+function PP.SelectedText(profName)
+    if not host() then return end
+    local pn, recipeName = selection()
+    if not recipeName or (pn and profName and pn ~= profName) then return end
+    local PR = ns.Professions
+    local rec = ns.char and ns.char.recipes and ns.char.recipes[profName]
+    local r = rec and rec.list and rec.list[recipeName]
+    if not r then return end
+    local rank = PR.Rank(profName) or 0
+    local lines = { "|cffffffffSelected: " .. recipeName .. "|r" }
+    local _, color = PR.Chance(r, rank)
+    lines[#lines + 1] = string.format("|cff%s%s|r", CHANCE_COLOR[color] or "ffffff", CHANCE_TEXT[color] or color)
+    local short, long = PR.Verdict(PR.Plan(r))
+    if short and short ~= "" then lines[#lines + 1] = "Then: " .. short .. (long and long ~= "" and ("  " .. gray(long)) or "") end
+    for _, m in ipairs(PR.Mats(r)) do
+        local src = ns.Mats.Source(m.id, m.qty)
+        if src.missing and src.missing > 0 then lines[#lines + 1] = gray("Missing: ") .. ns.Mats.Text(src) end
+    end
+    return table.concat(lines, "\n")
+end
+
+local lastSel
 local function update(force)
     local h = host()
+    -- When Forever Companion docks beside the window, the page shows this instead.
+    if h and ns.db.settings.dock ~= false then
+        if panel then panel:Hide() end
+        local _, recipeName = selection()
+        if recipeName ~= lastSel then lastSel = recipeName if ns.RefreshUI then ns.RefreshUI() end end
+        return
+    end
     if not h or ns.db.settings.professionPanel == false then
         if panel then panel:Hide() end
         lastKey = nil
