@@ -4,6 +4,24 @@ Research summary used to guide and grade the addon's design (November 2026). Goa
 
 The common thread: players enjoy a guide that makes them feel **capable and in charge**. It shows the next good step and why, celebrates rarely, and never guilt-trips. It feels like homework when it commands, interrupts, piles everything on one screen, or punishes a missed day.
 
+## The four questions (ask of every element)
+
+The owner's test for everything on screen (2026-11-29). If an element fails one, simplify it, move it behind a tap, or cut it.
+
+1. **Does it make sense in a few seconds?**
+2. **Does it help the player?**
+3. **If they need more, is it obvious how to get it?** (A row that opens something shows a ">"; a tooltip or tap holds the detail.)
+4. **Does the page flow without overwhelming?** (One next step, then a short list. Depth goes in tabs and folds.)
+
+## Visual style
+
+Modern World of Warcraft, not an app and not a 2004 frame:
+- **WoW's own icons** in thin frames (item quality color for items), with the classic serif for titles.
+- **Calm charcoal panels** with thin dividers.
+- **Theme:** the faction color is identity only (the top stripe and a faint crest), and the class color is the accent for things you interact with.
+- **Color roles:** one light primary button per view, outlined secondary, plain-text Cancel, red only for removing things, green for gains, gold only for money.
+- **No stock Blizzard chrome:** no red buttons, chunky scrollbars or red X's next to flat elements.
+
 ## Principles
 
 1. **Suggest, don't command.** Autonomy drives enjoyment. "Good next: Deadmines (lvl 18–23), 3 of your quests end there [Go] [Not today]", not "You must run Deadmines."

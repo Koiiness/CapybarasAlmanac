@@ -2205,7 +2205,7 @@ local function build()
     crest:SetSize(300, 300)
     crest:SetPoint("BOTTOMRIGHT", -24, 56)
     crest:SetDesaturated(true)
-    crest:SetAlpha(0.05)
+    crest:SetAlpha(0.08)
     -- The faction stripe along the top.
     local stripe = frame:CreateTexture(nil, "ARTWORK")
     stripe:SetPoint("TOPLEFT", 1, -1)
@@ -2219,8 +2219,22 @@ local function build()
     subtitle:SetFontObject(fontOf("small"))
     subtitle:SetPoint("LEFT", title, "RIGHT", 14, -1)
     subtitle:SetTextColor(0.62, 0.63, 0.66)
-    local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", -4, -5)
+    -- A flat close button to match the rest of the window.
+    local close = CreateFrame("Button", nil, frame)
+    close:SetSize(32, 32)
+    close:SetPoint("TOPRIGHT", -6, -5)
+    close.text = close:CreateFontString(nil, "OVERLAY")
+    close.text:SetFont("Fonts\\ARIALN.TTF", 22, "")
+    if not close.text:GetFont() then close.text:SetFontObject(GameFontHighlightLarge) end
+    close.text:SetPoint("CENTER", 0, 1)
+    close.text:SetText("×")
+    close.text:SetTextColor(0.62, 0.63, 0.66)
+    local chl = close:CreateTexture(nil, "HIGHLIGHT")
+    chl:SetAllPoints()
+    chl:SetColorTexture(1, 1, 1, 0.08)
+    close:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
+    close:SetScript("OnLeave", function(self) self.text:SetTextColor(0.62, 0.63, 0.66) end)
+    close:SetScript("OnClick", function() frame:Hide() end)
 
     -- Sidebar
     local side = CreateFrame("Frame", nil, frame)
@@ -2241,7 +2255,15 @@ local function build()
         frame:SetBackdropBorderColor(rgb(t.border))
         bar:SetColorTexture(rgb(t.side))
         stripe:SetColorTexture(rgb(t.faction))
-        crest:SetTexture(t.name == "Alliance" and "Interface\\Timer\\Alliance-Logo" or "Interface\\Timer\\Horde-Logo")
+        -- The first crest texture this client has (Forever lacks some newer ones).
+        local f = t.name == "Alliance" and "Alliance" or "Horde"
+        local picked
+        for _, path in ipairs({ "Interface\\Timer\\" .. f .. "-Logo", "Interface\\BattlefieldFrame\\Battleground-" .. f,
+                                "Interface\\TargetingFrame\\UI-PVP-" .. f }) do
+            if not GetFileIDFromPath or GetFileIDFromPath(path) then picked = path break end
+        end
+        crest:SetTexture(picked)
+        if ns.db then ns.db.diag = ns.db.diag or {} ns.db.diag.crest = picked or "none" end
         title:SetTextColor(0.95, 0.94, 0.93)
         sbg:SetColorTexture(rgb(t.side))
         if footerButtons then for _, fb in ipairs(footerButtons) do fb:SetKind("secondary") end end
@@ -2270,12 +2292,40 @@ local function build()
     noteBtn:SetScript("OnLeave", GameTooltip_Hide)
 
     -- Scrollable content
-    scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
+    scroll = CreateFrame("ScrollFrame", nil, frame)
     scroll:SetPoint("TOPLEFT", SIDEBAR + 14, -54)
     scroll:SetPoint("BOTTOMRIGHT", -32, 58)
     content = CreateFrame("Frame", nil, scroll)
     content:SetSize(CONTENT_W, 10)
     scroll:SetScrollChild(content)
+    -- A slim scroll indicator instead of WoW's scrollbar. Scroll with the
+    -- mouse wheel, or drag the page with a finger or the mouse.
+    local track = frame:CreateTexture(nil, "ARTWORK")
+    track:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 18, 0)
+    track:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", 18, 0)
+    track:SetWidth(3)
+    track:SetColorTexture(1, 1, 1, 0.05)
+    local thumb = frame:CreateTexture(nil, "OVERLAY")
+    thumb:SetWidth(3)
+    thumb:SetColorTexture(1, 1, 1, 0.28)
+    local function updateThumb()
+        local range = scroll:GetVerticalScrollRange()
+        local viewH = scroll:GetHeight()
+        if range <= 1 or viewH <= 0 then track:Hide() thumb:Hide() return end
+        track:Show() thumb:Show()
+        local thumbH = math.max(24, viewH * viewH / (viewH + range))
+        local pos = (scroll:GetVerticalScroll() / range) * (viewH - thumbH)
+        thumb:SetHeight(thumbH)
+        thumb:ClearAllPoints()
+        thumb:SetPoint("TOPRIGHT", track, "TOPRIGHT", 0, -pos)
+    end
+    scroll:SetScript("OnVerticalScroll", updateThumb)
+    scroll:SetScript("OnScrollRangeChanged", updateThumb)
+    scroll:EnableMouseWheel(true)
+    scroll:SetScript("OnMouseWheel", function(self, delta)
+        local range = self:GetVerticalScrollRange()
+        self:SetVerticalScroll(math.max(0, math.min(range, self:GetVerticalScroll() - delta * 48)))
+    end)
     scroll:EnableMouse(true)
     scroll:SetScript("OnMouseDown", dragStart)
     content:EnableMouse(true)
