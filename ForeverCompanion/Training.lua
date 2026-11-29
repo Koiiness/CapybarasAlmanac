@@ -23,6 +23,17 @@ function T.Book(class)
         if not book[k] then n = n + 1 end
         book[k] = s
     end
+    -- Spells you've already learned show level 0 at the trainer. Forever's
+    -- prices are standard per level, so the price tells the level.
+    local levelFor = {}
+    for _, s in pairs(book) do
+        if (s.level or 0) > 0 and (s.cost or 0) > 0 then levelFor[s.cost] = s.level end
+    end
+    for k, s in pairs(book) do
+        if (s.level or 0) == 0 and levelFor[s.cost] then
+            book[k] = { name = s.name, rank = s.rank, cost = s.cost, talent = s.talent, level = levelFor[s.cost], guessedLevel = true }
+        end
+    end
     return book, n
 end
 
@@ -44,9 +55,14 @@ local function merge(class, spells, by)
     local added = 0
     for _, s in ipairs(spells) do
         local k = key(s.name, s.rank)
-        if not db.spells[k] and s.level and s.cost then
-            db.spells[k] = { name = s.name, rank = s.rank ~= "" and s.rank or nil, level = s.level, cost = s.cost }
+        local have = db.spells[k]
+        if not have and s.level and s.cost then
+            db.spells[k] = { name = s.name, rank = s.rank ~= "" and s.rank or nil, level = s.level, cost = s.cost, talent = s.talent }
             added = added + 1
+        elseif have then
+            -- Learned spells show level 0 at the trainer; fill it in when someone sees it.
+            if (have.level or 0) == 0 and (s.level or 0) > 0 then have.level = s.level added = added + 1 end
+            if s.talent and not have.talent then have.talent = true added = added + 1 end
         end
     end
     if added > 0 then db.t, db.by = time(), by end
@@ -76,24 +92,61 @@ local function record()
             ns.C.SetTrainerFilter(f, true)
         end
     end
-    local all, learned = {}, {}
+    local all = {}
     diag.services = GetNumTrainerServices()
     diag.sample = {}
+    local STATUS = { used = true, available = true, unavailable = true, header = true }
     for i = 1, diag.services do
-        local name, rank, category = GetTrainerServiceInfo(i)
-        if name and category ~= "header" then
+        -- Classic clients: name, rank, status. Forever: name, status, icon (no rank).
+        local name, a, b = GetTrainerServiceInfo(i)
+        local rank, status
+        if STATUS[a] then status = a else rank, status = a, b end
+        if name and status ~= "header" then
             local skillName = GetTrainerServiceSkillReq and GetTrainerServiceSkillReq(i)
             -- Profession recipes are handled in Professions.lua; class spells only here.
             if not (skillName and ns.Data.ProfessionNames[skillName]) then
-                local s = { name = name, rank = rank,
+                local s = { name = name, rank = (rank and rank ~= "") and rank or nil, status = status, order = i,
                             level = GetTrainerServiceLevelReq and GetTrainerServiceLevelReq(i) or 0,
                             cost = GetTrainerServiceCost and GetTrainerServiceCost(i) or 0 }
                 all[#all + 1] = s
-                if category == "used" then learned[key(name, rank)] = true end
                 if #diag.sample < 5 then
-                    diag.sample[#diag.sample + 1] = string.format("%s %s | %s | lvl %s | %s", name, rank or "", tostring(category), tostring(s.level), tostring(s.cost))
+                    diag.sample[#diag.sample + 1] = string.format("%s | %s | %s | lvl %s | %s", name, tostring(a), tostring(b), tostring(s.level), tostring(s.cost))
                 end
             end
+        end
+    end
+    -- No ranks from the game: number them by price within each spell (higher
+    -- ranks always cost more; the trainer lists every rank).
+    local byName = {}
+    for _, s in ipairs(all) do
+        byName[s.name] = byName[s.name] or {}
+        table.insert(byName[s.name], s)
+    end
+    local level = UnitLevel("player")
+    local learned, locked = {}, {}
+    for name, list in pairs(byName) do
+        local ranked = list[1].rank ~= nil
+        if not ranked then
+            table.sort(list, function(x, y)
+                if x.cost ~= y.cost then return x.cost < y.cost end
+                return x.order < y.order
+            end)
+        end
+        -- A spell you can't train although you're high enough, with no rank
+        -- learned or available, comes from a talent you don't have.
+        local any, blocked = false, false
+        for _, s in ipairs(list) do
+            if s.status == "used" or s.status == "available" then any = true end
+            if s.status == "unavailable" and s.level > 0 and s.level <= level then blocked = true end
+        end
+        if blocked and not any then locked[name] = true end
+        -- Talent spells: the talent gives the first rank, so the trainer's
+        -- ranks start at 2. Without ranks from the game we can't tell, so
+        -- mark the whole spell as a talent spell when it's locked.
+        for i, s in ipairs(list) do
+            if not ranked then s.rank = "Rank " .. i end
+            s.talent = locked[name] or nil
+            if s.status == "used" then learned[key(s.name, s.rank)] = true end
         end
     end
     for f, v in pairs(saved) do ns.C.SetTrainerFilter(f, v and v ~= 0) end
@@ -101,7 +154,8 @@ local function record()
     if #all == 0 then return end
 
     ns.char.learned = learned
-    ns.char.trainedAt = UnitLevel("player")
+    ns.char.trainerLocked = locked
+    ns.char.trainedAt = level
     ns.char.training = nil   -- replaced by the class price book
     local class = ns.char.class
     local added = merge(class, all, "you")
@@ -140,13 +194,9 @@ function T.Upcoming(upTo, fromLevel)
         local learned = ns.char.learned
         -- Without a trainer visit we don't know what was bought; count only future spells.
         local from = fromLevel or (learned and 1 or level + 1)
-        -- Talent spells: the talent gives Rank 1 and the trainer sells the
-        -- later ranks. Those only count if you have the talent.
-        local lowest = {}
-        for _, s in pairs(book) do
-            local r = tonumber(s.rank and s.rank:match("(%d+)")) or 1
-            if not lowest[s.name] or r < lowest[s.name] then lowest[s.name] = r end
-        end
+        -- Talent spells (seen locked at a trainer) only count if you have the
+        -- talent: this character's own trainer visit says so, else the spellbook.
+        local locked = ns.char.trainerLocked
         local knownNames
         local function knows(name)
             if not knownNames then
@@ -167,7 +217,10 @@ function T.Upcoming(upTo, fromLevel)
         local total, items, skipped = 0, {}, {}
         for k, s in pairs(book) do
             if s.level >= from and s.level <= upTo and (s.cost or 0) > 0 and not (learned and learned[k]) then
-                if lowest[s.name] > 1 and not knows(s.name) then
+                local skip
+                if locked then skip = locked[s.name]
+                else skip = s.talent and not knows(s.name) end
+                if skip then
                     skipped[s.name] = true
                 else
                     total = total + s.cost
@@ -278,7 +331,7 @@ local function sendBook(class)
     local entries = {}
     for _, s in pairs(book) do
         if s.name and not s.name:find("[~;]") then
-            entries[#entries + 1] = string.format("%s~%s~%d~%d", s.name, s.rank or "", s.level or 0, s.cost or 0)
+            entries[#entries + 1] = string.format("%s~%s~%d~%d%s", s.name, s.rank or "", s.level or 0, s.cost or 0, s.talent and "~t" or "")
         end
     end
     local chunks, cur = {}, ""
@@ -329,8 +382,10 @@ local function onMessage(_, prefix, msg, channel, sender)
         if not c then return end
         local spells = {}
         for e in data:gmatch("[^;]+") do
-            local name, rank, level, cost = e:match("^(.-)~(.-)~(%d+)~(%d+)$")
-            if name then spells[#spells + 1] = { name = name, rank = rank, level = tonumber(level), cost = tonumber(cost) } end
+            local name, rank, level, cost, talent = e:match("^(.-)~(.-)~(%d+)~(%d+)~?(t?)$")
+            if name then
+                spells[#spells + 1] = { name = name, rank = rank, level = tonumber(level), cost = tonumber(cost), talent = talent == "t" or nil }
+            end
         end
         local added = merge(c, spells, shortName(sender))
         if added > 0 then
@@ -351,6 +406,17 @@ ns:Listen("READY", function()
         end
     end
     ns.db.trainingPrice = nil
+    -- The first Forever recordings saved the trainer's status ("used") as the
+    -- rank, which merged every rank of a spell into one. Drop those; the next
+    -- trainer visit records them properly.
+    for _, db in pairs(ns.db.trainingDB or {}) do
+        for k, sp in pairs(db.spells or {}) do
+            if sp.rank == "used" or sp.rank == "available" or sp.rank == "unavailable" then db.spells[k] = nil end
+        end
+    end
+    for _, char in pairs(ns.db.chars or {}) do
+        if char.learned and not char.trainerLocked then char.learned, char.trainedAt = nil, nil end
+    end
     if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
         C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
     end
