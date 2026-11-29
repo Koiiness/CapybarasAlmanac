@@ -2003,6 +2003,10 @@ pages.Settings = function()
         { label = "Full", active = sizeMode() == "full", onClick = function() ns.SetWindowSize("full") end },
         { label = "Compact (character panel size)", active = sizeMode() == "compact", onClick = function() ns.SetWindowSize("compact") end },
     })
+    P.Choices("Beside the game's profession window:", {
+        { label = "Show Forever Companion advice", active = onOff("professionPanel", true), onClick = set("professionPanel", true) },
+        { label = "Don't", active = not onOff("professionPanel", true), onClick = set("professionPanel", false) },
+    })
     P.Choices("In dungeons, show what's wanted there:", {
         { label = "Show the panel", active = onOff("wantedPanel", true), onClick = set("wantedPanel", true) },
         { label = "Chat line only", active = not onOff("wantedPanel", true), onClick = set("wantedPanel", false) },

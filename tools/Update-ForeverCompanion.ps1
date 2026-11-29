@@ -6,13 +6,15 @@
 #
 #   -Dev   install the latest work in progress (the main branch) instead of
 #          the latest release. For testing; guildmates don't need it.
+#   -Branch <name>  install an experiment branch (testing only).
 
-param([switch]$Dev)
+param([switch]$Dev, [string]$Branch)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # the progress bar makes downloads very slow
 $releaseZip = 'https://github.com/Koiiness/ForeverCompanion/releases/latest/download/ForeverCompanion.zip'
 $mainZip = 'https://github.com/Koiiness/ForeverCompanion/archive/refs/heads/main.zip'
+if ($Branch) { $Dev = $true; $mainZip = "https://github.com/Koiiness/ForeverCompanion/archive/refs/heads/$Branch.zip" }
 $configFile = Join-Path $PSScriptRoot 'wow-forever-path.txt'
 
 # Accepts the _forever_ folder itself, or a folder that contains it

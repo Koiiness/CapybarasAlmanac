@@ -31,5 +31,6 @@ Pins.lua
 Theme.lua
 UI.lua
 Dungeon.lua
+ProfessionPanel.lua
 Minimap.lua
 Share.lua
