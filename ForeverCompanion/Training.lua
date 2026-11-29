@@ -1,0 +1,326 @@
+-- Training: WoW: Forever class training prices, gathered once and kept.
+--
+-- Trainer prices never change, so every class trainer visit (by any of your
+-- characters, or a guildmate's) adds to one permanent price book per class.
+-- Nothing is ever wiped: a later visit only adds spells the book is missing.
+--   ns.db.trainingDB[CLASS] = { t, by, spells = { ["Name~Rank"] = { name, rank, level, cost } } }
+--   ns.char.learned          = { ["Name~Rank"] = true }  what this character has bought
+-- Guild sharing: guildmates with the addon swap price books automatically, and
+-- only when one of them is missing spells, so it stops once everyone is complete.
+local ADDON, ns = ...
+local T = {}
+ns.Training = T
+
+local function key(name, rank) return name .. "~" .. (rank or "") end
+local function niceClass(c) return c and (c:sub(1, 1) .. c:sub(2):lower()) or "" end
+
+-- The class's price book: built-in prices (Data.lua) plus everything recorded.
+function T.Book(class)
+    local book, n = {}, 0
+    for k, s in pairs(ns.Data.ForeverTraining[class] or {}) do book[k] = s n = n + 1 end
+    local db = ns.db.trainingDB and ns.db.trainingDB[class]
+    for k, s in pairs(db and db.spells or {}) do
+        if not book[k] then n = n + 1 end
+        book[k] = s
+    end
+    return book, n
+end
+
+local function count(class)
+    local _, n = T.Book(class)
+    return n
+end
+
+-- Adds spells to the book. Never removes or overwrites a known price.
+-- Returns how many were new.
+local function merge(class, spells, by)
+    ns.db.trainingDB = ns.db.trainingDB or {}
+    local db = ns.db.trainingDB[class]
+    if not db then
+        db = { spells = {} }
+        ns.db.trainingDB[class] = db
+    end
+    db.spells = db.spells or {}
+    local added = 0
+    for _, s in ipairs(spells) do
+        local k = key(s.name, s.rank)
+        if not db.spells[k] and s.level and s.cost then
+            db.spells[k] = { name = s.name, rank = s.rank ~= "" and s.rank or nil, level = s.level, cost = s.cost }
+            added = added + 1
+        end
+    end
+    if added > 0 then db.t, db.by = time(), by end
+    return added
+end
+
+----------------------------------------------------------------------
+-- Recording at your class trainer
+----------------------------------------------------------------------
+local function record()
+    local diag = { t = date("%Y-%m-%d %H:%M"), api = {} }
+    for _, fn in ipairs({ "GetNumTrainerServices", "GetTrainerServiceInfo", "GetTrainerServiceCost",
+                          "GetTrainerServiceLevelReq", "GetTrainerServiceSkillReq", "IsTradeskillTrainer",
+                          "GetTrainerServiceTypeFilter", "SetTrainerServiceTypeFilter" }) do
+        diag.api[fn] = _G[fn] ~= nil
+    end
+    ns.db.diag = ns.db.diag or {}
+    ns.db.diag.trainer = diag
+    if not (GetNumTrainerServices and GetTrainerServiceInfo and ns.char) then return end
+    diag.tradeskill = IsTradeskillTrainer and IsTradeskillTrainer() or false
+    if diag.tradeskill then return end
+    -- Show learned and future spells too, then put the player's filters back.
+    local saved = {}
+    if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
+        for _, f in ipairs({ "available", "unavailable", "used" }) do
+            saved[f] = GetTrainerServiceTypeFilter(f)
+            SetTrainerServiceTypeFilter(f, 1)
+        end
+    end
+    local all, learned = {}, {}
+    diag.services = GetNumTrainerServices()
+    diag.sample = {}
+    for i = 1, diag.services do
+        local name, rank, category = GetTrainerServiceInfo(i)
+        if name and category ~= "header" then
+            local skillName = GetTrainerServiceSkillReq and GetTrainerServiceSkillReq(i)
+            -- Profession recipes are handled in Professions.lua; class spells only here.
+            if not (skillName and ns.Data.ProfessionNames[skillName]) then
+                local s = { name = name, rank = rank,
+                            level = GetTrainerServiceLevelReq and GetTrainerServiceLevelReq(i) or 0,
+                            cost = GetTrainerServiceCost and GetTrainerServiceCost(i) or 0 }
+                all[#all + 1] = s
+                if category == "used" then learned[key(name, rank)] = true end
+                if #diag.sample < 5 then
+                    diag.sample[#diag.sample + 1] = string.format("%s %s | %s | lvl %s | %s", name, rank or "", tostring(category), tostring(s.level), tostring(s.cost))
+                end
+            end
+        end
+    end
+    for f, v in pairs(saved) do SetTrainerServiceTypeFilter(f, v and 1 or 0) end
+    diag.recorded = #all
+    if #all == 0 then return end
+
+    ns.char.learned = learned
+    ns.char.trainedAt = UnitLevel("player")
+    ns.char.training = nil   -- replaced by the class price book
+    local class = ns.char.class
+    local added = merge(class, all, "you")
+    ns:Debug(string.format("trainer: %d class spells seen, %d new to the price book.", #all, added))
+    if added > 0 then
+        ns:Fire("TRAINING_CHANGED")
+        T.Announce()
+    end
+end
+local lastRecord = 0
+local function recordSafely()
+    lastRecord = GetTime()
+    local ok, err = pcall(record)
+    if not ok then ns:LogError("class trainer", err) end
+end
+ns:On("TRAINER_SHOW", function() C_Timer.After(0.6, recordSafely) end)
+-- Buying a spell updates what this character has learned. (Recording changes
+-- the trainer's filters, which also fires TRAINER_UPDATE; those are ignored.)
+ns:On("TRAINER_UPDATE", function()
+    if GetTime() - lastRecord < 2 then return end
+    ns:Debounce("trainer-update", 1, recordSafely)
+end)
+
+----------------------------------------------------------------------
+-- What's coming
+----------------------------------------------------------------------
+-- Spells this character hasn't bought yet, up to level upTo.
+-- Returns total, items (sorted by level), known (real prices), source text.
+function T.Upcoming(upTo, fromLevel)
+    local level = UnitLevel("player")
+    local class = ns.char and ns.char.class
+    if not class then return 0, {}, false, nil end
+    local book, n = T.Book(class)
+    if n > 0 then
+        local learned = ns.char.learned
+        -- Without a trainer visit we don't know what was bought; count only future spells.
+        local from = fromLevel or (learned and 1 or level + 1)
+        local total, items = 0, {}
+        for k, s in pairs(book) do
+            if s.level >= from and s.level <= upTo and (s.cost or 0) > 0 and not (learned and learned[k]) then
+                total = total + s.cost
+                items[#items + 1] = s
+            end
+        end
+        table.sort(items, function(a, b)
+            if a.level ~= b.level then return a.level < b.level end
+            return a.name < b.name
+        end)
+        local db = ns.db.trainingDB and ns.db.trainingDB[class]
+        local source
+        if learned then source = "Forever prices from your class trainer"
+        elseif db and db.by == "you" then source = "Forever prices from another of your " .. niceClass(class) .. "s"
+        elseif db and db.by then source = "Forever prices shared by " .. db.by
+        else source = "Forever trainer prices" end
+        return total, items, true, source
+    end
+    -- No price book for this class yet: Forever prices are standardized per
+    -- level, so estimate from what other classes pay at each level.
+    local perLevel = {}
+    for c in pairs(RAID_CLASS_COLORS or {}) do
+        if c ~= class then
+            local b = T.Book(c)
+            local byLevel = {}
+            for _, s in pairs(b) do
+                if (s.cost or 0) > 0 then
+                    local x = byLevel[s.level] or { cost = 0, n = 0 }
+                    x.cost, x.n = x.cost + s.cost, x.n + 1
+                    byLevel[s.level] = x
+                end
+            end
+            for l, x in pairs(byLevel) do
+                local p = perLevel[l] or { cost = 0, n = 0, classes = 0 }
+                p.cost, p.n, p.classes = p.cost + x.cost, p.n + x.n, p.classes + 1
+                perLevel[l] = p
+            end
+        end
+    end
+    if not next(perLevel) then return 0, {}, false, nil end
+    local total, items = 0, {}
+    for l = (fromLevel or level + 1), upTo do
+        if l % 2 == 0 then
+            local p = perLevel[l]
+            for d = 2, 20, 2 do
+                if p then break end
+                p = perLevel[l - d] or perLevel[l + d]
+            end
+            if p then
+                local spells = math.max(1, math.floor(p.n / p.classes + 0.5))
+                local cost = math.floor(p.cost / p.classes)
+                total = total + cost
+                items[#items + 1] = { name = string.format("About %d new spell%s", spells, spells > 1 and "s" or ""),
+                                      level = l, cost = cost, estimate = true }
+            end
+        end
+    end
+    if total == 0 then return 0, {}, false, nil end
+    return total, items, false, "estimated from other classes' Forever prices"
+end
+
+-- Classes with a price book, and how many spells each has.
+function T.Summary()
+    local out = {}
+    for c in pairs(RAID_CLASS_COLORS or {}) do
+        local n = count(c)
+        if n > 0 then out[c] = n end
+    end
+    return out
+end
+
+----------------------------------------------------------------------
+-- Guild sharing
+----------------------------------------------------------------------
+-- Messages on the GUILD addon channel:
+--   H <nonce> <CLASS>=<n>,...        "I have these price books" (on login and after a new visit)
+--   W <nonce of owner> <CLASS>       "please send that class" (only when they have more than us)
+--   D <CLASS> <entries>              data: name~rank~level~cost;...  (anyone missing spells merges it)
+local PREFIX = "FCTrain"
+local nonce = tostring(math.random(100000, 999999))
+local asked = {}        -- class -> time someone (us or a guildmate) last asked
+local sending = {}      -- class -> true while sending
+
+local function enabled()
+    return ns.db and ns.db.settings.guildShare ~= false and IsInGuild and IsInGuild()
+        and C_ChatInfo and C_ChatInfo.SendAddonMessage
+end
+
+local function send(msg)
+    C_ChatInfo.SendAddonMessage(PREFIX, msg, "GUILD")
+end
+
+function T.Announce()
+    if not enabled() then return end
+    local parts = {}
+    for c, n in pairs(T.Summary()) do parts[#parts + 1] = c .. "=" .. n end
+    send("H " .. nonce .. " " .. table.concat(parts, ","))
+end
+
+-- Sends a class's book in chunks that fit an addon message, a few per second.
+local function sendBook(class)
+    if sending[class] then return end
+    local book = T.Book(class)
+    local entries = {}
+    for _, s in pairs(book) do
+        if s.name and not s.name:find("[~;]") then
+            entries[#entries + 1] = string.format("%s~%s~%d~%d", s.name, s.rank or "", s.level or 0, s.cost or 0)
+        end
+    end
+    local chunks, cur = {}, ""
+    local head = "D " .. class .. " "
+    for _, e in ipairs(entries) do
+        if #head + #cur + #e + 1 > 250 then chunks[#chunks + 1] = cur cur = "" end
+        cur = (cur == "" and e) or (cur .. ";" .. e)
+    end
+    if cur ~= "" then chunks[#chunks + 1] = cur end
+    sending[class] = true
+    for i, c in ipairs(chunks) do
+        C_Timer.After(i * 0.4, function()
+            if enabled() then send(head .. c) end
+            if i == #chunks then sending[class] = nil end
+        end)
+    end
+    if #chunks == 0 then sending[class] = nil end
+end
+
+local function shortName(sender)
+    return (((sender or "a guildmate"):gsub("%-.*$", "")))
+end
+
+local function onMessage(_, prefix, msg, channel, sender)
+    if prefix ~= PREFIX or channel ~= "GUILD" or not enabled() then return end
+    local kind, rest = msg:match("^(%a) (.*)$")
+    if kind == "H" then
+        local from, list = rest:match("^(%d+) ?(.*)$")
+        if not from or from == nonce then return end
+        for c, n in list:gmatch("(%u+)=(%d+)") do
+            n = tonumber(n)
+            if n > count(c) and (not asked[c] or GetTime() - asked[c] > 120) then
+                asked[c] = GetTime()
+                -- Wait a moment so one guildmate asks and everyone else just listens.
+                local mine = asked[c]
+                C_Timer.After(math.random(1, 8), function()
+                    if n > count(c) and asked[c] == mine then send("W " .. from .. " " .. c) end
+                end)
+            end
+        end
+    elseif kind == "W" then
+        local to, c = rest:match("^(%d+) (%u+)$")
+        if to == nonce and count(c) > 0 then sendBook(c) end
+        -- Someone already asked for it: everyone gets the answer, so don't ask again.
+        if c then asked[c] = GetTime() end
+    elseif kind == "D" then
+        local c, data = rest:match("^(%u+) (.*)$")
+        if not c then return end
+        local spells = {}
+        for e in data:gmatch("[^;]+") do
+            local name, rank, level, cost = e:match("^(.-)~(.-)~(%d+)~(%d+)$")
+            if name then spells[#spells + 1] = { name = name, rank = rank, level = tonumber(level), cost = tonumber(cost) } end
+        end
+        local added = merge(c, spells, shortName(sender))
+        if added > 0 then
+            ns:Debug(string.format("guild: %d %s spell prices from %s.", added, c, shortName(sender)))
+            ns:Debounce("training-shared", 3, function() ns:Fire("TRAINING_CHANGED") end)
+        end
+    end
+end
+ns:On("CHAT_MSG_ADDON", onMessage)
+
+ns:Listen("READY", function()
+    -- Older versions kept the price book as a list, and a per-character to-buy list.
+    for c, db in pairs(ns.db.trainingDB or {}) do
+        if db.spells and #db.spells > 0 then
+            local list = db.spells
+            db.spells = {}
+            merge(c, list, "you")
+        end
+    end
+    ns.db.trainingPrice = nil
+    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
+        C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
+    end
+    C_Timer.After(20, T.Announce)
+end)

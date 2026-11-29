@@ -388,8 +388,9 @@ function R.NextLevel()
     if nextL >= 10 then out.talent = true end
     -- Class training comes at even levels.
     out.trainingLevel = (nextL % 2 == 0) and nextL or (nextL + 1)
-    for _, s in ipairs(ns.char and ns.char.training or {}) do
-        if s.level == nextL then
+    local _, upcoming = ns.Training.Upcoming(nextL, nextL)
+    for _, s in ipairs(upcoming) do
+        if not s.estimate then
             out.spells = out.spells or {}
             out.spells[#out.spells + 1] = s.name
         end

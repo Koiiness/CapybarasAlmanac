@@ -379,12 +379,10 @@ D.Gathering = {
 
 ----------------------------------------------------------------------
 -- WoW: Forever class training prices, built from in-game trainer scans
--- (Forever changed training costs: about 206-207g in total from 1 to 60,
--- with standardized prices per level). Filled in from players' saved data
--- (ForeverCompanionDB.trainingDB / trainingPrice) so new characters and
--- guildmates get real costs before visiting a trainer.
---   ForeverTraining[CLASS] = { { name, rank, level, cost (copper) }, ... }
---   ForeverTrainingPrice[level] = { each = copper per spell rank, spells = typical ranks at that level }
+-- (Forever changed training costs: about 206-207g in total from 1 to 60).
+-- Prices never change, so these are gathered once: from your own trainer
+-- visits and your guildmates' (ForeverCompanionDB.trainingDB), then copied
+-- here so everyone gets real costs before they ever visit a trainer.
+--   ForeverTraining[CLASS] = { ["Name~Rank"] = { name =, rank =, level =, cost = (copper) }, ... }
 ----------------------------------------------------------------------
 D.ForeverTraining = {}
-D.ForeverTrainingPrice = {}

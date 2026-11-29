@@ -11,6 +11,7 @@ local DEFAULTS = {
         noGrind = true,        -- hide money ideas that need grinding far below your level
         playStyle = "both",    -- "solo", "group" or "both": how dungeons and group quests are weighed
         reserveLevels = 4,     -- levels of class training to keep gold for
+        guildShare = true,     -- swap class training prices with guildmates who have the addon
         ahCutPct = 5,          -- auction house cut, percent
         ahMinGain = 1000,      -- copper: AH must beat the next option by this much to be worth listing
         specOverride = nil,    -- spec name from Data.Specs, e.g. "Shadow"; nil = detect from talents

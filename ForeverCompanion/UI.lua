@@ -1464,6 +1464,19 @@ pages.Settings = function()
         { label = "Next 4", active = levels == 4, onClick = set("reserveLevels", 4) },
         { label = "Next 6", active = levels == 6, onClick = set("reserveLevels", 6) },
     })
+    P.Choices("Share training prices with my guild:", {
+        { label = "Share", active = onOff("guildShare", true), onClick = set("guildShare", true) },
+        { label = "Don't share", active = not onOff("guildShare", true), onClick = set("guildShare", false) },
+    })
+    do
+        local known = {}
+        for c, n in pairs(ns.Training.Summary()) do
+            known[#known + 1] = string.format("%s (%d)", c:sub(1, 1) .. c:sub(2):lower(), n)
+        end
+        table.sort(known)
+        P.Note("Training prices never change, so each class only needs one trainer visit, by you or any guildmate with Forever Companion. "
+            .. (#known > 0 and ("Known so far: " .. table.concat(known, ", ") .. ".") or "None known yet: visit your class trainer once."), GRAY)
+    end
     local goal = ns.Gold.Goal()
     P.Choices("Savings goal:", {
         { label = "Mount at 40", active = goal ~= nil and goal.default == true, onClick = function() ns.char.goal = nil ns.RenderUI() end },
@@ -1916,7 +1929,7 @@ function ns:ToggleUI()
     frame:SetShown(not frame:IsShown())
 end
 
-for _, msg in ipairs({ "GEAR_CHANGED", "BAGS_CHANGED", "PROFESSIONS_CHANGED", "PRICES_CHANGED" }) do
+for _, msg in ipairs({ "GEAR_CHANGED", "BAGS_CHANGED", "PROFESSIONS_CHANGED", "PRICES_CHANGED", "TRAINING_CHANGED" }) do
     ns:Listen(msg, ns.RefreshUI)
 end
 ns:On("QUEST_LOG_UPDATE", function() if current == "Quests" or current == "Overview" then ns.RefreshUI() end end)
