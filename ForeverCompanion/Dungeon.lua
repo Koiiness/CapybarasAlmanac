@@ -137,11 +137,9 @@ function DG.Refresh(announce)
     local f = build()
     local t = TH.Get()
     -- Light and see-through, so it doesn't cover the fight.
-    f:SetBackdropColor(t.window[1], t.window[2], t.window[3], 0.78)
-    f:SetBackdropBorderColor(t.border[1] + 0.15, t.border[2] + 0.15, t.border[3] + 0.15, 0.85)
-    f.edge:SetColorTexture(rgb(t.class))
+    TH.SkinTooltip(f, 0.82)
+    f.edge:Hide()
     f.title:SetText("Wanted in " .. name)
-    f.title:SetTextColor(1, 1, 1)
     local shown = math.min(6, #list)
     for i = 1, shown do
         local w, r = list[i], row(i)

@@ -8,7 +8,9 @@ local M = ns.Money
 -- Two window sizes: full, and compact (about the character panel's width,
 -- with an icon-only sidebar). Settings > Look and alerts, or the button in
 -- the title bar, switches between them.
-local SIZES = { full = { 780, 560, 160 }, compact = { 470, 560, 54 }, docked = { 340, 440, 0 } }
+-- Pages are icon tabs outside the right edge (like WoW's spellbook), so
+-- there's no sidebar inside the window.
+local SIZES = { full = { 680, 560, 0 }, compact = { 440, 560, 0 }, docked = { 340, 440, 0 } }
 -- WoW's own rounded tooltip border, for the light panels beside WoW's windows.
 local ROUNDED = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
                   edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } }
@@ -68,39 +70,32 @@ local GREEN, RED, GOLD, GRAY, PURPLE, BLUE = "7fd35a", "ff8a7a", "ffffff", "9a9c
 local function rgb(t) return t[1], t[2], t[3], t[4] or 1 end
 local function fontOf(kind) return TH.Font(kind) end
 
--- Flat buttons in three kinds plus danger: primary (light fill, one per view),
--- secondary (outlined), plain (text only), danger (red outline, for removing things).
+-- WoW's own red panel buttons. Kinds: primary, secondary and danger all use
+-- WoW's button (that's how WoW does it); plain is text only.
 local function flatButton(parent)
-    local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
-    b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-    b.text = b:CreateFontString(nil, "OVERLAY")
-    b.text:SetFontObject(fontOf("body"))
-    b.text:SetPoint("CENTER")
-    local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetColorTexture(1, 1, 1, 0.08)
-    function b:SetLabel(text) self.text:SetText(text) end
-    function b:SetKind(kind)
-        local t = TH.Get()
-        if kind == "primary" then
-            self:SetBackdropColor(rgb(t.primary)) self:SetBackdropBorderColor(rgb(t.primary))
-            self.text:SetTextColor(rgb(t.primaryText))
-        elseif kind == "danger" then
-            self:SetBackdropColor(0, 0, 0, 0) self:SetBackdropBorderColor(rgb(t.danger))
-            self.text:SetTextColor(1, 0.54, 0.48)
-        elseif kind == "selected" then
-            self:SetBackdropColor(t.accentLight[1], t.accentLight[2], t.accentLight[3], 0.18)
-            self:SetBackdropBorderColor(t.accentLight[1], t.accentLight[2], t.accentLight[3], 0.9)
-            self.text:SetTextColor(1, 1, 1)
-        elseif kind == "plain" then
-            self:SetBackdropColor(0, 0, 0, 0) self:SetBackdropBorderColor(0, 0, 0, 0)
-            self.text:SetTextColor(0.62, 0.63, 0.66)
-        else
-            self:SetBackdropColor(0, 0, 0, 0) self:SetBackdropBorderColor(1, 1, 1, 0.22)
-            self.text:SetTextColor(0.92, 0.92, 0.93)
-        end
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b.text = b:GetFontString() or b.Text
+    if not b.text then
+        b:SetText(" ")
+        b.text = b:GetFontString()
     end
-    function b:FitWidth(min) self:SetWidth(math.max(min or 64, self.text:GetStringWidth() + 26)) end
+    function b:SetLabel(text) self:SetText(text) end
+    function b:SetKind(kind)
+        local plain = kind == "plain"
+        for _, key in ipairs({ "Left", "Middle", "Right" }) do
+            local tex = self[key] or (self:GetName() and _G[self:GetName() .. key])
+            if tex then tex:SetShown(not plain) end
+        end
+        if plain then
+            self:SetNormalFontObject(GameFontHighlightSmall)
+            self:SetHighlightFontObject(GameFontNormalSmall)
+        else
+            self:SetNormalFontObject(GameFontNormal)
+            self:SetHighlightFontObject(GameFontHighlight)
+        end
+        if self.text then self.text = self:GetFontString() or self.text end
+    end
+    function b:FitWidth(min) self:SetWidth(math.max(min or 64, (self:GetFontString() and self:GetFontString():GetStringWidth() or 40) + 28)) end
     b:SetKind("secondary")
     return b
 end
@@ -233,7 +228,6 @@ function P.Header(text, right)
     end)
     if y > 0 then y = y + 10 end
     w.text:SetText(text)
-    w.text:SetTextColor(0.95, 0.94, 0.93)
     w.right:SetText(right or "")
     w.right:SetTextColor(0.62, 0.63, 0.66)
     w.right:ClearAllPoints()
@@ -260,7 +254,6 @@ function P.SubHeader(text)
         return f
     end)
     w.text:SetText(text)
-    w.text:SetTextColor(0.80, 0.80, 0.82)
     if y > 0 then y = y + 6 end
     place(w, 24)
 end
@@ -286,11 +279,7 @@ function P.Tiles(tiles)
             f.label:SetJustifyH("LEFT")
             return f
         end)
-        do
-            local t = TH.Get()
-            w:SetBackdropColor(rgb(t.panel))
-            w:SetBackdropBorderColor(rgb(t.border))
-        end
+        TH.SkinTooltip(w, 0.7)
         w.value:SetFontObject("GameFontHighlightLarge")
         w.value:SetText(t[3] and color(t[3], t[1]) or t[1])
         -- Long values (e.g. a spec name) drop to a smaller font instead of being cut off.
@@ -326,7 +315,9 @@ function P.Row(opts)
         f.div:SetHeight(1)
         f.hl = f:CreateTexture(nil, "HIGHLIGHT")
         f.hl:SetAllPoints()
-        f.hl:SetColorTexture(1, 1, 1, 0.05)
+        f.hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+        f.hl:SetBlendMode("ADD")
+        f.hl:SetAlpha(0.45)
         -- WoW icons in a thin frame (item quality color for items).
         f.iconFrame = CreateFrame("Frame", nil, f, "BackdropTemplate")
         f.iconFrame:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
@@ -405,7 +396,7 @@ function P.Row(opts)
     end)
     rowIndex = rowIndex + 1
     w.bg:SetColorTexture(0, 0, 0, 0)
-    w.div:SetColorTexture(1, 1, 1, 0.06)
+    w.div:SetColorTexture(1, 1, 1, 0.04)
     w.link, w.tip, w.onClick = opts.link, opts.tip, opts.onClick
     local icon = opts.icon or (opts.link and itemIcon(opts.link))
     local x = 10
@@ -554,13 +545,12 @@ function P.Choices(label, choices, indent, compact)
         local holder = acquire("choiceLabel", function()
             local f = CreateFrame("Frame", nil, content)
             f.text = f:CreateFontString(nil, "OVERLAY")
-            f.text:SetFontObject(fontOf("body"))
+            f.text:SetFontObject(GameFontNormal)
             f.text:SetPoint("BOTTOMLEFT", 2, 3)
             f.text:SetJustifyH("LEFT")
             return f
         end)
         holder.text:SetText((label:gsub(":$", "")))
-        holder.text:SetTextColor(0.80, 0.80, 0.82)
         holder:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
         holder:SetSize(CONTENT_W, 20)
         y = y + 22
@@ -594,7 +584,7 @@ function P.Choices(label, choices, indent, compact)
             r.text:SetText(ch.label)
             -- UI-RadioButton holds four 16px states: off, on, highlight, disabled.
             if ch.active then r.ring:SetTexCoord(0.25, 0.5, 0, 1) else r.ring:SetTexCoord(0, 0.25, 0, 1) end
-            if ch.active then r.text:SetTextColor(1, 1, 1) else r.text:SetTextColor(0.75, 0.76, 0.79) end
+            if ch.active then r.text:SetFontObject(GameFontHighlight) else r.text:SetFontObject(GameFontDisable) end
             local w = r.text:GetStringWidth() + 32
             if x + w > CONTENT_W and x > indent then x, rowY = indent, rowY + 28 end
             r:SetPoint("TOPLEFT", content, "TOPLEFT", x, -rowY)
@@ -613,7 +603,6 @@ function P.Choices(label, choices, indent, compact)
             return f
         end)
         -- Slim buttons everywhere.
-        b.text:SetFontObject(fontOf("small"))
         b:SetLabel(ch.label)
         local w = math.max(48, b.text:GetStringWidth() + 18)
         local bh = 24
@@ -741,9 +730,8 @@ function P.Hero(opts)
         f.kicker:SetFontObject(fontOf("small"))
         f.kicker:SetText("Next up")
         f.title = f:CreateFontString(nil, "OVERLAY")
-        f.title:SetFontObject(fontOf("heading"))
+        f.title:SetFontObject(GameFontHighlight)
         f.title:SetJustifyH("LEFT")
-        f.title:SetTextColor(1, 1, 1)
         f.sub = f:CreateFontString(nil, "OVERLAY")
         f.sub:SetFontObject(fontOf("small"))
         f.sub:SetJustifyH("LEFT")
@@ -752,24 +740,23 @@ function P.Hero(opts)
         if f.sub.SetMaxLines then f.sub:SetMaxLines(2) end
         f.main = flatButton(f)
         f.main:SetHeight(24)
-        f.main.text:SetFontObject(fontOf("small"))
+
         f.main:SetKind("primary")
         f.main:SetScript("OnClick", function(self) if self.fn then self.fn() end end)
         f.skip = flatButton(f)
         f.skip:SetHeight(24)
-        f.skip.text:SetFontObject(fontOf("small"))
+
         f.skip:SetKind("plain")
         f.skip:SetLabel("Not now")
         f.skip:FitWidth(60)
         f.skip:SetScript("OnClick", function(self) if self.fn then self.fn() end end)
         return f
     end)
-    local t = TH.Get()
-    w:SetBackdropColor(rgb(t.panel))
-    w:SetBackdropBorderColor(rgb(t.border))
-    w.edge:SetColorTexture(rgb(t.accent))
-    w.iconFrame:SetBackdropBorderColor(rgb(t.accentLight))
-    w.kicker:SetTextColor(rgb(t.accentLight))
+    TH.SkinTooltip(w, 0.75)
+    w:SetBackdropBorderColor(1, 0.82, 0, 1)   -- gold edge: the one thing to do next
+    w.edge:Hide()
+    w.iconFrame:SetBackdropBorderColor(1, 0.82, 0, 1)
+    w.kicker:SetFontObject(GameFontNormalSmall)
     w.icon:SetTexture(opts.icon or "Interface\\Icons\\INV_Misc_Book_09")
     -- Buttons on the right; text fills the rest.
     local buttonsW = 0
@@ -842,11 +829,7 @@ function P.Fold(key, title, right, defaultOpen)
     w.sign:SetText(open and "-" or "+")
     w.text:SetText(title)
     w.right:SetText(right or "")
-    do
-        local t = TH.Get()
-        w:SetBackdropColor(t.panel[1], t.panel[2], t.panel[3], open and 1 or 0.6)
-        w:SetBackdropBorderColor(rgb(t.border))
-    end
+    TH.SkinTooltip(w, open and 0.75 or 0.5)
     y = y + 6
     place(w, 40)
     y = y + 6
@@ -875,7 +858,7 @@ function P.Tip(key, text)
         f.text:SetSpacing(2)
         f.button = flatButton(f)
         f.button:SetSize(72, 24)
-        f.button.text:SetFontObject(fontOf("small"))
+
         f.button:SetPoint("BOTTOMRIGHT", -10, 10)
         f.button:SetLabel("Got it")
         f.button:SetScript("OnClick", function(self)
@@ -885,11 +868,8 @@ function P.Tip(key, text)
         return f
     end)
     w.button.key = key
-    do
-        local t = TH.Get()
-        w:SetBackdropColor(rgb(t.panel))
-        w:SetBackdropBorderColor(t.accentLight[1], t.accentLight[2], t.accentLight[3], 0.45)
-    end
+    TH.SkinTooltip(w, 0.8)
+    w:SetBackdropBorderColor(0.4, 0.75, 1, 1)
     w.text:SetWidth(CONTENT_W - 44 - 100)
     w.text:SetText(text)
     local h = math.max(62, w.text:GetStringHeight() + 22)
@@ -950,8 +930,9 @@ function P.Meter(opts)
     local fmt = opts.money and M or tostring
     w.value:SetText(fmt(opts.value) .. color(GRAY, "  /  ") .. fmt(opts.max))
     w.pct:SetText(done and color(GREEN, opts.doneText or "Covered") or color("ffffff", string.format("%d%%", math.floor(pct * 100))))
-    w.bg:SetColorTexture(1, 1, 1, 0.08)
-    if done then w.fill:SetColorTexture(0.50, 0.83, 0.35, 1) else w.fill:SetColorTexture(rgb(t.accentLight)) end
+    w.bg:SetColorTexture(0, 0, 0, 0.5)
+    w.fill:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    if done then w.fill:SetVertexColor(0.1, 0.85, 0.1) else w.fill:SetVertexColor(1, 0.82, 0) end
     w.fill:SetWidth(math.max(2, CONTENT_W * pct))
     w.note:SetWidth(CONTENT_W)
     w.note:SetText(opts.note or "")
@@ -980,7 +961,8 @@ function P.Bar(label, value, max, hex, valueText)
     local pct = (max and max > 0) and math.min(1, value / max) or 0
     local r, g, b = ACCENT[1], ACCENT[2], ACCENT[3]
     if hex then r, g, b = tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 end
-    w.fill:SetColorTexture(r, g, b, 0.85)
+    w.fill:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    w.fill:SetVertexColor(r, g, b, 1)
     w.fill:SetWidth(math.max(1, (CONTENT_W) * pct))
     w.label:SetText(label)
     w.value:SetText(valueText or string.format("%s / %s", value, max))
@@ -1998,15 +1980,6 @@ pages.Settings = function()
     })
 
     P.Section("Alerts", "Look and alerts", 3)
-    do
-        local theme = s.theme or "auto"
-        local function setTheme(v) return function() s.theme = v ns.ApplyTheme() ns.RenderUI() end end
-        P.Choices("Theme:", {
-            { label = "Match my faction", active = theme == "auto", onClick = setTheme("auto") },
-            { label = "Horde", active = theme == "Horde", onClick = setTheme("Horde") },
-            { label = "Alliance", active = theme == "Alliance", onClick = setTheme("Alliance") },
-        })
-    end
     P.SubHeader("Alerts")
     do
         local style = (s.celebrate == false) and "off" or (s.celebrateStyle or "chat")
@@ -2287,18 +2260,24 @@ local function drawSectionTabs()
     local x, rowY = 0, sec.tabsY + 4
     for _, s in ipairs(list) do
         local b = acquire("sectiontab", function()
-            local f = CreateFrame("Button", nil, content)
-            f.text = f:CreateFontString(nil, "OVERLAY")
-            f.text:SetFontObject(fontOf("body"))
-            f.text:SetPoint("CENTER", 0, 1)
-            f.line = f:CreateTexture(nil, "ARTWORK")
-            f.line:SetPoint("BOTTOMLEFT", 1, 1)
-            f.line:SetPoint("BOTTOMRIGHT", -1, 1)
-            f.line:SetHeight(2)
-            local hl = f:CreateTexture(nil, "HIGHLIGHT")
-            hl:SetAllPoints()
-            hl:SetColorTexture(1, 1, 1, 0.08)
-            f:SetScript("OnMouseDown", dragStart)
+            -- WoW's own top tab when the client has it; a simple tab otherwise.
+            local ok, f = pcall(CreateFrame, "Button", nil, content, "PanelTopTabButtonTemplate")
+            if ok and f then
+                f.native = true
+            else
+                f = CreateFrame("Button", nil, content)
+                f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                f.text:SetPoint("CENTER", 0, 1)
+                f.line = f:CreateTexture(nil, "ARTWORK")
+                f.line:SetPoint("BOTTOMLEFT", 1, 1)
+                f.line:SetPoint("BOTTOMRIGHT", -1, 1)
+                f.line:SetHeight(2)
+                f.line:SetColorTexture(1, 0.82, 0, 1)
+                local hl = f:CreateTexture(nil, "HIGHLIGHT")
+                hl:SetAllPoints()
+                hl:SetColorTexture(1, 1, 1, 0.08)
+            end
+            f:HookScript("OnMouseDown", dragStart)
             f:SetScript("OnClick", function(self)
                 if wasDrag() then return end
                 sectionState[current] = self.section
@@ -2309,15 +2288,22 @@ local function drawSectionTabs()
         end)
         local active = sectionState[current] == s.name
         b.section = s.name
-        b.text:SetText(s.label)
-        if active then b.text:SetTextColor(1, 1, 1) else b.text:SetTextColor(0.62, 0.63, 0.66) end
-        b.line:SetColorTexture(rgb(TH.Get().accentLight))
-        b.line:SetShown(active)
-        local w = b.text:GetStringWidth() + 20
+        local w
+        if b.native then
+            b:SetText(s.label)
+            if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, b, 6) end
+            if active then pcall(PanelTemplates_SelectTab, b) else pcall(PanelTemplates_DeselectTab, b) end
+            w = b:GetWidth()
+        else
+            b.text:SetText(s.label)
+            if active then b.text:SetFontObject(GameFontHighlight) else b.text:SetFontObject(GameFontNormal) end
+            b.line:SetShown(active)
+            w = b.text:GetStringWidth() + 20
+            b:SetSize(w, 34)
+        end
         if x + w > CONTENT_W and x > 0 then x, rowY = 0, rowY + 46 end
         b:SetPoint("TOPLEFT", content, "TOPLEFT", x, -rowY)
-        b:SetSize(w, 34)
-        x = x + w + 6
+        x = x + w + 2
     end
     return math.floor((rowY - sec.tabsY - 4) / 46) + 1
 end
@@ -2358,43 +2344,40 @@ function ns.RenderUI()
 end
 ns.RefreshUI = function() ns:Debounce("ui", 0.3, ns.RenderUI) end
 
+-- A page tab on the window's right edge, like WoW's spellbook and
+-- profession side tabs: the page's icon, its name on hover.
+local SIDE_TAB = "Interface\\SpellBook\\SpellBook-SkillLineTab"
 local function navButton(parent, name, index)
     local b = CreateFrame("Button", nil, parent)
-    b:SetSize(SIDEBAR - 16, 40)
-    b:SetPoint("TOPLEFT", 8, -8 - (index - 1) * 44)
-    b.bg = b:CreateTexture(nil, "BACKGROUND")
-    b.bg:SetAllPoints()
-    b.bar = b:CreateTexture(nil, "ARTWORK")
-    b.bar:SetPoint("TOPLEFT")
-    b.bar:SetPoint("BOTTOMLEFT")
-    b.bar:SetWidth(3)
-    local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetColorTexture(1, 1, 1, 0.06)
+    b:SetSize(36, 36)
+    b:SetPoint("TOPLEFT", parent, "TOPRIGHT", -4, -48 - (index - 1) * 46)
+    b.tab = b:CreateTexture(nil, "BACKGROUND")
+    b.tab:SetSize(64, 64)
+    b.tab:SetPoint("TOPLEFT", -3, 11)
+    if not GetFileIDFromPath or GetFileIDFromPath(SIDE_TAB) then b.tab:SetTexture(SIDE_TAB) end
     b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetSize(22, 22)
-    b.icon:SetPoint("LEFT", 10, 0)
+    b.icon:SetAllPoints()
     b.icon:SetTexture(ICONS[name])
     b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    b.label = b:CreateFontString(nil, "OVERLAY")
-    b.label:SetFontObject(fontOf("body"))
-    b.label:SetPoint("LEFT", b.icon, "RIGHT", 10, 0)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+    hl:SetBlendMode("ADD")
+    b.checked = b:CreateTexture(nil, "OVERLAY")
+    b.checked:SetAllPoints()
+    b.checked:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+    b.checked:SetBlendMode("ADD")
+    b.label = b:CreateFontString(nil, "OVERLAY")   -- kept for layout code; names show on hover
+    b.label:Hide()
     b:SetScript("OnEnter", function(self)
-        if sizeMode() ~= "compact" then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(name, 1, 1, 1)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", GameTooltip_Hide)
-    b.label:SetText(name)
     function b:SetActive(on)
-        local t = TH.Get()
-        self.bar:SetColorTexture(rgb(t.accent))
-        self.bar:SetShown(on)
-        if on then self.bg:SetColorTexture(rgb(t.panel)) else self.bg:SetColorTexture(0, 0, 0, 0) end
-        if on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(0.66, 0.67, 0.70) end
-        self.icon:SetDesaturated(not on)
-        self.icon:SetAlpha(on and 1 or 0.8)
+        self.checked:SetShown(on)
+        self.icon:SetDesaturated(false)
     end
     b:SetScript("OnClick", function() current = name scroll:SetVerticalScroll(0) ns.RenderUI() end)
     return b
@@ -2403,172 +2386,76 @@ end
 local relayout
 local function build()
     applySizeVars()
+    -- WoW's classic dialog window: dark marble background and gold border.
     frame = CreateFrame("Frame", "ForeverCompanionFrame", UIParent, "BackdropTemplate")
     frame:SetSize(WIDTH, HEIGHT)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("HIGH")
+    frame:SetToplevel(true)
     frame:SetMovable(true)
     frame:EnableMouse(true)
     frame:RegisterForDrag("LeftButton")
     frame:SetClampedToScreen(true)
     frame:SetScript("OnDragStart", frame.StartMoving)
     frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-    frame:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-    frame:SetBackdropColor(0.06, 0.065, 0.08, 0.98)
+    frame:SetBackdrop(TH.DIALOG)
     tinsert(UISpecialFrames, "ForeverCompanionFrame")  -- Escape closes it
 
-    -- Title bar
-    local bar = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
-    bar:SetPoint("TOPLEFT", 1, -1)
-    bar:SetPoint("TOPRIGHT", -1, -1)
-    bar:SetHeight(40)
-    -- A faint faction crest behind the pages.
-    local crest = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
-    crest:SetSize(300, 300)
-    crest:SetPoint("BOTTOMRIGHT", -24, 56)
-    crest:SetDesaturated(true)
-    crest:SetAlpha(0.08)
-    -- The faction stripe along the top.
-    local stripe = frame:CreateTexture(nil, "ARTWORK")
-    stripe:SetPoint("TOPLEFT", 1, -1)
-    stripe:SetPoint("TOPRIGHT", -1, -1)
-    stripe:SetHeight(3)
-    local title = frame:CreateFontString(nil, "OVERLAY")
-    title:SetFontObject(fontOf("title"))
-    title:SetPoint("TOPLEFT", 14, -14)
+    -- The gold header plate with the title, like WoW's own dialogs.
+    local header = frame:CreateTexture(nil, "ARTWORK")
+    header:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Header")
+    header:SetSize(300, 64)
+    header:SetPoint("TOP", 0, 12)
+    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOP", header, "TOP", 0, -14)
     title:SetText("Forever Companion")
-    subtitle = frame:CreateFontString(nil, "OVERLAY")
-    subtitle:SetFontObject(fontOf("small"))
-    subtitle:SetPoint("LEFT", title, "RIGHT", 14, -1)
-    subtitle:SetTextColor(0.62, 0.63, 0.66)
-    -- A flat close button to match the rest of the window.
-    local close = CreateFrame("Button", nil, frame)
-    close:SetSize(32, 32)
-    close:SetPoint("TOPRIGHT", -6, -5)
-    close.text = close:CreateFontString(nil, "OVERLAY")
-    close.text:SetFont("Fonts\\ARIALN.TTF", 22, "")
-    if not close.text:GetFont() then close.text:SetFontObject(GameFontHighlightLarge) end
-    close.text:SetPoint("CENTER", 0, 1)
-    close.text:SetText("×")
-    close.text:SetTextColor(0.62, 0.63, 0.66)
-    local chl = close:CreateTexture(nil, "HIGHLIGHT")
-    chl:SetAllPoints()
-    chl:SetColorTexture(1, 1, 1, 0.08)
-    close:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
-    close:SetScript("OnLeave", function(self) self.text:SetTextColor(0.62, 0.63, 0.66) end)
+    subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    subtitle:SetPoint("TOPLEFT", 20, -20)
+    subtitle:Hide()
+    local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", -5, -5)
     close:SetScript("OnClick", function() frame:Hide() end)
 
-    -- Sidebar
-    local side = CreateFrame("Frame", nil, frame)
-    side:SetPoint("TOPLEFT", 1, -41)
-    side:SetPoint("BOTTOMLEFT", 1, 1)
-    side:SetWidth(SIDEBAR)
-    local sbg = side:CreateTexture(nil, "BACKGROUND")
-    sbg:SetAllPoints()
-    local sline = side:CreateTexture(nil, "BORDER")
-    sline:SetPoint("TOPRIGHT") sline:SetPoint("BOTTOMRIGHT") sline:SetWidth(1)
-    sline:SetColorTexture(1, 1, 1, 0.06)
-    -- Colors that follow the theme (Horde or Alliance); re-applied when it changes.
-    function ns.ApplyTheme()
-        TH.Reset()
-        local t = TH.Get()
-        ACCENT[1], ACCENT[2], ACCENT[3] = t.accentLight[1], t.accentLight[2], t.accentLight[3]
-        frame:SetBackdropColor(rgb(t.window))
-        frame:SetBackdropBorderColor(rgb(t.border))
-        bar:SetColorTexture(rgb(t.side))
-        stripe:SetColorTexture(rgb(t.faction))
-        -- The first crest texture this client has (Forever lacks some newer ones).
-        local f = t.name == "Alliance" and "Alliance" or "Horde"
-        local picked
-        -- Classic-era textures first: Forever's client lacks the newer timer logos.
-        for _, path in ipairs({ "Interface\\TargetingFrame\\UI-PVP-" .. f, "Interface\\BattlefieldFrame\\Battleground-" .. f,
-                                "Interface\\Timer\\" .. f .. "-Logo" }) do
-            if not GetFileIDFromPath or GetFileIDFromPath(path) then picked = path break end
-        end
-        crest:SetTexture(picked)
-        if ns.db then ns.db.diag = ns.db.diag or {} ns.db.diag.crest = picked or "none" end
-        title:SetTextColor(0.95, 0.94, 0.93)
-        sbg:SetColorTexture(rgb(t.side))
-        if footerButtons then for _, fb in ipairs(footerButtons) do fb:SetKind("secondary") end end
-        if ns.noteButton then ns.noteButton:SetKind("secondary") end
-    end
+    -- Page tabs down the right edge.
+    local side = frame
     navButtons = {}
-    for i, name in ipairs(PAGE_ORDER) do navButtons[name] = navButton(side, name, i) end
-    local help = side:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    help:SetFontObject(fontOf("small"))
-    help:SetTextColor(0.5, 0.51, 0.55)
-    help:SetPoint("BOTTOMLEFT", 12, 14)
-    help:SetWidth(SIDEBAR - 20)
-    help:SetJustifyH("LEFT")
-    help:SetText("/fc help for commands\nDrag the title bar to move")
-    local noteBtn = flatButton(side)
+    for i, name in ipairs(PAGE_ORDER) do navButtons[name] = navButton(frame, name, i) end
+    -- "Leave a note" as the last tab.
+    local noteBtn = navButton(frame, "Settings", #PAGE_ORDER + 1)
     ns.noteButton = noteBtn
-    noteBtn:SetSize(SIDEBAR - 20, 28)
-    noteBtn.text:SetFontObject(fontOf("small"))
-    noteBtn:SetPoint("BOTTOMLEFT", help, "TOPLEFT", -2, 8)
-    noteBtn:SetLabel("Leave a note")
+    noteBtn.icon:SetTexture("Interface\\Icons\\INV_Misc_Note_02")
     noteBtn:SetScript("OnClick", function() StaticPopup_Show("FOREVERCOMPANION_NOTE", current) end)
     noteBtn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Leave a note about what you see; it's saved with the page you're on. To send your notes, use Share notes in Settings > Data and paste them into Discord.", 1, 1, 1, 1, true)
+        GameTooltip:SetText("Leave a note", 1, 1, 1)
+        GameTooltip:AddLine("About what you see; it's saved with the page you're on. Share notes in Settings > Data.", 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
-    noteBtn:SetScript("OnLeave", GameTooltip_Hide)
+    function noteBtn:SetLabel() end
+    local help = frame:CreateFontString(nil, "OVERLAY")   -- unused in the native look
 
-    -- Scrollable content
-    scroll = CreateFrame("ScrollFrame", nil, frame)
-    scroll:SetPoint("TOPLEFT", SIDEBAR + 14, -54)
-    scroll:SetPoint("BOTTOMRIGHT", -32, 58)
+    -- Scrollable content with WoW's scrollbar.
+    scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 18, -36)
+    scroll:SetPoint("BOTTOMRIGHT", -36, 46)
     content = CreateFrame("Frame", nil, scroll)
     content:SetSize(CONTENT_W, 10)
     scroll:SetScrollChild(content)
-    -- A slim scroll indicator instead of WoW's scrollbar. Scroll with the
-    -- mouse wheel, or drag the page with a finger or the mouse.
-    local track = frame:CreateTexture(nil, "ARTWORK")
-    track:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 18, 0)
-    track:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", 18, 0)
-    track:SetWidth(3)
-    track:SetColorTexture(1, 1, 1, 0.05)
-    local thumb = frame:CreateTexture(nil, "OVERLAY")
-    thumb:SetWidth(3)
-    thumb:SetColorTexture(1, 1, 1, 0.28)
-    local function updateThumb()
-        local range = scroll:GetVerticalScrollRange()
-        local viewH = scroll:GetHeight()
-        if range <= 1 or viewH <= 0 then track:Hide() thumb:Hide() return end
-        track:Show() thumb:Show()
-        local thumbH = math.max(24, viewH * viewH / (viewH + range))
-        local pos = (scroll:GetVerticalScroll() / range) * (viewH - thumbH)
-        thumb:SetHeight(thumbH)
-        thumb:ClearAllPoints()
-        thumb:SetPoint("TOPRIGHT", track, "TOPRIGHT", 0, -pos)
-    end
-    scroll:SetScript("OnVerticalScroll", updateThumb)
-    scroll:SetScript("OnScrollRangeChanged", updateThumb)
-    scroll:EnableMouseWheel(true)
-    scroll:SetScript("OnMouseWheel", function(self, delta)
-        local range = self:GetVerticalScrollRange()
-        self:SetVerticalScroll(math.max(0, math.min(range, self:GetVerticalScroll() - delta * 48)))
-    end)
     scroll:EnableMouse(true)
     scroll:SetScript("OnMouseDown", dragStart)
     content:EnableMouse(true)
     content:SetScript("OnMouseDown", dragStart)
     frame:SetScript("OnUpdate", dragUpdate)
 
-    -- Footer
+    -- Footer buttons (Bags only).
     local line = frame:CreateTexture(nil, "ARTWORK")
-    line:SetColorTexture(1, 1, 1, 0.06)
-    line:SetHeight(1)
-    line:SetPoint("BOTTOMLEFT", SIDEBAR + 1, 52)
-    line:SetPoint("BOTTOMRIGHT", -1, 52)
+    line:Hide()
     footerButtons = {}
     local function footerButton(label, tip, fn)
         local b = flatButton(frame)
-        b:SetSize(140, 28)
-        b.text:SetFontObject(fontOf("small"))
-        if #footerButtons == 0 then b:SetPoint("BOTTOMLEFT", SIDEBAR + 14, 11)
-        else b:SetPoint("LEFT", footerButtons[#footerButtons], "RIGHT", 8, 0) end
+        b:SetSize(140, 24)
+        if #footerButtons == 0 then b:SetPoint("BOTTOMLEFT", 18, 16)
+        else b:SetPoint("LEFT", footerButtons[#footerButtons], "RIGHT", 6, 0) end
         b:SetLabel(label)
         b:SetScript("OnClick", fn)
         b:SetMotionScriptsWhileDisabled(true)
@@ -2583,75 +2470,48 @@ local function build()
     footerButton("Sell gray junk", "Sells every gray (poor quality) item.", function() ns.Bags.SellJunk() end)
     footerButton("Sell vendor items", "Sells everything on the Vendor tab. You'll be asked first.",
         function() StaticPopup_Show("FOREVERCOMPANION_SELL") end)
-    footerText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    footerText:SetFontObject(fontOf("small"))
+    footerText = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     footerText:SetJustifyH("LEFT")
 
-    -- Size switch in the title bar.
+    -- Size switch, small, next to the close button.
     local sizeBtn = flatButton(frame)
-    sizeBtn:SetHeight(22)
-    sizeBtn.text:SetFontObject(fontOf("small"))
+    sizeBtn:SetHeight(20)
     sizeBtn:SetKind("plain")
-    sizeBtn:SetPoint("RIGHT", close, "LEFT", -4, 0)
+    sizeBtn:SetPoint("RIGHT", close, "LEFT", 0, 0)
     sizeBtn:SetScript("OnClick", function() ns.SetWindowSize(sizeMode() == "compact" and "full" or "compact") end)
+
+    function ns.ApplyTheme()
+        TH.Reset()
+        local t = TH.Get()
+        ACCENT[1], ACCENT[2], ACCENT[3] = 1, 0.82, 0   -- WoW's gold
+        if relayout then relayout() end
+    end
 
     -- Puts everything in place for the current size.
     relayout = function()
         applySizeVars()
         local mode = sizeMode()
         local compact = mode ~= "full"
-        -- Beside a WoW window: just that page, no sidebar or size switch.
-        side:SetShown(mode ~= "docked")
-        sizeBtn:SetShown(mode ~= "docked")
-        frame:SetSize(WIDTH, HEIGHT)
-        side:SetWidth(math.max(SIDEBAR, 1))
-        for _, nb in pairs(navButtons) do
-            nb:SetWidth(SIDEBAR - 16)
-            nb.label:SetShown(not compact)
-            nb.icon:ClearAllPoints()
-            if compact then nb.icon:SetPoint("CENTER", 1, 0) else nb.icon:SetPoint("LEFT", 10, 0) end
-        end
-        help:SetShown(not compact)
-        help:SetWidth(SIDEBAR - 20)
-        noteBtn:ClearAllPoints()
-        if compact then
-            noteBtn:SetSize(SIDEBAR - 12, 26)
-            noteBtn:SetLabel("Note")
-            noteBtn:SetPoint("BOTTOMLEFT", 6, 12)
-        else
-            noteBtn:SetSize(SIDEBAR - 20, 28)
-            noteBtn:SetLabel("Leave a note")
-            noteBtn:SetPoint("BOTTOMLEFT", help, "TOPLEFT", -2, 8)
-        end
-        subtitle:SetShown(not compact)
-        scroll:ClearAllPoints()
-        scroll:SetPoint("TOPLEFT", SIDEBAR + 14 + (mode == "docked" and 0 or 0), -54)
-        scroll:SetPoint("BOTTOMRIGHT", -32, 58)
-        content:SetWidth(CONTENT_W)
-        line:ClearAllPoints()
-        line:SetPoint("BOTTOMLEFT", SIDEBAR + 1, 52)
-        line:SetPoint("BOTTOMRIGHT", -1, 52)
-        for i, fb in ipairs(footerButtons) do
-            fb:SetWidth(compact and 118 or 140)
-            if i == 1 then fb:ClearAllPoints() fb:SetPoint("BOTTOMLEFT", SIDEBAR + 14, 11) end
-        end
-        -- Docked beside a WoW window: rounded, see-through, and a little smaller
-        -- (text included), with no stripe or title-bar block poking past the corners.
-        local t = TH.Get()
         local isDocked = mode == "docked"
-        frame:SetBackdrop(isDocked and ROUNDED or SQUARE)
-        frame:SetBackdropColor(t.window[1], t.window[2], t.window[3], isDocked and 0.82 or 1)
-        frame:SetBackdropBorderColor(t.border[1] + 0.15, t.border[2] + 0.15, t.border[3] + 0.15, isDocked and 0.9 or 1)
-        bar:SetShown(not isDocked)
-        stripe:SetShown(not isDocked)
-        bar:SetColorTexture(rgb(t.side))
+        frame:SetSize(WIDTH, HEIGHT)
+        for _, nb in pairs(navButtons) do nb:SetShown(not isDocked) end
+        noteBtn:SetShown(not isDocked)
+        header:SetShown(not isDocked)
+        title:ClearAllPoints()
+        if isDocked then title:SetPoint("TOPLEFT", 14, -12) else title:SetPoint("TOP", header, "TOP", 0, -14) end
+        sizeBtn:SetShown(not isDocked)
+        scroll:ClearAllPoints()
+        scroll:SetPoint("TOPLEFT", 16, isDocked and -30 or -36)
+        scroll:SetPoint("BOTTOMRIGHT", -34, isDocked and 14 or 46)
+        content:SetWidth(CONTENT_W)
+        for i, fb in ipairs(footerButtons) do fb:SetWidth(compact and 118 or 140) end
+        -- Beside a WoW window: a tooltip-style panel, a little smaller.
+        if isDocked then TH.SkinTooltip(frame, 0.88) else frame:SetBackdrop(TH.DIALOG) frame:SetBackdropColor(1, 1, 1, 1) frame:SetBackdropBorderColor(1, 1, 1, 1) end
         frame:SetScale((isDocked and 0.86 or 1) * (ns.db.settings.touch and 1.25 or 1))
         sizeBtn:SetLabel(compact and "Full size" or "Compact")
         sizeBtn:FitWidth(56)
     end
     relayout()
-
-    frame:SetScale(ns.db.settings.touch and 1.25 or 1)
     ns.ApplyTheme()
     frame:SetScript("OnShow", ns.RenderUI)
     frame:Hide()
@@ -2762,9 +2622,7 @@ local function dockTab(host, page, tab)
         end)
         tabs[host] = t
     end
-    local th = TH.Get()
-    t:SetBackdropColor(rgb(th.window))
-    t:SetBackdropBorderColor(rgb(th.class))
+    TH.SkinTooltip(t, 0.9)
     t:ClearAllPoints()
     -- On the outer edge, near the top, like WoW's own side tabs.
     local cx = host:GetCenter()

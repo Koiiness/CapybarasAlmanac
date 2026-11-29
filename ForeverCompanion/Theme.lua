@@ -95,9 +95,22 @@ local function font(name, file, size, fallback)
     fonts[name] = f
     return f
 end
+-- WoW's own font objects: gold headings, white text, grey details.
 function TH.Font(kind)
-    if kind == "title" then return font("Title", "Fonts\\FRIZQT__.TTF", 15, GameFontNormalLarge) end
-    if kind == "heading" then return font("Heading", "Fonts\\FRIZQT__.TTF", 13, GameFontNormal) end
-    if kind == "small" then return font("Small", "Fonts\\ARIALN.TTF", 12, GameFontHighlightSmall) end
-    return font("Body", "Fonts\\ARIALN.TTF", 14, GameFontHighlight)
+    if kind == "title" then return GameFontNormalLarge end
+    if kind == "heading" then return GameFontNormal end
+    if kind == "small" then return GameFontHighlightSmall end
+    return GameFontHighlight
+end
+
+-- WoW's own panel looks, for frames that use backdrops.
+TH.DIALOG = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+              tile = true, tileSize = 32, edgeSize = 32, insets = { left = 11, right = 12, top = 12, bottom = 11 } }
+TH.TOOLTIP = { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+               tile = true, tileSize = 16, edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } }
+-- Tooltip-style panel colors (WoW's default tooltip background and border).
+function TH.SkinTooltip(f, alpha)
+    f:SetBackdrop(TH.TOOLTIP)
+    f:SetBackdropColor(0.03, 0.03, 0.08, alpha or 0.9)
+    f:SetBackdropBorderColor(0.75, 0.75, 0.78, 1)
 end
