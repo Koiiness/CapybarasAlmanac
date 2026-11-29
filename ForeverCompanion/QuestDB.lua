@@ -134,6 +134,21 @@ end
 QD.zones = nil    -- list of { name, count, quests = { id... } }, most quests first
 local zoneScanning = false
 
+-- Not leveling zones: capitals, battlegrounds, dungeons and raids.
+local NOT_LEVELING = { ["Orgrimmar"] = true, ["Thunder Bluff"] = true, ["Undercity"] = true,
+    ["Stormwind City"] = true, ["Ironforge"] = true, ["Darnassus"] = true, ["Crafting"] = true,
+    ["Warsong Gulch"] = true, ["Arathi Basin"] = true, ["Alterac Valley"] = true }
+local function isLevelingZone(name)
+    if not name or NOT_LEVELING[name] then return false end
+    if ns.Research and ns.Research.Dungeons then
+        local key = name:lower():gsub("^the ", "")
+        for _, d in ipairs(ns.Research.Dungeons()) do
+            if d.name:lower():gsub("^the ", "") == key then return false end
+        end
+    end
+    return true
+end
+
 function QD.StartZoneScan()
     if zoneScanning or QD.zones or not QD.Has() then return end
     local L = _G.LibQuestieDB
@@ -221,18 +236,9 @@ function QD.StartZoneScan()
                     -- Mostly the other faction's quests: their territory.
                     if z[otherFaction] >= 5 and z[myFaction] < z[otherFaction] * 0.25 then hostile[area] = true end
                 end
-                -- Not leveling zones: capitals, battlegrounds, dungeons and raids.
-                local skipName = { ["Orgrimmar"] = true, ["Thunder Bluff"] = true, ["Undercity"] = true,
-                    ["Stormwind City"] = true, ["Ironforge"] = true, ["Darnassus"] = true, ["Crafting"] = true,
-                    ["Warsong Gulch"] = true, ["Arathi Basin"] = true, ["Alterac Valley"] = true }
-                local isDungeon = {}
-                if ns.Research and ns.Research.Dungeons then
-                    for _, d in ipairs(ns.Research.Dungeons()) do isDungeon[d.name:lower():gsub("^the ", "")] = true end
-                end
                 for area, t in pairs(levelsByZone) do
                     local name = areaName(area) or ("Zone " .. area)
-                    local key = name:lower():gsub("^the ", "")
-                    if #t >= 10 and not hostile[area] and not skipName[name] and not isDungeon[key] then
+                    if #t >= 10 and not hostile[area] and isLevelingZone(name) then
                         table.sort(t)
                         -- The zone's core band: the narrowest level range holding 60% of
                         -- its quests. Big zones like The Barrens also have a few quests
@@ -259,8 +265,8 @@ function QD.StartZoneScan()
             local list = {}
             local hostileZones = ns.db.zoneLevels and ns.db.zoneLevels[faction] and ns.db.zoneLevels[faction].hostile or {}
             for area, z in pairs(byZone) do
-                if not hostileZones[area] then
-                    z.name = areaName(area) or ("Zone " .. area)
+                z.name = areaName(area) or ("Zone " .. area)
+                if not hostileZones[area] and isLevelingZone(z.name) then
                     z.count = #z.quests
                     list[#list + 1] = z
                 end

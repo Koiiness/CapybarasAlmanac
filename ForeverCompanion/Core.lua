@@ -114,6 +114,13 @@ end
 
 function ns.Color(hex, text) return "|cff" .. hex .. tostring(text) .. "|r" end
 
+-- One format for every level range: "Lvl 13–18", or "Lvl 60".
+function ns.LevelRange(lo, hi)
+    if not lo then return "" end
+    if not hi or hi == lo then return "Lvl " .. lo end
+    return "Lvl " .. lo .. "–" .. hi
+end
+
 function ns.Duration(seconds)
     if not seconds or seconds == math.huge or seconds ~= seconds then return "--" end
     seconds = math.floor(seconds)

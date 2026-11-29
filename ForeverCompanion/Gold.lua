@@ -52,16 +52,10 @@ function GO.RepairBuffer()
     return UnitLevel("player") * 300, false   -- rough guess until a repair is seen
 end
 
--- "Class training at levels 34 and 36": the even levels the safety net covers.
+-- "Class training, now to level 37": what the safety net covers (spells you
+-- can learn now count too, not only the next even levels).
 function GO.TrainingLabel()
-    local level = UnitLevel("player")
-    local levels = {}
-    for l = level + 1, level + lookahead() do
-        if l % 2 == 0 then levels[#levels + 1] = tostring(l) end
-    end
-    if #levels == 0 then return "Class training" end
-    if #levels == 1 then return "Class training at level " .. levels[1] end
-    return "Class training at levels " .. table.concat(levels, ", ", 1, #levels - 1) .. " and " .. levels[#levels]
+    return "Class training, now to level " .. (UnitLevel("player") + lookahead())
 end
 
 -- Returns reserve and its parts { { label, amount, known } }.
@@ -70,7 +64,8 @@ function GO.Reserve()
     local repair, repairKnown = GO.RepairBuffer()
     local parts = {
         { label = GO.TrainingLabel(), amount = train, known = known, source = source,
-          note = source and ("(" .. source .. ")") or "(visit your class trainer once to see Forever's real costs)" },
+          note = source and ("(" .. source .. (known and "" or "; visit your class trainer once for exact costs") .. ")")
+              or "(visit your class trainer once to see Forever's real costs)" },
         { label = "Repairs", amount = repair, known = repairKnown },
     }
     return train + repair, parts

@@ -72,7 +72,7 @@ local PAGE_ORDER = { "Overview", "Gear", "Bags", "Money", "Professions", "Talent
 local PAGE_HINTS = {
     Overview = "Click a to-do item to jump to its page.",
     Gear = "Tap or hover an item for full details. Shift-click to link it in chat.",
-    Bags = "Tap or hover an item to see its disenchant odds and comparison.",
+    Bags = "Tap an item to keep it for good or see its details.",
     Professions = "Open each profession window once so its recipes are recorded.",
     Talents = "Talents come from the game's own tree for your spec.",
     Quests = "Quest colors match the game: yellow gives the best XP for your level.",
@@ -271,6 +271,10 @@ function P.Row(opts)
             if self.link then
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                 GameTooltip:SetHyperlink(self.link)
+                if self.tip then
+                    GameTooltip:AddLine(" ")
+                    GameTooltip:AddLine(self.tip, 1, 1, 1, true)
+                end
                 GameTooltip:Show()
             elseif self.tip then
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -339,7 +343,7 @@ function P.Row(opts)
             fs:Hide()
         end
     end
-    h = math.max(h + 8, icon and 42 or 30)
+    h = math.max(h + 8, icon and 42 or 40)
     -- Anything still cut off: show the full text on hover or tap.
     if not opts.link and not opts.tip and w.title.IsTruncated then
         local cut = w.title:IsTruncated()
@@ -587,7 +591,12 @@ end
 -- Pages
 ----------------------------------------------------------------------
 local pages = {}
-local function go(page) return function() current = page ns.RenderUI() end end
+-- Opens a page, and the tab on it that the row is about.
+local function go(page, tab) return function()
+    current = page
+    if tab then sectionState[page] = tab end
+    ns.RenderUI()
+end end
 
 pages.Overview = function()
     local c = ns.char
@@ -640,7 +649,7 @@ pages.Overview = function()
             local z = QDn.zones[1]
             hero = { key = "zone", icon = ICONS.Zone, title = "Good place to quest: " .. z.name,
                      sub = string.format("%d quests at your level you haven't done yet.", z.count),
-                     button = "Quest zones", action = function() sectionState.Quests = "Zones" current = "Quests" ns.RenderUI() end,
+                     button = "Quest zones", action = go("Quests", "Zones"),
                      onSkip = skip("zone") }
         end
         if hero then P.Hero(hero) end
@@ -672,7 +681,7 @@ pages.Overview = function()
         for i = 1, math.min(2, #nl.items) do bits[#bits + 1] = nl.items[i] end
         if #bits > 0 then
             P.Row({ icon = "Interface\\Icons\\Spell_Holy_SurgeOfLight", title = string.format("Next up: level %d", nl.level),
-                    sub = "Brings " .. table.concat(bits, ", "), right = color(PURPLE, xpLeft .. " XP to go"), onClick = go("Gear") })
+                    sub = "Brings " .. table.concat(bits, ", "), right = color(PURPLE, xpLeft .. " XP to go"), onClick = go("Gear", "Soon") })
         end
     end
 
@@ -695,16 +704,16 @@ pages.Overview = function()
         end
         P.Row({ icon = ICONS.Quest, title = verb .. color(GOLD, q.name) .. color(GRAY, where)
                     .. (q.needs and color("ff8040", "  (do " .. q.needs .. " first)") or ""),
-                sub = "Upgrade reward: " .. table.concat(parts, ", "), onClick = go("Quests"),
+                sub = "Upgrade reward: " .. table.concat(parts, ", "), onClick = go("Gear", "Chase"),
                 right = q.when == "soon" and color(GRAY, "at level " .. (q.req or "?")) or (q.complete and color(GREEN, "ready") or nil) })
     end
     local function dungeonRow(d)
-        local lv = (d.lo and d.hi) and string.format("levels %d-%d", d.lo, d.hi) or nil
+        local lv = d.lo and ns.LevelRange(d.lo, d.hi) or nil
         local note = d.below and color(GRAY, "  ·  below your level, quick run") or ""
         P.Row({ icon = ICONS.Zone, title = "Run " .. color(GOLD, d.name) .. (lv and color(GRAY, "  ·  " .. lv) or "") .. note,
                 sub = string.format("%d upgrade%s: ", #d.items, #d.items > 1 and "s" or "") .. upgradeList(d.items, 3),
                 right = d.when == "soon" and color(GRAY, "in " .. d.inLevels .. " level" .. (d.inLevels > 1 and "s" or "")) or nil,
-                onClick = go("Gear") })
+                onClick = go("Gear", "Chase") })
     end
 
     local nowCount = 0
@@ -715,17 +724,19 @@ pages.Overview = function()
         P.Row({ icon = ICONS.Quest, title = string.format("Turn in %d finished quest%s", #tri.complete, #tri.complete > 1 and "s" or ""),
                 sub = table.concat(names, ", ") .. (#tri.complete > 3 and ", ..." or ""),
                 right = tri.completeXP > 0 and color(GREEN, string.format("%d XP%s", tri.completeXP,
-                    xpLeft and tri.completeXP >= xpLeft and "  (enough to level up!)" or "")) or nil, onClick = go("Quests") })
+                    xpLeft and tri.completeXP >= xpLeft and "  (enough to level up!)" or "")) or nil, onClick = go("Quests", "Turn in") })
         nowCount = nowCount + 1
     end
     -- 2. Where to quest for XP right now.
     if QD and QD.zones and #QD.zones > 0 then
-        for i = 1, math.min(2, #QD.zones) do
+        -- The Next up card may already name the best zone; don't repeat it.
+        local first = ns.heroKey == "zone" and 2 or 1
+        for i = first, math.min(first + 1, #QD.zones) do
             local z = QD.zones[i]
             local ok, names = pcall(QD.SampleNames, z, 3)
             P.Row({ icon = ICONS.Zone, title = "Quest in " .. color(GOLD, z.name),
                     sub = string.format("%d quests at your level you haven't done", z.count) .. (ok and (": " .. table.concat(names, ", ")) or ""),
-                    onClick = go("Quests") })
+                    onClick = go("Quests", "Zones") })
             nowCount = nowCount + 1
         end
     elseif #tri.active > 0 then
@@ -733,7 +744,7 @@ pages.Overview = function()
         for _, q in ipairs(tri.active) do if q.diff == "yellow" or q.diff == "orange" or q.diff == "green" then good = good + 1 end end
         if good > 0 then
             P.Row({ icon = ICONS.Quest, title = string.format("Work on the %d quest%s in your log at your level", good, good > 1 and "s" or ""),
-                    sub = "Yellow and orange give the most XP", onClick = go("Quests") })
+                    sub = "Yellow and orange give the most XP", onClick = go("Quests", "Active") })
             nowCount = nowCount + 1
         end
     end
@@ -751,6 +762,23 @@ pages.Overview = function()
     for _, d in ipairs(plan.dungeons) do
         if d.when == "soon" then soonD[#soonD + 1] = d
         elseif shownD < maxD then dungeonRow(d) shownD = shownD + 1 nowCount = nowCount + 1 end
+    end
+    -- Dungeons for your level even without known upgrades (most of Forever's
+    -- new dungeons have no loot list yet).
+    do
+        local shownNames = {}
+        for _, d in ipairs(plan.dungeons) do shownNames[d.name] = true end
+        local faction = UnitFactionGroup("player")
+        for _, d in ipairs(ns.Research.Dungeons()) do
+            if shownD >= maxD then break end
+            if not d.raid and not shownNames[d.name] and (not d.faction or d.faction == faction)
+                and level >= (d.lo or 0) - 1 and level <= (d.hi or 0) then
+                P.Row({ icon = ICONS.Zone, title = "Run " .. color(GOLD, d.name) .. color(GRAY, "  ·  " .. ns.LevelRange(d.lo, d.hi)),
+                        sub = (d.source == "forever" and "New in WoW: Forever. " or "") .. "Good XP and loot for your level; no known upgrades for you yet.",
+                        onClick = go("Gear", "Chase") })
+                shownD, nowCount = shownD + 1, nowCount + 1
+            end
+        end
     end
     if style == "solo" and shownD > 0 then
         P.Note("Dungeons need a group: try the Group Finder or ask your guild.", GRAY)
@@ -779,7 +807,7 @@ pages.Overview = function()
             local how = cash >= gap and ("Selling your bag items (~" .. M(cash) .. ") would cover it.")
                 or (cash > 0 and ("Selling your bag items (~" .. M(cash) .. ") gets you closer; quests pay gold too.") or "Quest rewards and vendoring loot will get you there.")
             P.Row({ icon = ICONS.Coin, title = color(GOLD, "Safety net: " .. M(GetMoney()) .. " of " .. M(reserve)),
-                    sub = "Covers repairs and your next class training. " .. how, onClick = go(cash > 0 and "Bags" or "Money") })
+                    sub = "Covers repairs and class training for your next few levels. " .. how, onClick = go(cash > 0 and "Bags" or "Money", cash > 0 and nil or "Safety") })
             n = n + 1
         end
     end
@@ -797,7 +825,7 @@ pages.Overview = function()
         if shownUps < 3 and req <= UnitLevel("player") and ns.heroKey ~= "up:" .. u.link then
         shownUps = shownUps + 1
         P.Row({ link = u.link, title = "Upgrade in your bags: " .. u.link, sub = (D.SlotNames[u.cmp.slot] or "") .. ": " .. (ns.Gear.Why(u.link, u.cmp) or "better for your spec"),
-                right = color(GREEN, ns.Gear.UpText(u.cmp)), onClick = go("Gear") })
+                right = color(GREEN, ns.Gear.UpText(u.cmp)), onClick = go("Gear", "Upgrades") })
         n = n + 1
         end
     end
@@ -805,7 +833,7 @@ pages.Overview = function()
     for _, p in ipairs(c.professions or {}) do
         local hint = ns.Professions.TrainerHint(p)
         if hint and hint:find("^Ready") then
-            P.Row({ icon = ICONS.Trainer, title = p.name .. ": visit your trainer", sub = hint, onClick = go("Professions") })
+            P.Row({ icon = ICONS.Trainer, title = p.name .. ": visit your trainer", sub = hint, onClick = go("Professions", p.name) })
             n = n + 1
         end
     end
@@ -815,18 +843,18 @@ pages.Overview = function()
     end
     if worst and worst.dura < 0.25 then
         P.Row({ icon = ICONS.Repair, title = "Gear needs a repair soon",
-                sub = string.format("%s is at %d%% durability. Any vendor with an anvil icon can repair it.", D.SlotNames[worst.slot] or "An item", worst.dura * 100), onClick = go("Gear") })
+                sub = string.format("%s is at %d%% durability. Any vendor with an anvil icon can repair it.", D.SlotNames[worst.slot] or "An item", worst.dura * 100), onClick = go("Gear", "Equipped") })
         n = n + 1
     end
     local sealed, fillable = ns.Crates.Todo()
     if sealed > 0 then
         P.Row({ icon = ICONS.Bags, title = string.format("Turn in %d sealed crate%s", sealed, sealed > 1 and "s" or ""),
-                sub = ns.Crates.TurnIn[UnitFactionGroup("player")] or "", onClick = go("Professions") })
+                sub = ns.Crates.TurnIn[UnitFactionGroup("player")] or "", onClick = go("Professions", "Favor") })
         n = n + 1
     end
     for _, f in ipairs(fillable) do
         P.Row({ icon = ICONS.Bags, title = "Fill " .. f.crate, sub = string.format("You have %d %s (needs %d)", f.with.have, f.with.name, f.with.qty),
-                onClick = go("Professions") })
+                onClick = go("Professions", "Favor") })
         n = n + 1
     end
     do
@@ -835,7 +863,7 @@ pages.Overview = function()
             local bits = {}
             if mp.crafts[1] then bits[#bits + 1] = "craft " .. mp.crafts[1].recipe .. " (+" .. M(mp.crafts[1].profit) .. " each)" end
             if #mp.mail > 0 then bits[#bits + 1] = "mail green-quality gear to your enchanter to disenchant" end
-            P.Row({ icon = ICONS.Money, title = "Make gold", sub = table.concat(bits, ", "), onClick = go("Money") })
+            P.Row({ icon = ICONS.Money, title = "Make gold", sub = table.concat(bits, ", "), onClick = go("Money", "Craft") })
             n = n + 1
         end
     end
@@ -1010,6 +1038,38 @@ pages.Gear = function()
     end
 end
 
+-- Tapping an item on the Bags page opens a row of large buttons under it:
+-- keep it for good (or stop keeping it), see its details, or cancel.
+local keepPick, keepBar
+function ns.KeepPrompt(id)
+    keepPick = (keepPick ~= id) and id or nil
+    ns.RenderUI()
+end
+local function showDetails(link)
+    if not (link and ItemRefTooltip) then return end
+    pcall(function()
+        if not ItemRefTooltip:IsShown() then ItemRefTooltip:SetOwner(UIParent, "ANCHOR_PRESERVE") end
+        ItemRefTooltip:SetHyperlink(link)
+        ItemRefTooltip:Show()
+    end)
+end
+keepBar = function(a)
+    if keepPick ~= a.id then return end
+    local onList = ns.Disposition.IsKept(a.id)
+    if not onList and a.action == "KEEP" and a.reason then
+        P.Note("Already kept (" .. a.reason .. "). Add it to your keep list so it's kept on every character, whatever happens?", GRAY)
+    end
+    local choices = {
+        { label = onList and "Stop keeping" or "Always keep", active = false, onClick = function()
+            keepPick = nil
+            ns.Disposition.SetKept(a.id, not onList)
+        end },
+    }
+    if a.link then choices[#choices + 1] = { label = "Details", active = false, onClick = function() showDetails(a.link) end } end
+    choices[#choices + 1] = { label = "Cancel", active = false, onClick = function() keepPick = nil ns.RenderUI() end }
+    P.Choices(nil, choices)
+end
+
 pages.Bags = function()
     local list, totals = ns.Disposition.EvaluateBags()
     local counts = { AH = 0, DE = 0, VENDOR = 0, KEEP = 0 }
@@ -1034,7 +1094,7 @@ pages.Bags = function()
     P.Tiles({
         { M(totals.AH), counts.AH .. " to auction", GOLD },
         { M(totals.DE), counts.DE .. " to disenchant", PURPLE },
-        { M(totals.VENDOR), counts.VENDOR .. " to vendor" },
+        { M(totals.VENDOR), counts.VENDOR .. " vendor items" },
         { counts.KEEP, "to keep", BLUE },
     })
 
@@ -1055,7 +1115,7 @@ pages.Bags = function()
     local sections = {
         { "AH", "Sell on the auction house", "Worth more there than at a vendor, even after the auction house's 5% fee." },
         { "DE", "Disenchant", "The materials are worth more than selling the item." },
-        { "VENDOR", "Sell to a vendor", "Nothing beats the vendor price." },
+        { "VENDOR", "Vendor items", "Nothing beats the vendor price." },
         { "KEEP", "Keep", "Upgrades, quest items, materials your recipes use, and your keep list." },
     }
     P.Note("Tap any item to keep it for good (it'll never be suggested for selling) or to see its details.", GRAY)
@@ -1064,7 +1124,7 @@ pages.Bags = function()
         if counts[action] > 0 then
             local total = action == "AH" and totals.AH or action == "DE" and totals.DE or action == "VENDOR" and totals.VENDOR or nil
             P.Section(action, short[action] .. " (" .. counts[action] .. ")", i)
-            P.Header(ns.Disposition.Labels[action] .. "  " .. color("ffffff", title), total and M(total) or nil)
+            P.Header(title, total and M(total) or nil)
             local bagTips = {
                 AH = "The auction house sells to other players. It keeps 5% of the sale, and listing costs a small deposit you get back if it sells.",
                 DE = "Disenchanting (part of Enchanting) breaks gear into enchanting materials. Hover an item to see what it can turn into.",
@@ -1084,7 +1144,8 @@ pages.Bags = function()
                     local value = (action == "AH" and a.ah) or (action == "DE" and a.de) or (action == "VENDOR" and a.vendor) or nil
                     P.Row({ link = a.link, title = a.link .. (a.count > 1 and color(GRAY, "  x" .. a.count) or ""),
                             sub = sub ~= "" and sub or nil, right = value and M(value) or nil,
-                            onClick = function() ns.KeepPrompt(a.id, a.link) end })
+                            onClick = function() ns.KeepPrompt(a.id) end })
+                    keepBar(a)
                 end
             end
         end
@@ -1096,43 +1157,17 @@ pages.Bags = function()
     for id, name in pairs(ns.db.keep or {}) do kept[#kept + 1] = { id = id, name = type(name) == "string" and name or nil } end
     if #kept > 0 then
         table.sort(kept, function(x, y) return (x.name or "") < (y.name or "") end)
-        if P.Fold("keeplist", "Your keep list", #kept .. (#kept == 1 and " item" or " items")) then
-            P.Note("These are never suggested for selling, on any of your characters. Tap one to take it off the list.", GRAY)
-            for _, k in ipairs(kept) do
-                local link = select(2, C.GetItemInfo(k.id))
-                P.Row({ link = link, title = link or k.name or ("Item " .. k.id), right = color(GRAY, "remove"),
-                        onClick = function() ns.Disposition.SetKept(k.id, false) end })
-            end
+        P.Section("KeepList", "Keep list (" .. #kept .. ")", 10)
+        P.Header("Your keep list")
+        P.Note("Never suggested for selling, on any of your characters. Tap one to take it off the list.", GRAY)
+        for _, k in ipairs(kept) do
+            local link = select(2, C.GetItemInfo(k.id))
+            P.Row({ link = link, title = link or k.name or ("Item " .. k.id),
+                    onClick = function() ns.KeepPrompt(k.id) end })
+            keepBar({ id = k.id, link = link })
         end
     end
 end
-
--- Tapping an item on the Bags page: keep it for good, or show its details.
-function ns.KeepPrompt(id, link)
-    local kept = ns.Disposition.IsKept(id)
-    local dialog = StaticPopup_Show("FOREVERCOMPANION_KEEP", link or ("item " .. id),
-        kept and "It's on your keep list, so it's never suggested for selling." or "Keep it for good? It won't be suggested for selling again, on any character.")
-    if dialog then
-        dialog.data = { id = id, link = link, kept = kept }
-        local b1 = dialog.button1 or (dialog.GetButton and dialog:GetButton(1))
-        if b1 then b1:SetText(kept and "Stop keeping" or "Always keep") end
-    end
-end
-StaticPopupDialogs["FOREVERCOMPANION_KEEP"] = {
-    text = "%s\n\n%s",
-    button1 = "Always keep", button2 = CANCEL, button3 = "Details",
-    OnAccept = function(self, data) if data then ns.Disposition.SetKept(data.id, not data.kept) end end,
-    OnAlt = function(self, data)
-        if data and data.link and ItemRefTooltip then
-            pcall(function()
-                if not ItemRefTooltip:IsShown() then ItemRefTooltip:SetOwner(UIParent, "ANCHOR_PRESERVE") end
-                ItemRefTooltip:SetHyperlink(data.link)
-                ItemRefTooltip:Show()
-            end)
-        end
-    end,
-    timeout = 0, whileDead = true, hideOnEscape = true,
-}
 
 pages.Professions = function()
     local c = ns.char
@@ -1261,10 +1296,18 @@ pages.Professions = function()
                         why = color(GREEN, "Profit ~" .. M(g.profit) .. " each") .. color(GRAY, " (sells for more than its materials)")
                     end
                     if g.upgrade and (g.levelsAway or 0) > 0 then why = why .. color("ff8040", "  ·  wear it at level " .. g.reqLevel) end
-                    if (g.gap or 0) > 0 then why = why .. color("ff8040", string.format("  ·  %d skill points away", g.gap)) end
+                    -- The skill gap is in the "Get it" line when it comes from a trainer; say it here otherwise.
+                    if (g.gap or 0) > 0 and not (g.where or ""):find("to go") then
+                        why = why .. color("ff8040", string.format("  ·  %d skill points away", g.gap))
+                    end
+                    -- First way to get it, plus how many others (all of them in the tooltip).
+                    local ways = g.wayList or {}
+                    local getIt = ways[1] or "source unknown"
+                    if #ways > 1 then getIt = getIt .. color(GRAY, string.format("  +%d more way%s", #ways - 1, #ways > 2 and "s" or "")) end
                     local link = select(2, ns.C.GetItemInfo(g.r.item))
-                    P.Row({ link = link, title = g.name, sub = why, sub2 = color(GRAY, "Get it: ") .. g.where,
-                            right = g.cost and (ns.Gold.Affordable(g.costCopper) and color(GOLD, g.cost) or color(GRAY, g.cost .. "  after your safety net")) or nil })
+                    P.Row({ link = link, title = g.name, sub = why, sub2 = color(GRAY, "Get it: ") .. getIt,
+                            tip = #ways > 1 and ("Ways to get it:\n" .. table.concat(ways, "\n")) or nil,
+                            right = g.cost and (ns.Gold.Affordable(g.costCopper) and color(GOLD, g.cost) or color(GRAY, g.cost .. " · uses safety net")) or nil })
                 end
             end
             local tiers = PR.TrainerTiers(p.name)
@@ -1367,30 +1410,36 @@ pages.Money = function()
         end
         P.Row({ icon = ICONS.Coin, title = "Spendable", sub = "What you can spend on crafting and the AH without touching your safety net",
                 right = spendable > 0 and color(GREEN, M(spendable)) or color(GRAY, "0, all set aside") })
-        P.Row({ icon = ICONS.Repair, title = "Safety net", sub = "Kept aside for the things you'll need", right = M(reserve) })
+        P.SubHeader("What it covers")
         for _, p in ipairs(parts) do
-            local note = p.note and color(GRAY, "  " .. p.note) or (p.known and "" or color(GRAY, "  (estimate until your next repair)"))
-            P.Row({ title = "      " .. p.label .. note, right = color(GRAY, M(p.amount)), indent = 24 })
+            local note = p.note or (not p.known and "estimate until your next repair") or nil
+            P.Row({ icon = p.label == "Repairs" and ICONS.Repair or ICONS.Trainer, title = p.label,
+                    sub = note and note:gsub("^%((.*)%)$", "%1") or nil, right = M(p.amount) })
         end
         local _, upcoming, known, _, skippedTalents = GO.Training()
         if known and #upcoming > 0 then
             P.SubHeader("Coming up at your class trainer")
             if skippedTalents and #skippedTalents > 0 then
-                P.Note("Not counted: new ranks of " .. table.concat(skippedTalents, ", ", 1, math.min(4, #skippedTalents))
+                P.Note("Not counted: " .. table.concat(skippedTalents, ", ", 1, math.min(4, #skippedTalents))
                     .. (#skippedTalents > 4 and (" and " .. (#skippedTalents - 4) .. " more") or "")
-                    .. ". They come from talents you don't have, so you can skip them.", GRAY)
+                    .. ". They need a talent you don't have, so you can skip them.", GRAY)
             end
             for i = 1, math.min(6, #upcoming) do
                 local s = upcoming[i]
-                P.Row({ title = s.name .. ((s.rank and s.rank ~= "" and not s.talent) and color(GRAY, "  " .. s.rank) or ""),
+                P.Row({ icon = ICONS.Trainer, title = s.name .. ((s.rank and s.rank ~= "" and not s.talent) and color(GRAY, "  " .. s.rank) or ""),
                         sub = s.level <= UnitLevel("player") and color(GREEN, "you can learn this now") or ("at level " .. s.level),
                         right = M(s.cost) })
+            end
+            if #upcoming > 6 then
+                local rest = 0
+                for i = 7, #upcoming do rest = rest + (upcoming[i].cost or 0) end
+                P.Note(string.format("+%d more (%s)", #upcoming - 6, M(rest)), GRAY)
             end
         end
         local goal = GO.Goal()
         if goal then
             P.SubHeader("Saving for")
-            P.Bar(goal.name .. (goal.default and color(GRAY, "  (Classic price; change in Settings > Gold)") or ""), math.min(money, goal.amount), goal.amount,
+            P.Bar(goal.name .. (goal.default and color(GRAY, "  (Classic price: type /fc goal 120 Mount to change)") or ""), math.min(money, goal.amount), goal.amount,
                 money >= goal.amount and "4cff4c" or "ffd100", M(money) .. " / " .. M(goal.amount))
             local rate, eta = GO.Rate(), GO.TimeTo(goal.amount)
             local msg
@@ -1436,8 +1485,8 @@ pages.Money = function()
 
     P.Section("Craft", "Craft & sell", 3)
     P.Header("Craft and sell", "profit after materials")
-    P.Choices("Grinding:", {
-        { label = "Skip grinds", active = ns.db.settings.noGrind, onClick = function() ns.db.settings.noGrind = true ns.RenderUI() end },
+    P.Choices("Slow farming of low-level mobs:", {
+        { label = "Skip it", active = ns.db.settings.noGrind, onClick = function() ns.db.settings.noGrind = true ns.RenderUI() end },
         { label = "Show everything", active = not ns.db.settings.noGrind, onClick = function() ns.db.settings.noGrind = false ns.RenderUI() end },
     })
     if (plan.hiddenGrind or 0) > 0 then
@@ -1496,8 +1545,8 @@ pages.Settings = function()
     local spec, manual = ns:GetSpec()
     P.Row({ icon = ICONS.Talents, title = "Spec for gear: " .. ns:SpecLabel(), sub = manual and "Chosen by you" or "Detected from your talents",
             right = color(GRAY, "change"), onClick = go("Gear") })
-    P.Choices("Grinding:", {
-        { label = "Skip grinds", active = onOff("noGrind", true), onClick = set("noGrind", true) },
+    P.Choices("Slow farming of low-level mobs:", {
+        { label = "Skip it", active = onOff("noGrind", true), onClick = set("noGrind", true) },
         { label = "Show everything", active = not onOff("noGrind", true), onClick = set("noGrind", false) },
     })
 
@@ -1522,7 +1571,7 @@ pages.Settings = function()
     do
         local known = {}
         for c, n in pairs(ns.Training.Summary()) do
-            known[#known + 1] = string.format("%s (%d)", c:sub(1, 1) .. c:sub(2):lower(), n)
+            known[#known + 1] = string.format("%s (%d spell prices)", c:sub(1, 1) .. c:sub(2):lower(), n)
         end
         table.sort(known)
         P.Note("Training prices never change, so each class only needs one trainer visit, by you or any guildmate with Forever Companion. "
@@ -1535,12 +1584,14 @@ pages.Settings = function()
     })
     P.Note(((goal and not goal.default) and ("Custom goal: " .. goal.name .. ", " .. M(goal.amount) .. ".  ") or "")
         .. "For your own goal type /fc goal <gold> <name>, e.g. /fc goal 50 Epic staff.", GRAY)
+    P.Section("Selling", "Selling", 2.5)
+    P.Header("Selling and prices")
     P.Choices("Sell gray items at vendors:", {
         { label = "Automatically", active = onOff("autoSellJunk", false), onClick = set("autoSellJunk", true) },
         { label = "I'll press the button", active = not onOff("autoSellJunk", false), onClick = set("autoSellJunk", false) },
     })
-    P.Choices("Scan AH prices:", {
-        { label = "When I open the AH", active = onOff("autoScan", true), onClick = set("autoScan", true) },
+    P.Choices("Scan auction house prices:", {
+        { label = "When I open the auction house", active = onOff("autoScan", true), onClick = set("autoScan", true) },
         { label = "Only when I ask", active = not onOff("autoScan", true), onClick = set("autoScan", false) },
     })
 
@@ -1711,19 +1762,27 @@ pages.Quests = function()
     if #t.active == 0 then P.Note("Your quest log is empty. The Zones tab shows good places to pick some up.", GRAY) end
     for _, q in ipairs(t.active) do
         local hex = ns.Quests.DiffHex[q.diff]
-        P.Row({ title = color(hex, string.format("[%d]  %s", q.level or 0, q.title)), sub = q.advice,
+        P.Row({ title = color(hex, q.title) .. color(GRAY, "  ·  Lvl " .. (q.level or 0)), sub = q.advice,
                 right = q.xp > 0 and (q.xp .. " XP") or nil })
     end
     P.Section("Zones", "Zones", 3)
     P.Header("Zones for your level")
-    local zones = ns.Quests.Zones()
+    local zones = ns.Quests.ZoneList()
     if #zones == 0 then
         local QD = ns.QuestDB
         P.Note((QD and QD.Has()) and ((ns.db.zoneLevels and ns.db.zoneLevels[UnitFactionGroup("player")])
-                and "No zones found for this level." or "Working out Forever zone levels from Questie's quests; check back in a minute.")
+                and "You've outgrown the questing zones here. Try a dungeon (Overview, Now) or Gear, What to chase."
+                or "Working out Forever zone levels from Questie's quests; check back in a minute.")
             or "Install Questie to see Forever zones for your level (worked out from its Forever quest data).", GRAY)
     end
-    for _, z in ipairs(zones) do P.Row({ icon = ICONS.Zone, title = z }) end
+    for i, z in ipairs(zones) do
+        if i > 8 then break end
+        local bits = {}
+        if z.lo then bits[#bits + 1] = ns.LevelRange(z.lo, z.hi) end
+        bits[#bits + 1] = z.count > 0 and (z.count .. " quests for you") or "fits your level"
+        P.Row({ icon = ICONS.Zone, title = (i == 1 and z.count > 0) and color(GOLD, z.name) or z.name,
+                sub = table.concat(bits, "  ·  ") })
+    end
 end
 
 ----------------------------------------------------------------------
@@ -1907,7 +1966,7 @@ local function build()
     help:SetJustifyH("LEFT")
     help:SetText("/fc help for commands\nDrag the title bar to move")
     local noteBtn = CreateFrame("Button", nil, side, "UIPanelButtonTemplate")
-    noteBtn:SetSize(SIDEBAR - 20, 32)
+    noteBtn:SetSize(SIDEBAR - 20, 40)
     noteBtn:SetPoint("BOTTOMLEFT", help, "TOPLEFT", -2, 8)
     noteBtn:SetText("Leave a note")
     noteBtn:SetScript("OnClick", function() StaticPopup_Show("FOREVERCOMPANION_NOTE", current) end)
@@ -1940,7 +1999,7 @@ local function build()
     footerButtons = {}
     local function footerButton(label, tip, fn)
         local b = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        b:SetSize(160, 36)
+        b:SetSize(160, 40)
         if #footerButtons == 0 then b:SetPoint("BOTTOMLEFT", SIDEBAR + 14, 9)
         else b:SetPoint("LEFT", footerButtons[#footerButtons], "RIGHT", 8, 0) end
         b:SetText(label)
@@ -1955,7 +2014,7 @@ local function build()
         footerButtons[#footerButtons + 1] = b
     end
     footerButton("Sell gray junk", "Sells every gray (poor quality) item.", function() ns.Bags.SellJunk() end)
-    footerButton("Sell 'Vendor' items", "Sells everything in the Sell to a vendor section. You'll be asked first.",
+    footerButton("Sell Vendor items", "Sells everything in the Vendor items list. You'll be asked first.",
         function() StaticPopup_Show("FOREVERCOMPANION_SELL") end)
     footerText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     footerText:SetJustifyH("LEFT")
@@ -1966,7 +2025,7 @@ local function build()
 end
 
 StaticPopupDialogs["FOREVERCOMPANION_SELL"] = {
-    text = "Sell every item in the 'Sell to a vendor' list? You can buy back the last 12 items from the vendor.",
+    text = "Sell everything in the Vendor items list? You can buy back the last 12 items from the vendor.",
     button1 = YES, button2 = NO,
     OnAccept = function() ns.Bags.SellAdvised() end,
     timeout = 0, whileDead = true, hideOnEscape = true,

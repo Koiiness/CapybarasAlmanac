@@ -227,7 +227,7 @@ D.ForeverDungeons = {
     { name = "Shaper's Terrace", enter = 55, lo = 58, hi = 60 },
     { name = "Mount Hyjal", enter = 60, lo = 60, hi = 60, raid = true },
     { name = "Barrow Deeps Raid", enter = 60, lo = 60, hi = 60, raid = true },
-    { name = "Onyxias Lair", enter = 60, lo = 60, hi = 60, raid = true },
+    { name = "Onyxia's Lair", enter = 60, lo = 60, hi = 60, raid = true },
 }
 -- Dungeons inside one faction's territory (geography, not levels).
 D.DungeonFaction = { ["Ragefire Chasm"] = "Horde", ["The Stockade"] = "Alliance", ["The Deadmines"] = "Alliance" }

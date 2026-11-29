@@ -183,7 +183,7 @@ function P.StartScan(auto)
     scanning = true
     ns.db.lastFullScan = time()
     updateButton()
-    ns:Print("scanning auction prices. This takes a few seconds; keep the AH open.")
+    if not auto then ns:Print("scanning auction prices. This takes a few seconds; keep the auction house open.") end
     -- Give up if the server never answers.
     C_Timer.After(60, function() if scanning then scanning = false updateButton() end end)
 end

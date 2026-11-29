@@ -98,16 +98,38 @@ function Q.Triage()
     return out
 end
 
--- Zones for your level, with Forever level ranges worked out from Questie's
--- Forever quest database (QuestDB.lua). Empty until Questie has been read once.
-function Q.Zones()
+-- Zones for your level, best first: zones with the most quests you can still
+-- do right now (QD.zones), with their Forever level band (ns.db.zoneLevels),
+-- then other zones whose level band fits. Both come from Questie's Forever
+-- quest data and use the same filters (faction, no capitals or dungeons).
+-- Returns { name, lo, hi, count } list.
+function Q.ZoneList()
     local level = UnitLevel("player")
     local zl = ns.db.zoneLevels and ns.db.zoneLevels[UnitFactionGroup("player")]
-    local out = {}
-    for _, z in ipairs(zl and zl.zones or {}) do
-        if level >= z.lo - 1 and level <= z.hi - 1 then
-            out[#out + 1] = string.format("%s (%d-%d)", z.name, z.lo, z.hi)
+    local band = {}
+    for _, z in ipairs(zl and zl.zones or {}) do band[z.name] = z end
+    local out, seen = {}, {}
+    local QD = ns.QuestDB
+    for _, z in ipairs(QD and QD.zones or {}) do
+        if z.count >= 3 then
+            local b = band[z.name]
+            out[#out + 1] = { name = z.name, lo = b and b.lo, hi = b and b.hi, count = z.count }
+            seen[z.name] = true
         end
+    end
+    for _, z in ipairs(zl and zl.zones or {}) do
+        if not seen[z.name] and level >= z.lo - 1 and level <= z.hi - 1 then
+            out[#out + 1] = { name = z.name, lo = z.lo, hi = z.hi, count = 0 }
+        end
+    end
+    return out
+end
+
+-- Short text form for chat and cards: "Westfall (Lvl 10–20)".
+function Q.Zones()
+    local out = {}
+    for _, z in ipairs(Q.ZoneList()) do
+        out[#out + 1] = z.lo and (z.name .. " (" .. ns.LevelRange(z.lo, z.hi) .. ")") or z.name
     end
     return out
 end

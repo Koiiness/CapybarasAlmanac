@@ -216,7 +216,7 @@ end
 function MA.Summary(plan)
     local text = "|cff" .. plan.color .. plan.verdict .. "|r"
     if plan.spend > 0 then text = text .. "|cff9a9a9a, spend ~" .. ns.Money(plan.spend) .. "|r" end
-    if plan.expensive then text = text .. " |cffff6060(" .. (plan.expensiveWhy or "expensive") .. ")|r" end
+    if plan.expensive then text = text .. " |cffffd100(" .. (plan.expensiveWhy or "pricey") .. ")|r" end
     return text
 end
 

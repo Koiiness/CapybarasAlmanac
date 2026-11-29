@@ -241,7 +241,7 @@ function PR.Plan(r)
         if price then cost = cost + price * m.qty else known = false end
         if h < m.qty then canMake = false end
         parts[#parts + 1] = string.format("%dx %s %s", m.qty, name,
-            h >= m.qty and ("|cff4cff4c(have " .. h .. ")|r") or ("|cffff6060(have " .. h .. ")|r"))
+            h >= m.qty and ("|cff4cff4c(have " .. h .. ")|r") or ("|cff9a9a9a(need " .. m.qty .. ", have " .. h .. ")|r"))
     end
     local plan = { matsText = #parts > 0 and table.concat(parts, ", ") or "materials not recorded yet",
                    matsCost = cost, costKnown = known and #parts > 0, canMake = canMake and #parts > 0 }
@@ -251,7 +251,7 @@ function PR.Plan(r)
         if a then
             local DS = ns.Disposition
             if a.cmp and not a.cmp.unusable and not a.cmp.partial and a.cmp.delta > 0.5 then
-                plan.verdict = string.format("|cff4cff4cEquip it|r (+%.1f for %s)", a.cmp.delta, ns:SpecLabel())
+                plan.verdict = string.format("|cff4cff4cEquip it|r (%s for %s)", ns.Gear.UpText(a.cmp), ns:SpecLabel())
             else
                 plan.value = (a.action == "AH" and a.ah) or (a.action == "DE" and a.de) or (a.action == "VENDOR" and a.vendor) or nil
                 plan.verdict = DS.Labels[a.action] .. (plan.value and (" ~" .. ns.Money(plan.value)) or "")
@@ -295,7 +295,7 @@ function PR.MatsLine(r)
         local h = have[m.id] or 0
         local text = string.format("%d %s", m.qty, name or "...")
         if h >= m.qty then text = "|cffd0ffd0" .. text .. "|r"
-        else text = "|cffff8080" .. text .. "|r |cff9a9a9a(have " .. h .. ")|r" end
+        else text = text .. " |cff9a9a9a(have " .. h .. ")|r" end
         parts[#parts + 1] = (icon and ("|T" .. icon .. ":14:14|t ") or "") .. text
     end
     return table.concat(parts, "   ")
@@ -307,7 +307,7 @@ function PR.Verdict(plan)
     if not a then return "|cff9a9a9a?|r", "Crafted item not recorded yet" end
     if a.cmp and not a.cmp.unusable and not a.cmp.partial and a.cmp.delta > 0.5 then
         local why = ns.Gear.Why(select(2, C.GetItemInfo(a.id)) or a.link, a.cmp)
-        return string.format("|cff4cff4cEquip +%.1f|r", a.cmp.delta), "Upgrade for you" .. (why and (": " .. why) or "")
+        return "|cff4cff4cEquip " .. ns.Gear.UpText(a.cmp) .. "|r", "Upgrade for you" .. (why and (": " .. why) or "")
     end
     local label = ({ AH = "|cffffd700Auction|r", DE = "|cffb070ffDisenchant|r", VENDOR = "|cffc0c0c0Vendor|r", KEEP = "|cff40c0ffKeep|r" })[a.action] or a.action
     local short = label .. (plan.value and (" " .. ns.Money(plan.value)) or "")
@@ -375,7 +375,7 @@ function PR.ToGet(profName, limit)
                         .. (drop.rate and (" " .. ns.Research.FormatRate(drop.rate)) or "")
                 end
                 out[#out + 1] = { name = name, r = r, plan = plan, upgrade = upgrade and true or false, delta = upgrade and a.cmp.delta or 0,
-                                  profit = profit, where = #where > 0 and table.concat(where, "; ") or "source unknown", cost = cost, costCopper = costCopper,
+                                  profit = profit, where = #where > 0 and table.concat(where, "; ") or "source unknown", wayList = where, cost = cost, costCopper = costCopper,
                                   gap = train and train.gap or gap, tier = tier, reqLevel = reqLevel, levelsAway = levelsAway }
             end
         end
