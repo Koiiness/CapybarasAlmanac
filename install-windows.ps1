@@ -6,7 +6,11 @@ What it does:
   2. Downloads the latest Forever Companion from GitHub and installs it
      into _forever_\Interface\AddOns (replacing any older copy).
   3. Downloads the latest Questie release from GitHub and installs it.
-  4. Moves every other addon out of AddOns into a dated backup folder next
+  4. Installs AtlasLoot Classic Forever from CurseForge. CurseForge blocks
+     scripted downloads, so this opens its download page in your browser
+     and picks the zip up from your Downloads folder once it arrives.
+     If an AtlasLoot zip from the last week is already there, that is used.
+  5. Moves every other addon out of AddOns into a dated backup folder next
      to it (nothing is deleted). Questie, AtlasLoot, Auctionator and
      TradeSkillMaster are kept, because Forever Companion uses them.
 
@@ -19,11 +23,15 @@ Options (add after the closing parenthesis):
   -WowPath 'D:\Games\World of Warcraft'   use this folder instead of searching
   -KeepOtherAddons                        don't move any other addons
   -SkipQuestie                            don't download Questie
+  -SkipAtlasLoot                          don't install AtlasLoot
+  -UpdateAtlasLoot                        reinstall AtlasLoot even if it's already there
 #>
 param(
     [string]$WowPath,
     [switch]$KeepOtherAddons,
-    [switch]$SkipQuestie
+    [switch]$SkipQuestie,
+    [switch]$SkipAtlasLoot,
+    [switch]$UpdateAtlasLoot
 )
 
 $ErrorActionPreference = 'Stop'
@@ -32,6 +40,7 @@ $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is very slow with
 
 $RepoZip = 'https://github.com/Koiiness/ForeverCompanion/archive/refs/heads/main.zip'
 $QuestieApi = 'https://api.github.com/repos/Questie/Questie/releases/latest'
+$AtlasLootPage = 'https://www.curseforge.com/wow/addons/atlasloot-forever/download'
 # Addon folders whose names start with one of these are kept in AddOns.
 $KeepPrefixes = @('ForeverCompanion', 'Questie', 'AtlasLoot', 'Auctionator', 'TradeSkillMaster')
 
@@ -83,6 +92,58 @@ function Install-AddonFolder([string]$Source, [string]$AddOns) {
     Write-Host "  Installed $name"
 }
 
+# Installs every addon folder (a folder with a .toc file in it) found at the
+# top of an extracted zip, or one level down.
+function Install-AddonsFrom([string]$Extracted, [string]$AddOns) {
+    $folders = Get-ChildItem -Path $Extracted -Directory | ForEach-Object {
+        if (Get-ChildItem -Path $_.FullName -Filter '*.toc' -File) { $_ }
+        else { Get-ChildItem -Path $_.FullName -Directory | Where-Object { Get-ChildItem -Path $_.FullName -Filter '*.toc' -File } }
+    }
+    if (-not $folders) { throw "couldn't find an addon folder in the zip" }
+    foreach ($f in $folders) { Install-AddonFolder $f.FullName $AddOns }
+}
+
+function Get-DownloadsFolder {
+    try {
+        $p = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path
+        if ($p -and (Test-Path $p)) { return $p }
+    } catch { }
+    return (Join-Path $env:USERPROFILE 'Downloads')
+}
+
+function Find-AtlasLootZip([string]$Folder, [datetime]$Since) {
+    Get-ChildItem -Path $Folder -Filter '*.zip' -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match 'atlas' -and $_.LastWriteTime -ge $Since -and
+                       -not (Test-Path ($_.FullName + '.part')) } |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+}
+
+# Uses a recent AtlasLoot zip from Downloads, or opens CurseForge in the
+# browser and waits (up to 5 minutes) for the download to finish.
+function Get-AtlasLootZip {
+    $downloads = Get-DownloadsFolder
+    $zip = Find-AtlasLootZip $downloads (Get-Date).AddDays(-7)
+    if ($zip) { Write-Host "  Using $($zip.Name) from your Downloads folder"; return $zip.FullName }
+
+    $start = (Get-Date).AddSeconds(-5)
+    Write-Host '  Opening CurseForge in your browser. The download starts after a few seconds;'
+    Write-Host "  if it asks where to save, pick your Downloads folder ($downloads)."
+    Start-Process $AtlasLootPage
+    Write-Host '  Waiting for the download (up to 5 minutes)...'
+    $deadline = (Get-Date).AddMinutes(5)
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds 2
+        $zip = Find-AtlasLootZip $downloads $start
+        if ($zip) {
+            # Wait until the browser has finished writing it.
+            do { $size = $zip.Length; Start-Sleep -Seconds 2; $zip.Refresh() } while ($zip.Length -ne $size)
+            Write-Host "  Got $($zip.Name)"
+            return $zip.FullName
+        }
+    }
+    throw 'no AtlasLoot zip showed up in Downloads within 5 minutes'
+}
+
 Write-Host ''
 Write-Host 'Forever Companion installer' -ForegroundColor Cyan
 
@@ -119,20 +180,36 @@ try {
             if (-not $asset) { throw "no .zip in release $($rel.tag_name)" }
             Write-Host "  Latest release: $($rel.tag_name)"
             $qx = Expand-Download $asset.browser_download_url 'Questie'
-            # The zip holds one or more addon folders, each with a .toc inside.
-            $folders = Get-ChildItem -Path $qx -Directory | ForEach-Object {
-                if (Get-ChildItem -Path $_.FullName -Filter '*.toc' -File) { $_ }
-                else { Get-ChildItem -Path $_.FullName -Directory | Where-Object { Get-ChildItem -Path $_.FullName -Filter '*.toc' -File } }
-            }
-            if (-not $folders) { throw "couldn't find an addon folder in $($asset.name)" }
-            foreach ($f in $folders) { Install-AddonFolder $f.FullName $addOns }
+            Install-AddonsFrom $qx $addOns
         } catch {
             Write-Host "  Skipped Questie: $($_.Exception.Message)" -ForegroundColor Yellow
             Write-Host '  You can install it by hand from https://github.com/Questie/Questie/releases'
         }
     }
 
-    # 3. Move other addons aside
+    # 3. AtlasLoot Classic Forever (from CurseForge, via the browser)
+    if (-not $SkipAtlasLoot) {
+        Write-Host ''
+        Write-Host 'AtlasLoot' -ForegroundColor Cyan
+        $existing = Get-ChildItem -Path $addOns -Directory -Filter 'AtlasLoot*' -ErrorAction SilentlyContinue
+        if ($existing -and -not $UpdateAtlasLoot) {
+            Write-Host '  Already installed (run with -UpdateAtlasLoot to reinstall).'
+        } else {
+            try {
+                $zipPath = Get-AtlasLootZip
+                $ax = Join-Path $env:TEMP ("fc-install-" + [guid]::NewGuid().ToString('N'))
+                Expand-Archive -Path $zipPath -DestinationPath $ax -Force
+                # Remove old AtlasLoot module folders so none are left over from an older version.
+                $existing | ForEach-Object { Remove-Item -Recurse -Force $_.FullName }
+                Install-AddonsFrom $ax $addOns
+            } catch {
+                Write-Host "  Skipped AtlasLoot: $($_.Exception.Message)" -ForegroundColor Yellow
+                Write-Host "  Download it from $AtlasLootPage and run this again; it picks the zip up from Downloads."
+            }
+        }
+    }
+
+    # 4. Move other addons aside
     if (-not $KeepOtherAddons) {
         Write-Host ''
         Write-Host 'Other addons' -ForegroundColor Cyan
@@ -166,9 +243,6 @@ Write-Host ''
 Write-Host 'Done.' -ForegroundColor Green
 Write-Host 'Kept in AddOns:'
 Get-ChildItem -Path $addOns -Directory | ForEach-Object { Write-Host "  $($_.Name)" }
-Write-Host ''
-Write-Host 'Optional, from CurseForge (not scripted, it has no public download link):'
-Write-Host '  AtlasLoot Classic Forever  https://www.curseforge.com/wow/addons/atlasloot-forever'
 Write-Host ''
 Write-Host 'Start WoW Forever (or type /reload). On the character screen click AddOns and make sure'
 Write-Host 'Forever Companion is ticked; tick "Load out of date AddOns" if needed. Then type /fc.'

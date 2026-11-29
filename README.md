@@ -14,7 +14,7 @@ Close WoW, open **PowerShell** (Start menu, type "PowerShell"), paste this and p
 & ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/Koiiness/ForeverCompanion/main/install-windows.ps1')))
 ```
 
-It finds your WoW Forever folder, installs Forever Companion and Questie, and moves your other addons into a dated backup folder (AtlasLoot, Auctionator and TradeSkillMaster are kept). Add `-KeepOtherAddons` at the end to leave them alone, or `-WowPath 'D:\Games\World of Warcraft'` if it can't find WoW. Then skip to step 3.
+It finds your WoW Forever folder, installs Forever Companion and Questie, and moves your other addons into a dated backup folder (AtlasLoot, Auctionator and TradeSkillMaster are kept). For AtlasLoot it opens CurseForge in your browser and installs the zip once it lands in your Downloads folder. Add `-KeepOtherAddons` at the end to leave them alone, or `-WowPath 'D:\Games\World of Warcraft'` if it can't find WoW. Then skip to step 3.
 
 Or do it by hand:
 
