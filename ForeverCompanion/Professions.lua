@@ -9,10 +9,34 @@ local DIFF = { [0] = "optimal", [1] = "medium", [2] = "easy", [3] = "trivial" }
 local DIFF_COLOR = { optimal = "ff8040", medium = "ffff00", easy = "40c040", trivial = "808080" }
 PR.DiffColor = DIFF_COLOR
 
+-- The open profession window knows your skill right after a craft, before
+-- the profession list catches up. Kept here and applied on every snapshot.
+local liveSkill = {}   -- profession name -> { rank, max }
 function PR.SnapshotSkills()
     if not ns.char then return end
-    ns.char.professions = C.GetProfessions()
+    local list = C.GetProfessions()
+    for _, p in ipairs(list) do
+        local live = liveSkill[p.name]
+        if live and live.rank and live.rank > (p.rank or 0) then p.rank = live.rank end
+        if live and live.max and live.max > (p.max or 0) then p.max = live.max end
+    end
+    ns.char.professions = list
     ns:Fire("PROFESSIONS_CHANGED")
+end
+
+-- Reads your skill from the open profession window (modern clients).
+local function readLiveSkill(T, profName)
+    if not (T and profName) then return end
+    local best
+    for _, fn in ipairs({ "GetChildProfessionInfo", "GetBaseProfessionInfo" }) do
+        local ok, info = pcall(function() return T[fn] and T[fn]() end)
+        if ok and info and (info.skillLevel or 0) > 0 then
+            if not best or info.skillLevel > best.rank then
+                best = { rank = info.skillLevel, max = info.maxSkillLevel }
+            end
+        end
+    end
+    if best then liveSkill[profName] = best end
 end
 
 function PR.Rank(name)
@@ -65,6 +89,7 @@ local function scanModern()
         local child = T.GetChildProfessionInfo and T.GetChildProfessionInfo()
         profName = child and (child.parentProfessionName or child.professionName)
     end
+    readLiveSkill(T, profName)
     local recipes = {}
     for _, id in ipairs(T.GetAllRecipeIDs() or {}) do
         local info = T.GetRecipeInfo(id)
@@ -123,8 +148,9 @@ end
 ----------------------------------------------------------------------
 local function scanLegacyTrade()
     if not (GetNumTradeSkills and GetTradeSkillInfo and GetTradeSkillLine) then return end
-    local profName = GetTradeSkillLine()
+    local profName, rank, max = GetTradeSkillLine()
     if not profName or profName == "UNKNOWN" then return end
+    if rank and rank > 0 then liveSkill[profName] = { rank = rank, max = max } end
     local recipes = {}
     for i = 1, GetNumTradeSkills() do
         local name, kind, num = GetTradeSkillInfo(i)
@@ -169,6 +195,11 @@ end
 
 ns:Listen("READY", function() ns:Debounce("skills", 3, PR.SnapshotSkills) end)
 ns:On("SKILL_LINES_CHANGED", function() ns:Debounce("skills", 1, PR.SnapshotSkills) end)
+-- "Your skill in Blacksmithing has increased to 125": refresh right away.
+ns:On("CHAT_MSG_SKILL", function()
+    ns:Debounce("skills", 0.5, PR.SnapshotSkills)
+    ns:Debounce("trade", 0.8, scanTrade)
+end)
 ns:On("TRADE_SKILL_SHOW", function() ns:Debounce("trade", 1, scanTrade) end)
 ns:On("TRADE_SKILL_LIST_UPDATE", function() ns:Debounce("trade", 1, scanTrade) end)
 ns:On("TRADE_SKILL_DATA_SOURCE_CHANGED", function() ns:Debounce("trade", 1, scanTrade) end)

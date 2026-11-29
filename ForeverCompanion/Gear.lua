@@ -248,9 +248,14 @@ local RATING_PER_PCT = { critRating = { "crit", 14 }, hitRating = { "hit", 10 },
 -- loaded yet aren't cached, so they get re-read instead of keeping a
 -- half-finished score (which made recommendations flicker).
 local statCache = {}
+-- Items whose data is still loading are re-read at most every few seconds,
+-- so a page full of them can't stall the game ("script ran too long").
+local partialCache = {}
 function G.Stats(link)
     if not link then return {}, true end
     if statCache[link] then return statCache[link], true end
+    local p = partialCache[link]
+    if p and GetTime() - p.t < 5 then return p.out, false end
     local out = {}
     for k, v in pairs(C.GetItemStats(link)) do
         local key = STAT_KEYS[k]
@@ -262,16 +267,20 @@ function G.Stats(link)
     local fromText = {}
     local lines, tipComplete = C.TooltipLines(link)
     for _, line in ipairs(lines) do
-        for _, p in ipairs(TEXT_PATTERNS) do
-            local n = line:match(p[1])
-            if n then fromText[p[2]] = (fromText[p[2]] or 0) + tonumber(n); break end
+        -- Only lines with a number can hold a stat.
+        if line:find("%d") then
+            for _, pat in ipairs(TEXT_PATTERNS) do
+                local n = line:match(pat[1])
+                if n then fromText[pat[2]] = (fromText[pat[2]] or 0) + tonumber(n); break end
+            end
         end
     end
     for k, v in pairs(fromText) do
         if not out[k] then out[k] = v end
     end
     local complete = tipComplete and C.GetItemInfo(link) ~= nil
-    if complete then statCache[link] = out end
+    if complete then statCache[link] = out partialCache[link] = nil
+    else partialCache[link] = { out = out, t = GetTime() } end
     return out, complete
 end
 
