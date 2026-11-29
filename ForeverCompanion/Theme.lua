@@ -1,7 +1,8 @@
 -- Theme: Horde and Alliance looks for the window. The faction color comes
 -- from the game itself (PLAYER_FACTION_COLORS), with the same values as a
 -- fallback. Color roles follow common UI rules:
---   faction accent  identity only: top stripe, active tab, Next up edge
+--   faction color   identity only: the top stripe and the crest
+--   class color     what you interact with: active page and tab, Next up edge
 --   primary button  light neutral fill (one per view)
 --   secondary       outlined
 --   danger          red, only for actions that remove something
@@ -54,12 +55,21 @@ function TH.Get()
     local t = {}
     for k, v in pairs(b) do t[k] = v end
     t.name = name
-    t.accent = { r, g, bl }
-    -- The pure faction color is too dark for text on charcoal; text and icons
-    -- use a lighter tint of it.
-    local lr, lg, lb = mix(r, 1, 0.45), mix(g, 1, 0.45), mix(bl, 1, 0.45)
-    t.accentLight = { lr, lg, lb }
-    t.accentHex = toHex(lr, lg, lb)
+    -- The faction color is identity only (the top stripe and the crest): a
+    -- saturated red next to content reads like an error.
+    t.faction = { r, g, bl }
+    -- Everything you interact with (active page and tab, the Next up edge)
+    -- uses your class color, from the game.
+    local _, class = UnitClass("player")
+    local cc = class and ((C_ClassColor and C_ClassColor.GetClassColor and C_ClassColor.GetClassColor(class))
+        or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]))
+    local cr, cg, cb = 0.8, 0.8, 0.85
+    if cc and cc.r then cr, cg, cb = cc.r, cc.g, cc.b end
+    t.class = { cr, cg, cb }
+    t.classHex = toHex(cr, cg, cb)
+    t.accent = { cr, cg, cb }
+    t.accentLight = { cr, cg, cb }
+    t.accentHex = toHex(cr, cg, cb)
     t.success = "7fd35a"
     t.danger = { 0.85, 0.30, 0.25 }
     t.dangerHex = "ff8a7a"

@@ -485,6 +485,91 @@ end
 
 -- The "Next up" card: one highlighted suggestion with one main button and
 -- "Not now". opts: { icon, title, sub, button, action, onSkip }
+-- Who you're playing: portrait, "Welcome back", race, class (in its color),
+-- spec, zone, progress to the next level, and gold with the safety net.
+function P.CharacterHeader()
+    if sec.skipping then return end
+    local w = acquire("charheader", function()
+        local f = CreateFrame("Frame", nil, content)
+        f.portrait = f:CreateTexture(nil, "ARTWORK")
+        f.portrait:SetSize(54, 54)
+        f.portrait:SetPoint("TOPLEFT", 2, -2)
+        f.badge = CreateFrame("Frame", nil, f, "BackdropTemplate")
+        f.badge:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+        f.badge:SetSize(26, 16)
+        f.badge:SetPoint("BOTTOMRIGHT", f.portrait, "BOTTOMRIGHT", 6, -2)
+        f.level = f.badge:CreateFontString(nil, "OVERLAY")
+        f.level:SetFontObject(fontOf("small"))
+        f.level:SetPoint("CENTER", 0, 0)
+        f.title = f:CreateFontString(nil, "OVERLAY")
+        f.title:SetFontObject(fontOf("title"))
+        f.title:SetPoint("TOPLEFT", 68, -4)
+        f.title:SetJustifyH("LEFT")
+        f.line = f:CreateFontString(nil, "OVERLAY")
+        f.line:SetFontObject(fontOf("small"))
+        f.line:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
+        f.line:SetJustifyH("LEFT")
+        f.xpbg = f:CreateTexture(nil, "BACKGROUND")
+        f.xpbg:SetPoint("TOPLEFT", f.line, "BOTTOMLEFT", 0, -7)
+        f.xpbg:SetHeight(4)
+        f.xp = f:CreateTexture(nil, "ARTWORK")
+        f.xp:SetPoint("TOPLEFT", f.xpbg, "TOPLEFT")
+        f.xp:SetHeight(4)
+        f.rested = f:CreateTexture(nil, "ARTWORK", nil, -1)
+        f.rested:SetPoint("TOPLEFT", f.xp, "TOPRIGHT")
+        f.rested:SetHeight(4)
+        f.money = f:CreateFontString(nil, "OVERLAY")
+        f.money:SetFontObject(fontOf("heading"))
+        f.money:SetPoint("TOPRIGHT", -2, -6)
+        f.money:SetJustifyH("RIGHT")
+        f.net = f:CreateFontString(nil, "OVERLAY")
+        f.net:SetFontObject(fontOf("small"))
+        f.net:SetPoint("TOPRIGHT", f.money, "BOTTOMRIGHT", 0, -4)
+        f.net:SetJustifyH("RIGHT")
+        return f
+    end)
+    local t = TH.Get()
+    SetPortraitTexture(w.portrait, "player")
+    local level = UnitLevel("player")
+    w.badge:SetBackdropColor(rgb(t.window))
+    w.badge:SetBackdropBorderColor(rgb(t.border))
+    w.level:SetText(level)
+    local first = UnitName("player") or (ns.char and ns.char.name) or ""
+    w.title:SetText("Welcome back, " .. color(t.classHex, first))
+    w.title:SetTextColor(1, 1, 1)
+    local race = UnitRace("player") or ""
+    local className = UnitClass("player") or ""
+    local spec = ns.GetSpec and ns:GetSpec()
+    local bits = { race .. " " .. color(t.classHex, className) }
+    if spec and spec.name and spec.name ~= "Unknown" then bits[#bits + 1] = spec.name end
+    local zone = GetZoneText and GetZoneText()
+    if zone and zone ~= "" then bits[#bits + 1] = "in " .. zone end
+    local maxLevel = GetMaxPlayerLevel and GetMaxPlayerLevel() or 60
+    local s = ns.Quests.XPStats()
+    local pct = (s.max and s.max > 0) and (s.xp / s.max) or 0
+    if level < maxLevel then bits[#bits + 1] = string.format("%d%% to level %d", math.floor(pct * 100), level + 1) end
+    w.line:SetText(table.concat(bits, color(GRAY, "  ·  ")))
+    w.line:SetTextColor(0.62, 0.63, 0.66)
+    -- Money and the safety net on the right.
+    local money = GetMoney()
+    local reserve = ns.Gold.Reserve()
+    w.money:SetText(M(money))
+    w.net:SetText(money >= reserve and color(GREEN, "safety net covered")
+        or color(GRAY, string.format("safety net %d%%", math.floor(money / math.max(reserve, 1) * 100))))
+    local barW = CONTENT_W - 68 - 130
+    w.xpbg:SetWidth(barW)
+    w.xpbg:SetColorTexture(1, 1, 1, 0.08)
+    local shown = level < maxLevel
+    w.xpbg:SetShown(shown) w.xp:SetShown(shown) w.rested:SetShown(shown)
+    w.xp:SetWidth(math.max(1, barW * pct))
+    w.xp:SetColorTexture(0.73, 0.64, 1, 1)
+    local rested = math.min((s.rested or 0) / math.max(s.max or 1, 1), 1 - pct)
+    w.rested:SetWidth(math.max(0.01, barW * rested))
+    w.rested:SetColorTexture(0.35, 0.55, 1, 0.6)
+    place(w, 62)
+    y = y + 10
+end
+
 function P.Hero(opts)
     if sec.skipping then return end
     local w = acquire("hero", function()
@@ -766,6 +851,7 @@ pages.Overview = function()
     local maxLevel = GetMaxPlayerLevel and GetMaxPlayerLevel() or 60
     local level = UnitLevel("player")
     local _, totals = ns.Disposition.EvaluateBags()
+    P.CharacterHeader()
     -- Next up: the single best thing to do right now (Not now skips it for this session).
     do
         local skipped = ns.skippedNext or {}
@@ -818,10 +904,6 @@ pages.Overview = function()
         ns.heroKey = hero and hero.key or nil
     end
 
-    P.Tiles({
-        { level, level < maxLevel and string.format("Level (%.0f%% to next)", s.max > 0 and s.xp / s.max * 100 or 0) or "Level (max)", GOLD },
-        { M(GetMoney()), "Gold on hand" },
-    })
 
     P.Section("Plan", "Now", 1)
     -- Your plan: what to do now at your level, then what's coming up.
@@ -2118,6 +2200,12 @@ local function build()
     bar:SetPoint("TOPLEFT", 1, -1)
     bar:SetPoint("TOPRIGHT", -1, -1)
     bar:SetHeight(40)
+    -- A faint faction crest behind the pages.
+    local crest = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
+    crest:SetSize(300, 300)
+    crest:SetPoint("BOTTOMRIGHT", -24, 56)
+    crest:SetDesaturated(true)
+    crest:SetAlpha(0.05)
     -- The faction stripe along the top.
     local stripe = frame:CreateTexture(nil, "ARTWORK")
     stripe:SetPoint("TOPLEFT", 1, -1)
@@ -2152,7 +2240,8 @@ local function build()
         frame:SetBackdropColor(rgb(t.window))
         frame:SetBackdropBorderColor(rgb(t.border))
         bar:SetColorTexture(rgb(t.side))
-        stripe:SetColorTexture(rgb(t.accent))
+        stripe:SetColorTexture(rgb(t.faction))
+        crest:SetTexture(t.name == "Alliance" and "Interface\\Timer\\Alliance-Logo" or "Interface\\Timer\\Horde-Logo")
         title:SetTextColor(0.95, 0.94, 0.93)
         sbg:SetColorTexture(rgb(t.side))
         if footerButtons then for _, fb in ipairs(footerButtons) do fb:SetKind("secondary") end end
