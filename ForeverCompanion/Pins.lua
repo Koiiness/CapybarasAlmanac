@@ -142,10 +142,11 @@ local function scanFlightMasters()
     local mine = faction == "Horde" and "H" or "A"
     local N, list, i = L.Npc, {}, 0
     local ticker
-    ticker = C_Timer.NewTicker(0.05, function()
+    ticker = C_Timer.NewTicker(0.05, ns.Timed("background scan: flight masters", function()
         if InCombatLockdown() then return end
         local n = 0
-        while i < #ids and n < 150 do
+        local stopAt = ns.Now() + 2   -- at most ~2 ms per frame
+        while i < #ids and n < 150 and ns.Now() < stopAt do
             i, n = i + 1, n + 1
             local id = ids[i]
             local okF, flags = pcall(N.npcFlags, id)
@@ -163,7 +164,7 @@ local function scanFlightMasters()
             ns.db.flightMasters[faction] = { n = #ids, list = list }
             ns:Recorded("flight", string.format("%d %s flight masters, for map directions (done once).", #list, faction))
         end
-    end)
+    end))
 end
 ns:Listen("READY", function() C_Timer.After(40, function() pcall(scanFlightMasters) end) end)
 

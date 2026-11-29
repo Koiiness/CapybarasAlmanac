@@ -93,10 +93,11 @@ function QD.StartScan()
     local I = L.Item
     local out, i = {}, 0
     local ticker
-    ticker = C_Timer.NewTicker(0.05, ns.Timed("background quest scan", function()
+    ticker = C_Timer.NewTicker(0.05, ns.Timed("background scan: quest rewards", function()
         if InCombatLockdown() then return end
         local n = 0
-        while i < #ids and n < 150 do
+        local stopAt = ns.Now() + 2   -- at most ~2 ms per frame
+        while i < #ids and n < 150 and ns.Now() < stopAt do
             i, n = i + 1, n + 1
             local id = ids[i]
             pcall(function()
@@ -183,10 +184,11 @@ function QD.StartZoneScan()
         if f == "A" or f == "H" then return f end
     end
     local ticker
-    ticker = C_Timer.NewTicker(0.05, ns.Timed("background quest scan", function()
+    ticker = C_Timer.NewTicker(0.05, ns.Timed("background scan: zones", function()
         if InCombatLockdown() then return end
         local n = 0
-        while i < #ids and n < 120 do
+        local stopAt = ns.Now() + 2   -- at most ~2 ms per frame
+        while i < #ids and n < 120 and ns.Now() < stopAt do
             i, n = i + 1, n + 1
             local q = ids[i]
             pcall(function()
@@ -299,9 +301,9 @@ function QD.BuildNameIndex()
         return
     end
     QD.nameIndexBuilding = true
-    local co = coroutine.create(function() I.BuildNameIndexAsync(400) end)
+    local co = coroutine.create(function() I.BuildNameIndexAsync(120) end)
     local ticker
-    ticker = C_Timer.NewTicker(0.05, ns.Timed("background quest scan", function()
+    ticker = C_Timer.NewTicker(0.05, ns.Timed("background scan: item names", function()
         if InCombatLockdown() then return end
         local ok = coroutine.resume(co)
         if not ok or coroutine.status(co) == "dead" then
