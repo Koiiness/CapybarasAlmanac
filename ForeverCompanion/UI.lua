@@ -1248,8 +1248,9 @@ pages.Professions = function()
             end
             local toGet = PR.ToGet(p.name, 5)
             if P.Fold(p.name .. "-toget", "Recipes to get", #toGet > 0 and (#toGet .. " worth learning") or "none yet") then
+                P.Note("Upgrades you can wear soon come first, then recipes that make money. Recipes far beyond your skill are left out.", GRAY)
                 if #toGet == 0 then
-                    P.Note("No unlearned recipe makes an upgrade or a profit right now (with the prices known so far).", GRAY)
+                    P.Note("No recipe within reach of your skill makes an upgrade for you or a profit right now (with the prices known so far).", GRAY)
                 end
                 for _, g in ipairs(toGet) do
                     local why
@@ -1259,6 +1260,7 @@ pages.Professions = function()
                     else
                         why = color(GREEN, "Profit ~" .. M(g.profit) .. " each") .. color(GRAY, " (sells for more than its materials)")
                     end
+                    if g.upgrade and (g.levelsAway or 0) > 0 then why = why .. color("ff8040", "  ·  wear it at level " .. g.reqLevel) end
                     if (g.gap or 0) > 0 then why = why .. color("ff8040", string.format("  ·  %d skill points away", g.gap)) end
                     local link = select(2, ns.C.GetItemInfo(g.r.item))
                     P.Row({ link = link, title = g.name, sub = why, sub2 = color(GRAY, "Get it: ") .. g.where,

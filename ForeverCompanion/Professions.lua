@@ -316,20 +316,39 @@ function PR.Verdict(plan)
     return short, long
 end
 
--- Recipes you don't know yet that are worth getting: ones that make an
--- upgrade for you, then ones that make money. Each with where to get it.
+-- Recipes you don't know yet that are worth getting, in this order:
+--   1. gear that's an upgrade you can wear now (or within 2 levels), within reach of your skill
+--   2. crafts that make money, within reach of your skill
+--   3. upgrades a little further off (up to 5 levels, or more skill to go)
+--   4. money makers that need more skill
+-- Recipes far beyond your skill, and gear for much higher levels, are left out.
+local NEAR_SKILL, FAR_SKILL = 25, 60
 function PR.ToGet(profName, limit)
     local rec = ns.char.recipes[profName]
     local out = {}
+    local level = UnitLevel("player")
+    local have = PR.Rank(profName) or 0
     for name, r in pairs(rec and rec.list or {}) do
         if r.learned == false and r.item then
+            local train = PR.TrainInfo(name, r.item, profName)
+            local gap = train and train.gap
+            if not gap then
+                local th = PR.Thresholds(r)
+                gap = th and math.max(0, (th.learn or 0) - have) or NEAR_SKILL
+            end
             local plan = PR.Plan(r)
             local a = plan.result
-            local upgrade = a and a.cmp and not a.cmp.unusable and not a.cmp.partial and a.cmp.delta > 0.5
+            local reqLevel = select(5, C.GetItemInfo(r.item)) or 0
+            local levelsAway = math.max(0, reqLevel - level)
+            local upgrade = a and a.cmp and not a.cmp.unusable and not a.cmp.partial and a.cmp.delta > 0.5 and levelsAway <= 5
             local profit = plan.profit and plan.profit > 0 and plan.profit or nil
-            if upgrade or profit then
+            local tier
+            if upgrade and levelsAway <= 2 and gap <= NEAR_SKILL then tier = 1
+            elseif profit and gap <= NEAR_SKILL then tier = 2
+            elseif upgrade and gap <= FAR_SKILL then tier = 3
+            elseif profit and gap <= FAR_SKILL then tier = 4 end
+            if tier then
                 local where, cost, costCopper = {}, nil, nil
-                local train = PR.TrainInfo(name, r.item, profName)
                 local qdHas = ns.QuestDB and ns.QuestDB.PatternSources(name)
                 if train and (train.fromTrainer or not qdHas) then
                     where[#where + 1] = PR.TrainText(train)
@@ -350,16 +369,17 @@ function PR.ToGet(profName, limit)
                     where[#where + 1] = "drops in " .. drop.instance .. (drop.boss and (", " .. drop.boss) or "")
                         .. (drop.rate and (" " .. ns.Research.FormatRate(drop.rate)) or "")
                 end
-                local gap = train and train.gap or 0
-                out[#out + 1] = { name = name, r = r, plan = plan, upgrade = upgrade, delta = upgrade and a.cmp.delta or 0,
-                                  profit = profit, where = #where > 0 and table.concat(where, "; ") or "source unknown", cost = cost, costCopper = costCopper, gap = gap }
+                out[#out + 1] = { name = name, r = r, plan = plan, upgrade = upgrade and true or false, delta = upgrade and a.cmp.delta or 0,
+                                  profit = profit, where = #where > 0 and table.concat(where, "; ") or "source unknown", cost = cost, costCopper = costCopper,
+                                  gap = train and train.gap or gap, tier = tier, reqLevel = reqLevel, levelsAway = levelsAway }
             end
         end
     end
     table.sort(out, function(x, y)
-        if x.upgrade ~= y.upgrade then return x.upgrade end
-        if x.delta ~= y.delta then return x.delta > y.delta end
+        if x.tier ~= y.tier then return x.tier < y.tier end
+        if x.upgrade and y.upgrade and x.delta ~= y.delta then return x.delta > y.delta end
         if (x.profit or 0) ~= (y.profit or 0) then return (x.profit or 0) > (y.profit or 0) end
+        if x.gap ~= y.gap then return x.gap < y.gap end
         return x.name < y.name
     end)
     for i = #out, (limit or 6) + 1, -1 do out[i] = nil end
