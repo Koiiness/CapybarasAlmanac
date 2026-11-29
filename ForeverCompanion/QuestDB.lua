@@ -337,7 +337,7 @@ function QD.PatternSources(recipeName)
         if not name or seen[name] then return end
         seen[name] = true
         local f = N.friendlyToFaction and N.friendlyToFaction(npc)
-        return { name = name, zone = areaName(N.zoneID(npc)), friendly = (f == nil) or f:find(myFaction, 1, true) ~= nil }
+        return { name = name, npc = npc, zone = areaName(N.zoneID(npc)), friendly = (f == nil) or f:find(myFaction, 1, true) ~= nil }
     end
     for _, id in ipairs(ids) do
         pcall(function()

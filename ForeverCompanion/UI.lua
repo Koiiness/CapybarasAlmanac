@@ -454,6 +454,7 @@ function P.Row(opts)
     y = y + 2
     if opts.open then
         local lines = opts.more
+        if type(lines) == "function" then lines = lines() end
         if type(lines) == "table" then
             local kept = {}
             for _, l in ipairs(lines) do if l and l ~= "" then kept[#kept + 1] = l end end
@@ -461,7 +462,9 @@ function P.Row(opts)
         end
         if lines and lines ~= "" then P.Detail(lines, (opts.indent or 0) + 46) end
         if opts.moreTable then P.DetailTable(opts.moreTable, (opts.indent or 0) + 46) end
-        if opts.actions then P.Choices(nil, opts.actions, (opts.indent or 0) + 46, true) end
+        local acts = opts.actions
+        if type(acts) == "function" then acts = acts() end
+        if acts and #acts > 0 then P.Choices(nil, acts, (opts.indent or 0) + 46, true) end
         y = y + 4
     end
 end
@@ -978,7 +981,11 @@ pages.Overview = function()
             local levels = xpLeftNow and tri.completeXP >= xpLeftNow
             hero = { key = "turnin", icon = ICONS.Quest, title = string.format("Turn in %d finished quest%s", #tri.complete, #tri.complete > 1 and "s" or ""),
                      sub = (tri.completeXP > 0 and (tri.completeXP .. " XP") or "Free rewards") .. (levels and ", enough to level up!" or " waiting for you."),
-                     button = "Show quests", action = go("Quests"), onSkip = skip("turnin") }
+                     button = "Show on map", onSkip = skip("turnin"),
+                     action = function()
+                         local q = tri.complete[1]
+                         if not (q and q.questID and ns.Pins.Show(ns.Pins.ForQuest(q.questID, true))) then go("Quests", "Turn in")() end
+                     end }
         end
         -- 4. Where to quest.
         local QDn = ns.QuestDB
@@ -986,8 +993,8 @@ pages.Overview = function()
             local z = QDn.zones[1]
             hero = { key = "zone", icon = ICONS.Zone, title = "Good place to quest: " .. z.name,
                      sub = string.format("%d quests at your level you haven't done yet.", z.count),
-                     button = "Quest zones", action = go("Quests", "Zones"),
-                     onSkip = skip("zone") }
+                     button = "Show on map", onSkip = skip("zone"),
+                     action = function() if not ns.Pins.Show(ns.Pins.ForZone(z)) then go("Quests", "Zones")() end end }
         end
         if hero then P.Hero(hero) end
         ns.heroKey = hero and hero.key or nil
@@ -1022,9 +1029,17 @@ pages.Overview = function()
             parts[#parts + 1] = (it.f.link or "?") .. color(GREEN, " " .. ns.Gear.UpText(it.f.cmp)) .. (it.choice and color(GRAY, " (choose it)") or "")
         end
         local where = q.pickup and ((q.starter and ("from " .. q.starter) or "") .. (q.zone and (" in " .. q.zone) or "")) or nil
-        return { icon = ICONS.Quest, title = verb .. q.name .. (q.needs and color("ff8040", "  (do " .. q.needs .. " first)") or ""),
+        local spot = function() return q.questID and ns.Pins.ForQuest(q.questID) end
+        return { key = "q:" .. q.name, icon = ICONS.Quest, title = verb .. q.name .. (q.needs and color("ff8040", "  (do " .. q.needs .. " first)") or ""),
                  sub = "Reward: " .. table.concat(parts, ", ") .. (where and color(GRAY, "  ·  " .. where) or ""),
-                 onClick = go("Gear", "Chase"),
+                 more = function() local sp = spot() return sp and ns.Pins.Directions(sp) or nil end,
+                 actions = function()
+                     local a = {}
+                     local sp = spot()
+                     if sp then a[#a + 1] = ns.Pins.Action(sp) end
+                     a[#a + 1] = { label = "Gear details", kind = "secondary", onClick = go("Gear", "Chase") }
+                     return a
+                 end,
                  right = q.when == "soon" and color(GRAY, "at level " .. (q.req or "?")) or (q.complete and color(GREEN, "ready") or nil) }
     end
     local function dungeonRow(d, sub)
@@ -1032,11 +1047,18 @@ pages.Overview = function()
         if d.lo then bits[#bits + 1] = ns.LevelRange(d.lo, d.hi) end
         if d.below then bits[#bits + 1] = "quick run, below your level" end
         if style == "solo" then bits[#bits + 1] = "needs a group" end
-        return { icon = ICONS.Zone, title = "Run " .. d.name,
+        return { key = "d:" .. d.name, icon = ICONS.Zone, title = "Run " .. d.name,
                  sub = sub or (string.format("%d upgrade%s: ", #d.items, #d.items > 1 and "s" or "") .. upgradeList(d.items, 3)
                      .. (#bits > 0 and color(GRAY, "  ·  " .. table.concat(bits, " · ")) or "")),
                  right = d.when == "soon" and color(GRAY, "in " .. d.inLevels .. " level" .. (d.inLevels > 1 and "s" or "")) or nil,
-                 onClick = go("Gear", "Chase") }
+                 more = function() local sp = ns.Pins.ForDungeon(d.name) return sp and ns.Pins.Directions(sp) or "Entrance location not known yet." end,
+                 actions = function()
+                     local a = {}
+                     local sp = ns.Pins.ForDungeon(d.name)
+                     if sp then a[#a + 1] = ns.Pins.Action(sp) end
+                     if d.items then a[#a + 1] = { label = "Gear details", kind = "secondary", onClick = go("Gear", "Chase") } end
+                     return a
+                 end }
     end
 
     -- Adventure -------------------------------------------------------
@@ -1050,9 +1072,16 @@ pages.Overview = function()
     local zones = ns.Quests.ZoneList()
     for i, z in ipairs(zones) do
         if not (i == 1 and ns.heroKey == "zone") and z.count > 0 then
-            adv[#adv + 1] = { icon = ICONS.Zone, title = "Quest in " .. z.name,
+            adv[#adv + 1] = { key = "z:" .. z.name, icon = ICONS.Zone, title = "Quest in " .. z.name,
                               sub = z.count .. " quests for you" .. (z.lo and ("  ·  " .. ns.LevelRange(z.lo, z.hi)) or ""),
-                              onClick = go("Quests", "Zones") }
+                              more = function() local sp = ns.Pins.ForZone(z.qz) return sp and ns.Pins.Directions(sp) or nil end,
+                              actions = function()
+                                  local a = {}
+                                  local sp = ns.Pins.ForZone(z.qz)
+                                  if sp then a[#a + 1] = ns.Pins.Action(sp) end
+                                  a[#a + 1] = { label = "See the quests", kind = "secondary", onClick = go("Quests", "Zones") }
+                                  return a
+                              end }
             break
         end
     end
@@ -1292,10 +1321,24 @@ pages.Gear = function()
         if e.best then
             local main, detail = R.Describe(e.best)
             local link = e.best.link
+            local src = e.best.source or {}
+            local function spot()
+                if src.kind == "dungeon" then return ns.Pins.ForDungeon(src.instance) end
+                if src.kind == "quest" and src.questID then return ns.Pins.ForQuest(src.questID) end
+            end
             P.Row({ key = "chase:" .. e.slot, link = link, title = slotName(e.slot) .. link, sub = main,
                     right = color(GREEN, ns.Gear.UpText(e.best.cmp)),
-                    more = { ns.Gear.Why(link, e.best.cmp, 5), detail, alsoLine(e.finds, e.best), now },
-                    actions = { { label = "Item details", kind = "secondary", onClick = function() showItem(link) end } } })
+                    more = function()
+                        local sp = spot()
+                        return { ns.Gear.Why(link, e.best.cmp, 5), detail, sp and ns.Pins.Directions(sp) or nil, alsoLine(e.finds, e.best), now }
+                    end,
+                    actions = function()
+                        local a = {}
+                        local sp = spot()
+                        if sp then a[#a + 1] = ns.Pins.Action(sp) end
+                        a[#a + 1] = { label = "Item details", kind = "secondary", onClick = function() showItem(link) end }
+                        return a
+                    end })
         else
             P.Row({ icon = (not e.w.link) and "Interface\\PaperDoll\\UI-Backpack-EmptySlot" or nil, link = e.w.link,
                     title = slotName(e.slot) .. (e.w.link or "Empty slot"),
@@ -1596,9 +1639,24 @@ pages.Professions = function()
                     local link = select(2, ns.C.GetItemInfo(g.r.item))
                     local wayLines = {}
                     for _, wy in ipairs(ways) do wayLines[#wayLines + 1] = color(GRAY, "Get it: ") .. wy end
+                    local function vendorSpot()
+                        local srcs = ns.QuestDB and ns.QuestDB.PatternSources(g.name)
+                        for _, sv in ipairs(srcs or {}) do
+                            if sv.npc and sv.friendly then return ns.Pins.ForNpc(sv.npc) end
+                        end
+                    end
                     P.Row({ key = "toget:" .. g.name, link = link, title = g.name, sub = why,
                             right = g.cost and (ns.Gold.Affordable(g.costCopper) and g.cost or color(GRAY, g.cost .. " · uses safety net")) or nil,
-                            more = #wayLines > 0 and wayLines or { color(GRAY, "Where to get it isn't known yet.") } })
+                            more = function()
+                                local lines = #wayLines > 0 and { unpack(wayLines) } or { color(GRAY, "Where to get it isn't known yet.") }
+                                local sp = vendorSpot()
+                                if sp then lines[#lines + 1] = (sp.label or "Seller") .. ": " .. ns.Pins.Directions(sp) end
+                                return lines
+                            end,
+                            actions = function()
+                                local sp = vendorSpot()
+                                return sp and { ns.Pins.Action(sp) } or nil
+                            end })
                 end
             end
             local tiers = PR.TrainerTiers(p.name)
@@ -2032,7 +2090,12 @@ pages.Quests = function()
         P.Section("Turn in", "Turn in (" .. #t.complete .. ")", 1)
         P.Note(color(GREEN, t.completeXP .. " XP") .. color(GRAY, string.format(" waiting, %.0f%% of a level", s.max > 0 and t.completeXP / s.max * 100 or 0)))
         for _, q in ipairs(t.complete) do
-            P.Row({ icon = ICONS.Quest, title = q.title, right = q.xp > 0 and (q.xp .. " XP") or nil })
+            P.Row({ key = "ti:" .. tostring(q.questID or q.title), icon = ICONS.Quest, title = q.title, right = q.xp > 0 and (q.xp .. " XP") or nil,
+                    more = function() local sp = q.questID and ns.Pins.ForQuest(q.questID, true) return sp and ("Turn in to " .. (sp.label or "?") .. ". " .. ns.Pins.Directions(sp)) or nil end,
+                    actions = function()
+                        local sp = q.questID and ns.Pins.ForQuest(q.questID, true)
+                        return sp and { ns.Pins.Action(sp) } or nil
+                    end })
         end
     end
     P.Section("Active", "In progress (" .. #t.active .. ")", 2)
@@ -2040,8 +2103,9 @@ pages.Quests = function()
     if #t.active == 0 then P.Note("Your quest log is empty. The Zones tab shows good places to pick some up.", GRAY) end
     for _, q in ipairs(t.active) do
         local hex = ns.Quests.DiffHex[q.diff]
-        P.Row({ title = color(hex, q.title) .. color(GRAY, "  ·  Lvl " .. (q.level or 0)), sub = q.advice,
-                right = q.xp > 0 and (q.xp .. " XP") or nil })
+        P.Row({ key = "aq:" .. tostring(q.questID or q.title), title = color(hex, q.title) .. color(GRAY, "  ·  Lvl " .. (q.level or 0)), sub = q.advice,
+                right = q.xp > 0 and (q.xp .. " XP") or nil,
+                actions = q.questID and { { label = "Show on map", kind = "primary", onClick = function() ns.Pins.TrackQuest(q.questID) end } } or nil })
     end
     P.Section("Zones", "Zones", 3)
     local zones = ns.Quests.ZoneList()
@@ -2066,7 +2130,17 @@ pages.Quests = function()
                 if z.count > #names then more[#more + 1] = color(GRAY, "and " .. (z.count - #names) .. " more") end
             end
         end
-        P.Row({ key = "zone:" .. z.name, icon = ICONS.Zone, title = z.name, sub = table.concat(bits, "  ·  "), more = more })
+        P.Row({ key = "zone:" .. z.name, icon = ICONS.Zone, title = z.name, sub = table.concat(bits, "  ·  "),
+                more = function()
+                    local sp = z.qz and ns.Pins.ForZone(z.qz)
+                    local lines = { sp and ns.Pins.Directions(sp) or nil }
+                    for _, l in ipairs(more or {}) do lines[#lines + 1] = l end
+                    return lines
+                end,
+                actions = function()
+                    local sp = z.qz and ns.Pins.ForZone(z.qz)
+                    return sp and { ns.Pins.Action(sp) } or nil
+                end })
     end
 end
 

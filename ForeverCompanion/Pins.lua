@@ -1,0 +1,260 @@
+-- Pins: put a pin on the map for a quest giver, vendor, dungeon entrance or
+-- questing hub, and say how to get there ("Fly to Thalon in Desolace, then
+-- head southeast about 600 yards").
+--
+-- Positions come from Questie's WoW: Forever database (NPC spawns, quest
+-- givers, dungeon entrances) and Questie's zone lookup. The pin is the game's
+-- own map waypoint, so it shows on the world map and minimap with the game's
+-- navigation arrow. TomTom is used when the game has no waypoints.
+local _, ns = ...
+local PN = {}
+ns.Pins = PN
+
+local function DB() return _G.LibQuestieDB end
+local function areaName(areaId) return areaId and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(areaId) or nil end
+
+-- Questie's zone lookup (area ID <-> map ID, dungeon entrances), when Questie is loaded.
+local function zoneDB()
+    local QL = _G.QuestieLoader
+    if not (QL and QL.ImportModule) then return end
+    local ok, z = pcall(QL.ImportModule, QL, "ZoneDB")
+    return ok and z or nil
+end
+
+function PN.Available()
+    return DB() ~= nil and zoneDB() ~= nil
+end
+
+function PN.UiMap(areaId)
+    local z = zoneDB()
+    if not (z and z.GetUiMapIdByAreaId and areaId) then return end
+    local ok, map = pcall(z.GetUiMapIdByAreaId, z, areaId)
+    return ok and map or nil
+end
+
+----------------------------------------------------------------------
+-- Finding places. A spot is { area, x, y (0-100), label }.
+----------------------------------------------------------------------
+local function firstSpawn(spawns, preferArea)
+    if type(spawns) ~= "table" then return end
+    local function pick(area, list)
+        for _, c in ipairs(list or {}) do
+            if c[1] and c[1] >= 0 and c[2] and c[2] >= 0 then return { area = area, x = c[1], y = c[2] } end
+        end
+    end
+    if preferArea and spawns[preferArea] then
+        local s = pick(preferArea, spawns[preferArea])
+        if s then return s end
+    end
+    for area, list in pairs(spawns) do
+        local s = pick(area, list)
+        if s then return s end
+    end
+end
+
+function PN.ForNpc(npc)
+    local L = DB()
+    if not (L and npc) then return end
+    local N = L.Npc
+    local ok, spawns = pcall(N.spawns, npc)
+    if not ok then return end
+    local s = firstSpawn(spawns, N.zoneID and N.zoneID(npc))
+    if s then s.label = N.name(npc) end
+    return s
+end
+
+local function forObject(obj)
+    local L = DB()
+    if not (L and L.Object and obj) then return end
+    local ok, spawns = pcall(L.Object.spawns, obj)
+    if not ok then return end
+    local s = firstSpawn(spawns)
+    if s then s.label = L.Object.name and L.Object.name(obj) end
+    return s
+end
+
+-- Where a quest starts (or, with turnIn, where it's handed in).
+function PN.ForQuest(qid, turnIn)
+    local L = DB()
+    if not (L and qid) then return end
+    local Q = L.Quest
+    local ok, who = pcall(turnIn and Q.finishedBy or Q.startedBy, qid)
+    if not ok or type(who) ~= "table" then return end
+    local npc = who[1] and who[1][1]
+    local s = npc and PN.ForNpc(npc)
+    if not s and who[2] and who[2][1] then s = forObject(who[2][1]) end
+    if s then s.quest = Q.name(qid) end
+    return s
+end
+
+-- A dungeon's entrance.
+local function norm(name) return (name or ""):lower():gsub("^the ", ""):gsub("[^%a]", "") end
+function PN.ForDungeon(name)
+    local z = zoneDB()
+    if not (z and z.GetDungeons and name) then return end
+    local ok, dungeons = pcall(z.GetDungeons, z)
+    if not ok or type(dungeons) ~= "table" then return end
+    local key = norm(name)
+    for _, d in pairs(dungeons) do
+        if type(d) == "table" and d[1] and norm(d[1]) == key and type(d[4]) == "table" then
+            local e = d[4][1]
+            if e and e[1] and e[2] then return { area = e[1], x = e[2], y = e[3], label = d[1] .. " entrance" } end
+        end
+    end
+end
+
+-- A questing zone: the quest giver with the most quests for you there.
+function PN.ForZone(qz)
+    local L = DB()
+    if not (L and qz and qz.quests) then return end
+    local Q = L.Quest
+    local count, best, bestN = {}, nil, 0
+    for _, q in ipairs(qz.quests) do
+        local ok, who = pcall(Q.startedBy, q)
+        local npc = ok and type(who) == "table" and who[1] and who[1][1]
+        if npc then
+            count[npc] = (count[npc] or 0) + 1
+            if count[npc] > bestN then best, bestN = npc, count[npc] end
+        end
+    end
+    local s = best and PN.ForNpc(best)
+    if s then s.label = (s.label or "Quest giver") .. string.format(" (%d quest%s)", bestN, bestN > 1 and "s" or "") end
+    return s
+end
+
+----------------------------------------------------------------------
+-- Flight masters for your faction, gathered once from Questie's data and kept
+-- (ns.db.flightMasters), for "fly to X" directions.
+----------------------------------------------------------------------
+local fmScanning = false
+local function scanFlightMasters()
+    local L = DB()
+    if fmScanning or not (L and L.Npc and L.Enum and L.Enum.npcFlags) then return end
+    local FM = L.Enum.npcFlags.FLIGHT_MASTER
+    if not FM then return end
+    local faction = UnitFactionGroup("player")
+    ns.db.flightMasters = ns.db.flightMasters or {}
+    local have = ns.db.flightMasters[faction]
+    local ok, ids = pcall(L.Npc.GetAllIds)
+    if not ok or type(ids) ~= "table" then return end
+    if have and have.n == #ids then return end
+    fmScanning = true
+    local mine = faction == "Horde" and "H" or "A"
+    local N, list, i = L.Npc, {}, 0
+    local ticker
+    ticker = C_Timer.NewTicker(0.05, function()
+        if InCombatLockdown() then return end
+        local n = 0
+        while i < #ids and n < 400 do
+            i, n = i + 1, n + 1
+            local id = ids[i]
+            local okF, flags = pcall(N.npcFlags, id)
+            if okF and flags and bit.band(flags, FM) ~= 0 then
+                local f = N.friendlyToFaction and N.friendlyToFaction(id)
+                if not f or f:find(mine, 1, true) then
+                    local s = PN.ForNpc(id)
+                    if s then list[#list + 1] = { area = s.area, x = s.x, y = s.y, name = N.name(id) } end
+                end
+            end
+        end
+        if i >= #ids then
+            ticker:Cancel()
+            fmScanning = false
+            ns.db.flightMasters[faction] = { n = #ids, list = list }
+        end
+    end)
+end
+ns:Listen("READY", function() C_Timer.After(40, function() pcall(scanFlightMasters) end) end)
+
+----------------------------------------------------------------------
+-- Directions
+----------------------------------------------------------------------
+local DIRS = { "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest" }
+local function compass(dx, dy)
+    -- Map y grows southward.
+    local a = math.deg(math.atan2(dx, -dy)) % 360
+    return DIRS[math.floor((a + 22.5) / 45) % 8 + 1]
+end
+local function yards(map, dx, dy)
+    if not (C_Map and C_Map.GetMapWorldSize and map) then return end
+    local ok, w, h = pcall(C_Map.GetMapWorldSize, map)
+    if not ok or not w or w <= 0 then return end
+    return math.sqrt((dx / 100 * w) ^ 2 + (dy / 100 * h) ^ 2)
+end
+local function rough(yd)
+    if not yd then return "" end
+    if yd < 60 then return " (very close)" end
+    return string.format(" about %d yards", math.floor(yd / 50 + 0.5) * 50)
+end
+
+-- One line: how to get from where you are to the spot.
+function PN.Directions(spot)
+    if not spot then return end
+    local zone = areaName(spot.area) or "?"
+    local where = string.format("%s, %d %d", zone, spot.x, spot.y)
+    local map = PN.UiMap(spot.area)
+    local here = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    if map and here == map and C_Map.GetPlayerMapPosition then
+        local pos = C_Map.GetPlayerMapPosition(map, "player")
+        if pos then
+            local px, py = pos:GetXY()
+            local dx, dy = spot.x - px * 100, spot.y - py * 100
+            return "It's in this zone: head " .. compass(dx, dy) .. rough(yards(map, dx, dy)) .. " (" .. where .. ")."
+        end
+    end
+    local fms = ns.db.flightMasters and ns.db.flightMasters[UnitFactionGroup("player")]
+    local best, bestD
+    for _, f in ipairs(fms and fms.list or {}) do
+        if f.area == spot.area then
+            local d = (f.x - spot.x) ^ 2 + (f.y - spot.y) ^ 2
+            if not bestD or d < bestD then best, bestD = f, d end
+        end
+    end
+    if best then
+        local dx, dy = spot.x - best.x, spot.y - best.y
+        local yd = yards(map, dx, dy)
+        if yd and yd < 60 then return "Fly to " .. best.name .. " in " .. zone .. "; it's right there (" .. where .. ")." end
+        return "Fly to " .. best.name .. " in " .. zone .. ", then head " .. compass(dx, dy) .. rough(yd) .. " (" .. where .. ")."
+    end
+    return "It's in " .. where .. "."
+end
+
+----------------------------------------------------------------------
+-- Show it
+----------------------------------------------------------------------
+-- Pins the spot, opens the map there, and prints the directions.
+function PN.Show(spot)
+    if not spot then ns:Print("couldn't find that place on the map.") return false end
+    local map = PN.UiMap(spot.area)
+    local pinned = false
+    if map and C_Map and C_Map.SetUserWaypoint and UiMapPoint and C_Map.CanSetUserWaypointOnMap and C_Map.CanSetUserWaypointOnMap(map) then
+        pinned = pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(map, spot.x / 100, spot.y / 100))
+        if pinned and C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
+            pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
+        end
+    end
+    if not pinned and _G.TomTom and _G.TomTom.AddWaypoint and map then
+        pinned = pcall(_G.TomTom.AddWaypoint, _G.TomTom, map, spot.x / 100, spot.y / 100, { title = spot.label })
+    end
+    local dir = PN.Directions(spot)
+    ns:Print((spot.label and (spot.label .. ": ") or "") .. (dir or "") .. (pinned and " Pinned on your map." or ""))
+    if pinned and map and not InCombatLockdown() and OpenWorldMap then pcall(OpenWorldMap, map) end
+    ns.db.diag = ns.db.diag or {}
+    ns.db.diag.lastPin = { map = map, area = spot.area, x = spot.x, y = spot.y, pinned = pinned }
+    return pinned
+end
+
+-- The game's own quest tracking arrow for a quest in your log.
+function PN.TrackQuest(questID)
+    if questID and C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then
+        pcall(C_SuperTrack.SetSuperTrackedQuestID, questID)
+        if not InCombatLockdown() and OpenWorldMap then pcall(OpenWorldMap) end
+        return true
+    end
+end
+
+-- A "Show on map" button for opened rows (nil when there's nowhere to point).
+function PN.Action(spot, kind)
+    if not spot then return end
+    return { label = "Show on map", kind = kind or "primary", onClick = function() PN.Show(spot) end }
+end

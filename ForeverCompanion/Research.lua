@@ -651,7 +651,7 @@ function R.Plan()
             local q = quests[key]
             if not q then
                 local req = f.source.req
-                q = { name = key, items = {}, score = 0, complete = f.source.complete, pickup = f.source.pickup,
+                q = { name = key, items = {}, score = 0, complete = f.source.complete, pickup = f.source.pickup, questID = f.source.questID,
                       starter = f.source.starter, zone = f.source.zone, needs = f.source.needs, req = req,
                       when = (req and req > level) and "soon" or "now", inLevels = (req and req > level) and (req - level) or nil }
                 quests[key] = q
