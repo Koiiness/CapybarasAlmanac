@@ -292,7 +292,7 @@ local rowIndex = 0
 local openRows = {}
 function P.Row(opts)
     if sec.skipping then return end
-    local expandable = opts.key and (opts.more or opts.actions) and true or false
+    local expandable = opts.key and (opts.more or opts.actions or opts.moreTable) and true or false
     if expandable then
         local key = current .. ":" .. opts.key
         opts.onClick = function() openRows[key] = not openRows[key] or nil ns.RenderUI() end
@@ -460,9 +460,49 @@ function P.Row(opts)
             lines = table.concat(kept, "\n")
         end
         if lines and lines ~= "" then P.Detail(lines, (opts.indent or 0) + 46) end
+        if opts.moreTable then P.DetailTable(opts.moreTable, (opts.indent or 0) + 46) end
         if opts.actions then P.Choices(nil, opts.actions, (opts.indent or 0) + 46, true) end
         y = y + 4
     end
+end
+
+-- A small table under an opened row: { header = { "Spell", "Level", "Cost" },
+-- rows = { { "Smite", "34", "1g 8s" }, ... }, note = "..." }. The first column is
+-- left-aligned, the middle one centered, the last right-aligned.
+function P.DetailTable(tbl, indent)
+    if sec.skipping then return end
+    indent = indent or 0
+    local width = CONTENT_W - indent - 24
+    local function line(cells, isHeader)
+        local w = acquire("dtrow", function()
+            local f = CreateFrame("Frame", nil, content)
+            f.c1 = f:CreateFontString(nil, "OVERLAY")
+            f.c2 = f:CreateFontString(nil, "OVERLAY")
+            f.c3 = f:CreateFontString(nil, "OVERLAY")
+            for _, fs in ipairs({ f.c1, f.c2, f.c3 }) do fs:SetFontObject(fontOf("small")) fs:SetWordWrap(false) end
+            f.c1:SetJustifyH("LEFT")
+            f.c2:SetJustifyH("CENTER")
+            f.c3:SetJustifyH("RIGHT")
+            f.line = f:CreateTexture(nil, "BORDER")
+            f.line:SetPoint("BOTTOMLEFT") f.line:SetPoint("BOTTOMRIGHT") f.line:SetHeight(1)
+            return f
+        end)
+        w.c1:ClearAllPoints() w.c2:ClearAllPoints() w.c3:ClearAllPoints()
+        w.c1:SetPoint("LEFT", 0, 0)   w.c1:SetWidth(width * 0.58)
+        w.c2:SetPoint("LEFT", width * 0.58, 0) w.c2:SetWidth(width * 0.18)
+        w.c3:SetPoint("RIGHT", 0, 0)  w.c3:SetWidth(width * 0.24)
+        w.c1:SetText(cells[1] or "") w.c2:SetText(cells[2] or "") w.c3:SetText(cells[3] or "")
+        local r, g, b = 0.86, 0.86, 0.88
+        if isHeader then r, g, b = 0.55, 0.56, 0.6 end
+        for _, fs in ipairs({ w.c1, w.c2, w.c3 }) do fs:SetTextColor(r, g, b) end
+        w.line:SetColorTexture(1, 1, 1, isHeader and 0.10 or 0.04)
+        place(w, 20, indent)
+        w:SetWidth(width)
+    end
+    if tbl.header then line(tbl.header, true) end
+    for _, cells in ipairs(tbl.rows or {}) do line(cells) end
+    if tbl.note then P.Detail(color(GRAY, tbl.note), indent) end
+    y = y + 4
 end
 
 -- Extra lines under an opened row.
@@ -1663,18 +1703,17 @@ pages.Money = function()
             else
                 -- Class training: one row; tap to see each spell.
                 local _, upcoming, known, _, skippedTalents = GO.Training()
-                local more = {}
+                local rows = {}
                 for _, sp in ipairs(upcoming or {}) do
-                    more[#more + 1] = sp.name .. ((sp.rank and sp.rank ~= "" and not sp.talent) and color(GRAY, " " .. sp.rank) or "")
-                        .. color(GRAY, "  ·  " .. (sp.level <= UnitLevel("player") and "learn now" or ("level " .. sp.level)) .. "  ·  ") .. M(sp.cost)
+                    rows[#rows + 1] = { sp.name .. ((sp.rank and sp.rank ~= "" and not sp.talent) and color(GRAY, "  " .. sp.rank) or ""),
+                                        sp.level <= UnitLevel("player") and color(GREEN, "now") or tostring(sp.level), M(sp.cost) }
                 end
-                if skippedTalents and #skippedTalents > 0 then
-                    more[#more + 1] = color(GRAY, "Not counted (need a talent you don't have): " .. table.concat(skippedTalents, ", "))
-                end
+                local tbl = #rows > 0 and { header = { "Spell", "Level", "Cost" }, rows = rows,
+                    note = (skippedTalents and #skippedTalents > 0) and ("Not counted (need a talent you don't have): " .. table.concat(skippedTalents, ", ")) or nil } or nil
                 P.Row({ key = "training", icon = ICONS.Trainer, title = p.label,
                         sub = (known and #upcoming > 0) and (#upcoming .. " spell rank" .. (#upcoming > 1 and "s" or "") .. ", tap to see them")
                             or (note and note:gsub("^%((.*)%)$", "%1")) or nil,
-                        right = M(p.amount), more = (#more > 0) and more or nil })
+                        right = M(p.amount), moreTable = tbl })
             end
         end
         local goal = GO.Goal()
