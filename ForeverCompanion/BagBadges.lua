@@ -90,8 +90,18 @@ local function eachButton(fn)
     for i = 1, (NUM_CONTAINER_FRAMES or 13) do fromFrame(_G["ContainerFrame" .. i]) end
 end
 
+-- Only worth doing while a bag window is open.
+local function bagsOpen()
+    if _G.ContainerFrameCombinedBags and _G.ContainerFrameCombinedBags:IsShown() then return true end
+    for i = 1, (NUM_CONTAINER_FRAMES or 13) do
+        local f = _G["ContainerFrame" .. i]
+        if f and f:IsShown() then return true end
+    end
+    return false
+end
+
 function BB.Refresh()
-    if not ns.char then return end
+    if not ns.char or not bagsOpen() then return end
     local ok = pcall(compute)
     if not ok then return end
     eachButton(paint)
