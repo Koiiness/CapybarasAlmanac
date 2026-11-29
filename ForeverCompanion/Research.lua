@@ -399,6 +399,29 @@ local PAIRED = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
 
 -- Upgrades for one slot. Returns { dungeon = {...}, ah = {...}, craft = {...} },
 -- each a list of { id, link, cmp, source, reqLevel } sorted best first.
+-- One rule for "worth chasing", used by What to chase, Wanted here and the
+-- plan: a real upgrade for your spec, wearable within 5 levels, and not
+-- something you already have (equipped, in your bags or bank).
+local function owned(itemID)
+    local count = (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(itemID, true)) or (GetItemCount and GetItemCount(itemID, true)) or 0
+    if count > 0 then return true end
+    for _, g in pairs(ns.char and ns.char.gear or {}) do
+        if g.link and C.ItemID(g.link) == itemID then return true end
+    end
+    return false
+end
+R.Owned = owned
+function R.Worth(itemID, link, reqLevel, cmp)
+    if not (link and cmp) then return false end
+    if (reqLevel or 0) > UnitLevel("player") + 5 then return false end
+    if cmp.unusable or cmp.partial or cmp.note == "equipped" then return false end
+    if cmp.delta <= 0.5 then return false end
+    -- Tiny gains from stats your spec barely uses don't count.
+    if cmp.pct and cmp.pct < 1 then return false end
+    if owned(itemID) then return false end
+    return true
+end
+
 function R.ForSlot(slot, perKind)
     ensureJournal()
     perKind = perKind or 2
@@ -412,7 +435,7 @@ function R.ForSlot(slot, perKind)
         if link and (reqLevel or 0) <= level + 5 then
             local cmp = ns.Gear.Compare(link)
             if cmp and cmp.partial then waiting = waiting + 1 end
-            if cmp and not cmp.unusable and not cmp.partial and cmp.delta > 0.5 and (cmp.slot == slot or PAIRED[slot] == cmp.slot) then
+            if R.Worth(itemID, link, reqLevel, cmp) and (cmp.slot == slot or PAIRED[slot] == cmp.slot) then
                 local seenKind = {}
                 for _, s in ipairs(e.sources) do
                     -- Keep the most useful source of each kind (a recipe you know beats one you don't).
@@ -466,8 +489,8 @@ function R.WantedHere(instance)
                 for _, src in ipairs(e.sources) do
                     if src.kind == "dungeon" and here(src.instance) then
                         local _, link, _, _, reqLevel = C.GetItemInfo(itemID)
-                        local cmp = link and (reqLevel or 0) <= level + 3 and ns.Gear.Compare(link)
-                        if cmp and not cmp.unusable and not cmp.partial and cmp.delta > 0.5 then
+                        local cmp = link and ns.Gear.Compare(link)
+                        if R.Worth(itemID, link, reqLevel, cmp) then
                             seen[itemID] = true
                             out[#out + 1] = { id = itemID, link = link, boss = src.boss, rate = src.rate, cmp = cmp }
                         end
@@ -490,7 +513,7 @@ function R.WantedHere(instance)
             local name, link = C.GetItemInfo(e.id)
             local short = name and name:match("^[^:]+: (.+)$")
             local prof = short and unlearned[short:lower()]
-            if prof then
+            if prof and not owned(e.id) then
                 seen[e.id] = true
                 out[#out + 1] = { id = e.id, link = link, boss = e.boss, rate = e.rate, pattern = true, prof = prof }
             end
