@@ -1986,6 +1986,10 @@ pages.Settings = function()
         })
         P.Choices(nil, { { label = "Preview", kind = "secondary", onClick = function() SlashCmdList.FOREVERCOMPANION("testcard") end } })
     end
+    P.Choices("In dungeons, show what's wanted there:", {
+        { label = "Show the panel", active = onOff("wantedPanel", true), onClick = set("wantedPanel", true) },
+        { label = "Chat line only", active = not onOff("wantedPanel", true), onClick = set("wantedPanel", false) },
+    })
     P.Choices("When the addon records something new:", {
         { label = "Tell me in chat", active = onOff("tellRecords", true), onClick = set("tellRecords", true) },
         { label = "Quietly", active = not onOff("tellRecords", true), onClick = set("tellRecords", false) },

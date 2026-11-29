@@ -446,6 +446,64 @@ end
 
 -- Coming soon: upgrades you can't wear yet but will within `levels` levels,
 -- soonest first. Each entry is a ForSlot entry plus .slot.
+-- What you'd want from one dungeon: upgrades for your spec and recipe
+-- patterns you haven't learned, each with its boss and drop chance.
+-- Returns a list of { link, id, boss, rate, cmp (gear), pattern (true), prof }.
+function R.WantedHere(instance)
+    if not instance or instance == "" then return {} end
+    ensureJournal()
+    local key = norm(instance)
+    local function here(name)
+        local k = norm(name)
+        return k ~= "" and (k == key or (#k > 5 and #key > 5 and (k:find(key, 1, true) or key:find(k, 1, true))))
+    end
+    local out, seen = {}, {}
+    local level = UnitLevel("player")
+    -- Gear upgrades.
+    for _, slots in pairs(R.BuildIndex()) do
+        for itemID, e in pairs(slots) do
+            if not seen[itemID] then
+                for _, src in ipairs(e.sources) do
+                    if src.kind == "dungeon" and here(src.instance) then
+                        local _, link, _, _, reqLevel = C.GetItemInfo(itemID)
+                        local cmp = link and (reqLevel or 0) <= level + 3 and ns.Gear.Compare(link)
+                        if cmp and not cmp.unusable and not cmp.partial and cmp.delta > 0.5 then
+                            seen[itemID] = true
+                            out[#out + 1] = { id = itemID, link = link, boss = src.boss, rate = src.rate, cmp = cmp }
+                        end
+                        break
+                    end
+                end
+            end
+        end
+    end
+    -- Recipe patterns for your professions that you haven't learned.
+    local unlearned = {}
+    for prof, rec in pairs(ns.char and ns.char.recipes or {}) do
+        for name, r in pairs(rec.list or {}) do
+            if r.learned == false then unlearned[name:lower()] = prof end
+        end
+    end
+    local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    for _, e in ipairs(R.atlas or {}) do
+        if not seen[e.id] and here(e.instance) and instant and select(6, instant(e.id)) == 9 then
+            local name, link = C.GetItemInfo(e.id)
+            local short = name and name:match("^[^:]+: (.+)$")
+            local prof = short and unlearned[short:lower()]
+            if prof then
+                seen[e.id] = true
+                out[#out + 1] = { id = e.id, link = link, boss = e.boss, rate = e.rate, pattern = true, prof = prof }
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        if (a.cmp ~= nil) ~= (b.cmp ~= nil) then return a.cmp ~= nil end
+        if a.cmp and b.cmp and a.cmp.delta ~= b.cmp.delta then return a.cmp.delta > b.cmp.delta end
+        return (a.rate or 0) > (b.rate or 0)
+    end)
+    return out
+end
+
 function R.ComingSoon(levels)
     local level = UnitLevel("player")
     levels = levels or 4

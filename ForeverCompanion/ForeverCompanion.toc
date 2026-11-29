@@ -30,5 +30,6 @@ Celebrate.lua
 Pins.lua
 Theme.lua
 UI.lua
+Dungeon.lua
 Minimap.lua
 Share.lua

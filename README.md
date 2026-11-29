@@ -82,6 +82,7 @@ Forever Companion works on its own. These free add-ons make it better. If you us
 - **Professions.** A step-by-step path to your next 25 skill points ("Make 6 x Bolt of Silk Cloth, skill 145 to 151"), one shopping list for the whole path with where to get each material, recipes worth getting (upgrades you can wear soon first, then money makers), and trainer ranks.
 - **Talents.** The best next talent from a Forever leveling build (Discipline Priest so far).
 - **Quests.** XP per hour, time to level, your quest log sorted by how good it is for you, and Forever zones for your level and faction.
+- **Wanted in this dungeon.** When you enter a dungeon, a small panel (and one chat line) lists what you'd want from it: upgrades for your spec and recipe patterns you haven't learned, with the boss and drop chance. Bosses' tooltips say what they drop for you. Drag the panel to move it; `/fc wanted` shows or hides it.
 - **Map pins and directions.** Tap a quest, zone, dungeon or recipe seller and choose **Show on map**: it's pinned on your world map and minimap with the game's navigation arrow, and you get a line like "Fly to Thalon in Desolace, then head southeast about 600 yards" (needs Questie for locations).
 - **Celebrations.** A card with a sound when you get a real upgrade (tap **Equip**) or level up. Small upgrades get a quiet chat line. Nothing pops up during combat.
 - **Tips for newer players.** A short tip the first time something comes up. **Got it** hides it for good, and Settings has an **I know WoW** switch.
