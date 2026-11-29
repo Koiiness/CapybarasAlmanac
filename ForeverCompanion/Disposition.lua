@@ -293,13 +293,29 @@ function DS.Evaluate(item)
     -- trip: it must beat the next best option by at least ahMinGain.
     local best, bestVal = "VENDOR", a.vendor
     if a.canDE and a.de and a.de > bestVal then best, bestVal = "DE", a.de end
-    if a.ah and a.ah >= bestVal + s.ahMinGain then best, bestVal = "AH", a.ah end
+    -- Only suggest the auction house when it's likely to sell: plain
+    -- (white or gray) gear almost never does, and an item with just a couple
+    -- of auctions up, seen on one day, probably isn't moving.
+    local unlikely
+    if a.ah then
+        if (quality or 0) <= 1 and (classID == 2 or classID == 4) then
+            unlikely = "plain gear rarely sells on the auction house"
+        else
+            local listings, days = P.Demand(id)
+            if listings and listings < 3 and (days or 0) < 2 then
+                unlikely = string.format("only %d on the auction house, so it may not sell", listings)
+            end
+        end
+    end
+    a.ahUnlikely = unlikely
+    if a.ah and not unlikely and a.ah >= bestVal + s.ahMinGain then best, bestVal = "AH", a.ah end
 
     if best == "VENDOR" and a.vendor == 0 and not a.ah and not a.de then
         return decide("KEEP", "no known value")
     end
     local reason
     if best == "VENDOR" and not market and not item.bound then reason = "no AH price yet" end
+    if unlikely and best ~= "AH" then reason = (reason and reason .. "; " or "") .. unlikely end
     if a.de and not a.canDE and a.de > bestVal then
         reason = (reason and reason .. "; " or "") .. "an enchanter could get ~" .. ns.Money(a.de)
     end
