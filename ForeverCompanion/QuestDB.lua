@@ -150,7 +150,8 @@ function QD.StartZoneScan()
     -- in each zone). Quests don't change, so this is worked out once per
     -- Questie database and kept (ns.db.zoneLevels).
     local zl = ns.db.zoneLevels and ns.db.zoneLevels[faction]
-    local levelsByZone = (not zl or zl.n ~= #ids) and {} or nil
+    local ZONE_VERSION = 2   -- bump to work zone levels out again
+    local levelsByZone = (not zl or zl.n ~= #ids or zl.v ~= ZONE_VERSION) and {} or nil
     local ticker
     ticker = C_Timer.NewTicker(0.05, function()
         if InCombatLockdown() then return end
@@ -167,9 +168,13 @@ function QD.StartZoneScan()
                 local npc = starters and starters[1] and starters[1][1]
                 -- Skip quests given by NPCs hostile to your faction.
                 local friendly = not npc or not N.friendlyToFaction or (N.friendlyToFaction(npc) or "AH"):find(myFaction, 1, true)
-                local zone = (npc and N.zoneID(npc)) or Q.zoneOrSort(q)
+                -- Where the quest takes place; the quest giver's zone only when unknown
+                -- (class quests from city trainers would otherwise land in the city).
+                local where = Q.zoneOrSort(q)
+                local zone = (where and where > 0 and where) or (npc and N.zoneID(npc))
                 if not (friendly and zone and zone > 0) then return end
-                if levelsByZone and ql <= 60 then
+                if levelsByZone and ql <= 60 and not (Q.requiredClasses and (Q.requiredClasses(q) or 0) > 0)
+                    and not (Q.requiredSkill and Q.requiredSkill(q)) then
                     local t = levelsByZone[zone] or {}
                     t[#t + 1] = ql
                     levelsByZone[zone] = t
@@ -193,10 +198,14 @@ function QD.StartZoneScan()
                 for area, t in pairs(levelsByZone) do
                     if #t >= 10 then
                         table.sort(t)
-                        -- The middle 80% of quest levels: ignores the odd stray quest.
-                        local lo = t[math.max(1, math.floor(#t * 0.1 + 0.5))]
-                        local hi = t[math.min(#t, math.floor(#t * 0.9 + 0.5))]
-                        zones[#zones + 1] = { name = areaName(area) or ("Zone " .. area), lo = lo, hi = hi, quests = #t }
+                        -- The middle of the zone's quest levels (15th to 85th percentile),
+                        -- so a few low or high stragglers don't stretch the range.
+                        local lo = t[math.max(1, math.floor(#t * 0.15 + 0.5))]
+                        local hi = t[math.min(#t, math.floor(#t * 0.85 + 0.5))]
+                        -- Cities and hubs have quests for every level: not a leveling zone.
+                        if hi - lo <= 15 then
+                            zones[#zones + 1] = { name = areaName(area) or ("Zone " .. area), lo = lo, hi = hi, quests = #t }
+                        end
                     end
                 end
                 table.sort(zones, function(a, b)
@@ -204,7 +213,7 @@ function QD.StartZoneScan()
                     return a.name < b.name
                 end)
                 ns.db.zoneLevels = ns.db.zoneLevels or {}
-                ns.db.zoneLevels[faction] = { n = #ids, t = time(), zones = zones }
+                ns.db.zoneLevels[faction] = { n = #ids, v = ZONE_VERSION, t = time(), zones = zones }
             end
             local list = {}
             for area, z in pairs(byZone) do
