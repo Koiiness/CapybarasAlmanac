@@ -198,6 +198,12 @@ local function update(force)
     f:Show()
 end
 
+-- Runs update, logging any failure instead of hiding it.
+function PP.SafeUpdate(force)
+    local ok, err = pcall(update, force)
+    if not ok then ns:LogError("profession panel", err) end
+end
+
 -- Follow the window and its selection (cheap: only while the window is open).
 local ticker
 local function watch()
@@ -210,10 +216,10 @@ local function watch()
             ticker = nil
             return
         end
-        pcall(update)
+        PP.SafeUpdate()
     end)
 end
-ns:On("TRADE_SKILL_SHOW", function() C_Timer.After(0.3, function() pcall(update, true) watch() end) end)
-ns:On("TRADE_SKILL_LIST_UPDATE", function() if host() then pcall(update, true) end end)
-ns:On("TRADE_SKILL_DATA_SOURCE_CHANGED", function() C_Timer.After(0.3, function() if host() then pcall(update, true) watch() end end) end)
-ns:Listen("BAGS_CHANGED", function() if host() then pcall(update, true) end end)
+ns:On("TRADE_SKILL_SHOW", function() C_Timer.After(0.3, function() PP.SafeUpdate(true) watch() end) end)
+ns:On("TRADE_SKILL_LIST_UPDATE", function() if host() then PP.SafeUpdate(true) end end)
+ns:On("TRADE_SKILL_DATA_SOURCE_CHANGED", function() C_Timer.After(0.3, function() if host() then PP.SafeUpdate(true) watch() end end) end)
+ns:Listen("BAGS_CHANGED", function() if host() then PP.SafeUpdate(true) end end)
