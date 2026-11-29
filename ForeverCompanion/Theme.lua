@@ -57,6 +57,8 @@ function TH.Get()
     t.name = name
     -- The faction color is identity only (the top stripe and the crest): a
     -- saturated red next to content reads like an error.
+    -- Horde: the game's red, darkened to a deep blood red.
+    if name == "Horde" then r, g, bl = r * 0.5, g * 0.5, bl * 0.5 end
     t.faction = { r, g, bl }
     -- Everything you interact with (active page and tab, the Next up edge)
     -- uses your class color, from the game.

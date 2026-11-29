@@ -547,7 +547,10 @@ function P.CharacterHeader()
     local maxLevel = GetMaxPlayerLevel and GetMaxPlayerLevel() or 60
     local s = ns.Quests.XPStats()
     local pct = (s.max and s.max > 0) and (s.xp / s.max) or 0
-    if level < maxLevel then bits[#bits + 1] = string.format("%d%% to level %d", math.floor(pct * 100), level + 1) end
+    if level < maxLevel then
+        bits[#bits + 1] = string.format("%d%% to level %d", math.floor(pct * 100), level + 1)
+            .. ((s.perHour and s.eta) and (", about " .. ns.Duration(s.eta)) or "")
+    end
     w.line:SetText(table.concat(bits, color(GRAY, "  ·  ")))
     w.line:SetTextColor(0.62, 0.63, 0.66)
     -- Money and the safety net on the right.
@@ -905,29 +908,16 @@ pages.Overview = function()
     end
 
 
-    P.Section("Plan", "Now", 1)
-    -- Your plan: what to do now at your level, then what's coming up.
+    -- Three tabs, each a short list, best first:
+    --   Adventure  things to do out in the world (quests, zones, dungeons)
+    --   In town    errands (sell, train, repair, crates, crafting gold); its tab shows a count
+    --   Coming up  what the next level brings, and what opens up soon
     local plan = ns.Research.Plan()
     local tri = ns.Quests.Triage()
     local QD = ns.QuestDB
     local xpLeft = level < maxLevel and (s.max - s.xp) or nil
-    P.Header("Your plan", xpLeft and string.format("level %d  ·  %d XP to %d", level, xpLeft, level + 1) or ("level " .. level))
-    P.Tip("plan", "This plan updates as you play. It picks quests, zones and dungeons that fit your level and your gear. Tap any row for details; nothing here is required.")
-
-    -- Something to look forward to: what the next level brings.
-    if level < maxLevel then
-        local nl = ns.Research.NextLevel()
-        local bits = {}
-        if nl.talent then bits[#bits + 1] = "a talent point" end
-        if nl.spells then bits[#bits + 1] = #nl.spells == 1 and nl.spells[1] or (#nl.spells .. " new spells at your trainer")
-        elseif nl.trainingLevel == nl.level then bits[#bits + 1] = "new spells at your class trainer" end
-        if nl.trainingLevel ~= nl.level and #bits > 0 then bits[#bits + 1] = "(next class training at " .. nl.trainingLevel .. ")" end
-        for i = 1, math.min(2, #nl.items) do bits[#bits + 1] = nl.items[i] end
-        if #bits > 0 then
-            P.Row({ icon = "Interface\\Icons\\Spell_Holy_SurgeOfLight", title = string.format("Next up: level %d", nl.level),
-                    sub = "Brings " .. table.concat(bits, ", "), right = color(PURPLE, xpLeft .. " XP to go"), onClick = go("Gear", "Soon") })
-        end
-    end
+    local style = ns.db.settings.playStyle or "both"
+    local adv, town, soon = {}, {}, {}
 
     local function upgradeList(items, n)
         local parts = {}
@@ -940,145 +930,111 @@ pages.Overview = function()
     end
     local function questRow(q)
         local verb = q.pickup and "Pick up " or (q.complete and "Turn in " or "Finish ")
-        local where = q.pickup and ((q.starter and (" from " .. q.starter) or "") .. (q.zone and (" in " .. q.zone) or "")) or ""
         local parts = {}
         for j = 1, math.min(2, #q.items) do
             local it = q.items[j]
             parts[#parts + 1] = (it.f.link or "?") .. color(GREEN, " " .. ns.Gear.UpText(it.f.cmp)) .. (it.choice and color(GRAY, " (choose it)") or "")
         end
-        P.Row({ icon = ICONS.Quest, title = verb .. color(GOLD, q.name) .. color(GRAY, where)
-                    .. (q.needs and color("ff8040", "  (do " .. q.needs .. " first)") or ""),
-                sub = "Upgrade reward: " .. table.concat(parts, ", "), onClick = go("Gear", "Chase"),
-                right = q.when == "soon" and color(GRAY, "at level " .. (q.req or "?")) or (q.complete and color(GREEN, "ready") or nil) })
+        local where = q.pickup and ((q.starter and ("from " .. q.starter) or "") .. (q.zone and (" in " .. q.zone) or "")) or nil
+        return { icon = ICONS.Quest, title = verb .. q.name .. (q.needs and color("ff8040", "  (do " .. q.needs .. " first)") or ""),
+                 sub = "Reward: " .. table.concat(parts, ", ") .. (where and color(GRAY, "  ·  " .. where) or ""),
+                 onClick = go("Gear", "Chase"),
+                 right = q.when == "soon" and color(GRAY, "at level " .. (q.req or "?")) or (q.complete and color(GREEN, "ready") or nil) }
     end
-    local function dungeonRow(d)
-        local lv = d.lo and ns.LevelRange(d.lo, d.hi) or nil
-        local note = d.below and color(GRAY, "  ·  below your level, quick run") or ""
-        P.Row({ icon = ICONS.Zone, title = "Run " .. color(GOLD, d.name) .. (lv and color(GRAY, "  ·  " .. lv) or "") .. note,
-                sub = string.format("%d upgrade%s: ", #d.items, #d.items > 1 and "s" or "") .. upgradeList(d.items, 3),
-                right = d.when == "soon" and color(GRAY, "in " .. d.inLevels .. " level" .. (d.inLevels > 1 and "s" or "")) or nil,
-                onClick = go("Gear", "Chase") })
+    local function dungeonRow(d, sub)
+        local bits = {}
+        if d.lo then bits[#bits + 1] = ns.LevelRange(d.lo, d.hi) end
+        if d.below then bits[#bits + 1] = "quick run, below your level" end
+        if style == "solo" then bits[#bits + 1] = "needs a group" end
+        return { icon = ICONS.Zone, title = "Run " .. d.name,
+                 sub = sub or (string.format("%d upgrade%s: ", #d.items, #d.items > 1 and "s" or "") .. upgradeList(d.items, 3)
+                     .. (#bits > 0 and color(GRAY, "  ·  " .. table.concat(bits, " · ")) or "")),
+                 right = d.when == "soon" and color(GRAY, "in " .. d.inLevels .. " level" .. (d.inLevels > 1 and "s" or "")) or nil,
+                 onClick = go("Gear", "Chase") }
     end
 
-    local nowCount = 0
-    -- 1. Turn in finished quests: free XP (unless the Next up card already says so).
+    -- Adventure -------------------------------------------------------
     if #tri.complete > 0 and ns.heroKey ~= "turnin" then
         local names = {}
         for i = 1, math.min(3, #tri.complete) do names[#names + 1] = tri.complete[i].title end
-        P.Row({ icon = ICONS.Quest, title = string.format("Turn in %d finished quest%s", #tri.complete, #tri.complete > 1 and "s" or ""),
-                sub = table.concat(names, ", ") .. (#tri.complete > 3 and ", ..." or ""),
-                right = tri.completeXP > 0 and color(GREEN, string.format("%d XP%s", tri.completeXP,
-                    xpLeft and tri.completeXP >= xpLeft and "  (enough to level up!)" or "")) or nil, onClick = go("Quests", "Turn in") })
-        nowCount = nowCount + 1
+        adv[#adv + 1] = { icon = ICONS.Quest, title = string.format("Turn in %d finished quest%s", #tri.complete, #tri.complete > 1 and "s" or ""),
+                          sub = table.concat(names, ", ") .. (#tri.complete > 3 and ", ..." or ""),
+                          right = tri.completeXP > 0 and color(GREEN, tri.completeXP .. " XP") or nil, onClick = go("Quests", "Turn in") }
     end
-    -- 2. Where to quest for XP right now.
-    if QD and QD.zones and #QD.zones > 0 then
-        -- The Next up card may already name the best zone; don't repeat it.
-        local first = ns.heroKey == "zone" and 2 or 1
-        for i = first, math.min(first + 1, #QD.zones) do
-            local z = QD.zones[i]
-            local ok, names = pcall(QD.SampleNames, z, 3)
-            P.Row({ icon = ICONS.Zone, title = "Quest in " .. color(GOLD, z.name),
-                    sub = string.format("%d quests at your level you haven't done", z.count) .. (ok and (": " .. table.concat(names, ", ")) or ""),
-                    onClick = go("Quests", "Zones") })
-            nowCount = nowCount + 1
+    local zones = ns.Quests.ZoneList()
+    for i, z in ipairs(zones) do
+        if not (i == 1 and ns.heroKey == "zone") and z.count > 0 then
+            adv[#adv + 1] = { icon = ICONS.Zone, title = "Quest in " .. z.name,
+                              sub = z.count .. " quests for you" .. (z.lo and ("  ·  " .. ns.LevelRange(z.lo, z.hi)) or ""),
+                              onClick = go("Quests", "Zones") }
+            break
         end
-    elseif #tri.active > 0 then
+    end
+    if #zones == 0 and #tri.active > 0 then
         local good = 0
         for _, q in ipairs(tri.active) do if q.diff == "yellow" or q.diff == "orange" or q.diff == "green" then good = good + 1 end end
         if good > 0 then
-            P.Row({ icon = ICONS.Quest, title = string.format("Work on the %d quest%s in your log at your level", good, good > 1 and "s" or ""),
-                    sub = "Yellow and orange give the most XP", onClick = go("Quests", "Active") })
-            nowCount = nowCount + 1
+            adv[#adv + 1] = { icon = ICONS.Quest, title = string.format("Work on the %d quest%s in your log", good, good > 1 and "s" or ""),
+                              sub = "Yellow and orange give the most XP", onClick = go("Quests", "Active") }
         end
     end
-    -- 3. Quests with upgrade rewards you can do now, then dungeons in range.
-    local soonQ, soonD = {}, {}
     local shownQ = 0
     for _, q in ipairs(plan.quests) do
-        if q.when == "soon" then soonQ[#soonQ + 1] = q
-        elseif shownQ < 3 then questRow(q) shownQ = shownQ + 1 nowCount = nowCount + 1 end
+        if q.when == "soon" then soon[#soon + 1] = questRow(q)
+        elseif shownQ < 2 then adv[#adv + 1] = questRow(q) shownQ = shownQ + 1 end
     end
-    local shownD = 0
-    -- Play style: solo players see one dungeon (and a nudge to group up), groups see more.
-    local style = ns.db.settings.playStyle or "both"
     local maxD = style == "solo" and 1 or (style == "group" and 3 or 2)
+    local shownD, shownNames = 0, {}
     for _, d in ipairs(plan.dungeons) do
-        if d.when == "soon" then soonD[#soonD + 1] = d
-        elseif shownD < maxD then dungeonRow(d) shownD = shownD + 1 nowCount = nowCount + 1 end
+        shownNames[d.name] = true
+        if d.when == "soon" then soon[#soon + 1] = dungeonRow(d)
+        elseif shownD < maxD then adv[#adv + 1] = dungeonRow(d) shownD = shownD + 1 end
     end
     -- Dungeons for your level even without known upgrades (most of Forever's
     -- new dungeons have no loot list yet).
-    do
-        local shownNames = {}
-        for _, d in ipairs(plan.dungeons) do shownNames[d.name] = true end
-        local faction = UnitFactionGroup("player")
-        for _, d in ipairs(ns.Research.Dungeons()) do
-            if shownD >= maxD then break end
-            if not d.raid and not shownNames[d.name] and (not d.faction or d.faction == faction)
-                and level >= (d.lo or 0) - 1 and level <= (d.hi or 0) then
-                P.Row({ icon = ICONS.Zone, title = "Run " .. color(GOLD, d.name) .. color(GRAY, "  ·  " .. ns.LevelRange(d.lo, d.hi)),
-                        sub = (d.source == "forever" and "New in WoW: Forever. " or "") .. "Good XP and loot for your level; no known upgrades for you yet.",
-                        onClick = go("Gear", "Chase") })
-                shownD, nowCount = shownD + 1, nowCount + 1
-            end
+    local faction = UnitFactionGroup("player")
+    for _, d in ipairs(ns.Research.Dungeons()) do
+        if shownD >= maxD then break end
+        if not d.raid and not shownNames[d.name] and (not d.faction or d.faction == faction)
+            and level >= (d.lo or 0) - 1 and level <= (d.hi or 0) then
+            local bits = { ns.LevelRange(d.lo, d.hi) }
+            if d.source == "forever" then table.insert(bits, 1, "New in Forever") end
+            if style == "solo" then bits[#bits + 1] = "needs a group" end
+            adv[#adv + 1] = dungeonRow(d, table.concat(bits, "  ·  "))
+            shownD = shownD + 1
         end
     end
-    if style == "solo" and shownD > 0 then
-        P.Note("Dungeons need a group: try the Group Finder or ask your guild.", GRAY)
-    end
-    if nowCount == 0 then P.Note("Nothing specific yet. Keep questing; this fills in as data loads.", GRAY) end
 
-    if #soonQ > 0 or #soonD > 0 then
-        P.Section("Coming", "Coming up", 2)
-        for i = 1, math.min(2, #soonQ) do questRow(soonQ[i]) end
-        table.sort(soonD, function(a, b) return (a.inLevels or 0) < (b.inLevels or 0) end)
-        for i = 1, math.min(2, #soonD) do dungeonRow(soonD[i]) end
-    end
-    P.Section("Plan", "Now", 1)
-    local missing = {}
-    if not ns.Research.HasAtlasLoot() then missing[#missing + 1] = "AtlasLoot Classic Forever (dungeon drops)" end
-    if not (QD and QD.Has()) then missing[#missing + 1] = "Questie (quests and questing zones)" end
-    if #missing > 0 then P.Note("Install " .. table.concat(missing, " and ") .. " for a fuller plan.", GRAY) end
-
-    P.Section("Errands", "Quick wins", 1.5)
-    local n = 0
+    -- In town ---------------------------------------------------------
     do
         local reserve = ns.Gold.Reserve()
-        if GetMoney() < reserve then
-            local gap = reserve - GetMoney()
-            local cash = totals.AH + totals.DE + totals.VENDOR
-            local how = cash >= gap and ("Selling your bag items (~" .. M(cash) .. ") would cover it.")
-                or (cash > 0 and ("Selling your bag items (~" .. M(cash) .. ") gets you closer; quests pay gold too.") or "Quest rewards and vendoring loot will get you there.")
-            P.Row({ icon = ICONS.Coin, title = "Safety net", right = M(GetMoney()) .. color(GRAY, " / ") .. M(reserve),
-                    sub = "Covers repairs and class training for your next few levels. " .. how, onClick = go(cash > 0 and "Bags" or "Money", cash > 0 and nil or "Safety") })
-            n = n + 1
+        local cash = totals.AH + totals.DE + totals.VENDOR
+        -- Only when selling would actually help (the header already shows how full it is).
+        if GetMoney() < reserve and cash > 0 then
+            town[#town + 1] = { icon = ICONS.Coin, title = "Fill your safety net by selling",
+                                sub = "Your bag items (~" .. M(cash) .. ") " .. (cash >= reserve - GetMoney() and "would cover it" or "get you closer"),
+                                right = M(GetMoney()) .. color(GRAY, " / ") .. M(reserve), onClick = go("Bags") }
         end
     end
     local r = ns.Spec.Report()
     if r.unspent and r.unspent > 0 and ns.heroKey ~= "talent" then
         local pick = ns.Spec.NextPick(r)
-        P.Row({ icon = ICONS.Talents, title = string.format("%d talent point%s ready", r.unspent, r.unspent > 1 and "s" or ""),
-                sub = pick and ("Suggested: " .. pick.name) or nil, onClick = go("Talents") })
-        n = n + 1
+        town[#town + 1] = { icon = ICONS.Talents, title = string.format("%d talent point%s ready", r.unspent, r.unspent > 1 and "s" or ""),
+                            sub = pick and ("Suggested: " .. pick.name) or nil, onClick = go("Talents") }
     end
-    local ups, shownUps = ns.Gear.BagUpgrades(), 0
-    for _, u in ipairs(ups) do
+    local shownUps = 0
+    for _, u in ipairs(ns.Gear.BagUpgrades()) do
         local req = select(5, ns.C.GetItemInfo(u.link)) or 0
-        -- Only gear you can wear now, and not the one already on the Next up card.
-        if shownUps < 3 and req <= UnitLevel("player") and ns.heroKey ~= "up:" .. u.link then
-        shownUps = shownUps + 1
-        P.Row({ link = u.link, title = "Upgrade in your bags: " .. u.link, sub = (D.SlotNames[u.cmp.slot] or "") .. ": " .. (ns.Gear.Why(u.link, u.cmp) or "better for your spec"),
-                right = color(GREEN, ns.Gear.UpText(u.cmp)), onClick = go("Gear", "Upgrades") })
-        n = n + 1
+        if shownUps < 2 and req <= level and ns.heroKey ~= "up:" .. u.link then
+            shownUps = shownUps + 1
+            town[#town + 1] = { link = u.link, title = "Equip " .. u.link, sub = (D.SlotNames[u.cmp.slot] or "") .. ": " .. (ns.Gear.Why(u.link, u.cmp, 3) or "better for your spec"),
+                                right = color(GREEN, ns.Gear.UpText(u.cmp)), onClick = go("Gear", "Upgrades") }
         end
     end
-    local t = ns.Quests.Triage()
     for _, p in ipairs(c.professions or {}) do
         local hint = ns.Professions.TrainerHint(p)
         if hint and hint:find("^Ready") then
-            P.Row({ icon = ICONS.Trainer, title = p.name .. ": visit your trainer", sub = hint, onClick = go("Professions", p.name) })
-            n = n + 1
+            town[#town + 1] = { icon = ICONS.Trainer, title = p.name .. ": visit your trainer", sub = hint, onClick = go("Professions", p.name) }
         end
     end
     local worst
@@ -1086,29 +1042,28 @@ pages.Overview = function()
         if g.dura and (not worst or g.dura < worst.dura) then worst = { slot = slot, dura = g.dura } end
     end
     if worst and worst.dura < 0.25 then
-        P.Row({ icon = ICONS.Repair, title = "Gear needs a repair soon",
-                sub = string.format("%s is at %d%% durability. Any vendor with an anvil icon can repair it.", D.SlotNames[worst.slot] or "An item", worst.dura * 100), onClick = go("Gear", "Equipped") })
-        n = n + 1
+        town[#town + 1] = { icon = ICONS.Repair, title = "Repair your gear",
+                            sub = string.format("%s is at %d%%. Any vendor with an anvil icon repairs.", D.SlotNames[worst.slot] or "An item", worst.dura * 100),
+                            onClick = go("Gear", "Equipped") }
     end
     local sealed, fillable = ns.Crates.Todo()
     if sealed > 0 then
-        P.Row({ icon = ICONS.Bags, title = string.format("Turn in %d sealed crate%s", sealed, sealed > 1 and "s" or ""),
-                sub = ns.Crates.TurnIn[UnitFactionGroup("player")] or "", onClick = go("Professions", "Favor") })
-        n = n + 1
+        town[#town + 1] = { icon = ICONS.Bags, title = string.format("Turn in %d sealed crate%s", sealed, sealed > 1 and "s" or ""),
+                            sub = ns.Crates.TurnIn[UnitFactionGroup("player")] or "", onClick = go("Professions", "Favor") }
     end
     for _, f in ipairs(fillable) do
-        P.Row({ icon = ICONS.Bags, title = "Fill " .. f.crate, sub = string.format("You have %d %s (needs %d)", f.with.have, f.with.name, f.with.qty),
-                onClick = go("Professions", "Favor") })
-        n = n + 1
+        town[#town + 1] = { icon = ICONS.Bags, title = "Fill " .. f.crate, sub = string.format("You have %d %s (needs %d)", f.with.have, f.with.name, f.with.qty),
+                            onClick = go("Professions", "Favor") }
     end
     do
         local ok, mp = pcall(ns.MoneyPlan.Plan)
-        if ok and mp and (mp.crafts[1] or #mp.mail > 0) then
-            local bits = {}
-            if mp.crafts[1] then bits[#bits + 1] = "craft " .. mp.crafts[1].recipe .. " (+" .. M(mp.crafts[1].profit) .. " each)" end
-            if #mp.mail > 0 then bits[#bits + 1] = "mail green-quality gear to your enchanter to disenchant" end
-            P.Row({ icon = ICONS.Money, title = "Make gold", sub = table.concat(bits, ", "), onClick = go("Money", "Craft") })
-            n = n + 1
+        if ok and mp and mp.crafts and mp.crafts[1] then
+            town[#town + 1] = { icon = ICONS.Money, title = "Craft " .. mp.crafts[1].recipe .. " to sell",
+                                sub = "About " .. M(mp.crafts[1].profit) .. " profit each", onClick = go("Money", "Craft") }
+        end
+        if ok and mp and mp.mail and #mp.mail > 0 then
+            town[#town + 1] = { icon = ICONS.Money, title = "Mail green gear to your enchanter",
+                                sub = "Disenchanting it is worth more than selling", onClick = go("Money", "Mail") }
         end
     end
     if totals.AH + totals.DE + totals.VENDOR > 0 then
@@ -1116,21 +1071,47 @@ pages.Overview = function()
         if totals.AH > 0 then parts[#parts + 1] = "auction ~" .. M(totals.AH) end
         if totals.DE > 0 then parts[#parts + 1] = "disenchant ~" .. M(totals.DE) end
         if totals.VENDOR > 0 then parts[#parts + 1] = "vendor " .. M(totals.VENDOR) end
-        P.Row({ icon = ICONS.Bags, title = "Bag items worth ~" .. M(totals.AH + totals.DE + totals.VENDOR), sub = table.concat(parts, ", "), onClick = go("Bags") })
-        n = n + 1
+        town[#town + 1] = { icon = ICONS.Bags, title = "Sell what's in your bags", sub = table.concat(parts, ", "),
+                            right = "~" .. M(totals.AH + totals.DE + totals.VENDOR), onClick = go("Bags") }
     end
-    if n == 0 then P.Note("Nothing pressing. Go adventure!", GRAY) end
 
+    -- Coming up: the next level first ---------------------------------
     if level < maxLevel then
-        P.Section("Leveling", "Leveling", 3)
-        P.Bar("Experience", s.xp, s.max, "b97cff")
-        P.Row({ icon = ICONS.Clock, title = "Time to next level",
-                sub = s.perHour and (math.floor(s.perHour) .. " XP per hour this session") or "Needs a few minutes of play to measure",
-                right = ns.Duration(s.eta), onClick = go("Quests") })
-        if s.rested > 0 then
-            P.Row({ icon = "Interface\\Icons\\Spell_Nature_Sleep", title = "Rested XP", sub = "Kills give double XP until it runs out",
-                    right = s.rested .. " XP" })
+        local nl = ns.Research.NextLevel()
+        local bits = {}
+        if nl.talent then bits[#bits + 1] = "a talent point" end
+        if nl.spells then bits[#bits + 1] = #nl.spells == 1 and nl.spells[1] or (#nl.spells .. " new spells at your trainer")
+        elseif nl.trainingLevel == nl.level then bits[#bits + 1] = "new spells at your class trainer" end
+        for i = 1, math.min(2, #nl.items) do bits[#bits + 1] = nl.items[i] end
+        if #bits > 0 then
+            table.insert(soon, 1, { icon = "Interface\\Icons\\Spell_Holy_SurgeOfLight", title = "Level " .. nl.level .. " brings",
+                                    sub = table.concat(bits, ", "), right = color(PURPLE, xpLeft .. " XP to go"), onClick = go("Gear", "Soon") })
         end
+    end
+
+    -- Draw ------------------------------------------------------------
+    P.Section("Adventure", "Adventure", 1)
+    P.Tip("plan", "This list updates as you play: quests, zones and dungeons that fit your level and your gear. Tap a row for details; nothing here is required.")
+    do
+        local missing = {}
+        if not ns.Research.HasAtlasLoot() then missing[#missing + 1] = "AtlasLoot Classic Forever (dungeon drops)" end
+        if not (QD and QD.Has()) then missing[#missing + 1] = "Questie (quests and questing zones)" end
+        if #missing > 0 then P.Tip("missing-addons", "For a fuller plan, install " .. table.concat(missing, " and ") .. ". The README says how.") end
+    end
+    for i = 1, math.min(5, #adv) do P.Row(adv[i]) end
+    if #adv == 0 then
+        P.Note("Nothing specific yet. Keep questing; this fills in as data loads.", GRAY)
+    else
+        P.Row({ title = color(GRAY, "See all quests and dungeons for you"), onClick = go("Gear", "Chase") })
+    end
+
+    P.Section("Town", #town > 0 and ("In town (" .. #town .. ")") or "In town", 2)
+    for _, row in ipairs(town) do P.Row(row) end
+    if #town == 0 then P.Note("Nothing to do in town. Go adventure!", GRAY) end
+
+    if #soon > 0 then
+        P.Section("Coming", "Coming up", 3)
+        for i = 1, math.min(5, #soon) do P.Row(soon[i]) end
     end
 end
 
