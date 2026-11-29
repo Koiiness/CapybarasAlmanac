@@ -117,14 +117,20 @@ end
 -- Gray items only.
 function B.SellJunk(quiet)
     if not merchantOpen then ns:Print("talk to a vendor first.") return end
-    if C_MerchantFrame and C_MerchantFrame.SellAllJunkItems then
+    local items = scan(C.BagIDs())
+    local keptGray = false
+    for _, item in ipairs(items) do
+        if item.quality == 0 and ns.Disposition.IsKept(item.id) then keptGray = true end
+    end
+    -- The game's "sell all junk" would also sell grays on your keep list.
+    if C_MerchantFrame and C_MerchantFrame.SellAllJunkItems and not keptGray then
         C_MerchantFrame.SellAllJunkItems()
         if not quiet then ns:Print("sold gray items.") end
         return
     end
     local queue, total = {}, 0
-    for _, item in ipairs(scan(C.BagIDs())) do
-        if item.quality == 0 and not item.noValue then
+    for _, item in ipairs(items) do
+        if item.quality == 0 and not item.noValue and not ns.Disposition.IsKept(item.id) then
             queue[#queue + 1] = item
             total = total + ns.Prices.Vendor(item.id) * (item.count or 1)
         end
@@ -148,6 +154,29 @@ function B.SellAdvised()
 end
 
 ns:Command("selljunk", "sell gray items (vendor window must be open)", function() B.SellJunk() end)
+
+-- /fc keep <item>: never suggest selling it. /fc unkeep <item>: undo.
+local function itemFromArg(arg)
+    if not arg or arg == "" then return end
+    local id = C.ItemID(arg) or tonumber(arg)
+    if id then return id end
+    for _, item in ipairs(ns.char and ns.char.bags or {}) do
+        local name = C.GetItemInfo(item.link or item.id)
+        if name and name:lower() == arg:lower() then return item.id end
+    end
+end
+ns:Command("keep", "<item> never suggest selling this item (shift-click it into chat, or type its name)", function(arg)
+    local id = itemFromArg(arg)
+    if not id then ns:Print("which item? Shift-click it after /fc keep, or type its name.") return end
+    ns.Disposition.SetKept(id, true)
+    ns:Print((select(2, C.GetItemInfo(id)) or ("item " .. id)) .. " is on your keep list; it won't be suggested for selling.")
+end)
+ns:Command("unkeep", "<item> take an item off your keep list", function(arg)
+    local id = itemFromArg(arg)
+    if not id or not ns.Disposition.IsKept(id) then ns:Print("that item isn't on your keep list.") return end
+    ns.Disposition.SetKept(id, false)
+    ns:Print((select(2, C.GetItemInfo(id)) or ("item " .. id)) .. " is off your keep list.")
+end)
 
 ns:On("GET_ITEM_INFO_RECEIVED", function()
     if B.needsRescan then

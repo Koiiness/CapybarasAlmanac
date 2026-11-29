@@ -149,6 +149,16 @@ function DS.KeepReason(name, classID, subclassID, reqLevel, itemID)
     return nil
 end
 
+-- Your keep list: items you never want suggested for selling (any character).
+--   ns.db.keep[itemID] = item name
+function DS.IsKept(id) return id ~= nil and ns.db.keep ~= nil and ns.db.keep[id] ~= nil end
+function DS.SetKept(id, on, name)
+    if not id then return end
+    ns.db.keep = ns.db.keep or {}
+    ns.db.keep[id] = on and (name or C.GetItemInfo(id) or true) or nil
+    ns:Fire("KEEP_CHANGED")
+end
+
 -- item: { id, link, count, quality, bound, noValue }
 function DS.Evaluate(item)
     local id = item.id or C.ItemID(item.link)
@@ -175,6 +185,7 @@ function DS.Evaluate(item)
 
     local function decide(action, reason) a.action, a.reason = action, reason return a end
 
+    if DS.IsKept(id) then a.kept = true return decide("KEEP", "on your keep list") end
     if classID == 12 then return decide("KEEP", "quest item") end
     if ns.Crates then
         local action, why = ns.Crates.Advice(name, quality, a)

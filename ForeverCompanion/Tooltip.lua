@@ -28,6 +28,7 @@ local function addLines(tooltip)
 
     tooltip:AddLine(" ")
     tooltip:AddLine("Forever Companion", ACCENT[1], ACCENT[2], ACCENT[3])
+    if a.kept then tooltip:AddLine("On your keep list: never suggested for selling", 0.25, 0.75, 1) end
 
     -- Upgrade line
     local cmp = a.cmp

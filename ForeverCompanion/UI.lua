@@ -1056,8 +1056,9 @@ pages.Bags = function()
         { "AH", "Sell on the auction house", "Worth more there than at a vendor, even after the auction house's 5% fee." },
         { "DE", "Disenchant", "The materials are worth more than selling the item." },
         { "VENDOR", "Sell to a vendor", "Nothing beats the vendor price." },
-        { "KEEP", "Keep", "Upgrades, quest items and materials your recipes use." },
+        { "KEEP", "Keep", "Upgrades, quest items, materials your recipes use, and your keep list." },
     }
+    P.Note("Tap any item to keep it for good (it'll never be suggested for selling) or to see its details.", GRAY)
     for i, sd in ipairs(sections) do
         local action, title, why = sd[1], sd[2], sd[3]
         if counts[action] > 0 then
@@ -1082,13 +1083,56 @@ pages.Bags = function()
                     if #alt > 0 then sub = sub .. (sub ~= "" and "   " or "") .. color(GRAY, "Other options: " .. table.concat(alt, ", ")) end
                     local value = (action == "AH" and a.ah) or (action == "DE" and a.de) or (action == "VENDOR" and a.vendor) or nil
                     P.Row({ link = a.link, title = a.link .. (a.count > 1 and color(GRAY, "  x" .. a.count) or ""),
-                            sub = sub ~= "" and sub or nil, right = value and M(value) or nil })
+                            sub = sub ~= "" and sub or nil, right = value and M(value) or nil,
+                            onClick = function() ns.KeepPrompt(a.id, a.link) end })
                 end
             end
         end
     end
     if #list == 0 then P.Note("Your bags are empty.", GRAY) end
+
+    -- Everything on the keep list, including items not in your bags right now.
+    local kept = {}
+    for id, name in pairs(ns.db.keep or {}) do kept[#kept + 1] = { id = id, name = type(name) == "string" and name or nil } end
+    if #kept > 0 then
+        table.sort(kept, function(x, y) return (x.name or "") < (y.name or "") end)
+        if P.Fold("keeplist", "Your keep list", #kept .. (#kept == 1 and " item" or " items")) then
+            P.Note("These are never suggested for selling, on any of your characters. Tap one to take it off the list.", GRAY)
+            for _, k in ipairs(kept) do
+                local link = select(2, C.GetItemInfo(k.id))
+                P.Row({ link = link, title = link or k.name or ("Item " .. k.id), right = color(GRAY, "remove"),
+                        onClick = function() ns.Disposition.SetKept(k.id, false) end })
+            end
+        end
+    end
 end
+
+-- Tapping an item on the Bags page: keep it for good, or show its details.
+function ns.KeepPrompt(id, link)
+    local kept = ns.Disposition.IsKept(id)
+    local dialog = StaticPopup_Show("FOREVERCOMPANION_KEEP", link or ("item " .. id),
+        kept and "It's on your keep list, so it's never suggested for selling." or "Keep it for good? It won't be suggested for selling again, on any character.")
+    if dialog then
+        dialog.data = { id = id, link = link, kept = kept }
+        local b1 = dialog.button1 or (dialog.GetButton and dialog:GetButton(1))
+        if b1 then b1:SetText(kept and "Stop keeping" or "Always keep") end
+    end
+end
+StaticPopupDialogs["FOREVERCOMPANION_KEEP"] = {
+    text = "%s\n\n%s",
+    button1 = "Always keep", button2 = CANCEL, button3 = "Details",
+    OnAccept = function(self, data) if data then ns.Disposition.SetKept(data.id, not data.kept) end end,
+    OnAlt = function(self, data)
+        if data and data.link and ItemRefTooltip then
+            pcall(function()
+                if not ItemRefTooltip:IsShown() then ItemRefTooltip:SetOwner(UIParent, "ANCHOR_PRESERVE") end
+                ItemRefTooltip:SetHyperlink(data.link)
+                ShowUIPanel(ItemRefTooltip)
+            end)
+        end
+    end,
+    timeout = 0, whileDead = true, hideOnEscape = true,
+}
 
 pages.Professions = function()
     local c = ns.char
@@ -1934,7 +1978,7 @@ function ns:ToggleUI()
     frame:SetShown(not frame:IsShown())
 end
 
-for _, msg in ipairs({ "GEAR_CHANGED", "BAGS_CHANGED", "PROFESSIONS_CHANGED", "PRICES_CHANGED", "TRAINING_CHANGED" }) do
+for _, msg in ipairs({ "GEAR_CHANGED", "BAGS_CHANGED", "PROFESSIONS_CHANGED", "PRICES_CHANGED", "TRAINING_CHANGED", "KEEP_CHANGED" }) do
     ns:Listen(msg, ns.RefreshUI)
 end
 ns:On("QUEST_LOG_UPDATE", function() if current == "Quests" or current == "Overview" then ns.RefreshUI() end end)
