@@ -2017,9 +2017,9 @@ pages.Settings = function()
         })
         P.Choices(nil, { { label = "Preview", kind = "secondary", onClick = function() SlashCmdList.FOREVERCOMPANION("testcard") end } })
     end
-    P.Choices("Open beside WoW's windows (Character, Bags, Professions, Talents...):", {
-        { label = "Yes", active = onOff("dock", true), onClick = set("dock", true) },
-        { label = "No, only when I open it", active = not onOff("dock", true), onClick = set("dock", false) },
+    P.Choices("A Forever Companion tab on WoW's windows (Character, Bags, Professions, Talents...):", {
+        { label = "Show", active = onOff("dock", true), onClick = set("dock", true) },
+        { label = "Hide", active = not onOff("dock", true), onClick = set("dock", false) },
     })
     P.Choices("Badges on items in your bags (sell, auction, disenchant, keep, upgrade):", {
         { label = "Show", active = onOff("bagBadges", true), onClick = function() s.bagBadges = true ns.BagBadges.Refresh() ns.RenderUI() end },
@@ -2692,8 +2692,8 @@ local function placeDocked(host)
     -- Beside the window, on whichever side has room.
     local cx = host:GetCenter()
     local onRight = not cx or cx < (UIParent:GetWidth() / 2)
-    if onRight then frame:SetPoint("TOPLEFT", host, "TOPRIGHT", 6, 0)
-    else frame:SetPoint("TOPRIGHT", host, "TOPLEFT", -6, 0) end
+    if onRight then frame:SetPoint("TOPLEFT", host, "TOPRIGHT", 36, 0)
+    else frame:SetPoint("TOPRIGHT", host, "TOPLEFT", -36, 0) end
 end
 
 function ns.Undock()
@@ -2706,7 +2706,68 @@ function ns.Undock()
     ns.RenderUI()
 end
 
+-- A small tab on the edge of each WoW window; clicking it slides the
+-- matching Forever Companion page out beside the window. Whether it's open
+-- is remembered per window (ns.db.ui.dockOpen).
+local tabs = {}
+local openDock
+local function dockTab(host, page, tab)
+    local name = host:GetName() or tostring(host)
+    local t = tabs[host]
+    if not t then
+        t = CreateFrame("Button", nil, host, "BackdropTemplate")
+        t:SetSize(34, 34)
+        t:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+        t.icon = t:CreateTexture(nil, "ARTWORK")
+        t.icon:SetPoint("TOPLEFT", 3, -3)
+        t.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+        t.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+        t.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        local hl = t:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints()
+        hl:SetColorTexture(1, 1, 1, 0.12)
+        t:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText("Forever Companion", 1, 1, 1)
+            GameTooltip:AddLine(docked == host and "Click to close" or ("Click for " .. page .. " advice"), 0.7, 0.7, 0.7)
+            GameTooltip:Show()
+        end)
+        t:SetScript("OnLeave", GameTooltip_Hide)
+        t:SetScript("OnClick", function()
+            ns.db.ui = ns.db.ui or {}
+            ns.db.ui.dockOpen = ns.db.ui.dockOpen or {}
+            if docked == host and frame and frame:IsShown() then
+                ns.db.ui.dockOpen[name] = false
+                frame:Hide()
+            else
+                ns.db.ui.dockOpen[name] = true
+                dockClosed[host] = nil
+                openDock(host, page, tab)
+            end
+        end)
+        tabs[host] = t
+    end
+    local th = TH.Get()
+    t:SetBackdropColor(rgb(th.window))
+    t:SetBackdropBorderColor(rgb(th.class))
+    t:ClearAllPoints()
+    -- On the outer edge, near the top, like WoW's own side tabs.
+    local cx = host:GetCenter()
+    if not cx or cx < (UIParent:GetWidth() / 2) then t:SetPoint("TOPLEFT", host, "TOPRIGHT", 0, -70)
+    else t:SetPoint("TOPRIGHT", host, "TOPLEFT", 0, -70) end
+    t:SetShown(ns.db.settings.dock ~= false)
+    return name
+end
+
 local function dockTo(host, page, tab)
+    if ns.db.settings.dock == false then return end
+    local name = dockTab(host, page, tab)
+    -- Only opens by itself if you left it open beside this window last time.
+    local remembered = ns.db.ui and ns.db.ui.dockOpen and ns.db.ui.dockOpen[name]
+    if remembered then openDock(host, page, tab) end
+end
+
+openDock = function(host, page, tab)
     if InCombatLockdown() or ns.db.settings.dock == false or dockClosed[host] then return end
     if not frame then build() end
     -- Opened on its own already: leave it where it is.
@@ -2759,7 +2820,14 @@ ns:Listen("READY", function()
     C_Timer.After(1.2, function()
         if not frame then build() end
         frame:HookScript("OnHide", function()
-            if docked then dockClosed[docked] = true docked = nil if relayout then relayout() end end
+            if docked then
+                -- Closed by you (not because WoW's window closed): remember it for that window.
+                local name = docked:GetName()
+                if name then ns.db.ui = ns.db.ui or {} ns.db.ui.dockOpen = ns.db.ui.dockOpen or {} ns.db.ui.dockOpen[name] = false end
+                dockClosed[docked] = true
+                docked = nil
+                if relayout then relayout() end
+            end
         end)
         frame:HookScript("OnDragStart", function() if docked then docked = nil end end)
     end)

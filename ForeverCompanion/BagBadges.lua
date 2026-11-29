@@ -115,3 +115,69 @@ ns:Listen("READY", function()
         end
     end)
 end)
+
+----------------------------------------------------------------------
+-- Character window: a green arrow on gear slots with an upgrade waiting in
+-- your bags, and the slot's tooltip says what it is (or the best thing to
+-- chase for that slot).
+----------------------------------------------------------------------
+local SLOT_BUTTONS = { "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist", "Hands", "Waist", "Legs", "Feet",
+                       "Finger0", "Finger1", "Trinket0", "Trinket1", "MainHand", "SecondaryHand", "Ranged" }
+local slotUpgrade = {}   -- inventory slot -> bag upgrade
+
+local function paintSlots()
+    if not (CharacterFrame and CharacterFrame:IsShown()) then return end
+    wipe(slotUpgrade)
+    local ok, ups = pcall(ns.Gear.BagUpgrades)
+    for _, u in ipairs(ok and ups or {}) do
+        local req = select(5, ns.C.GetItemInfo(u.link)) or 0
+        if u.cmp and u.cmp.slot and req <= UnitLevel("player") and not slotUpgrade[u.cmp.slot] then slotUpgrade[u.cmp.slot] = u end
+    end
+    for _, n in ipairs(SLOT_BUTTONS) do
+        local b = _G["Character" .. n .. "Slot"]
+        if b then
+            local u = ns.db.settings.bagBadges ~= false and slotUpgrade[b:GetID()]
+            if u then
+                local t = badge(b)
+                t:SetTexture(ICON.UPGRADE)
+                t:SetTexCoord(0, 1, 0, 1)
+                t:Show()
+            elseif b.fcBadge then
+                b.fcBadge:Hide()
+            end
+            if not b.fcHooked then
+                b.fcHooked = true
+                b:HookScript("OnEnter", function(self)
+                    if not GameTooltip:IsOwned(self) then return end
+                    local id = self:GetID()
+                    local up = slotUpgrade[id]
+                    if up then
+                        GameTooltip:AddLine(" ")
+                        GameTooltip:AddLine("Forever Companion: upgrade in your bags", 0.5, 0.83, 1)
+                        GameTooltip:AddDoubleLine(up.link, ns.Gear.UpText(up.cmp), 1, 1, 1, 0.5, 0.83, 0.35)
+                        GameTooltip:Show()
+                        return
+                    end
+                    local okB, best = pcall(ns.Research.Best, id)
+                    if okB and best then
+                        local main = ns.Research.Describe(best)
+                        GameTooltip:AddLine(" ")
+                        GameTooltip:AddLine("Forever Companion: best to chase", 0.5, 0.83, 1)
+                        GameTooltip:AddDoubleLine(best.link, ns.Gear.UpText(best.cmp), 1, 1, 1, 0.5, 0.83, 0.35)
+                        if main then GameTooltip:AddLine(main, 0.7, 0.7, 0.7, true) end
+                        GameTooltip:Show()
+                    end
+                end)
+            end
+        end
+    end
+end
+BB.PaintSlots = paintSlots
+local function slotsSoon() ns:Debounce("slotbadges", 0.3, paintSlots) end
+ns:Listen("BAGS_CHANGED", slotsSoon)
+ns:Listen("GEAR_CHANGED", slotsSoon)
+ns:Listen("READY", function()
+    C_Timer.After(1.5, function()
+        if CharacterFrame and CharacterFrame.HookScript then CharacterFrame:HookScript("OnShow", slotsSoon) end
+    end)
+end)
