@@ -129,7 +129,8 @@ end)
 -- What's coming
 ----------------------------------------------------------------------
 -- Spells this character hasn't bought yet, up to level upTo.
--- Returns total, items (sorted by level), known (real prices), source text.
+-- Returns total, items (sorted by level), known (real prices), source text,
+-- and the talent spells left out because you don't have the talent.
 function T.Upcoming(upTo, fromLevel)
     local level = UnitLevel("player")
     local class = ns.char and ns.char.class
@@ -139,13 +140,44 @@ function T.Upcoming(upTo, fromLevel)
         local learned = ns.char.learned
         -- Without a trainer visit we don't know what was bought; count only future spells.
         local from = fromLevel or (learned and 1 or level + 1)
-        local total, items = 0, {}
+        -- Talent spells: the talent gives Rank 1 and the trainer sells the
+        -- later ranks. Those only count if you have the talent.
+        local lowest = {}
+        for _, s in pairs(book) do
+            local r = tonumber(s.rank and s.rank:match("(%d+)")) or 1
+            if not lowest[s.name] or r < lowest[s.name] then lowest[s.name] = r end
+        end
+        local knownNames
+        local function knows(name)
+            if not knownNames then
+                knownNames = {}
+                local ok, names = pcall(ns.Gear.SpellbookNames)
+                for _, nm in ipairs(ok and names or {}) do knownNames[nm] = true end
+                local talents = ns.C.GetTalentTrees()
+                for _, tree in ipairs(talents and talents.trees or {}) do
+                    for _, t in ipairs(tree.talents) do
+                        if t.rank > 0 then knownNames[t.name] = true end
+                    end
+                end
+                -- Couldn't read the spellbook: don't leave anything out.
+                if not next(knownNames) then knownNames = setmetatable({}, { __index = function() return true end }) end
+            end
+            return knownNames[name]
+        end
+        local total, items, skipped = 0, {}, {}
         for k, s in pairs(book) do
             if s.level >= from and s.level <= upTo and (s.cost or 0) > 0 and not (learned and learned[k]) then
-                total = total + s.cost
-                items[#items + 1] = s
+                if lowest[s.name] > 1 and not knows(s.name) then
+                    skipped[s.name] = true
+                else
+                    total = total + s.cost
+                    items[#items + 1] = s
+                end
             end
         end
+        local skippedNames = {}
+        for name in pairs(skipped) do skippedNames[#skippedNames + 1] = name end
+        table.sort(skippedNames)
         table.sort(items, function(a, b)
             if a.level ~= b.level then return a.level < b.level end
             return a.name < b.name
@@ -156,7 +188,7 @@ function T.Upcoming(upTo, fromLevel)
         elseif db and db.by == "you" then source = "Forever prices from another of your " .. niceClass(class) .. "s"
         elseif db and db.by then source = "Forever prices shared by " .. db.by
         else source = "Forever trainer prices" end
-        return total, items, true, source
+        return total, items, true, source, skippedNames
     end
     -- No price book for this class yet: Forever prices are standardized per
     -- level, so estimate from what other classes pay at each level.

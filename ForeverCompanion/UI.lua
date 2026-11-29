@@ -1370,9 +1370,14 @@ pages.Money = function()
             local note = p.note and color(GRAY, "  " .. p.note) or (p.known and "" or color(GRAY, "  (estimate until your next repair)"))
             P.Row({ title = "      " .. p.label .. note, right = color(GRAY, M(p.amount)), indent = 24 })
         end
-        local _, upcoming, known = GO.Training()
+        local _, upcoming, known, _, skippedTalents = GO.Training()
         if known and #upcoming > 0 then
             P.SubHeader("Coming up at your class trainer")
+            if skippedTalents and #skippedTalents > 0 then
+                P.Note("Not counted: new ranks of " .. table.concat(skippedTalents, ", ", 1, math.min(4, #skippedTalents))
+                    .. (#skippedTalents > 4 and (" and " .. (#skippedTalents - 4) .. " more") or "")
+                    .. ". They come from talents you don't have, so you can skip them.", GRAY)
+            end
             for i = 1, math.min(6, #upcoming) do
                 local s = upcoming[i]
                 P.Row({ title = s.name .. (s.rank and s.rank ~= "" and color(GRAY, "  " .. s.rank) or ""),

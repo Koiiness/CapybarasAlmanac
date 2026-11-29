@@ -77,6 +77,8 @@ local function spellbookNames()
     return names
 end
 
+G.SpellbookNames = spellbookNames
+
 -- Returns spec, explanation of how it was found, and whether it's a guess.
 local function detectSpec()
     local class = myClass()
