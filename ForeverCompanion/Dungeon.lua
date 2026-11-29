@@ -18,7 +18,7 @@ local function rateText(r) return r and (ns.Research.FormatRate(r) .. " drop") o
 local function build()
     if panel then return panel end
     local f = CreateFrame("Frame", "ForeverCompanionWantedHere", UIParent, "BackdropTemplate")
-    f:SetSize(280, 60)
+    f:SetSize(250, 60)
     f:SetFrameStrata("MEDIUM")
     f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
     f:SetMovable(true)
@@ -62,10 +62,10 @@ end
 local function row(i)
     if rows[i] then return rows[i] end
     local f = CreateFrame("Button", nil, panel)
-    f:SetHeight(34)
+    f:SetHeight(30)
     f.iconFrame = CreateFrame("Frame", nil, f, "BackdropTemplate")
     f.iconFrame:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-    f.iconFrame:SetSize(24, 24)
+    f.iconFrame:SetSize(22, 22)
     f.iconFrame:SetPoint("LEFT", 10, 0)
     f.icon = f:CreateTexture(nil, "ARTWORK")
     f.icon:SetPoint("TOPLEFT", f.iconFrame, 1, -1)
@@ -133,8 +133,9 @@ function DG.Refresh(announce)
     end
     local f = build()
     local t = TH.Get()
-    f:SetBackdropColor(rgb(t.window))
-    f:SetBackdropBorderColor(rgb(t.border))
+    -- Light and see-through, so it doesn't cover the fight.
+    f:SetBackdropColor(t.window[1], t.window[2], t.window[3], 0.78)
+    f:SetBackdropBorderColor(t.border[1], t.border[2], t.border[3], 0.5)
     f.edge:SetColorTexture(rgb(t.class))
     f.title:SetText("Wanted in " .. name)
     f.title:SetTextColor(1, 1, 1)
@@ -142,7 +143,7 @@ function DG.Refresh(announce)
     for i = 1, shown do
         local w, r = list[i], row(i)
         r:ClearAllPoints()
-        r:SetPoint("TOPLEFT", 0, -30 - (i - 1) * 36)
+        r:SetPoint("TOPLEFT", 0, -28 - (i - 1) * 32)
         r:SetPoint("RIGHT", 0, 0)
         r.link = w.link
         r.icon:SetTexture((C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(w.id)) or (GetItemIcon and GetItemIcon(w.id)))
@@ -157,7 +158,7 @@ function DG.Refresh(announce)
     end
     for i = shown + 1, #rows do rows[i]:Hide() end
     f.empty:SetText(#list > shown and gray("and " .. (#list - shown) .. " more; see Gear, What to chase") or "")
-    f:SetHeight(30 + shown * 36 + (#list > shown and 22 or 6))
+    f:SetHeight(28 + shown * 32 + (#list > shown and 22 or 6))
     if #list > shown then
         f.empty:ClearAllPoints()
         f.empty:SetPoint("BOTTOMLEFT", 12, 8)

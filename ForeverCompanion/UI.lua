@@ -8,7 +8,7 @@ local M = ns.Money
 -- Two window sizes: full, and compact (about the character panel's width,
 -- with an icon-only sidebar). Settings > Look and alerts, or the button in
 -- the title bar, switches between them.
-local SIZES = { full = { 780, 560, 160 }, compact = { 470, 560, 54 }, docked = { 420, 560, 0 } }
+local SIZES = { full = { 780, 560, 160 }, compact = { 470, 560, 54 }, docked = { 360, 470, 0 } }
 local WIDTH, HEIGHT, SIDEBAR = 780, 560, 160
 local CONTENT_W = WIDTH - SIDEBAR - 46
 local docked   -- the WoW window Forever Companion is attached to, if any
@@ -2631,6 +2631,12 @@ local function build()
             fb:SetWidth(compact and 118 or 140)
             if i == 1 then fb:ClearAllPoints() fb:SetPoint("BOTTOMLEFT", SIDEBAR + 14, 11) end
         end
+        -- Docked beside a WoW window: lighter, see-through background.
+        local t = TH.Get()
+        local a = mode == "docked" and 0.82 or 1
+        frame:SetBackdropColor(t.window[1], t.window[2], t.window[3], a)
+        frame:SetBackdropBorderColor(t.border[1], t.border[2], t.border[3], mode == "docked" and 0.6 or 1)
+        bar:SetColorTexture(t.side[1], t.side[2], t.side[3], a)
         sizeBtn:SetLabel(compact and "Full size" or "Compact")
         sizeBtn:FitWidth(56)
     end
