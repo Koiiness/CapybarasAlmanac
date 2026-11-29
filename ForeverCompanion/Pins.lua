@@ -324,13 +324,33 @@ function PN.Show(spot)
     return pinned
 end
 
--- The game's own quest tracking arrow for a quest in your log.
-function PN.TrackQuest(questID)
-    if questID and C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then
-        pcall(C_SuperTrack.SetSuperTrackedQuestID, questID)
-        if not InCombatLockdown() and OpenWorldMap then pcall(OpenWorldMap) end
-        return true
+-- Where to go for a quest in your log: its objective (the creature to kill,
+-- the object to use, or a creature that drops the item), or where to hand it
+-- in once it's done. Also asks the game to track the quest.
+function PN.ForQuestObjective(questID)
+    local L = DB()
+    if not (L and questID) then return end
+    local ok, obj = pcall(L.Quest.objectives, questID)
+    if not ok or type(obj) ~= "table" then return end
+    local creatures, objects, items = obj[1], obj[2], obj[3]
+    local id = creatures and creatures[1] and creatures[1][1]
+    local s = id and PN.ForNpc(id)
+    if not s and objects and objects[1] and objects[1][1] then s = forObject(objects[1][1]) end
+    if not s and items and items[1] and items[1][1] and L.Item and L.Item.npcDrops then
+        local okD, drops = pcall(L.Item.npcDrops, items[1][1])
+        if okD and type(drops) == "table" and drops[1] then s = PN.ForNpc(drops[1]) end
     end
+    if s then s.label = (s.label or "Objective") .. " (" .. (L.Quest.name(questID) or "quest") .. ")" end
+    return s
+end
+
+function PN.TrackQuest(questID, complete)
+    if not questID then return end
+    if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then pcall(C_SuperTrack.SetSuperTrackedQuestID, questID) end
+    local spot = complete and PN.ForQuest(questID, true) or PN.ForQuestObjective(questID) or PN.ForQuest(questID, true)
+    if spot then return PN.Show(spot) end
+    ns:Print("couldn't find where that quest takes place; your quest log's map button may show it.")
+    if not InCombatLockdown() and OpenWorldMap then pcall(OpenWorldMap) end
 end
 
 -- A "Show on map" button for opened rows (nil when there's nowhere to point).

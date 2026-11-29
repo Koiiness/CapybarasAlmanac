@@ -2105,7 +2105,11 @@ pages.Quests = function()
         local hex = ns.Quests.DiffHex[q.diff]
         P.Row({ key = "aq:" .. tostring(q.questID or q.title), title = color(hex, q.title) .. color(GRAY, "  ·  Lvl " .. (q.level or 0)), sub = q.advice,
                 right = q.xp > 0 and (q.xp .. " XP") or nil,
-                actions = q.questID and { { label = "Show on map", kind = "primary", onClick = function() ns.Pins.TrackQuest(q.questID) end } } or nil })
+                more = q.questID and function()
+                    local sp = ns.Pins.ForQuestObjective(q.questID)
+                    return sp and (sp.label .. ": " .. ns.Pins.Directions(sp)) or nil
+                end or nil,
+                actions = q.questID and { { label = "Show on map", kind = "primary", onClick = function() ns.Pins.TrackQuest(q.questID, q.complete) end } } or nil })
     end
     P.Section("Zones", "Zones", 3)
     local zones = ns.Quests.ZoneList()
@@ -2359,8 +2363,9 @@ local function build()
         -- The first crest texture this client has (Forever lacks some newer ones).
         local f = t.name == "Alliance" and "Alliance" or "Horde"
         local picked
-        for _, path in ipairs({ "Interface\\Timer\\" .. f .. "-Logo", "Interface\\BattlefieldFrame\\Battleground-" .. f,
-                                "Interface\\TargetingFrame\\UI-PVP-" .. f }) do
+        -- Classic-era textures first: Forever's client lacks the newer timer logos.
+        for _, path in ipairs({ "Interface\\TargetingFrame\\UI-PVP-" .. f, "Interface\\BattlefieldFrame\\Battleground-" .. f,
+                                "Interface\\Timer\\" .. f .. "-Logo" }) do
             if not GetFileIDFromPath or GetFileIDFromPath(path) then picked = path break end
         end
         crest:SetTexture(picked)
