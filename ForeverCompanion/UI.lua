@@ -1382,7 +1382,7 @@ pages.Money = function()
             end
             for i = 1, math.min(6, #upcoming) do
                 local s = upcoming[i]
-                P.Row({ title = s.name .. (s.rank and s.rank ~= "" and color(GRAY, "  " .. s.rank) or ""),
+                P.Row({ title = s.name .. ((s.rank and s.rank ~= "" and not s.talent) and color(GRAY, "  " .. s.rank) or ""),
                         sub = s.level <= UnitLevel("player") and color(GREEN, "you can learn this now") or ("at level " .. s.level),
                         right = M(s.cost) })
             end

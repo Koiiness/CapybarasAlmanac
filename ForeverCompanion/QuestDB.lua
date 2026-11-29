@@ -150,7 +150,7 @@ function QD.StartZoneScan()
     -- in each zone). Quests don't change, so this is worked out once per
     -- Questie database and kept (ns.db.zoneLevels).
     local zl = ns.db.zoneLevels and ns.db.zoneLevels[faction]
-    local ZONE_VERSION = 3   -- bump to work zone levels out again
+    local ZONE_VERSION = 4   -- bump to work zone levels out again
     local levelsByZone = (not zl or zl.n ~= #ids or zl.v ~= ZONE_VERSION) and {} or nil
     -- Which faction each zone's quests are for, to leave out the other
     -- faction's zones (Elwynn Forest for the Horde, Durotar for the Alliance).
@@ -221,16 +221,31 @@ function QD.StartZoneScan()
                     -- Mostly the other faction's quests: their territory.
                     if z[otherFaction] >= 5 and z[myFaction] < z[otherFaction] * 0.25 then hostile[area] = true end
                 end
+                -- Not leveling zones: capitals, battlegrounds, dungeons and raids.
+                local skipName = { ["Orgrimmar"] = true, ["Thunder Bluff"] = true, ["Undercity"] = true,
+                    ["Stormwind City"] = true, ["Ironforge"] = true, ["Darnassus"] = true, ["Crafting"] = true,
+                    ["Warsong Gulch"] = true, ["Arathi Basin"] = true, ["Alterac Valley"] = true }
+                local isDungeon = {}
+                if ns.Research and ns.Research.Dungeons then
+                    for _, d in ipairs(ns.Research.Dungeons()) do isDungeon[d.name:lower():gsub("^the ", "")] = true end
+                end
                 for area, t in pairs(levelsByZone) do
-                    if #t >= 10 and not hostile[area] then
+                    local name = areaName(area) or ("Zone " .. area)
+                    local key = name:lower():gsub("^the ", "")
+                    if #t >= 10 and not hostile[area] and not skipName[name] and not isDungeon[key] then
                         table.sort(t)
-                        -- The middle of the zone's quest levels (15th to 85th percentile),
-                        -- so a few low or high stragglers don't stretch the range.
-                        local lo = t[math.max(1, math.floor(#t * 0.15 + 0.5))]
-                        local hi = t[math.min(#t, math.floor(#t * 0.85 + 0.5))]
-                        -- Cities and hubs have quests for every level: not a leveling zone.
+                        -- The zone's core band: the narrowest level range holding 60% of
+                        -- its quests. Big zones like The Barrens also have a few quests
+                        -- for much higher levels; those don't stretch the range.
+                        local need = math.max(1, math.ceil(#t * 0.6))
+                        local lo, hi = t[1], t[#t]
+                        for i = 1, #t - need + 1 do
+                            local j = i + need - 1
+                            if t[j] - t[i] < hi - lo then lo, hi = t[i], t[j] end
+                        end
+                        -- Quests spread over every level: a hub, not a leveling zone.
                         if hi - lo <= 15 then
-                            zones[#zones + 1] = { name = areaName(area) or ("Zone " .. area), lo = lo, hi = hi, quests = #t }
+                            zones[#zones + 1] = { name = name, lo = lo, hi = math.max(hi, lo + 2), quests = #t }
                         end
                     end
                 end

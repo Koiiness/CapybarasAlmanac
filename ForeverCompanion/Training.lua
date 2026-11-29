@@ -124,6 +124,12 @@ local function record()
     end
     local level = UnitLevel("player")
     local learned, locked = {}, {}
+    -- Spells that are talents in Forever's tree (whether you have them or not).
+    local talentNames = {}
+    local trees = ns.C.GetTalentTrees()
+    for _, tree in ipairs(trees and trees.trees or {}) do
+        for _, t in ipairs(tree.talents) do talentNames[t.name] = true end
+    end
     for name, list in pairs(byName) do
         local ranked = list[1].rank ~= nil
         if not ranked then
@@ -140,12 +146,13 @@ local function record()
             if s.status == "unavailable" and s.level > 0 and s.level <= level then blocked = true end
         end
         if blocked and not any then locked[name] = true end
-        -- Talent spells: the talent gives the first rank, so the trainer's
-        -- ranks start at 2. Without ranks from the game we can't tell, so
-        -- mark the whole spell as a talent spell when it's locked.
+        -- Talent spells (the talent teaches the first rank) are flagged so they
+        -- only count for characters with the talent. Ranks stay numbered from 1
+        -- by price either way, so every character records the same keys.
+        local isTalent = talentNames[name] or locked[name]
         for i, s in ipairs(list) do
             if not ranked then s.rank = "Rank " .. i end
-            s.talent = locked[name] or nil
+            s.talent = isTalent or nil
             if s.status == "used" then learned[key(s.name, s.rank)] = true end
         end
     end
