@@ -160,8 +160,16 @@ local function update(force)
     -- When Forever Companion docks beside the window, the page shows this instead.
     if h and ns.db.settings.dock ~= false then
         if panel then panel:Hide() end
-        local _, recipeName = selection()
-        if recipeName ~= lastSel then lastSel = recipeName if ns.RefreshUI then ns.RefreshUI() end end
+        local profName, recipeName = selection()
+        local sel = tostring(profName) .. "|" .. tostring(recipeName)
+        if sel ~= lastSel or force then
+            lastSel = sel
+            ns.db.diag = ns.db.diag or {}
+            ns.db.diag.profSelection = { prof = profName, recipe = recipeName, t = date("%H:%M:%S") }
+            -- Switched profession in WoW's window: follow it.
+            if profName and ns.SetPageSection then ns.SetPageSection("Professions", profName) end
+            if ns.RefreshUI then ns.RefreshUI() end
+        end
         return
     end
     if not h or ns.db.settings.professionPanel == false then
@@ -207,4 +215,5 @@ local function watch()
 end
 ns:On("TRADE_SKILL_SHOW", function() C_Timer.After(0.3, function() pcall(update, true) watch() end) end)
 ns:On("TRADE_SKILL_LIST_UPDATE", function() if host() then pcall(update, true) end end)
+ns:On("TRADE_SKILL_DATA_SOURCE_CHANGED", function() C_Timer.After(0.3, function() if host() then pcall(update, true) watch() end end) end)
 ns:Listen("BAGS_CHANGED", function() if host() then pcall(update, true) end end)

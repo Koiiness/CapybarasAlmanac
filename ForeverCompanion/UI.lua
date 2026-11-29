@@ -2532,6 +2532,11 @@ function ns:OpenPage(page)
     ns.RenderUI()
 end
 
+-- Point a page at one of its tabs (used to follow WoW's windows).
+function ns.SetPageSection(page, tab)
+    if sectionState[page] ~= tab then sectionState[page] = tab end
+end
+
 function ns:ToggleUI()
     if not frame then build() end
     if docked then ns.Undock() return end
