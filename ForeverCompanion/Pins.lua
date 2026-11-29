@@ -254,7 +254,12 @@ local function ensureMapPin()
     -- Keep it placed and sized while the map is open (cheap; only runs when shown).
     WorldMapFrame:HookScript("OnUpdate", function()
         if not current then mapPin:Hide() return end
-        if WorldMapFrame:GetMapID() ~= current.map then mapPin:Hide() return end
+        if WorldMapFrame:GetMapID() ~= current.map then
+            mapPin:Hide()
+            local lp = ns.db and ns.db.diag and ns.db.diag.lastPin
+            if lp then lp.otherMap = WorldMapFrame:GetMapID() end
+            return
+        end
         local w, h = canvas:GetWidth(), canvas:GetHeight()
         local scale = WorldMapFrame.ScrollContainer.GetCanvasScale and WorldMapFrame.ScrollContainer:GetCanvasScale() or 1
         mapPin:SetScale(1 / math.max(scale, 0.1))
@@ -262,9 +267,17 @@ local function ensureMapPin()
         mapPin:SetPoint("CENTER", canvas, "TOPLEFT", current.x * w * scale, -current.y * h * scale)
         mapPin.label:SetText(current.label or "")
         mapPin:Show()
+        if ns.db and ns.db.diag and ns.db.diag.lastPin and not ns.db.diag.lastPin.drawn then
+            ns.db.diag.lastPin.drawn = { w = w, h = h, scale = scale }
+        end
     end)
     return mapPin
 end
+
+ns:On("ADDON_LOADED", function(_, name)
+    if name == "Blizzard_WorldMap" then ensureMapPin() end
+end)
+if WorldMapFrame then C_Timer.After(1, ensureMapPin) end
 
 function PN.Clear()
     current = nil
@@ -292,7 +305,6 @@ function PN.Show(spot)
     end
     if map then
         current = { map = map, x = spot.x / 100, y = spot.y / 100, label = spot.label }
-        ensureMapPin()
         pinned = true
     end
     local dir = PN.Directions(spot)
@@ -301,10 +313,14 @@ function PN.Show(spot)
         if OpenWorldMap then pcall(OpenWorldMap, map)
         elseif WorldMapFrame and ShowUIPanel then ShowUIPanel(WorldMapFrame) WorldMapFrame:SetMapID(map) end
     end
+    -- The world map loads on demand: create the pin once it exists.
+    ensureMapPin()
     ns.db.diag = ns.db.diag or {}
     ns.db.diag.lastPin = { map = map, area = spot.area, x = spot.x, y = spot.y, pinned = pinned,
         shownMap = WorldMapFrame and WorldMapFrame.GetMapID and WorldMapFrame:GetMapID() or nil,
-        canvas = WorldMapFrame and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child ~= nil }
+        canvas = WorldMapFrame and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child ~= nil,
+        pinFrame = mapPin ~= nil, waypointApi = (C_Map and C_Map.SetUserWaypoint) ~= nil,
+        superTrack = (C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint) ~= nil, t = date("%H:%M:%S") }
     return pinned
 end
 
