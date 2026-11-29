@@ -14,10 +14,25 @@ local REPAIR_FACTOR = 1.5
 ----------------------------------------------------------------------
 -- Recording
 ----------------------------------------------------------------------
--- Class trainer: spells you haven't learned, with level and cost.
+-- Class trainer: every spell it lists (learned, available and future), with
+-- level and cost. Saved three ways:
+--   * per character: what this character still has to buy
+--   * account-wide by class (ns.db.trainingDB): the full WoW: Forever price
+--     list for that class, shared by all your characters of that class
+--   * account-wide price per level (ns.db.trainingPrice): Forever prices are
+--     standardized per level, so this lets other classes be estimated
 local function recordClassTrainer()
+    local diag = { t = date("%Y-%m-%d %H:%M"), api = {} }
+    for _, fn in ipairs({ "GetNumTrainerServices", "GetTrainerServiceInfo", "GetTrainerServiceCost",
+                          "GetTrainerServiceLevelReq", "GetTrainerServiceSkillReq", "IsTradeskillTrainer",
+                          "GetTrainerServiceTypeFilter", "SetTrainerServiceTypeFilter" }) do
+        diag.api[fn] = _G[fn] ~= nil
+    end
+    ns.db.diag = ns.db.diag or {}
+    ns.db.diag.trainer = diag
     if not (GetNumTrainerServices and GetTrainerServiceInfo) then return end
-    if IsTradeskillTrainer and IsTradeskillTrainer() then return end
+    diag.tradeskill = IsTradeskillTrainer and IsTradeskillTrainer() or false
+    if diag.tradeskill then return end
     local saved = {}
     if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
         for _, f in ipairs({ "available", "unavailable", "used" }) do
@@ -25,27 +40,56 @@ local function recordClassTrainer()
             SetTrainerServiceTypeFilter(f, 1)
         end
     end
-    local list = {}
-    for i = 1, GetNumTrainerServices() do
+    local all, toBuy = {}, {}
+    diag.services = GetNumTrainerServices()
+    diag.sample = {}
+    for i = 1, diag.services do
         local name, rank, category = GetTrainerServiceInfo(i)
-        if name and (category == "available" or category == "unavailable") then
+        if name and category ~= "header" then
             local skillName = GetTrainerServiceSkillReq and GetTrainerServiceSkillReq(i)
             -- Profession recipes are handled elsewhere; keep class spells only.
             if not (skillName and ns.Data.ProfessionNames[skillName]) then
                 local level = GetTrainerServiceLevelReq and GetTrainerServiceLevelReq(i) or 0
                 local cost = GetTrainerServiceCost and GetTrainerServiceCost(i) or 0
-                if cost > 0 then list[#list + 1] = { name = name, rank = rank, level = level, cost = cost } end
+                local s = { name = name, rank = rank, level = level, cost = cost }
+                all[#all + 1] = s
+                if category ~= "used" and cost > 0 then toBuy[#toBuy + 1] = s end
+                if #diag.sample < 5 then
+                    diag.sample[#diag.sample + 1] = string.format("%s %s | %s | lvl %s | %s", name, rank or "", tostring(category), tostring(level), tostring(cost))
+                end
             end
         end
     end
     for f, v in pairs(saved) do SetTrainerServiceTypeFilter(f, v and 1 or 0) end
-    if #list > 0 and ns.char then
-        ns.char.training = list
-        ns.char.trainingTime = time()
-        ns:Debug(string.format("recorded %d spells still to learn from your class trainer.", #list))
+    diag.recorded = #all
+    if #all == 0 or not ns.char then return end
+
+    ns.char.training = toBuy
+    ns.char.trainingTime = time()
+    local class = ns.char.class
+    ns.db.trainingDB = ns.db.trainingDB or {}
+    ns.db.trainingDB[class] = { t = time(), spells = all }
+    ns.db.trainingPrice = ns.db.trainingPrice or {}
+    local byLevel = {}
+    for _, s in ipairs(all) do
+        if s.cost > 0 and s.level > 0 then
+            local b = byLevel[s.level] or { total = 0, n = 0 }
+            b.total, b.n = b.total + s.cost, b.n + 1
+            byLevel[s.level] = b
+        end
     end
+    for level, b in pairs(byLevel) do
+        ns.db.trainingPrice[level] = { each = math.floor(b.total / b.n), spells = b.n, class = class }
+    end
+    ns:Debug(string.format("recorded %d class spells (%d still to buy).", #all, #toBuy))
 end
-ns:On("TRAINER_SHOW", function() C_Timer.After(0.6, function() pcall(recordClassTrainer) end) end)
+ns:On("TRAINER_SHOW", function()
+    C_Timer.After(0.6, function()
+        local ok, err = pcall(recordClassTrainer)
+        if not ok then ns:LogError("class trainer", err) end
+    end)
+end)
+
 
 -- Repairs: the bill at a vendor that repairs.
 ns:On("MERCHANT_SHOW", function()
@@ -72,19 +116,72 @@ end
 ----------------------------------------------------------------------
 -- Safety net, goal, spendable
 ----------------------------------------------------------------------
+-- Upcoming class training, from the best WoW: Forever data available:
+--   1. this character's own trainer visit
+--   2. another character of the same class (account-wide database)
+--   3. prices built into the addon (Data.lua ForeverTraining)
+--   4. an estimate from Forever's standardized per-level prices seen at any trainer
+-- Returns total, items, known (real prices for this class), source text.
 function GO.Training(upTo)
     local level = UnitLevel("player")
     upTo = upTo or (level + lookahead())
-    local total, items = 0, {}
-    for _, s in ipairs(ns.char and ns.char.training or {}) do
-        if s.level <= upTo then
-            total = total + s.cost
-            items[#items + 1] = s
+    local class = ns.char and ns.char.class
+    local D = ns.Data
+    local function sum(list, futureOnly)
+        local total, items = 0, {}
+        for _, s in ipairs(list) do
+            if s.level <= upTo and (s.cost or 0) > 0 and (not futureOnly or s.level > level) then
+                total = total + s.cost
+                items[#items + 1] = s
+            end
         end
+        table.sort(items, function(a, b) return a.level < b.level end)
+        return total, items
     end
-    table.sort(items, function(a, b) return a.level < b.level end)
-    return total, items, ns.char and ns.char.training ~= nil
+    if ns.char and ns.char.training then
+        local total, items = sum(ns.char.training)
+        return total, items, true, "from your class trainer"
+    end
+    local classDB = ns.db.trainingDB and ns.db.trainingDB[class]
+    if classDB then
+        local total, items = sum(classDB.spells, true)
+        return total, items, true, "from another of your " .. (class and (class:sub(1, 1) .. class:sub(2):lower()) or "") .. "s' trainer visit"
+    end
+    local built = D.ForeverTraining and D.ForeverTraining[class]
+    if built and #built > 0 then
+        local total, items = sum(built, true)
+        return total, items, true, "Forever trainer prices"
+    end
+    -- Estimate: Forever prices are standard per level, so another class's prices
+    -- (times a typical number of spells) give a rough figure.
+    local prices = {}
+    for l, p in pairs(D.ForeverTrainingPrice or {}) do prices[l] = p end
+    for l, p in pairs(ns.db.trainingPrice or {}) do prices[l] = p end
+    if next(prices) then
+        local total, items = 0, {}
+        for l = level + 1, upTo do
+            if l % 2 == 0 then
+                local p = prices[l]
+                if not p then
+                    -- nearest level with a known price
+                    for d = 2, 20, 2 do
+                        p = prices[l - d] or prices[l + d]
+                        if p then break end
+                    end
+                end
+                if p then
+                    local cost = p.each * math.max(1, p.spells or 1)
+                    total = total + cost
+                    items[#items + 1] = { name = string.format("About %d new spell rank%s", p.spells or 1, (p.spells or 1) > 1 and "s" or ""),
+                                          level = l, cost = cost, estimate = true }
+                end
+            end
+        end
+        if total > 0 then return total, items, false, "estimated from Forever prices at another class's trainer" end
+    end
+    return 0, {}, false, nil
 end
+
 
 function GO.RepairBuffer()
     local last = ns.char and ns.char.lastRepair
@@ -106,10 +203,11 @@ end
 
 -- Returns reserve and its parts { { label, amount, known } }.
 function GO.Reserve()
-    local train, _, known = GO.Training()
+    local train, _, known, source = GO.Training()
     local repair, repairKnown = GO.RepairBuffer()
     local parts = {
-        { label = GO.TrainingLabel(), amount = train, known = known },
+        { label = GO.TrainingLabel(), amount = train, known = known, source = source,
+          note = source and ("(" .. source .. ")") or "(visit your class trainer once to see Forever's real costs)" },
         { label = "Repairs", amount = repair, known = repairKnown },
     }
     return train + repair, parts

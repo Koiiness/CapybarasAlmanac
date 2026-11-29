@@ -460,7 +460,12 @@ local function recordTrainer()
         if ns.Research then ns.Research.Invalidate() end
     end
 end
-ns:On("TRAINER_SHOW", function() C_Timer.After(0.5, function() pcall(recordTrainer) end) end)
+ns:On("TRAINER_SHOW", function()
+    C_Timer.After(0.5, function()
+        local ok, err = pcall(recordTrainer)
+        if not ok then ns:LogError("profession trainer", err) end
+    end)
+end)
 
 -- Required skill for a recipe: from a trainer you've visited, else AtlasLoot.
 local function atlasSkill(itemID)

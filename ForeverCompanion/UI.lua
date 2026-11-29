@@ -1323,7 +1323,7 @@ pages.Money = function()
                 right = spendable > 0 and color(GREEN, M(spendable)) or color(GRAY, "0, all set aside") })
         P.Row({ icon = ICONS.Repair, title = "Safety net", sub = "Kept aside for the things you'll need", right = M(reserve) })
         for _, p in ipairs(parts) do
-            local note = p.known and "" or color(GRAY, (p.label:find("training") and "  (visit your class trainer once to see the real cost)" or "  (estimate until your next repair)"))
+            local note = p.note and color(GRAY, "  " .. p.note) or (p.known and "" or color(GRAY, "  (estimate until your next repair)"))
             P.Row({ title = "      " .. p.label .. note, right = color(GRAY, M(p.amount)), indent = 24 })
         end
         local _, upcoming, known = GO.Training()
