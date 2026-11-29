@@ -5,8 +5,18 @@ local _, ns = ...
 local C, D = ns.C, ns.Data
 local M = ns.Money
 
+-- Two window sizes: full, and compact (about the character panel's width,
+-- with an icon-only sidebar). Settings > Look and alerts, or the button in
+-- the title bar, switches between them.
+local SIZES = { full = { 780, 560, 160 }, compact = { 470, 560, 54 } }
 local WIDTH, HEIGHT, SIDEBAR = 780, 560, 160
 local CONTENT_W = WIDTH - SIDEBAR - 46
+local function sizeMode() return (ns.db and ns.db.settings.windowSize == "compact") and "compact" or "full" end
+local function applySizeVars()
+    local sz = SIZES[sizeMode()]
+    WIDTH, HEIGHT, SIDEBAR = sz[1], sz[2], sz[3]
+    CONTENT_W = WIDTH - SIDEBAR - 46
+end
 local TH = ns.Theme
 local ACCENT = { 0.5, 0.83, 1 }   -- the theme's light faction tint; refreshed every render
 
@@ -678,6 +688,9 @@ function P.CharacterHeader()
         bits[#bits + 1] = string.format("%d%% to level %d", math.floor(pct * 100), level + 1)
             .. ((s.perHour and s.eta) and (", about " .. ns.Duration(s.eta)) or "")
     end
+    w.title:SetWidth(CONTENT_W - 68 - 110)
+    w.line:SetWidth(CONTENT_W - 68 - 110)
+    w.line:SetWordWrap(true)
     w.line:SetText(table.concat(bits, color(GRAY, "  ·  ")))
     w.line:SetTextColor(0.62, 0.63, 0.66)
     -- Money and the safety net on the right.
@@ -686,7 +699,7 @@ function P.CharacterHeader()
     w.money:SetText(M(money))
     w.net:SetText(money >= reserve and color(GREEN, "safety net covered")
         or color(GRAY, string.format("safety net %d%%", math.floor(money / math.max(reserve, 1) * 100))))
-    local barW = CONTENT_W - 68 - 130
+    local barW = CONTENT_W - 68 - 110
     w.xpbg:SetWidth(barW)
     w.xpbg:SetColorTexture(1, 1, 1, 0.08)
     local shown = level < maxLevel
@@ -696,7 +709,7 @@ function P.CharacterHeader()
     local rested = math.min((s.rested or 0) / math.max(s.max or 1, 1), 1 - pct)
     w.rested:SetWidth(math.max(0.01, barW * rested))
     w.rested:SetColorTexture(0.35, 0.55, 1, 0.6)
-    place(w, 62)
+    place(w, math.max(62, 4 + w.title:GetStringHeight() + 4 + w.line:GetStringHeight() + 7 + 4 + 6))
     y = y + 10
 end
 
@@ -1986,6 +1999,10 @@ pages.Settings = function()
         })
         P.Choices(nil, { { label = "Preview", kind = "secondary", onClick = function() SlashCmdList.FOREVERCOMPANION("testcard") end } })
     end
+    P.Choices("Window size:", {
+        { label = "Full", active = sizeMode() == "full", onClick = function() ns.SetWindowSize("full") end },
+        { label = "Compact (character panel size)", active = sizeMode() == "compact", onClick = function() ns.SetWindowSize("compact") end },
+    })
     P.Choices("In dungeons, show what's wanted there:", {
         { label = "Show the panel", active = onOff("wantedPanel", true), onClick = set("wantedPanel", true) },
         { label = "Chat line only", active = not onOff("wantedPanel", true), onClick = set("wantedPanel", false) },
@@ -2328,6 +2345,13 @@ local function navButton(parent, name, index)
     b.label = b:CreateFontString(nil, "OVERLAY")
     b.label:SetFontObject(fontOf("body"))
     b.label:SetPoint("LEFT", b.icon, "RIGHT", 10, 0)
+    b:SetScript("OnEnter", function(self)
+        if sizeMode() ~= "compact" then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(name, 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", GameTooltip_Hide)
     b.label:SetText(name)
     function b:SetActive(on)
         local t = TH.Get()
@@ -2342,7 +2366,9 @@ local function navButton(parent, name, index)
     return b
 end
 
+local relayout
 local function build()
+    applySizeVars()
     frame = CreateFrame("Frame", "ForeverCompanionFrame", UIParent, "BackdropTemplate")
     frame:SetSize(WIDTH, HEIGHT)
     frame:SetPoint("CENTER")
@@ -2527,6 +2553,55 @@ local function build()
     footerText:SetFontObject(fontOf("small"))
     footerText:SetJustifyH("LEFT")
 
+    -- Size switch in the title bar.
+    local sizeBtn = flatButton(frame)
+    sizeBtn:SetHeight(22)
+    sizeBtn.text:SetFontObject(fontOf("small"))
+    sizeBtn:SetKind("plain")
+    sizeBtn:SetPoint("RIGHT", close, "LEFT", -4, 0)
+    sizeBtn:SetScript("OnClick", function() ns.SetWindowSize(sizeMode() == "compact" and "full" or "compact") end)
+
+    -- Puts everything in place for the current size.
+    relayout = function()
+        applySizeVars()
+        local compact = sizeMode() == "compact"
+        frame:SetSize(WIDTH, HEIGHT)
+        side:SetWidth(SIDEBAR)
+        for _, nb in pairs(navButtons) do
+            nb:SetWidth(SIDEBAR - 16)
+            nb.label:SetShown(not compact)
+            nb.icon:ClearAllPoints()
+            if compact then nb.icon:SetPoint("CENTER", 1, 0) else nb.icon:SetPoint("LEFT", 10, 0) end
+        end
+        help:SetShown(not compact)
+        help:SetWidth(SIDEBAR - 20)
+        noteBtn:ClearAllPoints()
+        if compact then
+            noteBtn:SetSize(SIDEBAR - 12, 26)
+            noteBtn:SetLabel("Note")
+            noteBtn:SetPoint("BOTTOMLEFT", 6, 12)
+        else
+            noteBtn:SetSize(SIDEBAR - 20, 28)
+            noteBtn:SetLabel("Leave a note")
+            noteBtn:SetPoint("BOTTOMLEFT", help, "TOPLEFT", -2, 8)
+        end
+        subtitle:SetShown(not compact)
+        scroll:ClearAllPoints()
+        scroll:SetPoint("TOPLEFT", SIDEBAR + 14, -54)
+        scroll:SetPoint("BOTTOMRIGHT", -32, 58)
+        content:SetWidth(CONTENT_W)
+        line:ClearAllPoints()
+        line:SetPoint("BOTTOMLEFT", SIDEBAR + 1, 52)
+        line:SetPoint("BOTTOMRIGHT", -1, 52)
+        for i, fb in ipairs(footerButtons) do
+            fb:SetWidth(compact and 118 or 140)
+            if i == 1 then fb:ClearAllPoints() fb:SetPoint("BOTTOMLEFT", SIDEBAR + 14, 11) end
+        end
+        sizeBtn:SetLabel(compact and "Full size" or "Compact")
+        sizeBtn:FitWidth(56)
+    end
+    relayout()
+
     frame:SetScale(ns.db.settings.touch and 1.25 or 1)
     ns.ApplyTheme()
     frame:SetScript("OnShow", ns.RenderUI)
@@ -2633,6 +2708,15 @@ StaticPopupDialogs["FOREVERCOMPANION_NOTE"] = {
 }
 
 -- Touch mode: a bigger window that's easier to tap.
+function ns.SetWindowSize(mode)
+    ns.db.settings.windowSize = (mode == "compact") and "compact" or "full"
+    if relayout then relayout() end
+    if frame and frame:IsShown() then ns.RenderUI() end
+end
+ns:Command("compact", "switch between the full and compact window", function()
+    ns.SetWindowSize(sizeMode() == "compact" and "full" or "compact")
+end)
+
 function ns:SetTouch(on)
     ns.db.settings.touch = on and true or false
     if frame then frame:SetScale(on and 1.25 or 1) end
