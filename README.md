@@ -11,7 +11,7 @@ Built for the Forever client 1.60.1 (Interface 16001). Version 0.2.0.
 Close WoW, open **PowerShell** (Start menu, type "PowerShell"), paste this and press Enter:
 
 ```powershell
-& ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/koiiness/forevercompanion/main/install-windows.ps1')))
+& ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/Koiiness/ForeverCompanion/main/install-windows.ps1')))
 ```
 
 It finds your WoW Forever folder, installs Forever Companion and Questie, and moves your other addons into a dated backup folder (AtlasLoot, Auctionator and TradeSkillMaster are kept). Add `-KeepOtherAddons` at the end to leave them alone, or `-WowPath 'D:\Games\World of Warcraft'` if it can't find WoW. Then skip to step 3.

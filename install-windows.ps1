@@ -13,7 +13,7 @@ What it does:
 Your settings and saved data live in _forever_\WTF and are not touched.
 
 Run it from PowerShell:
-  & ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/koiiness/forevercompanion/main/install-windows.ps1')))
+  & ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/Koiiness/ForeverCompanion/main/install-windows.ps1')))
 
 Options (add after the closing parenthesis):
   -WowPath 'D:\Games\World of Warcraft'   use this folder instead of searching
@@ -30,7 +30,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is very slow with the progress bar on PS 5.1
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$RepoZip = 'https://github.com/koiiness/forevercompanion/archive/refs/heads/main.zip'
+$RepoZip = 'https://github.com/Koiiness/ForeverCompanion/archive/refs/heads/main.zip'
 $QuestieApi = 'https://api.github.com/repos/Questie/Questie/releases/latest'
 # Addon folders whose names start with one of these are kept in AddOns.
 $KeepPrefixes = @('ForeverCompanion', 'Questie', 'AtlasLoot', 'Auctionator', 'TradeSkillMaster')
