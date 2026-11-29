@@ -505,6 +505,7 @@ end
 ----------------------------------------------------------------------
 -- Snapshot of equipped gear
 ----------------------------------------------------------------------
+local lastGearSig
 function G.Snapshot()
     local char = ns.char
     if not char then return end
@@ -524,7 +525,15 @@ function G.Snapshot()
     end
     char.avgIlvl = n > 0 and (sum / n) or 0
     char.level = UnitLevel("player")
-    ns:Fire("GEAR_CHANGED")
+    -- Only tell the rest of the addon when what you wear (or your level) changed,
+    -- not on every durability tick.
+    local sig = { tostring(char.level) }
+    for _, slot in ipairs(D.SlotOrder) do sig[#sig + 1] = char.gear[slot] and char.gear[slot].link or "" end
+    sig = table.concat(sig, "|")
+    if sig ~= lastGearSig then
+        lastGearSig = sig
+        ns:Fire("GEAR_CHANGED")
+    end
 end
 
 -- Upgrades sitting in your bags (from the bag snapshot).
@@ -648,8 +657,8 @@ ns:Listen("READY", function() ns:Debounce("gear", 2, G.Snapshot) end)
 ns:On("PLAYER_EQUIPMENT_CHANGED", function() ns:Debounce("gear", 0.5, G.Snapshot) end)
 ns:On("UPDATE_INVENTORY_DURABILITY", function() ns:Debounce("gear", 1, G.Snapshot) end)
 ns:On("PLAYER_LEVEL_UP", function() ns:Debounce("gear", 1, G.Snapshot) end)
-ns:On("CHARACTER_POINTS_CHANGED", function() wipe(statCache) ns:Debounce("gear", 1, G.Snapshot) end)
-ns:On("PLAYER_TALENT_UPDATE", function() ns:Debounce("gear", 1, G.Snapshot) end)
+ns:On("CHARACTER_POINTS_CHANGED", function() wipe(statCache) lastGearSig = nil ns:Debounce("gear", 1, G.Snapshot) end)
+ns:On("PLAYER_TALENT_UPDATE", function() lastGearSig = nil ns:Debounce("gear", 1, G.Snapshot) end)
 
 ns:Command("gear", "list gear upgrades in your bags and weakest slots", function()
     G.Snapshot()

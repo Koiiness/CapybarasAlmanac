@@ -291,7 +291,7 @@ function P.Row(opts)
                 pcall(function()
                     if not ItemRefTooltip:IsShown() then ItemRefTooltip:SetOwner(UIParent, "ANCHOR_PRESERVE") end
                     ItemRefTooltip:SetHyperlink(self.link)
-                    ShowUIPanel(ItemRefTooltip)
+                    ItemRefTooltip:Show()
                 end)
             end
         end)
@@ -1127,7 +1127,7 @@ StaticPopupDialogs["FOREVERCOMPANION_KEEP"] = {
             pcall(function()
                 if not ItemRefTooltip:IsShown() then ItemRefTooltip:SetOwner(UIParent, "ANCHOR_PRESERVE") end
                 ItemRefTooltip:SetHyperlink(data.link)
-                ShowUIPanel(ItemRefTooltip)
+                ItemRefTooltip:Show()
             end)
         end
     end,
@@ -1989,7 +1989,50 @@ for _, msg in ipairs({ "GEAR_CHANGED", "BAGS_CHANGED", "PROFESSIONS_CHANGED", "P
     ns:Listen(msg, ns.RefreshUI)
 end
 ns:On("QUEST_LOG_UPDATE", function() if current == "Quests" or current == "Overview" then ns.RefreshUI() end end)
-ns:On("PLAYER_XP_UPDATE", function() ns.RefreshUI() end)
+ns:On("PLAYER_XP_UPDATE", function() if current == "Quests" or current == "Overview" then ns.RefreshUI() end end)
+
+-- One render can ask for the same plan several times (Overview's sections,
+-- the Next up card, tab counts). Within a render, each answer is worked out once.
+do
+    local memo
+    local function wrap(tbl, name)
+        local orig = tbl and tbl[name]
+        if type(orig) ~= "function" then return end
+        tbl[name] = function(...)
+            if not memo then return orig(...) end
+            local key = name
+            for i = 1, select("#", ...) do key = key .. "|" .. tostring((select(i, ...))) end
+            local hit = memo[key]
+            if not hit then
+                hit = { n = 0 }
+                local res = { orig(...) }
+                hit.res, hit.n = res, table.maxn(res)
+                memo[key] = hit
+            end
+            return unpack(hit.res, 1, hit.n)
+        end
+    end
+    ns:Listen("READY", function()
+        wrap(ns.Disposition, "EvaluateBags")
+        wrap(ns.Gear, "BagUpgrades")
+        wrap(ns.Spec, "Report")
+        wrap(ns.Quests, "Triage")
+        wrap(ns.Research, "Plan")
+        wrap(ns.MoneyPlan, "Plan")
+        wrap(ns.Gold, "Reserve")
+        wrap(ns.Gold, "Training")
+        wrap(ns.Professions, "ToGet")
+        wrap(ns.Professions, "Profitable")
+    end)
+    local render = ns.RenderUI
+    ns.RenderUI = function(...)
+        local outer = memo == nil
+        if outer then memo = {} end
+        local ok, err = pcall(render, ...)
+        if outer then memo = nil end
+        if not ok then ns:LogError("render", err) end
+    end
+end
 ns:On("MERCHANT_SHOW", function() ns.RefreshUI() end)
 ns:On("MERCHANT_CLOSED", function() ns.RefreshUI() end)
 

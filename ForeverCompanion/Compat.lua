@@ -180,6 +180,9 @@ end
 
 -- Modern talent trees (C_ClassTalents / C_Traits). Each tree ID, or each
 -- sub-tree inside one, becomes one entry in `trees`.
+local splitTree  -- defined below; traitTalents uses it
+local readTalentTrees  -- defined below; C.GetTalentTrees uses it
+
 local function traitTalents()
     if not (C_ClassTalents and C_ClassTalents.GetActiveConfigID and C_Traits and C_Traits.GetConfigInfo) then return end
     local configID = C_ClassTalents.GetActiveConfigID()
@@ -223,7 +226,8 @@ local function traitTalents()
     if #trees == 0 then return end
     if #trees == 1 then
         local ok, parts = pcall(splitTree, trees[1])
-        if ok and parts then trees = parts end
+        if ok and parts then trees = parts
+        elseif not ok then ns:LogError("talent tree split", parts) end
     end
     for i, t in ipairs(trees) do t.name = t.name or ((#trees == 1) and "Talents" or ("Tree " .. i)) end
     return { trees = trees, unspent = unspent, modernTrees = true }
@@ -241,7 +245,7 @@ end
 -- it back into three by column position (the two widest gaps between
 -- columns), then name each part after the spec whose talents it holds
 -- (Data.lua ForeverTalentTree), or by left-to-right order.
-local function splitTree(tree)
+function splitTree(tree)
     -- Leave out stray nodes placed far outside the tree (Forever has one).
     local tiers = {}
     for _, t in ipairs(tree.talents) do tiers[#tiers + 1] = t.tier end
@@ -306,7 +310,19 @@ end
 
 -- Returns { trees = { {name, points, talents = { {name, rank, max} } } }, unspent }
 -- or nil when no talent trees can be read on this client.
+-- Talent trees are cached: reading Forever's 53-node tree takes four API
+-- calls per node. Cleared when talents change.
+local talentCache
+for _, ev in ipairs({ "TRAIT_CONFIG_UPDATED", "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "PLAYER_LEVEL_UP", "ACTIVE_PLAYER_SPECIALIZATION_CHANGED" }) do
+    ns:On(ev, function() talentCache = nil end)
+end
 function C.GetTalentTrees()
+    -- Not cached while empty: talent data can arrive a moment after login.
+    if not talentCache then talentCache = readTalentTrees() end
+    return talentCache
+end
+
+local function readTalentTreesImpl()
     local modern = traitTalents()
     if modern then return modern end
     if not (GetNumTalentTabs and GetTalentTabInfo) then return end
@@ -341,6 +357,7 @@ function C.GetTalentTrees()
     if total == 0 then return end  -- functions exist but return nothing on this client
     return { trees = trees, unspent = unspent }
 end
+readTalentTrees = readTalentTreesImpl
 
 -- What talent APIs this client has, for /fc talentdebug.
 function C.TalentDiagnostics()

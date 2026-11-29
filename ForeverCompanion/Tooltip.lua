@@ -12,6 +12,11 @@ local function bagItemFor(link)
     end
 end
 
+local adviceCache = {}
+for _, msg in ipairs({ "BAGS_CHANGED", "GEAR_CHANGED", "PRICES_CHANGED", "KEEP_CHANGED", "PROFESSIONS_CHANGED" }) do
+    ns:Listen(msg, function() wipe(adviceCache) end)
+end
+
 local function money(v) return v and ns.Money(v) or "|cff808080-|r" end
 
 local function addLines(tooltip)
@@ -22,7 +27,14 @@ local function addLines(tooltip)
     if not link or type(link) ~= "string" then return end
 
     local item = bagItemFor(link) or { id = C.ItemID(link), link = link, count = 1 }
-    local a = ns.Disposition.Evaluate(item)
+    -- Tooltips redraw many times a second while shown: reuse the advice
+    -- until something it depends on changes.
+    local key = link .. "#" .. (item.count or 1)
+    local a = adviceCache[key]
+    if a == nil then
+        a = ns.Disposition.Evaluate(item) or false
+        if a then adviceCache[key] = a end
+    end
     if not a then return end
     local DS = ns.Disposition
 

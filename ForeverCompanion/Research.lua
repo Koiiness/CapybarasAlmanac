@@ -207,10 +207,14 @@ function R.PatternDrop(recipeName)
             end
         end
     end
-    local hit = patternIndex[recipeName:lower()]
-    if not hit and patternIndex.__incomplete then patternIndex = nil end  -- retry once names load
-    return hit
+    return patternIndex[recipeName:lower()]
 end
+-- Pattern names still loading: rebuild the pattern index once they've arrived.
+ns:On("GET_ITEM_INFO_RECEIVED", function()
+    if patternIndex and patternIndex.__incomplete then
+        ns:Debounce("pattern-index", 3, function() patternIndex = nil end)
+    end
+end)
 
 function R.FormatRate(rate)
     if not rate then return nil end
@@ -267,17 +271,37 @@ ns:On("CHAT_MSG_LOOT", function(_, msg)
     for link in (msg or ""):gmatch("|Hitem:[^|]+|h") do rememberDrop(link) end
 end)
 
+-- Loot memory: forget drops not seen for 90 days, and kill counts for mobs
+-- that never dropped gear we remembered (trash).
+ns:Listen("READY", function()
+    local cutoff, bosses = time() - 90 * 86400, {}
+    for id, rec in pairs(ns.db.seenLoot or {}) do
+        if (rec.t or 0) < cutoff then ns.db.seenLoot[id] = nil
+        elseif rec.boss then bosses[rec.boss] = true end
+    end
+    for name in pairs(ns.db.seenKills or {}) do
+        if not bosses[name] then ns.db.seenKills[name] = nil end
+    end
+end)
+
 ----------------------------------------------------------------------
 -- Candidate index: slot -> itemID -> { sources }
 ----------------------------------------------------------------------
-local index, indexTime
+local index
 local waiting = 0
+-- Items we asked the game to load, and how many index builds have waited on
+-- each. Items that never load (bad IDs) are given up on after 3 tries.
+local pending = {}
 
 local function slotsFor(itemID)
     local _, _, _, _, _, _, _, _, equipLoc = C.GetItemInfo(itemID)
     if equipLoc == nil then
-        if waiting < 300 then C.RequestLoad(itemID) end  -- load in batches
-        waiting = waiting + 1
+        local tries = (pending[itemID] or 0) + 1
+        if tries <= 3 then
+            pending[itemID] = tries
+            if waiting < 300 then C.RequestLoad(itemID) end  -- load in batches
+            waiting = waiting + 1
+        end
         return
     end
     return D.EquipSlots[equipLoc]
@@ -367,7 +391,7 @@ function R.BuildIndex()
         end
     end
     R.Counts = counts
-    index, indexTime = bySlot, GetTime()
+    index = bySlot
     return index
 end
 
@@ -571,10 +595,15 @@ function R.MissingData()
     return hints
 end
 
-ns:On("GET_ITEM_INFO_RECEIVED", function()
-    if waiting > 0 then
-        index = nil
-        ns:Debounce("research", 2, function() if ns.RefreshUI then ns.RefreshUI() end end)
+-- Rebuild only when an item we're waiting for arrives (not for every item
+-- any addon loads).
+ns:On("GET_ITEM_INFO_RECEIVED", function(_, itemID)
+    if itemID and pending[itemID] then
+        pending[itemID] = nil
+        ns:Debounce("research", 2, function()
+            index = nil
+            if ns.RefreshUI then ns.RefreshUI() end
+        end)
     end
 end)
 ns:On("EJ_LOOT_DATA_RECIEVED", function() index = nil end)

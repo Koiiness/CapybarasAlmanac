@@ -81,7 +81,12 @@ local function scanModern()
             local source
             if T.GetRecipeSourceText then
                 local ok, txt = pcall(T.GetRecipeSourceText, id)
-                if ok and txt then source = PR.CleanText(txt) end
+                -- Saved only when it holds something we can't look up elsewhere
+                -- (Merchant's Favor costs); vendors and drops come from Questie/AtlasLoot.
+                if ok and txt then
+                    txt = PR.CleanText(txt)
+                    if txt:find("Favor") or txt:find("Cost") then source = txt end
+                end
             end
             recipes[info.name] = { learned = false, item = item, source = source, spell = id }
         end
@@ -104,7 +109,7 @@ local function scanModern()
                             mats[#mats + 1] = { id = first.itemID, qty = slot.quantityRequired or 1 }
                         end
                     end
-                    recipes[info.name].mats = mats
+                    recipes[info.name].mats = PR.PackMats(mats)
                 end
             end
         end
@@ -125,13 +130,13 @@ local function scanLegacyTrade()
         local name, kind, num = GetTradeSkillInfo(i)
         if name and kind ~= "header" and kind ~= "subheader" then
             local mats = {}
-            recipes[name] = { diff = kind, num = num or 0, item = GetTradeSkillItemLink and C.ItemID(GetTradeSkillItemLink(i)), mats = mats }
             for j = 1, (GetTradeSkillNumReagents and GetTradeSkillNumReagents(i) or 0) do
                 local rid = C.ItemID(GetTradeSkillReagentItemLink(i, j))
                 addReagent(rid)
                 local _, _, count = GetTradeSkillReagentInfo(i, j)
                 if rid then mats[#mats + 1] = { id = rid, qty = count or 1 } end
             end
+            recipes[name] = { diff = kind, num = num or 0, item = GetTradeSkillItemLink and C.ItemID(GetTradeSkillItemLink(i)), mats = PR.PackMats(mats) }
         end
     end
     store(profName, recipes)
@@ -146,13 +151,13 @@ local function scanLegacyCraft()
         local name, _, kind, num = GetCraftInfo(i)
         if name and kind ~= "header" then
             local mats = {}
-            recipes[name] = { diff = kind, num = num or 0, mats = mats }
             for j = 1, (GetCraftNumReagents and GetCraftNumReagents(i) or 0) do
                 local rid = C.ItemID(GetCraftReagentItemLink(i, j))
                 addReagent(rid)
                 local _, _, count = GetCraftReagentInfo(i, j)
                 if rid then mats[#mats + 1] = { id = rid, qty = count or 1 } end
             end
+            recipes[name] = { diff = kind, num = num or 0, mats = PR.PackMats(mats) }
         end
     end
     store(profName, recipes)
@@ -431,7 +436,7 @@ function PR.Cleanup(char)
     for _, rec in pairs(char.recipes or {}) do
         for _, r in pairs(rec.list or {}) do
             if r.learned ~= false then
-                for _, m in ipairs(r.mats or {}) do reagents[m.id] = true end
+                for _, m in ipairs(PR.Mats(r)) do reagents[m.id] = true end
             end
         end
     end
@@ -448,6 +453,7 @@ ns:Listen("PROFESSIONS_CHANGED", function() PR.Cleanup() end)
 ----------------------------------------------------------------------
 local function recordTrainer()
     if not (GetNumTrainerServices and GetTrainerServiceInfo) then return end
+    ns.trainerReadAt = GetTime()
     -- Show every service while reading, then put the filters back.
     local saved = {}
     if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
@@ -575,18 +581,52 @@ function PR.Chance(r, rank)
     return STALE_CHANCE[r.diff] or 0, r.diff or "trivial"
 end
 
+-- Materials are saved packed ("2589:2,2320:1") to keep saved data small,
+-- and unpacked into a session cache when used.
+function PR.PackMats(mats)
+    if not mats or #mats == 0 then return nil end
+    local parts = {}
+    for _, m in ipairs(mats) do parts[#parts + 1] = m.id .. ":" .. (m.qty or 1) end
+    return table.concat(parts, ",")
+end
+local matsCache = setmetatable({}, { __mode = "k" })
 -- Materials for a recipe: as recorded, or from AtlasLoot when missing.
 function PR.Mats(r)
-    if r.mats and #r.mats > 0 then return r.mats end
-    local t = PR.Thresholds(r)
-    if t and t.reagents then
-        local mats = {}
-        for i, id in ipairs(t.reagents) do mats[#mats + 1] = { id = id, qty = t.counts and t.counts[i] or 1 } end
-        r.mats = mats
-        return mats
+    if not r then return {} end
+    local cached = matsCache[r]
+    if cached then return cached end
+    local mats = {}
+    if type(r.mats) == "string" then
+        for id, qty in r.mats:gmatch("(%d+):(%d+)") do mats[#mats + 1] = { id = tonumber(id), qty = tonumber(qty) } end
+    elseif type(r.mats) == "table" then
+        mats = r.mats
     end
-    return {}
+    if #mats == 0 then
+        local t = PR.Thresholds(r)
+        if t and t.reagents then
+            for i, id in ipairs(t.reagents) do mats[#mats + 1] = { id = id, qty = t.counts and t.counts[i] or 1 } end
+        end
+    end
+    if #mats > 0 then matsCache[r] = mats end  -- AtlasLoot may load later
+    return mats
 end
+
+-- Older versions saved materials as tables and every recipe's source text.
+-- Pack them once (this is most of the saved data).
+function PR.Compact(char)
+    for _, rec in pairs(char.recipes or {}) do
+        for _, r in pairs(rec.list or {}) do
+            if type(r.mats) == "table" then r.mats = PR.PackMats(r.mats) end
+            if r.source and not (r.source:find("Favor") or r.source:find("Cost")) then r.source = nil end
+        end
+    end
+end
+ns:Listen("READY", function()
+    if (ns.db.dbVersion or 0) < 2 then
+        for _, char in pairs(ns.db.chars or {}) do PR.Compact(char) end
+        ns.db.dbVersion = 2
+    end
+end)
 
 ----------------------------------------------------------------------
 -- Leveling path: which recipes to make, how many, to reach a target skill,

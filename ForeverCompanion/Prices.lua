@@ -104,7 +104,7 @@ local function record(itemID, unitPrice, replace)
     rec.h = rec.h or {}
     local d = today()
     if replace or not rec.h[d] or unitPrice < rec.h[d] then rec.h[d] = unitPrice end
-    rec.p, rec.t = rec.h[d], time()
+    rec.p, rec.t = nil, time()
     for day in pairs(rec.h) do
         if day < d - KEEP_DAYS then rec.h[day] = nil end
     end
@@ -339,7 +339,9 @@ ns:On("AUCTION_HOUSE_SHOW", function()
     C_Timer.After(0.5, function()
         ensureButton()
         updateButton()
-        if ns.db.settings.autoScan and not TSM_API then P.StartScan(true) end
+        -- TSM and Auctionator keep their own prices; one scan per 15 min is all the server allows.
+        local auctionator = Auctionator and Auctionator.API and Auctionator.API.v1
+        if ns.db.settings.autoScan and not TSM_API and not auctionator then P.StartScan(true) end
     end)
 end)
 ns:On("AUCTION_HOUSE_CLOSED", function() scanning = false ns:Fire("PRICES_CHANGED") end)
@@ -358,4 +360,13 @@ ns:Command("price", "<item link or ID> show vendor, AH and disenchant value", fu
     if not adv then ns:Print("item info not loaded yet; try again in a second.") return end
     ns:Print(ns.Disposition.Describe(adv))
     for _, line in ipairs(ns.Disposition.OddsLines(adv)) do print("    " .. line) end
+end)
+
+-- Prices for items not seen on the AH for 30 days are dropped at login.
+ns:Listen("READY", function()
+    local cutoff = time() - 30 * 86400
+    for id, rec in pairs(ns.db.prices or {}) do
+        if (rec.t or 0) < cutoff then ns.db.prices[id] = nil end
+        if rec.h and next(rec.h) then rec.p = nil end
+    end
 end)

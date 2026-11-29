@@ -316,7 +316,9 @@ D.Gathering = {
 -- here so everyone gets real costs before they ever visit a trainer.
 --   ForeverTraining[CLASS] = { ["Name~Rank"] = { name =, rank =, level =, cost = (copper) }, ... }
 ----------------------------------------------------------------------
--- Recorded at a WoW: Forever Priest trainer (2026-11-29, 163 ranks).
+-- Recorded at a WoW: Forever Priest trainer by an Undead priest (2026-11-29, 163 ranks).
+-- racial = the races whose trainers list it (Undead-only spells are marked);
+-- other races' trainer visits confirm or correct this automatically.
 -- { name, { { rank, level, cost (copper) }, ... }, talent? }. Level 0 means
 -- the recording character had already learned it; the addon fills the level
 -- in from Forever's standard per-level prices or a later visit.
@@ -324,7 +326,7 @@ local PRIEST = {
         { "Abolish Disease", { { 1, 0, 7200 } } },
         { "Cure Disease", { { 1, 0, 810 } } },
         { "Dark Sacrifice", { { 1, 0, 5400 }, { 2, 40, 11700 }, { 3, 50, 18000 }, { 4, 60, 26100 } } },
-        { "Devouring Plague", { { 1, 0, 1890 }, { 2, 0, 4770 }, { 3, 36, 9000 }, { 4, 44, 14400 }, { 5, 52, 21600 }, { 6, 60, 25200 } } },
+        { "Devouring Plague", racial = { Scourge = true }, { { 1, 0, 1890 }, { 2, 0, 4770 }, { 3, 36, 9000 }, { 4, 44, 14400 }, { 5, 52, 21600 }, { 6, 60, 25200 } } },
         { "Dispel Magic", { { 1, 0, 1350 }, { 2, 36, 9000 } } },
         { "Divine Spirit", { { 1, 0, 5040 }, { 2, 40, 11700 }, { 3, 50, 18000 }, { 4, 60, 25200 } } },
         { "Fade", { { 1, 0, 180 }, { 2, 0, 1890 }, { 3, 0, 5040 }, { 4, 40, 11700 }, { 5, 50, 18000 }, { 6, 60, 25200 } } },
@@ -357,13 +359,14 @@ local PRIEST = {
         { "Shadow Word: Death", { { 1, 0, 7200 }, { 2, 40, 11700 }, { 3, 48, 16200 }, { 4, 56, 23400 } } },
         { "Shadow Word: Pain", { { 1, 0, 90 }, { 2, 0, 270 }, { 3, 0, 1350 }, { 4, 0, 4680 }, { 5, 34, 8100 }, { 6, 42, 12600 }, { 7, 50, 18000 }, { 8, 58, 24300 } } },
         { "Smite", { { 1, 0, 90 }, { 2, 0, 810 }, { 3, 0, 2970 }, { 4, 0, 5040 }, { 5, 38, 10800 }, { 6, 46, 15300 }, { 7, 54, 22500 } } },
-        { "Touch of Weakness", { { 1, 0, 1800 }, { 2, 0, 5400 }, { 3, 40, 11700 }, { 4, 50, 18000 }, { 5, 60, 26100 } } },
+        { "Touch of Weakness", racial = { Scourge = true }, { { 1, 0, 1800 }, { 2, 0, 5400 }, { 3, 40, 11700 }, { 4, 50, 18000 }, { 5, 60, 26100 } } },
 }
 local function expand(list)
     local out = {}
     for _, sp in ipairs(list) do
         for _, r in ipairs(sp[2]) do
-            out[sp[1] .. "~Rank " .. r[1]] = { name = sp[1], rank = "Rank " .. r[1], level = r[2], cost = r[3], talent = sp[3] or nil }
+            out[sp[1] .. "~Rank " .. r[1]] = { name = sp[1], rank = "Rank " .. r[1], level = r[2], cost = r[3], talent = sp[3] or nil,
+                                                racial = sp.racial and true or nil, races = sp.racial }
         end
     end
     return out

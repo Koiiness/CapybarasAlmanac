@@ -189,9 +189,11 @@ function Q.RewardItems()
     return out
 end
 
+-- Quest rewards change only when the log does; re-read them at most every 5 s.
+local lastInvalidate = 0
 ns:On("QUEST_LOG_UPDATE", function()
-    if rewardTime and GetTime() - rewardTime > 5 then
-        rewardTime = 0
-        if ns.Research then ns.Research.Invalidate() end
-    end
+    if GetTime() - lastInvalidate < 5 then return end
+    lastInvalidate = GetTime()
+    rewardCache = nil
+    if ns.Research then ns.Research.Invalidate() end
 end)

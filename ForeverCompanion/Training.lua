@@ -20,8 +20,19 @@ function T.Book(class)
     for k, s in pairs(ns.Data.ForeverTraining[class] or {}) do book[k] = s n = n + 1 end
     local db = ns.db.trainingDB and ns.db.trainingDB[class]
     for k, s in pairs(db and db.spells or {}) do
-        if not book[k] then n = n + 1 end
-        book[k] = s
+        local built = book[k]
+        if not built then
+            n = n + 1
+            book[k] = s
+        else
+            -- Recorded prices win; talent and racial flags from either source count.
+            local races
+            for r in pairs(built.races or {}) do races = races or {} races[r] = true end
+            for r in pairs(s.races or {}) do races = races or {} races[r] = true end
+            book[k] = { name = s.name, rank = s.rank, cost = s.cost or built.cost,
+                        level = ((s.level or 0) > 0 and s.level) or built.level,
+                        talent = s.talent or built.talent, racial = s.racial or built.racial, races = races }
+        end
     end
     -- Spells you've already learned show level 0 at the trainer. Forever's
     -- prices are standard per level, so the price tells the level.
@@ -31,7 +42,8 @@ function T.Book(class)
     end
     for k, s in pairs(book) do
         if (s.level or 0) == 0 and levelFor[s.cost] then
-            book[k] = { name = s.name, rank = s.rank, cost = s.cost, talent = s.talent, level = levelFor[s.cost], guessedLevel = true }
+            book[k] = { name = s.name, rank = s.rank, cost = s.cost, talent = s.talent, racial = s.racial, races = s.races,
+                        level = levelFor[s.cost], guessedLevel = true }
         end
     end
     return book, n
@@ -57,12 +69,18 @@ local function merge(class, spells, by)
         local k = key(s.name, s.rank)
         local have = db.spells[k]
         if not have and s.level and s.cost then
-            db.spells[k] = { name = s.name, rank = s.rank ~= "" and s.rank or nil, level = s.level, cost = s.cost, talent = s.talent }
+            db.spells[k] = { name = s.name, rank = s.rank ~= "" and s.rank or nil, level = s.level, cost = s.cost, talent = s.talent,
+                             races = s.races, racial = s.racial }
             added = added + 1
         elseif have then
             -- Learned spells show level 0 at the trainer; fill it in when someone sees it.
             if (have.level or 0) == 0 and (s.level or 0) > 0 then have.level = s.level added = added + 1 end
             if s.talent and not have.talent then have.talent = true added = added + 1 end
+            if s.racial and not have.racial then have.racial = true added = added + 1 end
+            for race in pairs(s.races or {}) do
+                have.races = have.races or {}
+                if not have.races[race] then have.races[race] = true added = added + 1 end
+            end
         end
     end
     if added > 0 then db.t, db.by = time(), by end
@@ -160,6 +178,26 @@ local function record()
     diag.recorded = #all
     if #all == 0 then return end
 
+    -- Racial spells: each spell remembers which races' trainers list it. A spell
+    -- in the price book that this trainer doesn't list for your race is racial.
+    local race = select(2, UnitRace("player"))
+    local seen = {}
+    for _, s in ipairs(all) do
+        s.races = race and { [race] = true } or nil
+        seen[key(s.name, s.rank)] = true
+    end
+    local db = ns.db.trainingDB and ns.db.trainingDB[ns.char.class]
+    if race and db and db.spells then
+        for k, sp in pairs(db.spells) do
+            if not seen[k] and not (sp.races and sp.races[race]) then sp.racial = true end
+        end
+    end
+    for k, sp in pairs(ns.Data.ForeverTraining[ns.char.class] or {}) do
+        if race and not seen[k] and not (sp.races and sp.races[race]) then
+            all[#all + 1] = { name = sp.name, rank = sp.rank, level = sp.level, cost = sp.cost, racial = true, races = sp.races }
+        end
+    end
+
     ns.char.learned = learned
     ns.char.trainerLocked = locked
     ns.char.trainedAt = level
@@ -182,7 +220,7 @@ ns:On("TRAINER_SHOW", function() C_Timer.After(0.6, recordSafely) end)
 -- Buying a spell updates what this character has learned. (Recording changes
 -- the trainer's filters, which also fires TRAINER_UPDATE; those are ignored.)
 ns:On("TRAINER_UPDATE", function()
-    if GetTime() - lastRecord < 2 then return end
+    if GetTime() - lastRecord < 2 or GetTime() - (ns.trainerReadAt or 0) < 2 then return end
     ns:Debounce("trainer-update", 1, recordSafely)
 end)
 
@@ -204,6 +242,7 @@ function T.Upcoming(upTo, fromLevel)
         -- Talent spells (seen locked at a trainer) only count if you have the
         -- talent: this character's own trainer visit says so, else the spellbook.
         local locked = ns.char.trainerLocked
+        local myRace = select(2, UnitRace("player"))
         local knownNames
         local function knows(name)
             if not knownNames then
@@ -227,7 +266,9 @@ function T.Upcoming(upTo, fromLevel)
                 local skip
                 if locked then skip = locked[s.name]
                 else skip = s.talent and not knows(s.name) end
-                if skip then
+                if s.racial and not (s.races and s.races[myRace]) then
+                    -- Another race's spell: not yours to buy, nothing to mention.
+                elseif skip then
                     skipped[s.name] = true
                 else
                     total = total + s.cost
@@ -338,7 +379,15 @@ local function sendBook(class)
     local entries = {}
     for _, s in pairs(book) do
         if s.name and not s.name:find("[~;]") then
-            entries[#entries + 1] = string.format("%s~%s~%d~%d%s", s.name, s.rank or "", s.level or 0, s.cost or 0, s.talent and "~t" or "")
+            local flags = {}
+            if s.talent then flags[#flags + 1] = "t" end
+            if s.racial then
+                local races = {}
+                for r in pairs(s.races or {}) do races[#races + 1] = r end
+                flags[#flags + 1] = "r" .. table.concat(races, ".")
+            end
+            entries[#entries + 1] = string.format("%s~%s~%d~%d%s", s.name, s.rank or "", s.level or 0, s.cost or 0,
+                #flags > 0 and ("~" .. table.concat(flags, ",")) or "")
         end
     end
     local chunks, cur = {}, ""
@@ -386,12 +435,26 @@ local function onMessage(_, prefix, msg, channel, sender)
         if c then asked[c] = GetTime() end
     elseif kind == "D" then
         local c, data = rest:match("^(%u+) (.*)$")
-        if not c then return end
+        -- Only real classes, sensible numbers, and a sane size per class.
+        if not c or not (RAID_CLASS_COLORS and RAID_CLASS_COLORS[c]) then return end
+        local db = ns.db.trainingDB and ns.db.trainingDB[c]
+        local have = 0
+        for _ in pairs(db and db.spells or {}) do have = have + 1 end
+        if have > 400 then return end
         local spells = {}
         for e in data:gmatch("[^;]+") do
-            local name, rank, level, cost, talent = e:match("^(.-)~(.-)~(%d+)~(%d+)~?(t?)$")
-            if name then
-                spells[#spells + 1] = { name = name, rank = rank, level = tonumber(level), cost = tonumber(cost), talent = talent == "t" or nil }
+            local name, rank, level, cost, flags = e:match("^(.-)~(.-)~(%d+)~(%d+)~?(.*)$")
+            level, cost = tonumber(level), tonumber(cost)
+            if name and #name <= 60 and #rank <= 20 and level <= 60 and cost <= 1000000 then
+                local sp = { name = name, rank = rank, level = level, cost = cost }
+                for f in (flags or ""):gmatch("[^,]+") do
+                    if f == "t" then sp.talent = true
+                    elseif f:sub(1, 1) == "r" then
+                        sp.racial = true
+                        for r in f:sub(2):gmatch("[^%.]+") do sp.races = sp.races or {} sp.races[r] = true end
+                    end
+                end
+                spells[#spells + 1] = sp
             end
         end
         local added = merge(c, spells, shortName(sender))
