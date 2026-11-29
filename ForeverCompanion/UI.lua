@@ -63,7 +63,7 @@ local ICONS = {
     Settings = "Interface\\Icons\\Trade_Engineering",
     Repair = "Interface\\Icons\\Trade_BlackSmithing",
     Coin = "Interface\\Icons\\INV_Misc_Coin_02",
-    Quest = "Interface\\GossipFrame\\ActiveQuestIcon",
+    Quest = "Interface\\Icons\\INV_Misc_Note_06",  -- a full-size icon (the gossip "?" blurs when scaled)
     Zone = "Interface\\Icons\\INV_Misc_Map_01",
     Clock = "Interface\\Icons\\INV_Misc_PocketWatch_01",
     Trainer = "Interface\\Icons\\INV_Misc_Book_11",
@@ -2054,12 +2054,12 @@ ns:On("PLAYER_XP_UPDATE", function() if current == "Quests" or current == "Overv
 -- the Next up card, tab counts). Within a render, each answer is worked out once.
 do
     local memo
-    local function wrap(tbl, name)
+    local function wrap(tbl, name, label)
         local orig = tbl and tbl[name]
         if type(orig) ~= "function" then return end
         tbl[name] = function(...)
             if not memo then return orig(...) end
-            local key = name
+            local key = label  -- unique per module: Research.Plan and MoneyPlan.Plan differ
             for i = 1, select("#", ...) do key = key .. "|" .. tostring((select(i, ...))) end
             local hit = memo[key]
             if not hit then
@@ -2072,16 +2072,16 @@ do
         end
     end
     ns:Listen("READY", function()
-        wrap(ns.Disposition, "EvaluateBags")
-        wrap(ns.Gear, "BagUpgrades")
-        wrap(ns.Spec, "Report")
-        wrap(ns.Quests, "Triage")
-        wrap(ns.Research, "Plan")
-        wrap(ns.MoneyPlan, "Plan")
-        wrap(ns.Gold, "Reserve")
-        wrap(ns.Gold, "Training")
-        wrap(ns.Professions, "ToGet")
-        wrap(ns.Professions, "Profitable")
+        wrap(ns.Disposition, "EvaluateBags", "Disposition.EvaluateBags")
+        wrap(ns.Gear, "BagUpgrades", "Gear.BagUpgrades")
+        wrap(ns.Spec, "Report", "Spec.Report")
+        wrap(ns.Quests, "Triage", "Quests.Triage")
+        wrap(ns.Research, "Plan", "Research.Plan")
+        wrap(ns.MoneyPlan, "Plan", "MoneyPlan.Plan")
+        wrap(ns.Gold, "Reserve", "Gold.Reserve")
+        wrap(ns.Gold, "Training", "Gold.Training")
+        wrap(ns.Professions, "ToGet", "Professions.ToGet")
+        wrap(ns.Professions, "Profitable", "Professions.Profitable")
     end)
     local render = ns.RenderUI
     ns.RenderUI = function(...)
