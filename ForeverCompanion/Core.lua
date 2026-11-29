@@ -88,13 +88,37 @@ function ns:On(event, fn)
     table.insert(handlers[event], fn)
 end
 
+-- A small profiler: how much time each event, message, delayed job and
+-- page render takes. /fc perf shows the biggest costs.
+local perf, now = {}, debugprofilestop or function() return GetTime() * 1000 end
+local function measure(key, started)
+    local ms = now() - started
+    local p = perf[key]
+    if not p then p = { calls = 0, ms = 0, max = 0 } perf[key] = p end
+    p.calls, p.ms = p.calls + 1, p.ms + ms
+    if ms > p.max then p.max = ms end
+end
+ns.Measure = measure
+ns.Now = now
+-- Wraps a function so its time is counted under key.
+function ns.Timed(key, fn)
+    return function(...)
+        local t = now()
+        local r1, r2, r3 = fn(...)
+        measure(key, t)
+        return r1, r2, r3
+    end
+end
+
 frame:SetScript("OnEvent", function(_, event, ...)
     local list = handlers[event]
     if not list then return end
+    local t = now()
     for _, fn in ipairs(list) do
         local ok, err = pcall(fn, event, ...)
         if not ok then ns:Debug(event, "error:", err) ns:LogError(event, err) end
     end
+    measure("event " .. event, t)
 end)
 
 -- Internal messages between modules ("GEAR_CHANGED", "BAGS_CHANGED", ...)
@@ -104,10 +128,12 @@ function ns:Listen(msg, fn)
     table.insert(listeners[msg], fn)
 end
 function ns:Fire(msg, ...)
+    local t = now()
     for _, fn in ipairs(listeners[msg] or {}) do
         local ok, err = pcall(fn, ...)
         if not ok then ns:Debug(msg, "error:", err) ns:LogError(msg, err) end
     end
+    measure("message " .. msg, t)
 end
 
 -- Coalesce bursts of events (BAG_UPDATE fires many times per loot).
@@ -117,7 +143,9 @@ function ns:Debounce(key, delay, fn)
     pending[key] = true
     C_Timer.After(delay, function()
         pending[key] = nil
+        local t = now()
         local ok, err = pcall(fn)
+        measure("job " .. key, t)
         if not ok then ns:Debug(key, "error:", err) ns:LogError(key, err) end
     end)
 end
@@ -138,6 +166,24 @@ function ns.Money(copper)
 end
 
 function ns.Color(hex, text) return "|cff" .. hex .. tostring(text) .. "|r" end
+
+-- /fc perf: the addon's biggest time costs since login (also saved for troubleshooting).
+function ns.PerfReport(n)
+    local list = {}
+    for k, p in pairs(perf) do list[#list + 1] = { k = k, calls = p.calls, ms = p.ms, max = p.max } end
+    table.sort(list, function(a, b) return a.ms > b.ms end)
+    local lines, total = {}, 0
+    for _, e in ipairs(list) do total = total + e.ms end
+    for i = 1, math.min(n or 12, #list) do
+        local e = list[i]
+        lines[#lines + 1] = string.format("%s: %.0f ms total, %d calls, %.1f ms each, %.0f ms worst", e.k, e.ms, e.calls, e.ms / e.calls, e.max)
+    end
+    if ns.db then
+        ns.db.diag = ns.db.diag or {}
+        ns.db.diag.perf = { t = date("%Y-%m-%d %H:%M"), session = math.floor(GetTime() - (ns.loginTime or 0)), total = math.floor(total), top = lines }
+    end
+    return lines, total
+end
 
 -- One format for every level range: "Lvl 13–18", or "Lvl 60".
 function ns.LevelRange(lo, hi)
@@ -244,6 +290,7 @@ ns:On("PLAYER_LOGIN", function()
         char.bankTime = nil
     end
     ns.char = char
+    ns.loginTime = GetTime()
     ns:Fire("READY")
     if not ns.db.welcomed then
         ns.db.welcomed = true
@@ -344,6 +391,14 @@ ns:Command("clearnotes", "delete all saved notes", function()
     ns.db.notes = {}
     ns:Print("notes cleared.")
 end)
+
+ns:Command("perf", "show what the addon spends its time on (to track down lag)", function()
+    local lines, total = ns.PerfReport(12)
+    ns:Print(string.format("%.1f seconds of work in %d minutes of play. Biggest costs:", total / 1000, math.floor((GetTime() - (ns.loginTime or 0)) / 60)))
+    for _, l in ipairs(lines) do print("  " .. l) end
+end)
+-- Saved at logout too, so it can be read outside the game.
+ns:On("PLAYER_LOGOUT", function() pcall(ns.PerfReport, 20) end)
 
 ns:Command("errors", "show errors the addon has caught", function()
     local list = ns.db.errors or {}

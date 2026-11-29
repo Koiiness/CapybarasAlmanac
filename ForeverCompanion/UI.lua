@@ -2758,7 +2758,9 @@ do
     ns.RenderUI = function(...)
         local outer = memo == nil
         if outer then memo = {} end
+        local started = ns.Now()
         local ok, err = pcall(render, ...)
+        ns.Measure("render " .. tostring(current), started)
         if outer then memo = nil end
         if not ok then ns:LogError("render", err) end
     end
