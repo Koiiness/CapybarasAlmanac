@@ -98,14 +98,15 @@ function Q.Triage()
     return out
 end
 
+-- Zones for your level, with Forever level ranges worked out from Questie's
+-- Forever quest database (QuestDB.lua). Empty until Questie has been read once.
 function Q.Zones()
     local level = UnitLevel("player")
-    local faction = UnitFactionGroup("player")
+    local zl = ns.db.zoneLevels and ns.db.zoneLevels[UnitFactionGroup("player")]
     local out = {}
-    for _, z in ipairs(D.Zones) do
-        local name, min, max, fac = z[1], z[2], z[3], z[4]
-        if (not fac or fac == faction) and level >= min - 1 and level <= max - 2 then
-            out[#out + 1] = string.format("%s (%d-%d)", name, min, max)
+    for _, z in ipairs(zl and zl.zones or {}) do
+        if level >= z.lo - 1 and level <= z.hi - 1 then
+            out[#out + 1] = string.format("%s (%d-%d)", z.name, z.lo, z.hi)
         end
     end
     return out

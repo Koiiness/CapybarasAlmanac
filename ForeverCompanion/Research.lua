@@ -16,10 +16,63 @@ R.KindLabel = { quest = "|cffffff00Quest|r", dungeon = "|cffff8040Dungeon|r", ah
 ----------------------------------------------------------------------
 -- Dungeon data
 ----------------------------------------------------------------------
+-- Every dungeon and raid with Forever level ranges, from (best first):
+--   1. the game's dungeon finder, when this client has one
+--   2. AtlasLoot Forever (read in R.ScanAtlasLoot)
+--   3. Forever's new dungeons (Data.lua ForeverDungeons)
+-- Each: { name, enter, lo, hi, raid, faction, source }
+local function norm(name)
+    return (name or ""):lower():gsub("^the ", ""):gsub("[^%a]", "")
+end
+local dungeonCache, dungeonAtlas
+local function gameDungeons(add)
+    if not (GetLFDChoiceOrder and GetLFGDungeonInfo) then return end
+    local ok, ids = pcall(function()
+        local t = {}
+        local r = GetLFDChoiceOrder(t)
+        return type(r) == "table" and r or t
+    end)
+    ns.db.diag = ns.db.diag or {}
+    ns.db.diag.lfg = { ok = ok, n = ok and #ids or 0 }
+    if not ok then return end
+    for _, id in ipairs(ids) do
+        local name, _, _, minL, maxL, _, minRec, maxRec = GetLFGDungeonInfo(id)
+        if name and minL and minL > 0 and minL <= 60 then
+            local lo = (minRec and minRec > 0) and minRec or minL
+            local hi = (maxRec and maxRec > 0) and maxRec or maxL or lo
+            add({ name = name, enter = minL, lo = lo, hi = math.min(hi, 60), source = "game" })
+        end
+    end
+end
+function R.Dungeons()
+    if dungeonCache and dungeonAtlas == R.atlasDungeons then return dungeonCache end
+    local list, seen = {}, {}
+    local function add(d)
+        local k = norm(d.name)
+        if k == "" or seen[k] then return end
+        seen[k] = true
+        d.faction = d.faction or D.DungeonFaction[d.name]
+        list[#list + 1] = d
+    end
+    pcall(gameDungeons, add)
+    for _, d in ipairs(R.atlasDungeons or {}) do add(d) end
+    for _, d in ipairs(D.ForeverDungeons) do
+        add({ name = d.name, enter = d.enter, lo = d.lo, hi = d.hi, raid = d.raid, source = "forever" })
+    end
+    table.sort(list, function(a, b)
+        if a.lo ~= b.lo then return a.lo < b.lo end
+        return a.name < b.name
+    end)
+    dungeonCache, dungeonAtlas = list, R.atlasDungeons
+    return list
+end
+
 local function dungeonLevels(name)
     if not name then return end
-    for _, d in ipairs(D.Dungeons) do
-        if name == d[1] or name:find(d[1], 1, true) or d[1]:find(name, 1, true) then return d[2], d[3] end
+    local k = norm(name)
+    for _, d in ipairs(R.Dungeons()) do
+        local dk = norm(d.name)
+        if k == dk or (#k > 4 and #dk > 4 and (k:find(dk, 1, true) or dk:find(k, 1, true))) then return d.lo, d.hi end
     end
 end
 
@@ -95,13 +148,14 @@ function R.ScanAtlasLoot()
     local db = AL.ItemDB:Get(AL_MODULE)
     if type(db) ~= "table" then R.atlasStatus = "no dungeon data found" return false end
     local Droprate = AL.Data and AL.Data.Droprate
-    local list, byItem = {}, {}
+    local list, byItem, dungeons = {}, {}, {}
     for key, content in pairs(db) do
         if type(key) == "string" and type(content) == "table" and type(content.items) == "table" then
             local instance = cleanName(content.name) or key
             local lr = type(content.LevelRange) == "table" and content.LevelRange or nil
             local lo, hi = lr and (lr[2] or lr[1]), lr and (lr[3] or lr[2])
             local raid = key:find("Raid") ~= nil
+            if lo then dungeons[#dungeons + 1] = { name = instance, enter = lr[1], lo = lo, hi = hi, raid = raid, source = "atlasloot" } end
             for _, boss in ipairs(content.items) do
                 if type(boss) == "table" then
                     local npc = boss.npcID
@@ -127,7 +181,7 @@ function R.ScanAtlasLoot()
             end
         end
     end
-    R.atlas, R.atlasByItem = list, byItem
+    R.atlas, R.atlasByItem, R.atlasDungeons = list, byItem, dungeons
     R.atlasStatus = #list > 0 and ("" .. #list .. " drops") or "no drops found"
     return #list > 0
 end
@@ -268,6 +322,17 @@ function R.BuildIndex()
         add(bySlot, e.id, { kind = "dungeon", instance = e.instance, boss = e.boss, lo = e.lo, hi = e.hi, rate = e.rate,
                             raid = e.raid, atlas = true })
         counts.dungeon = counts.dungeon + 1
+    end
+    -- Forever's new dungeons (not loaded by AtlasLoot; see Data.lua).
+    for _, d in ipairs(D.ForeverDungeons) do
+        for _, b in ipairs(d.loot or {}) do
+            for _, id in ipairs(b[2]) do
+                if not R.atlasByItem[id] then
+                    add(bySlot, id, { kind = "dungeon", instance = d.name, boss = b[1], lo = d.lo, hi = d.hi, raid = d.raid, atlas = true })
+                    counts.dungeon = counts.dungeon + 1
+                end
+            end
+        end
     end
     local j = ns.db.journal
     for _, l in ipairs(j and j.loot or {}) do
@@ -481,9 +546,9 @@ function R.MissingData()
     if c.dungeon == 0 then
         do
             local level, faction, list = UnitLevel("player"), UnitFactionGroup("player"), {}
-            for _, d in ipairs(D.Dungeons) do
-                if (not d[4] or d[4] == faction) and level >= d[2] - 2 and level <= d[3] then
-                    list[#list + 1] = string.format("%s (%d-%d)", d[1], d[2], d[3])
+            for _, d in ipairs(R.Dungeons()) do
+                if not d.raid and (not d.faction or d.faction == faction) and level >= d.lo - 2 and level <= d.hi then
+                    list[#list + 1] = string.format("%s (%d-%d)", d.name, d.lo, d.hi)
                 end
             end
             hints[#hints + 1] = "Dungeon loot: nothing known yet, so drops are learned as you see them. "

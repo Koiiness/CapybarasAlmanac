@@ -1,5 +1,6 @@
--- Data: static tables. Everything here is based on Classic-era values and is
--- meant to be edited if WoW Forever's numbers turn out to differ.
+-- Data: static tables. WoW: Forever data comes first: the game itself, then
+-- Forever data addons (AtlasLoot Forever, Questie), then what players record
+-- in game. Tables still marked "Classic" below are waiting to be replaced.
 local _, ns = ...
 local D = {}
 ns.Data = D
@@ -67,8 +68,10 @@ D.SlotNames = {
 }
 D.SlotOrder = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
 
--- Best armor type per class: { [armorSubclassID] = minimum level }.
--- 1 cloth, 2 leather, 3 mail, 4 plate.
+-- Armor and weapon skills a class can still learn. The game is asked first
+-- (Gear.lua checks the proficiency spells you know); these lists only cover
+-- skills not learned yet. { [armorSubclassID] = level }: 1 cloth, 2 leather,
+-- 3 mail, 4 plate.
 D.ArmorBest = {
     WARRIOR = { [3] = 1, [4] = 40 }, PALADIN = { [3] = 1, [4] = 40 },
     HUNTER = { [2] = 1, [3] = 40 },  SHAMAN = { [2] = 1, [3] = 40 },
@@ -76,7 +79,7 @@ D.ArmorBest = {
     PRIEST = { [1] = 1 }, MAGE = { [1] = 1 }, WARLOCK = { [1] = 1 },
 }
 
--- Weapon subclass IDs each class can learn. 0 1h axe, 1 2h axe, 2 bow, 3 gun,
+-- Weapon subclass IDs each class can learn (from weapon masters). 0 1h axe, 1 2h axe, 2 bow, 3 gun,
 -- 4 1h mace, 5 2h mace, 6 polearm, 7 1h sword, 8 2h sword, 10 staff,
 -- 13 fist, 15 dagger, 16 thrown, 18 crossbow, 19 wand, 20 fishing pole.
 local function set(...) local t = {} for _, v in ipairs({ ... }) do t[v] = true end t[20] = true return t end
@@ -206,99 +209,29 @@ D.LevelingBuilds = {
 }
 
 ----------------------------------------------------------------------
--- Leveling zones (Classic). faction: "Alliance", "Horde" or nil = both.
+-- Dungeons. Level ranges come from the game (dungeon finder) when it has
+-- them, then from AtlasLoot Forever (Research.lua). Forever's own new
+-- dungeons are below: AtlasLoot Forever has them in forever.lua but its TOC
+-- doesn't load that file, so they're copied here (enter = minimum level,
+-- lo-hi = recommended levels; loot = { boss, { itemIDs } }).
 ----------------------------------------------------------------------
-D.Zones = {
-    { "Elwynn Forest", 1, 10, "Alliance" }, { "Dun Morogh", 1, 10, "Alliance" }, { "Teldrassil", 1, 10, "Alliance" },
-    { "Durotar", 1, 10, "Horde" }, { "Mulgore", 1, 10, "Horde" }, { "Tirisfal Glades", 1, 10, "Horde" },
-    { "Westfall", 10, 20, "Alliance" }, { "Loch Modan", 10, 20, "Alliance" }, { "Darkshore", 10, 20, "Alliance" },
-    { "The Barrens", 10, 25, "Horde" }, { "Silverpine Forest", 10, 20, "Horde" },
-    { "Redridge Mountains", 15, 25, "Alliance" }, { "Stonetalon Mountains", 15, 27 },
-    { "Ashenvale", 18, 30 }, { "Duskwood", 18, 30, "Alliance" }, { "Wetlands", 20, 30, "Alliance" },
-    { "Hillsbrad Foothills", 20, 30 }, { "Thousand Needles", 25, 35 },
-    { "Alterac Mountains", 30, 40 }, { "Arathi Highlands", 30, 40 }, { "Desolace", 30, 40 },
-    { "Stranglethorn Vale", 30, 45 }, { "Dustwallow Marsh", 35, 45 }, { "Badlands", 35, 45 },
-    { "Swamp of Sorrows", 35, 45 }, { "Feralas", 40, 50 }, { "Tanaris", 40, 50 },
-    { "The Hinterlands", 40, 50 }, { "Searing Gorge", 43, 50 }, { "Azshara", 45, 55 },
-    { "Blasted Lands", 45, 55 }, { "Felwood", 48, 55 }, { "Un'Goro Crater", 48, 55 },
-    { "Burning Steppes", 50, 58 }, { "Western Plaguelands", 51, 58 }, { "Eastern Plaguelands", 53, 60 },
-    { "Winterspring", 55, 60 }, { "Silithus", 55, 60 },
+D.ForeverDungeons = {
+    { name = "Hall of Thanes", enter = 10, lo = 13, hi = 18, loot = { { "Faldrim Anvilmar", { 270227, 271096, 271097 } }, { "Magmatus", { 270230, 270231, 271095 } }, { "Plunder", { 270228, 270229, 271098 } }, { "Durgen Dirgehammer", { 270256, 270260, 270261 } } } },
+    { name = "Ruins of Lordaeron", enter = 10, lo = 13, hi = 18, loot = { { "The Baron", { 271204, 271205, 271206 } }, { "Witherfang", { 271201, 271202, 271203 } }, { "The Abandoned", { 271207, 271208, 271216 } }, { "Bjork", { 271209, 271210, 271217 } }, { "Rath'mael", { 271213, 271214, 271215 } }, { "Lordaeron Captain", { 6642, 6641 } }, { "Viktor the Vile", { 271211, 271212, 271218 } } } },
+    { name = "Excavation Site: Wetlands", enter = 20, lo = 24, hi = 29 },
+    { name = "City of Dalaran", enter = 24, lo = 28, hi = 33 },
+    { name = "The Drowned City", enter = 30, lo = 35, hi = 40 },
+    { name = "Krol'dok Stronghold", enter = 35, lo = 40, hi = 45 },
+    { name = "Alcaz Prison", enter = 45, lo = 48, hi = 53 },
+    { name = "Blackmaw Hold", enter = 50, lo = 55, hi = 60 },
+    { name = "Shaper's Terrace", enter = 55, lo = 58, hi = 60 },
+    { name = "Mount Hyjal", enter = 60, lo = 60, hi = 60, raid = true },
+    { name = "Barrow Deeps Raid", enter = 60, lo = 60, hi = 60, raid = true },
+    { name = "Onyxias Lair", enter = 60, lo = 60, hi = 60, raid = true },
 }
+-- Dungeons inside one faction's territory (geography, not levels).
+D.DungeonFaction = { ["Ragefire Chasm"] = "Horde", ["The Stockade"] = "Alliance", ["The Deadmines"] = "Alliance" }
 
-----------------------------------------------------------------------
--- Dungeons (Classic level ranges). Used to label dungeon-journal loot
--- with a level and as a fallback list when the journal isn't available.
-----------------------------------------------------------------------
-D.Dungeons = {
-    { "Ragefire Chasm", 13, 18, "Horde" }, { "Wailing Caverns", 17, 24 }, { "The Deadmines", 17, 26, "Alliance" },
-    { "Shadowfang Keep", 22, 30 }, { "Blackfathom Deeps", 24, 32 }, { "The Stockade", 24, 32, "Alliance" },
-    { "Gnomeregan", 29, 38 }, { "Razorfen Kraul", 29, 38 }, { "Scarlet Monastery", 30, 45 },
-    { "Razorfen Downs", 37, 46 }, { "Uldaman", 41, 51 }, { "Zul'Farrak", 42, 46 }, { "Maraudon", 46, 55 },
-    { "Sunken Temple", 50, 56 }, { "Blackrock Depths", 52, 60 }, { "Lower Blackrock Spire", 55, 60 },
-    { "Dire Maul", 55, 60 }, { "Scholomance", 58, 60 }, { "Stratholme", 58, 60 },
-}
-
-----------------------------------------------------------------------
--- Classic talent names per tree, in talent-tab order. Used to work out
--- your spec from the talents you've taken, whatever the talent window
--- looks like. Talents Forever renamed are simply not counted.
-----------------------------------------------------------------------
-local TALENTS = {
-    WARRIOR = {
-        "Improved Heroic Strike;Deflection;Improved Rend;Improved Charge;Tactical Mastery;Improved Thunder Clap;Improved Overpower;Anger Management;Deep Wounds;Two-Handed Weapon Specialization;Impale;Axe Specialization;Sweeping Strikes;Mace Specialization;Sword Specialization;Polearm Specialization;Improved Hamstring;Mortal Strike",
-        "Booming Voice;Cruelty;Improved Demoralizing Shout;Unbridled Wrath;Improved Cleave;Piercing Howl;Blood Craze;Improved Battle Shout;Dual Wield Specialization;Improved Execute;Enrage;Improved Slam;Death Wish;Improved Intercept;Improved Berserker Rage;Flurry;Bloodthirst",
-        "Shield Specialization;Anticipation;Improved Bloodrage;Toughness;Iron Will;Last Stand;Improved Shield Block;Improved Revenge;Defiance;Improved Sunder Armor;Improved Disarm;Improved Taunt;Improved Shield Wall;Concussion Blow;Improved Shield Bash;One-Handed Weapon Specialization;Shield Slam",
-    },
-    PALADIN = {
-        "Divine Strength;Divine Intellect;Spiritual Focus;Improved Seal of Righteousness;Healing Light;Consecration;Improved Lay on Hands;Unyielding Faith;Illumination;Improved Blessing of Wisdom;Divine Favor;Lasting Judgement;Holy Power;Holy Shock",
-        "Improved Devotion Aura;Redoubt;Precision;Guardian's Favor;Toughness;Blessing of Kings;Improved Righteous Fury;Shield Specialization;Blessing of Sanctuary;Reckoning;One-Handed Weapon Specialization;Improved Concentration Aura;Improved Hammer of Justice;Holy Shield",
-        "Improved Blessing of Might;Benediction;Improved Judgement;Improved Seal of the Crusader;Deflection;Vindication;Conviction;Seal of Command;Pursuit of Justice;Eye for an Eye;Improved Retribution Aura;Two-Handed Weapon Specialization;Sanctity Aura;Vengeance;Repentance",
-    },
-    HUNTER = {
-        "Improved Aspect of the Hawk;Endurance Training;Improved Eyes of the Beast;Improved Aspect of the Monkey;Thick Hide;Improved Revive Pet;Pathfinding;Bestial Swiftness;Unleashed Fury;Improved Mend Pet;Ferocity;Spirit Bond;Intimidation;Bestial Discipline;Frenzy;Bestial Wrath",
-        "Improved Concussive Shot;Efficiency;Improved Hunter's Mark;Lethal Shots;Aimed Shot;Improved Arcane Shot;Hawk Eye;Improved Serpent Sting;Mortal Shots;Scatter Shot;Barrage;Improved Scorpid Sting;Ranged Weapon Specialization;Trueshot Aura",
-        "Monster Slaying;Humanoid Slaying;Deflection;Entrapment;Savage Strikes;Improved Wing Clip;Clever Traps;Survivalist;Deterrence;Trap Mastery;Surefooted;Improved Feign Death;Killer Instinct;Counterattack;Lightning Reflexes;Wyvern Sting",
-    },
-    ROGUE = {
-        "Improved Eviscerate;Remorseless Attacks;Malice;Ruthlessness;Murder;Improved Slice and Dice;Relentless Strikes;Improved Expose Armor;Lethality;Vile Poisons;Improved Poisons;Cold Blood;Improved Kidney Shot;Seal Fate;Vigor",
-        "Improved Gouge;Improved Sinister Strike;Lightning Reflexes;Improved Backstab;Deflection;Precision;Endurance;Riposte;Improved Sprint;Improved Kick;Dagger Specialization;Dual Wield Specialization;Mace Specialization;Blade Flurry;Sword Specialization;Fist Weapon Specialization;Weapon Expertise;Aggression;Adrenaline Rush",
-        "Master of Deception;Opportunity;Sleight of Hand;Elusiveness;Camouflage;Initiative;Ghostly Strike;Improved Ambush;Setup;Improved Sap;Serrated Blades;Heightened Senses;Preparation;Dirty Deeds;Hemorrhage;Deadliness;Premeditation",
-    },
-    PRIEST = {
-        "Unbreakable Will;Wand Specialization;Silent Resolve;Improved Power Word: Fortitude;Improved Power Word: Shield;Martyrdom;Inner Focus;Meditation;Improved Inner Fire;Mental Agility;Improved Mana Burn;Mental Strength;Divine Spirit;Force of Will;Power Infusion",
-        "Healing Focus;Improved Renew;Holy Specialization;Spell Warding;Divine Fury;Holy Nova;Blessed Recovery;Inspiration;Holy Reach;Improved Healing;Searing Light;Improved Prayer of Healing;Spirit of Redemption;Spiritual Guidance;Spiritual Healing;Lightwell",
-        "Spirit Tap;Blackout;Shadow Affinity;Improved Shadow Word: Pain;Shadow Focus;Improved Psychic Scream;Improved Mind Blast;Mind Flay;Improved Fade;Shadow Reach;Shadow Weaving;Silence;Vampiric Embrace;Improved Vampiric Embrace;Darkness;Shadowform",
-    },
-    SHAMAN = {
-        "Convection;Concussion;Earth's Grasp;Elemental Warding;Call of Flame;Elemental Focus;Reverberation;Call of Thunder;Improved Fire Totems;Eye of the Storm;Elemental Devastation;Storm Reach;Elemental Fury;Lightning Mastery;Elemental Mastery",
-        "Ancestral Knowledge;Shield Specialization;Guardian Totems;Thundering Strikes;Improved Ghost Wolf;Improved Lightning Shield;Enhancing Totems;Two-Handed Axes and Maces;Anticipation;Flurry;Toughness;Improved Weapon Totems;Elemental Weapons;Parry;Weapon Mastery;Stormstrike",
-        "Improved Healing Wave;Tidal Focus;Improved Reincarnation;Ancestral Healing;Totemic Focus;Nature's Guidance;Healing Focus;Totemic Mastery;Healing Grace;Restorative Totems;Tidal Mastery;Healing Way;Nature's Swiftness;Purification;Mana Tide Totem",
-    },
-    MAGE = {
-        "Arcane Subtlety;Arcane Focus;Improved Arcane Missiles;Wand Specialization;Magic Absorption;Arcane Concentration;Magic Attunement;Improved Arcane Explosion;Arcane Resilience;Improved Mana Shield;Improved Counterspell;Arcane Meditation;Presence of Mind;Arcane Mind;Arcane Instability;Arcane Power",
-        "Improved Fireball;Impact;Ignite;Flame Throwing;Improved Fire Blast;Incinerate;Improved Flamestrike;Pyroblast;Burning Soul;Improved Scorch;Improved Fire Ward;Master of Elements;Critical Mass;Blast Wave;Fire Power;Combustion",
-        "Frost Warding;Improved Frostbolt;Elemental Precision;Ice Shards;Frostbite;Improved Frost Nova;Permafrost;Piercing Ice;Cold Snap;Improved Blizzard;Arctic Reach;Frost Channeling;Shatter;Ice Block;Improved Cone of Cold;Winter's Chill;Ice Barrier",
-    },
-    WARLOCK = {
-        "Suppression;Improved Corruption;Improved Curse of Weakness;Improved Drain Soul;Improved Life Tap;Improved Drain Life;Improved Curse of Agony;Fel Concentration;Amplify Curse;Grim Reach;Nightfall;Improved Drain Mana;Siphon Life;Curse of Exhaustion;Improved Curse of Exhaustion;Shadow Mastery;Dark Pact",
-        "Improved Healthstone;Improved Imp;Demonic Embrace;Improved Health Funnel;Improved Voidwalker;Fel Intellect;Improved Succubus;Fel Domination;Fel Stamina;Master Summoner;Unholy Power;Improved Enslave Demon;Demonic Sacrifice;Improved Firestone;Master Demonologist;Soul Link;Improved Spellstone",
-        "Improved Shadow Bolt;Cataclysm;Bane;Aftermath;Improved Firebolt;Improved Lash of Pain;Devastation;Shadowburn;Intensity;Destructive Reach;Improved Searing Pain;Pyroclasm;Improved Immolate;Ruin;Emberstorm;Conflagrate",
-    },
-    DRUID = {
-        "Improved Wrath;Nature's Grasp;Improved Nature's Grasp;Improved Entangling Roots;Improved Moonfire;Natural Weapons;Natural Shapeshifter;Improved Thorns;Omen of Clarity;Nature's Reach;Vengeance;Improved Starfire;Nature's Grace;Moonglow;Moonfury;Moonkin Form",
-        "Ferocity;Feral Aggression;Feral Instinct;Brutal Impact;Thick Hide;Feline Swiftness;Feral Charge;Sharpened Claws;Improved Shred;Predatory Strikes;Blood Frenzy;Primal Fury;Savage Fury;Faerie Fire (Feral);Heart of the Wild;Leader of the Pack",
-        "Improved Mark of the Wild;Furor;Improved Healing Touch;Nature's Focus;Improved Enrage;Reflection;Insect Swarm;Subtlety;Tranquil Spirit;Improved Rejuvenation;Nature's Swiftness;Gift of Nature;Improved Tranquility;Improved Regrowth;Swiftmend",
-    },
-}
--- D.TalentTree[class][lowercase talent name] = tree index
-D.TalentTree = {}
-for class, trees in pairs(TALENTS) do
-    local map = {}
-    for tree, list in ipairs(trees) do
-        for name in list:gmatch("[^;]+") do map[name:lower()] = tree end
-    end
-    D.TalentTree[class] = map
-end
 
 ----------------------------------------------------------------------
 -- WoW Forever talent builds: the order to spend points, one entry per
@@ -326,7 +259,9 @@ D.ForeverBuilds = {
     },
 }
 
--- Forever-only talents and which classic tree they sit in (1, 2, 3).
+-- Forever talents and the tree they sit in (1, 2, 3). Only a fallback: the
+-- addon reads Forever's talent trees from the game (ns:TalentTreeMap), and
+-- uses this when the game reports no talents (e.g. for spellbook matching).
 D.ForeverTalentTree = {
     PRIEST = {
         ["power in light"] = 1, ["twin disciplines"] = 1, ["soul warding"] = 1, ["penance"] = 1,
@@ -335,10 +270,6 @@ D.ForeverTalentTree = {
         ["dark inspiration"] = 3, ["devouring contagion"] = 3, ["early demise"] = 3, ["improved mind flay"] = 3,
     },
 }
-for class, map in pairs(D.ForeverTalentTree) do
-    D.TalentTree[class] = D.TalentTree[class] or {}
-    for name, tree in pairs(map) do D.TalentTree[class][name] = tree end
-end
 
 -- Display names for the stat keys used in scoring.
 D.StatNames = {

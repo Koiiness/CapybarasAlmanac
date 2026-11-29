@@ -22,6 +22,30 @@ end
 
 local specCache, specCacheTime
 
+-- Talent name (lowercase) -> spec tree index (1-3), read from the game's own
+-- WoW: Forever talent trees, plus Data.lua ForeverTalentTree for talents the
+-- game didn't report. Cached once the game has reported its trees.
+local talentMapCache
+function ns:TalentTreeMap()
+    if talentMapCache then return talentMapCache end
+    local class = myClass()
+    local specs = D.Specs[class] or {}
+    local map = {}
+    local talents = C.GetTalentTrees()
+    for i, tree in ipairs(talents and talents.trees or {}) do
+        local s = matchSpec(specs, tree.name)
+        local idx = (s and s.tree) or (#talents.trees == 3 and i) or nil
+        if idx then
+            for _, t in ipairs(tree.talents) do map[t.name:lower()] = idx end
+        end
+    end
+    for name, idx in pairs(D.ForeverTalentTree[class] or {}) do
+        if not map[name] then map[name] = idx end
+    end
+    if talents then talentMapCache = map end
+    return map
+end
+
 local function specForTree(specs, tree)
     for _, sp in ipairs(specs) do if sp.tree == tree then return sp end end
 end
@@ -58,11 +82,11 @@ local function detectSpec()
     local class = myClass()
     local specs = D.Specs[class]
     if not specs then return { name = "Unknown", role = "DPS", w = "dps" }, "unknown class", true end
-    local lookup = D.TalentTree[class] or {}
+    local lookup = ns:TalentTreeMap()
     local treeNames = {}
     for _, sp in ipairs(specs) do treeNames[sp.tree] = treeNames[sp.tree] or sp.name end
 
-    -- 1. Talents you've taken, matched by name to their classic tree.
+    -- 1. Talents you've taken, matched to their tree in Forever's own talent trees.
     local talents = C.GetTalentTrees()
     if talents then
         local votes, total = { 0, 0, 0 }, 0
@@ -341,8 +365,26 @@ ns:On("PLAYER_EQUIPMENT_CHANGED", function() wipe(setCache) end)
 ----------------------------------------------------------------------
 -- Can the player use it?
 ----------------------------------------------------------------------
+-- Armor and weapon skills come from the game first: the proficiency spells
+-- your character knows. Data.lua's class lists only cover skills you haven't
+-- learned yet (weapon masters, plate/mail at 40).
+local PROF_ARMOR = { [1] = 9078, [2] = 9077, [3] = 8737, [4] = 750 }   -- cloth, leather, mail, plate
+local PROF_WEAPON = { [0] = 196, [1] = 197, [2] = 264, [3] = 266, [4] = 198, [5] = 199, [6] = 200, [7] = 201,
+                      [8] = 202, [10] = 227, [13] = 15590, [15] = 1180, [16] = 2567, [18] = 5011, [19] = 5009 }
+local PROF_SHIELD = 9116
+local function knows(spell)
+    if not spell then return false end
+    if IsPlayerSpell then return IsPlayerSpell(spell) end
+    if IsSpellKnown then return IsSpellKnown(spell) end
+    return false
+end
+G.KnowsProficiency = knows
+
 local function maxArmorType(class, level)
     local best = 1
+    for sub, spell in pairs(PROF_ARMOR) do
+        if sub > best and knows(spell) then best = sub end
+    end
     for sub, lvl in pairs(D.ArmorBest[class] or {}) do
         if level >= lvl and sub > best then best = sub end
     end
@@ -358,10 +400,14 @@ function G.CanUse(link)
     if classID == 4 and subclassID and subclassID >= 1 and subclassID <= 4 and equipLoc ~= "INVTYPE_CLOAK" then
         if subclassID > maxArmorType(class, 999) then return false, "wrong armor type" end
     end
-    if classID == 2 and D.WeaponSkills[class] and not D.WeaponSkills[class][subclassID] then
-        return false, "your class can't use this weapon type"
+    if classID == 2 and not knows(PROF_WEAPON[subclassID]) then
+        local learnable = D.WeaponSkills[class] and D.WeaponSkills[class][subclassID]
+        if PROF_WEAPON[subclassID] and not learnable then
+            return false, "your class can't use this weapon type"
+        end
     end
-    if equipLoc == "INVTYPE_SHIELD" and not (class == "WARRIOR" or class == "PALADIN" or class == "SHAMAN") then
+    if equipLoc == "INVTYPE_SHIELD" and not knows(PROF_SHIELD)
+        and not (class == "WARRIOR" or class == "PALADIN" or class == "SHAMAN") then
         return false, "your class can't use shields"
     end
     if reqLevel and reqLevel > level then return true, "requires level " .. reqLevel, reqLevel end

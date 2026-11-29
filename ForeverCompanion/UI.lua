@@ -1666,7 +1666,12 @@ pages.Quests = function()
     P.Section("Zones", "Zones", 3)
     P.Header("Zones for your level")
     local zones = ns.Quests.Zones()
-    if #zones == 0 then P.Note("No suggestions for this level.", GRAY) end
+    if #zones == 0 then
+        local QD = ns.QuestDB
+        P.Note((QD and QD.Has()) and ((ns.db.zoneLevels and ns.db.zoneLevels[UnitFactionGroup("player")])
+                and "No zones found for this level." or "Working out Forever zone levels from Questie's quests; check back in a minute.")
+            or "Install Questie to see Forever zones for your level (worked out from its Forever quest data).", GRAY)
+    end
     for _, z in ipairs(zones) do P.Row({ icon = ICONS.Zone, title = z }) end
 end
 

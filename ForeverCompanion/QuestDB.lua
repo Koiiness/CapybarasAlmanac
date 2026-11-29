@@ -146,6 +146,11 @@ function QD.StartZoneScan()
     local myFaction = faction == "Horde" and "H" or "A"
     local cm, rm = masks()
     local byZone, i = {}, 0
+    -- Forever zone level ranges come from the same pass (levels of every quest
+    -- in each zone). Quests don't change, so this is worked out once per
+    -- Questie database and kept (ns.db.zoneLevels).
+    local zl = ns.db.zoneLevels and ns.db.zoneLevels[faction]
+    local levelsByZone = (not zl or zl.n ~= #ids) and {} or nil
     local ticker
     ticker = C_Timer.NewTicker(0.05, function()
         if InCombatLockdown() then return end
@@ -155,20 +160,27 @@ function QD.StartZoneScan()
             local q = ids[i]
             pcall(function()
                 local ql, req = Q.questLevel(q), Q.requiredLevel(q) or 0
+                if not ql or ql <= 0 then return end
+                local nowish = ql >= level - 3 and ql <= level + 3 and req <= level
+                if not (nowish or levelsByZone) then return end
+                local starters = Q.startedBy(q)
+                local npc = starters and starters[1] and starters[1][1]
+                -- Skip quests given by NPCs hostile to your faction.
+                local friendly = not npc or not N.friendlyToFaction or (N.friendlyToFaction(npc) or "AH"):find(myFaction, 1, true)
+                local zone = (npc and N.zoneID(npc)) or Q.zoneOrSort(q)
+                if not (friendly and zone and zone > 0) then return end
+                if levelsByZone and ql <= 60 then
+                    local t = levelsByZone[zone] or {}
+                    t[#t + 1] = ql
+                    levelsByZone[zone] = t
+                end
                 -- Worth doing now: not gray, not more than 3 levels above you.
-                if ql and ql > 0 and ql >= level - 3 and ql <= level + 3 and req <= level and QD.Available(q, cm, rm) then
+                if nowish and QD.Available(q, cm, rm) then
                     local inLog = C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(q)
                     if not inLog then
-                        local starters = Q.startedBy(q)
-                        local npc = starters and starters[1] and starters[1][1]
-                        -- Skip quests given by NPCs hostile to your faction.
-                        local friendly = not npc or not N.friendlyToFaction or (N.friendlyToFaction(npc) or "AH"):find(myFaction, 1, true)
-                        local zone = (npc and N.zoneID(npc)) or Q.zoneOrSort(q)
-                        if friendly and zone and zone > 0 then
-                            local z = byZone[zone]
-                            if not z then z = { area = zone, quests = {} } byZone[zone] = z end
-                            z.quests[#z.quests + 1] = q
-                        end
+                        local z = byZone[zone]
+                        if not z then z = { area = zone, quests = {} } byZone[zone] = z end
+                        z.quests[#z.quests + 1] = q
                     end
                 end
             end)
@@ -176,6 +188,24 @@ function QD.StartZoneScan()
         if i >= #ids then
             ticker:Cancel()
             zoneScanning = false
+            if levelsByZone then
+                local zones = {}
+                for area, t in pairs(levelsByZone) do
+                    if #t >= 10 then
+                        table.sort(t)
+                        -- The middle 80% of quest levels: ignores the odd stray quest.
+                        local lo = t[math.max(1, math.floor(#t * 0.1 + 0.5))]
+                        local hi = t[math.min(#t, math.floor(#t * 0.9 + 0.5))]
+                        zones[#zones + 1] = { name = areaName(area) or ("Zone " .. area), lo = lo, hi = hi, quests = #t }
+                    end
+                end
+                table.sort(zones, function(a, b)
+                    if a.lo ~= b.lo then return a.lo < b.lo end
+                    return a.name < b.name
+                end)
+                ns.db.zoneLevels = ns.db.zoneLevels or {}
+                ns.db.zoneLevels[faction] = { n = #ids, t = time(), zones = zones }
+            end
             local list = {}
             for area, z in pairs(byZone) do
                 z.name = areaName(area) or ("Zone " .. area)

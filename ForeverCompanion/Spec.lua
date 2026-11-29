@@ -9,12 +9,12 @@ ns.Spec = S
 local function firstWord(s) return s and s:lower():match("^(%a+)") end
 
 -- Which of the game's trees belongs to this spec: by name, then by the
--- classic talents it contains, then by tab position.
+-- talents it contains, then by tab position.
 local function treeForSpec(trees, spec, class)
     for i, t in ipairs(trees) do
         if t.name and firstWord(t.name) == firstWord(spec.name) then return i end
     end
-    local lookup = D.TalentTree[class] or {}
+    local lookup = ns:TalentTreeMap()
     local best, bestHits = nil, 0
     for i, t in ipairs(trees) do
         local hits = 0
@@ -77,7 +77,7 @@ function applyGuide(r, class)
     for _, tree in ipairs(r.trees) do
         for _, t in ipairs(tree.talents) do have[t.name:lower()] = t end
     end
-    local lookup = D.TalentTree[class] or {}
+    local lookup = ns:TalentTreeMap()
     local target, steps = {}, {}
     for entry in build.order:gmatch("[^,]+") do
         local name, pts = entry:match("^%s*(.-):(%d+)%s*$")
