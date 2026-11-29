@@ -161,6 +161,7 @@ local function scanFlightMasters()
             ticker:Cancel()
             fmScanning = false
             ns.db.flightMasters[faction] = { n = #ids, list = list }
+            ns:Recorded("flight", string.format("%d %s flight masters, for map directions (done once).", #list, faction))
         end
     end)
 end

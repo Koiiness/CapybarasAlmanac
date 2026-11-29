@@ -42,7 +42,7 @@ local function store(profName, recipes)
     end
     if not announced[profName] then
         announced[profName] = true
-        ns:Debug(string.format("recorded %d known %s recipes (%d more you can still learn).", known, profName, total - known))
+        ns:Recorded("recipes:" .. profName, string.format("your %s recipes (%d known, %d you could still learn). The Professions page uses them for your path and shopping list.", profName, known, total - known))
     end
     PR.SnapshotSkills()
 end

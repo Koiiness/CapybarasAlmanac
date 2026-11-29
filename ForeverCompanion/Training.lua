@@ -206,6 +206,10 @@ local function record()
     local added = merge(class, all, "you")
     ns:Debug(string.format("trainer: %d class spells seen, %d new to the price book.", #all, added))
     if added > 0 then
+        local cls = (UnitClass("player")) or class
+        ns:Recorded("trainer", string.format("WoW: Forever %s training prices (%d new). Your safety net now uses them, and guildmates with the addon get them too.", cls, added))
+    end
+    if added > 0 then
         ns:Fire("TRAINING_CHANGED")
         T.Announce()
     end
@@ -460,6 +464,7 @@ local function onMessage(_, prefix, msg, channel, sender)
         local added = merge(c, spells, shortName(sender))
         if added > 0 then
             ns:Debug(string.format("guild: %d %s spell prices from %s.", added, c, shortName(sender)))
+            ns:Recorded("guild:" .. c, string.format("%d %s training prices shared by %s.", added, c:sub(1, 1) .. c:sub(2):lower(), shortName(sender)))
             ns:Debounce("training-shared", 3, function() ns:Fire("TRAINING_CHANGED") end)
         end
     end

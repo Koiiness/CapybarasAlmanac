@@ -261,6 +261,7 @@ function QD.StartZoneScan()
                 end)
                 ns.db.zoneLevels = ns.db.zoneLevels or {}
                 ns.db.zoneLevels[faction] = { n = #ids, v = ZONE_VERSION, t = time(), zones = zones, hostile = hostile }
+                ns:Recorded("zones", string.format("WoW: Forever level ranges for %d %s questing zones, from Questie's quests (done once).", #zones, faction))
             end
             local list = {}
             local hostileZones = ns.db.zoneLevels and ns.db.zoneLevels[faction] and ns.db.zoneLevels[faction].hostile or {}

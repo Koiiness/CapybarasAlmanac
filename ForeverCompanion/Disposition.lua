@@ -17,8 +17,78 @@ local function deRow(ilvl)
     end
 end
 
+----------------------------------------------------------------------
+-- WoW: Forever disenchant results, recorded as you disenchant and kept
+-- (gathered once, like trainer prices). Grouped by weapon or armor, quality
+-- and item level in steps of 5:
+--   ns.db.deLog["armor:2:25"] = { n = disenchants, mats = { [id] = { times, qty, min, max } } }
+-- Once a group has 5 or more disenchants, its odds replace the estimate.
+----------------------------------------------------------------------
+local DE_SPELL = 13262
+local DE_MIN = 5
+local function deBucket(classID, quality, ilvl)
+    return (classID == 2 and "weapon" or "armor") .. ":" .. quality .. ":" .. (math.floor((ilvl or 0) / 5) * 5)
+end
+local pendingDE
+ns:On("UNIT_SPELLCAST_SENT", function(_, unit, ...)
+    if unit ~= "player" then return end
+    -- Modern clients: target, castGUID, spellID. Older: spellName, rank, target.
+    local a, b, c = ...
+    local isDE = (c == DE_SPELL) or (type(a) == "string" and GetSpellInfo and a == GetSpellInfo(DE_SPELL))
+    if not isDE then return end
+    local target = (c == DE_SPELL) and a or c
+    for _, item in ipairs(ns.char and ns.char.bags or {}) do
+        local name = item.link and C.GetItemInfo(item.link)
+        if name and name == target then pendingDE = { link = item.link, t = GetTime() } return end
+    end
+end)
+ns:On("LOOT_READY", function()
+    local p = pendingDE
+    if not p or GetTime() - p.t > 10 or not GetNumLootItems then return end
+    pendingDE = nil
+    local _, _, quality, ilvl, _, _, _, _, _, _, _, classID = C.GetItemInfo(p.link)
+    if not quality then return end
+    ilvl = C.EffectiveILvl and C.EffectiveILvl(p.link) or ilvl
+    local key = deBucket(classID, quality, ilvl)
+    ns.db.deLog = ns.db.deLog or {}
+    local rec = ns.db.deLog[key] or { n = 0, mats = {} }
+    ns.db.deLog[key] = rec
+    rec.n = rec.n + 1
+    local got = {}
+    for i = 1, GetNumLootItems() do
+        local id = C.ItemID(GetLootSlotLink(i))
+        local _, _, qty = GetLootSlotInfo(i)
+        if id then
+            qty = qty or 1
+            local m = rec.mats[id] or { 0, 0, qty, qty }
+            m[1], m[2] = m[1] + 1, m[2] + qty
+            m[3], m[4] = math.min(m[3], qty), math.max(m[4], qty)
+            rec.mats[id] = m
+            got[#got + 1] = qty .. " " .. DS.MatName(id)
+        end
+    end
+    ns:Recorded("de", string.format("%s disenchanted into %s (%d disenchant%s of this kind recorded%s).",
+        p.link, #got > 0 and table.concat(got, ", ") or "nothing", rec.n, rec.n > 1 and "s" or "",
+        rec.n < DE_MIN and (", odds use your results from " .. DE_MIN) or ", the odds now use your results"))
+end)
+
+-- Recorded odds for an item, when there are enough disenchants of its kind.
+local function recordedOutcomes(classID, quality, ilvl)
+    local rec = ns.db and ns.db.deLog and ns.db.deLog[deBucket(classID, quality, ilvl)]
+    if not rec or rec.n < DE_MIN then return end
+    local out = {}
+    for id, m in pairs(rec.mats) do
+        out[#out + 1] = { id = id, chance = m[1] / rec.n, min = m[3], max = m[4], avg = m[2] / rec.n }
+    end
+    table.sort(out, function(x, y) return x.chance > y.chance end)
+    out.recordedN = rec.n
+    return out
+end
+
 -- Possible disenchant results for one item.
 -- Returns a list of { id, chance (0-1), min, max }, and the skill needed.
+-- Your recorded Forever results are used once there are enough of them;
+-- otherwise the odds are an estimate.
 function DS.DEOutcomes(linkOrID)
     local _, _, quality, ilvl, _, _, _, _, equipLoc, _, _, classID = C.GetItemInfo(linkOrID)
     if not quality or quality < 2 or quality > 4 then return end
@@ -26,7 +96,11 @@ function DS.DEOutcomes(linkOrID)
     if not equipLoc or equipLoc == "" or equipLoc == "INVTYPE_BODY" or equipLoc == "INVTYPE_TABARD" then return end
     local row = deRow(ilvl or 0)
     if not row then return end
+    local recorded = recordedOutcomes(classID, quality, (C.EffectiveILvl and C.EffectiveILvl(linkOrID)) or ilvl)
     local skill, dust, essence, shard = row[3], row[4], row[5], row[6]
+    if recorded then
+        return recorded, quality == 2 and skill or (quality == 3 and skill + 25 or skill + 50)
+    end
     shard = shard or D.Disenchant[2][6]
     if quality == 2 then
         local odds = (classID == 2) and D.DEOdds.weapon or D.DEOdds.armor
@@ -59,7 +133,8 @@ function DS.DEValue(linkOrID)
     for _, o in ipairs(outcomes) do
         o.price = P.Market(o.id)
         if o.price then
-            total = total + o.price * (o.min + o.max) / 2 * o.chance
+            -- Recorded results know the average amount per disenchant.
+            total = total + o.price * (o.avg or ((o.min + o.max) / 2 * o.chance))
         else
             partial = true
         end
@@ -81,6 +156,11 @@ function DS.OddsLines(a)
         local qty = (o.min == o.max) and tostring(o.min) or (o.min .. "-" .. o.max)
         out[#out + 1] = string.format("|cffffffff%3d%%|r  %sx %s  %s", math.floor(o.chance * 100 + 0.5), qty,
             DS.MatName(o.id), o.price and ("|cff909090" .. ns.Money(o.price) .. " each|r") or "|cff909090no price yet|r")
+    end
+    if a.deOutcomes.recordedN then
+        out[#out + 1] = "|cff9a9ca3(from your " .. a.deOutcomes.recordedN .. " Forever disenchants of this kind)|r"
+    else
+        out[#out + 1] = "|cff9a9ca3(estimate until you've disenchanted " .. DE_MIN .. " of this kind)|r"
     end
     return out
 end

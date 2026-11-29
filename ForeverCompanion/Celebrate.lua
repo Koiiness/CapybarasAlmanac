@@ -114,8 +114,21 @@ function CE.Next()
     if c then show(c) end
 end
 
+-- Celebrations are a short chat line by default; a card if you prefer.
+local function asChat(c)
+    local icon = c.icon and ("|T" .. c.icon .. ":16:16:0:0:64:64:5:59:5:59|t ") or ""
+    local detail = c.line2 and (c.line2:gsub("\n.*$", "")) or nil
+    local text = icon .. "|cffffffff" .. (c.title or "") .. "|r"
+    if c.line1 and c.line1 ~= "" then text = text .. "  " .. c.line1 end
+    if detail and detail ~= "" then text = text .. "  |cff9a9ca3" .. detail .. "|r" end
+    if c.chatHint then text = text .. "  |cff9a9ca3(" .. c.chatHint .. ")|r" end
+    print(text)
+    if c.sound then playSound(c.sound) end
+end
+
 function CE.Push(c)
     if not enabled() then return end
+    if (ns.db.settings.celebrateStyle or "chat") == "chat" then return asChat(c) end
     -- Never interrupt a fight: hold cards until combat ends.
     if (card and card:IsShown()) or InCombatLockdown() or UnitAffectingCombat("player") then
         queue[#queue + 1] = c
@@ -182,7 +195,8 @@ local function judge(link)
     else
         CE.Push({ icon = icon, title = "Upgrade!", line1 = link,
                   line2 = string.format("|cff4cff4c%s|r for %s, %s%s", pct, ns:SpecLabel(), slotName, why and ("\n" .. why) or ""),
-                  sound = "upgrade", action = equipAction(link, cmp.slot), buttonText = "Equip", needsOutOfCombat = true })
+                  sound = "upgrade", action = equipAction(link, cmp.slot), buttonText = "Equip", needsOutOfCombat = true,
+                  chatHint = "equip it from /fc, Gear" })
     end
     return true
 end
@@ -229,16 +243,17 @@ ns:On("PLAYER_LEVEL_UP", function(_, newLevel)
         local zones = ns.Quests and ns.Quests.Zones() or {}
         if #zones > 0 then lines[#lines + 1] = "Good zones: " .. table.concat(zones, ", ", 1, math.min(2, #zones)) end
         CE.Push({ icon = "Interface\\Icons\\Spell_Holy_SurgeOfLight", title = "Level " .. (newLevel or UnitLevel("player")) .. "!",
-                  line1 = "Nice work. Here's what's new:", line2 = table.concat(lines, "\n"), sound = "level",
+                  line1 = (ns.db.settings.celebrateStyle or "chat") == "chat" and ("|cff9a9ca3" .. table.concat(lines, " · ") .. "|r") or "Nice work. Here's what's new:",
+                  line2 = (ns.db.settings.celebrateStyle or "chat") == "chat" and nil or table.concat(lines, "\n"), sound = "level",
                   action = function() ns:OpenPage("Overview") CE.Next() end, buttonText = "Open plan", duration = 15 })
     end)
 end)
 
-ns:Command("celebrate", "toggle upgrade and level-up cards", function()
+ns:Command("celebrate", "toggle upgrade and level-up celebrations", function()
     ns.db.settings.celebrate = not enabled()
     ns:Print("celebrations " .. (enabled() and "on" or "off") .. ".")
 end)
-ns:Command("testcard", "show a sample upgrade card", function()
+ns:Command("testcard", "show a sample upgrade celebration", function()
     local prev = ns.db.settings.celebrate
     ns.db.settings.celebrate = true
     CE.Push({ icon = "Interface\\Icons\\INV_Chest_Cloth_17", title = "Upgrade!", line1 = "|cff1eff00[Sample Robe]|r",

@@ -13,6 +13,8 @@ local DEFAULTS = {
         reserveLevels = 4,     -- levels of class training to keep gold for
         guildShare = true,     -- swap class training prices with guildmates who have the addon
         theme = "auto",        -- "auto" (your faction), "Horde" or "Alliance"
+        tellRecords = true,    -- a chat line when the addon records something new
+        celebrateStyle = "chat", -- upgrades and level-ups: "chat" line or "card"
         ahCutPct = 5,          -- auction house cut, percent
         ahMinGain = 1000,      -- copper: AH must beat the next option by this much to be worth listing
         specOverride = nil,    -- spec name from Data.Specs, e.g. "Shadow"; nil = detect from talents
@@ -39,6 +41,18 @@ function ns:LogError(where, err)
     if last and last.msg == msg and last.where == where then last.n = (last.n or 1) + 1 last.t = date("%Y-%m-%d %H:%M") return end
     list[#list + 1] = { t = date("%Y-%m-%d %H:%M"), where = tostring(where), msg = msg, n = 1 }
     while #list > 40 do table.remove(list, 1) end
+end
+
+-- "Recorded: ..." lines, so you know when the addon learns something
+-- (trainer prices, recipes, disenchant results...). Once per kind per few
+-- minutes; Settings can turn them off.
+local lastRecorded = {}
+function ns:Recorded(kind, text)
+    if not ns.db or ns.db.settings.tellRecords == false then return end
+    local now = GetTime()
+    if lastRecorded[kind] and now - lastRecorded[kind] < 180 then return end
+    lastRecorded[kind] = now
+    print("|cff7fd4ffForever Companion|r |cff9a9ca3recorded:|r " .. text)
 end
 
 function ns:Debug(...)

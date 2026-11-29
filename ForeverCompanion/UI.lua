@@ -531,11 +531,12 @@ end
 -- A label followed by toggle buttons: { { label, active, onClick } ... }
 function P.Choices(label, choices, indent, compact)
     if sec.skipping then return end
-    -- The label sits on its own line so long labels never run into the buttons.
+    -- The label sits on its own line so long labels never run into the options.
     if label and label ~= "" then
         local holder = acquire("choiceLabel", function()
             local f = CreateFrame("Frame", nil, content)
-            f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            f.text = f:CreateFontString(nil, "OVERLAY")
+            f.text:SetFontObject(fontOf("body"))
             f.text:SetPoint("BOTTOMLEFT", 2, 3)
             f.text:SetJustifyH("LEFT")
             return f
@@ -547,7 +548,45 @@ function P.Choices(label, choices, indent, compact)
         y = y + 22
     end
     indent = indent or 0
+    -- Picking one of several (every choice has active = true/false, no kind):
+    -- radio buttons. Anything else is a row of slim action buttons.
+    local isRadio = #choices >= 2
+    for _, ch in ipairs(choices) do
+        if ch.kind or ch.active == nil then isRadio = false end
+    end
     local x, rowY = indent, y
+    if isRadio then
+        for _, ch in ipairs(choices) do
+            local r = acquire("radio", function()
+                local f = CreateFrame("Button", nil, content)
+                f.ring = f:CreateTexture(nil, "ARTWORK")
+                f.ring:SetSize(16, 16)
+                f.ring:SetPoint("LEFT", 2, 0)
+                f.ring:SetTexture("Interface\\Buttons\\UI-RadioButton")
+                f.text = f:CreateFontString(nil, "OVERLAY")
+                f.text:SetFontObject(fontOf("body"))
+                f.text:SetPoint("LEFT", f.ring, "RIGHT", 6, 0)
+                local hl = f:CreateTexture(nil, "HIGHLIGHT")
+                hl:SetAllPoints()
+                hl:SetColorTexture(1, 1, 1, 0.05)
+                f:SetScript("OnMouseDown", dragStart)
+                f:SetScript("OnClick", function(self) if not wasDrag() and self.fn then self.fn() end end)
+                return f
+            end)
+            r.text:SetText(ch.label)
+            -- UI-RadioButton holds four 16px states: off, on, highlight, disabled.
+            if ch.active then r.ring:SetTexCoord(0.25, 0.5, 0, 1) else r.ring:SetTexCoord(0, 0.25, 0, 1) end
+            if ch.active then r.text:SetTextColor(1, 1, 1) else r.text:SetTextColor(0.75, 0.76, 0.79) end
+            local w = r.text:GetStringWidth() + 32
+            if x + w > CONTENT_W and x > indent then x, rowY = indent, rowY + 28 end
+            r:SetPoint("TOPLEFT", content, "TOPLEFT", x, -rowY)
+            r:SetSize(w, 26)
+            r.fn = ch.onClick
+            x = x + w + 14
+        end
+        y = rowY + 34
+        return
+    end
     for _, ch in ipairs(choices) do
         local b = acquire("choice", function()
             local f = flatButton(content)
@@ -555,22 +594,21 @@ function P.Choices(label, choices, indent, compact)
             f:SetScript("OnClick", function(self) if not wasDrag() and self.fn then self.fn() end end)
             return f
         end)
-        -- Compact buttons inside an opened row; regular ones for settings.
-        b.text:SetFontObject(fontOf(compact and "small" or "body"))
+        -- Slim buttons everywhere.
+        b.text:SetFontObject(fontOf("small"))
         b:SetLabel(ch.label)
-        local w = math.max(compact and 48 or 64, b.text:GetStringWidth() + (compact and 18 or 26))
-        local bh = compact and 22 or 30
+        local w = math.max(48, b.text:GetStringWidth() + 18)
+        local bh = 24
         if x + w > CONTENT_W and x > indent then x, rowY = indent, rowY + bh + 8 end
         b:SetPoint("TOPLEFT", content, "TOPLEFT", x, -rowY)
         b:SetSize(w, bh)
-        -- kind: "primary", "danger", "plain"; toggles show the chosen one as selected.
+        -- kind: "primary", "danger", "plain"; "secondary" otherwise.
         b:SetKind(ch.kind or (ch.active and "selected" or "secondary"))
         b.fn = ch.onClick
-        x = x + w + (compact and 6 or 8)
+        x = x + w + 6
     end
-    y = rowY + (compact and 28 or 40)
+    y = rowY + (compact and 30 or 34)
 end
-
 
 -- The "Next up" card: one highlighted suggestion with one main button and
 -- "Not now". opts: { icon, title, sub, button, action, onSkip }
@@ -692,11 +730,13 @@ function P.Hero(opts)
         f.sub:SetWordWrap(true)
         if f.sub.SetMaxLines then f.sub:SetMaxLines(2) end
         f.main = flatButton(f)
-        f.main:SetHeight(28)
+        f.main:SetHeight(24)
+        f.main.text:SetFontObject(fontOf("small"))
         f.main:SetKind("primary")
         f.main:SetScript("OnClick", function(self) if self.fn then self.fn() end end)
         f.skip = flatButton(f)
-        f.skip:SetHeight(28)
+        f.skip:SetHeight(24)
+        f.skip.text:SetFontObject(fontOf("small"))
         f.skip:SetKind("plain")
         f.skip:SetLabel("Not now")
         f.skip:FitWidth(60)
@@ -813,7 +853,8 @@ function P.Tip(key, text)
         f.text:SetJustifyV("TOP")
         f.text:SetSpacing(2)
         f.button = flatButton(f)
-        f.button:SetSize(80, 28)
+        f.button:SetSize(72, 24)
+        f.button.text:SetFontObject(fontOf("small"))
         f.button:SetPoint("BOTTOMRIGHT", -10, 10)
         f.button:SetLabel("Got it")
         f.button:SetScript("OnClick", function(self)
@@ -1932,12 +1973,24 @@ pages.Settings = function()
         })
     end
     P.SubHeader("Alerts")
-    P.Choices("Upgrade and level-up cards:", {
-        { label = "On", active = onOff("celebrate", true), onClick = set("celebrate", true) },
-        { label = "Off", active = not onOff("celebrate", true), onClick = set("celebrate", false) },
-        { label = "Preview", active = false, onClick = function() SlashCmdList.FOREVERCOMPANION("testcard") end },
+    do
+        local style = (s.celebrate == false) and "off" or (s.celebrateStyle or "chat")
+        local function setStyle(v) return function()
+            if v == "off" then s.celebrate = false else s.celebrate = true s.celebrateStyle = v end
+            ns.RenderUI()
+        end end
+        P.Choices("Upgrades and level-ups:", {
+            { label = "A line in chat", active = style == "chat", onClick = setStyle("chat") },
+            { label = "A card", active = style == "card", onClick = setStyle("card") },
+            { label = "Off", active = style == "off", onClick = setStyle("off") },
+        })
+        P.Choices(nil, { { label = "Preview", kind = "secondary", onClick = function() SlashCmdList.FOREVERCOMPANION("testcard") end } })
+    end
+    P.Choices("When the addon records something new:", {
+        { label = "Tell me in chat", active = onOff("tellRecords", true), onClick = set("tellRecords", true) },
+        { label = "Quietly", active = not onOff("tellRecords", true), onClick = set("tellRecords", false) },
     })
-    P.Choices("Card sound:", {
+    P.Choices("Sound:", {
         { label = "On", active = onOff("celebrateSound", true), onClick = set("celebrateSound", true) },
         { label = "Off", active = not onOff("celebrateSound", true), onClick = set("celebrateSound", false) },
     })
@@ -2386,7 +2439,8 @@ local function build()
     help:SetText("/fc help for commands\nDrag the title bar to move")
     local noteBtn = flatButton(side)
     ns.noteButton = noteBtn
-    noteBtn:SetSize(SIDEBAR - 20, 32)
+    noteBtn:SetSize(SIDEBAR - 20, 28)
+    noteBtn.text:SetFontObject(fontOf("small"))
     noteBtn:SetPoint("BOTTOMLEFT", help, "TOPLEFT", -2, 8)
     noteBtn:SetLabel("Leave a note")
     noteBtn:SetScript("OnClick", function() StaticPopup_Show("FOREVERCOMPANION_NOTE", current) end)
@@ -2447,7 +2501,8 @@ local function build()
     footerButtons = {}
     local function footerButton(label, tip, fn)
         local b = flatButton(frame)
-        b:SetSize(150, 32)
+        b:SetSize(140, 28)
+        b.text:SetFontObject(fontOf("small"))
         if #footerButtons == 0 then b:SetPoint("BOTTOMLEFT", SIDEBAR + 14, 11)
         else b:SetPoint("LEFT", footerButtons[#footerButtons], "RIGHT", 8, 0) end
         b:SetLabel(label)
