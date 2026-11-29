@@ -47,6 +47,17 @@ function P.Market(itemID)
     end
 end
 
+-- How sure we are something sells on the auction house: auctions up in the
+-- last full scan and how many days we've seen it listed. Nil when prices
+-- come from TSM or Auctionator (they don't say).
+function P.Demand(itemID)
+    local rec = ns.db and ns.db.prices[itemID]
+    if not rec then return end
+    local days = 0
+    for _ in pairs(rec.h or {}) do days = days + 1 end
+    return rec.n, days
+end
+
 function P.Vendor(itemID)
     return select(11, C.GetItemInfo(itemID)) or 0
 end
@@ -96,7 +107,7 @@ end
 ----------------------------------------------------------------------
 -- Sets today's price for an item. `replace` is used by full scans (the
 -- whole market at once); browsing only ever lowers today's price.
-local function record(itemID, unitPrice, replace)
+local function record(itemID, unitPrice, replace, listings)
     if not itemID or not unitPrice or unitPrice <= 0 then return end
     local prices = ns.db.prices
     local rec = prices[itemID]
@@ -105,6 +116,8 @@ local function record(itemID, unitPrice, replace)
     local d = today()
     if replace or not rec.h[d] or unitPrice < rec.h[d] then rec.h[d] = unitPrice end
     rec.p, rec.t = nil, time()
+    -- How many auctions were up in the last full scan: a sign of whether it sells.
+    if listings then rec.n = listings end
     for day in pairs(rec.h) do
         if day < d - KEEP_DAYS then rec.h[day] = nil end
     end
@@ -296,7 +309,7 @@ ns:On("REPLICATE_ITEM_LIST_UPDATE", function()
             price = e[1]
             if seen >= target then break end
         end
-        record(itemID, price, true)
+        record(itemID, price, true, #list)
         items = items + 1
     end
     ns:Print(string.format("price scan done: read %d auctions, kept prices for %d items that matter to you.", n, items))
