@@ -285,9 +285,19 @@ function P.Tiles(tiles)
 end
 
 -- opts: { icon, link, title, sub, right, onClick, tip }
+-- Rows that open in place: give them a `key` plus `more` (extra lines, a
+-- string or a list) and/or `actions` (buttons, as for P.Choices). Tapping
+-- the row shows them underneath; tapping again closes it.
 local rowIndex = 0
+local openRows = {}
 function P.Row(opts)
     if sec.skipping then return end
+    local expandable = opts.key and (opts.more or opts.actions) and true or false
+    if expandable then
+        local key = current .. ":" .. opts.key
+        opts.onClick = function() openRows[key] = not openRows[key] or nil ns.RenderUI() end
+        opts.open = openRows[key] and true or false
+    end
     local w = acquire("row", function()
         local f = CreateFrame("Button", nil, content)
         f.bg = f:CreateTexture(nil, "BACKGROUND")
@@ -438,13 +448,44 @@ function P.Row(opts)
         end
     end
     w.arrow:SetShown(opts.onClick ~= nil)
+    if w.arrow.SetRotation then w.arrow:SetRotation(opts.open and -math.pi / 2 or 0) end
     place(w, h, indent)
     y = y + 2
+    if opts.open then
+        local lines = opts.more
+        if type(lines) == "table" then
+            local kept = {}
+            for _, l in ipairs(lines) do if l and l ~= "" then kept[#kept + 1] = l end end
+            lines = table.concat(kept, "\n")
+        end
+        if lines and lines ~= "" then P.Detail(lines, (opts.indent or 0) + 46) end
+        if opts.actions then P.Choices(nil, opts.actions, (opts.indent or 0) + 46) end
+        y = y + 4
+    end
+end
+
+-- Extra lines under an opened row.
+function P.Detail(text, indent)
+    if sec.skipping then return end
+    local w = acquire("detail", function()
+        local f = CreateFrame("Frame", nil, content)
+        f.text = f:CreateFontString(nil, "OVERLAY")
+        f.text:SetFontObject(fontOf("small"))
+        f.text:SetPoint("TOPLEFT", 0, -2)
+        f.text:SetJustifyH("LEFT")
+        f.text:SetJustifyV("TOP")
+        f.text:SetSpacing(3)
+        return f
+    end)
+    w.text:SetWidth(CONTENT_W - (indent or 0) - 8)
+    w.text:SetText(text)
+    w.text:SetTextColor(0.80, 0.80, 0.82)
+    place(w, w.text:GetStringHeight() + 8, indent)
 end
 
 
 -- A label followed by toggle buttons: { { label, active, onClick } ... }
-function P.Choices(label, choices)
+function P.Choices(label, choices, indent)
     if sec.skipping then return end
     -- The label sits on its own line so long labels never run into the buttons.
     if label and label ~= "" then
@@ -461,7 +502,8 @@ function P.Choices(label, choices)
         holder:SetSize(CONTENT_W, 20)
         y = y + 22
     end
-    local x, rowY = 0, y
+    indent = indent or 0
+    local x, rowY = indent, y
     for _, ch in ipairs(choices) do
         local b = acquire("choice", function()
             local f = flatButton(content)
@@ -471,7 +513,7 @@ function P.Choices(label, choices)
         end)
         b:SetLabel(ch.label)
         local w = math.max(64, b.text:GetStringWidth() + 26)
-        if x + w > CONTENT_W and x > 0 then x, rowY = 0, rowY + 38 end
+        if x + w > CONTENT_W and x > indent then x, rowY = indent, rowY + 38 end
         b:SetPoint("TOPLEFT", content, "TOPLEFT", x, -rowY)
         b:SetSize(w, 30)
         -- kind: "primary", "danger", "plain"; toggles show the chosen one as selected.
@@ -1115,152 +1157,162 @@ pages.Overview = function()
     end
 end
 
+-- Item tooltip, pinned (works on touch screens, where there's no hover).
+local function showItem(link)
+    if not (link and ItemRefTooltip) then return end
+    pcall(function()
+        if not ItemRefTooltip:IsShown() then ItemRefTooltip:SetOwner(UIParent, "ANCHOR_PRESERVE") end
+        ItemRefTooltip:SetHyperlink(link)
+        ItemRefTooltip:Show()
+    end)
+end
+local gearShowAll = false
+
 pages.Gear = function()
     local c = ns.char
-    local weights, role = ns.Gear.Weights()
+    local weights = ns.Gear.Weights()
     local ups = ns.Gear.BagUpgrades()
-    local worst = 1
-    for _, g in pairs(c.gear or {}) do if g.dura and g.dura < worst then worst = g.dura end end
     local spec, manual, how, guess = ns:GetSpec()
-    P.Tiles({
-        { spec.name .. "  " .. color(GRAY, spec.role), manual and "Spec (chosen by you)" or (guess and "Spec (guessed)" or "Spec (detected)"), guess and "ff8040" or BLUE },
-        { string.format("%.1f", c.avgIlvl or 0), "Average item level" },
-        { #ups, "Upgrades in your bags", #ups > 0 and GREEN or nil },
-        { string.format("%d%%", worst * 100), "Lowest durability", worst < 0.25 and RED or nil },
-    })
+    local R = ns.Research
+    local slotName = function(slot) return color(GRAY, (D.SlotNames[slot] or "?") .. "  ·  ") end
 
-    local wl = {}
-    for k, v in pairs(weights) do wl[#wl + 1] = { k, v } end
-    table.sort(wl, function(a, b) return a[2] > b[2] end)
-    local names = D.StatNames
-    local ws = {}
-    for i = 1, math.min(5, #wl) do ws[#ws + 1] = names[wl[i][1]] or wl[i][1] end
-    P.Section("Spec", "Spec & stats", 3)
-    local choices = { { label = "Auto", active = not manual, onClick = function() ns:SetSpec("auto") ns.Gear.Snapshot() end } }
-    for _, s in ipairs(D.Specs[c.class] or {}) do
-        choices[#choices + 1] = { label = s.name .. "  " .. color(GRAY, s.role), active = manual and s.name == spec.name,
-            onClick = function() ns.db.settings.specOverride = s.name ns.Gear.Snapshot() end }
-    end
-    P.Choices("Score gear for:", choices)
-    if guess then
-        P.Note(UnitLevel("player") < 10 and "Talents start at level 10. Until then, pick the role you play above so gear advice fits." or "Your spec couldn't be detected from your talents. Pick the one you play above so gear advice fits.", GRAY)
-    elseif not manual then
-        P.Note("Detected " .. how .. ".", GRAY)
-    end
-    P.Note("Stat priority for " .. spec.name .. ": " .. table.concat(ws, " > ") .. ".", GRAY)
-
-    P.Section("Upgrades", "Upgrades", 1)
-    P.Header("Upgrades in your bags", #ups > 0 and color(GREEN, #ups .. " found") or nil)
-    P.Tip("upgrades", "Green numbers show how much better an item is for your spec. Stats matter more than item level: the Spec & stats tab shows which stats help you most.")
+    -- Upgrades in your bags -------------------------------------------
+    P.Section("Upgrades", #ups > 0 and ("Upgrades (" .. #ups .. ")") or "Upgrades", 1)
+    P.Tip("upgrades", "Green percentages show how much better an item is for your spec. Stats matter more than item level; the Spec and stats tab shows which stats help you most.")
     if #ups == 0 then P.Note("None right now. Gear you pick up is checked automatically, and you'll get a card when it's an upgrade.", GRAY) end
     for _, u in ipairs(ups) do
         local req = select(5, ns.C.GetItemInfo(u.link)) or 0
         local canNow = req <= UnitLevel("player")
-        P.Row({ link = u.link, sub = "Replaces " .. (u.cmp.current or "an empty slot") .. " in " .. (D.SlotNames[u.cmp.slot] or "?")
-                .. (u.cmp.note and (", " .. color(GOLD, u.cmp.note)) or ""),
-                sub2 = ns.Gear.Why(u.link, u.cmp, 5),
-                right = color(GREEN, ns.Gear.UpText(u.cmp)) .. (canNow and color(GRAY, "  tap to equip") or ""),
-                onClick = canNow and function()
-                    if InCombatLockdown() then ns:Print("you can equip it after combat.") return end
-                    local equip = (C_Item and C_Item.EquipItemByName) or EquipItemByName
-                    if equip then equip(u.link, u.cmp.slot) end
-                end or nil })
+        local actions = {}
+        if canNow then
+            actions[#actions + 1] = { label = "Equip", kind = "primary", onClick = function()
+                if InCombatLockdown() then ns:Print("you can equip it after combat.") return end
+                local equip = (C_Item and C_Item.EquipItemByName) or EquipItemByName
+                if equip then equip(u.link, u.cmp.slot) end
+            end }
+        end
+        actions[#actions + 1] = { label = "Item details", kind = "secondary", onClick = function() showItem(u.link) end }
+        P.Row({ key = "up:" .. u.link, link = u.link, title = slotName(u.cmp.slot) .. u.link,
+                sub = canNow and ("Replaces " .. (u.cmp.current or "an empty slot")) or color("ff8040", "Wear it at level " .. req),
+                right = color(GREEN, ns.Gear.UpText(u.cmp)),
+                more = { ns.Gear.Why(u.link, u.cmp, 5), u.cmp.note and color(GRAY, u.cmp.note) or nil }, actions = actions })
     end
 
-    -- Chase: one row per weak slot with its best find, other sources in brief.
+    -- What to chase: every slot's best find, biggest upgrade first --------
     P.Section("Chase", "What to chase", 1.2)
-    local weak = ns.Gear.WeakSlots()
-    if #weak == 0 then P.Note("Every slot is in good shape for your level.", GRAY) end
-    local R = ns.Research
-    local KIND_SHORT = { quest = "quest", dungeon = "dungeon", ah = "AH", craft = "craft" }
+    local KIND_SHORT = { quest = "quest", dungeon = "dungeon", ah = "auction house", craft = "craft" }
     local function alsoLine(finds, best)
         local parts = {}
         for _, kind in ipairs({ "quest", "dungeon", "ah", "craft" }) do
             local f = finds[kind][1]
             if f and f ~= best then
-                local s = f.source
+                local src = f.source
                 local extra = ""
-                if kind == "dungeon" then extra = " " .. (s.instance or "") .. (s.rate and (", " .. R.FormatRate(s.rate) .. " drop") or "")
+                if kind == "dungeon" then extra = " " .. (src.instance or "") .. (src.rate and (", " .. R.FormatRate(src.rate)) or "")
                 elseif kind == "ah" then local p = ns.Prices.Market(f.id) extra = p and (" ~" .. M(p)) or ""
-                elseif kind == "quest" then extra = " " .. (s.quest or "")
-                elseif kind == "craft" then extra = " " .. (s.prof or "") end
+                elseif kind == "quest" then extra = " " .. (src.quest or "")
+                elseif kind == "craft" then extra = " " .. (src.prof or "") end
                 parts[#parts + 1] = KIND_SHORT[kind] .. extra .. " (" .. ns.Gear.UpText(f.cmp) .. ")"
             end
         end
         return #parts > 0 and color(GRAY, "Also: " .. table.concat(parts, "  ·  ")) or nil
     end
-    for i = 1, math.min(6, #weak) do
-        local w = weak[i]
+    local entries, seen = {}, {}
+    for _, w in ipairs(ns.Gear.WeakSlots()) do
         local finds = R.ForSlot(w.slot, 1)
         local best
         for _, kind in ipairs({ "quest", "dungeon", "ah", "craft" }) do
             local f = finds[kind][1]
             if f and (not best or f.cmp.delta > best.cmp.delta) then best = f end
         end
-        local now = w.link and (w.link .. color(GRAY, "  item level " .. w.ilvl)) or color(GRAY, "nothing equipped")
-        if best then
-            local main, detail = R.Describe(best)
-            P.Row({ link = best.link, title = color(GOLD, D.SlotNames[w.slot]) .. "   " .. best.link,
-                    sub = main .. (detail and ("\n" .. detail) or ""), sub2 = alsoLine(finds, best),
-                    sub3 = color(GRAY, "Now: ") .. now, right = color(GREEN, ns.Gear.UpText(best.cmp)) })
-        else
-            P.Row({ icon = (not w.link) and "Interface\\PaperDoll\\UI-Backpack-EmptySlot" or nil, link = w.link,
-                    title = color(GOLD, D.SlotNames[w.slot]) .. "   " .. (w.link or "Empty slot"),
-                    sub = color(GRAY, "No upgrade found yet from quests, dungeons, the AH or crafting."),
-                    right = color(GRAY, w.link and (w.gap .. " levels below you") or "empty") })
-        end
+        entries[#entries + 1] = { slot = w.slot, best = best, finds = finds, w = w }
+        seen[w.slot] = true
     end
-    -- Other slots can still have good finds.
-    local weakSet = {}
-    for _, w in ipairs(weak) do weakSet[w.slot] = true end
-    local extra = {}
     for _, slot in ipairs(D.SlotOrder) do
-        if not weakSet[slot] then
+        if not seen[slot] then
             local f = R.Best(slot)
-            if f then f.slot = slot extra[#extra + 1] = f end
+            if f then entries[#entries + 1] = { slot = slot, best = f, finds = R.ForSlot(slot, 1) } end
         end
     end
-    table.sort(extra, function(a, b)
-        if a.cmp.delta ~= b.cmp.delta then return a.cmp.delta > b.cmp.delta end
-        return a.id < b.id
+    table.sort(entries, function(a, b)
+        if (a.best ~= nil) ~= (b.best ~= nil) then return a.best ~= nil end
+        if a.best and b.best and a.best.cmp.delta ~= b.best.cmp.delta then return a.best.cmp.delta > b.best.cmp.delta end
+        return a.slot < b.slot
     end)
-    if #extra > 0 then
-        P.SubHeader("Other slots")
-        for i = 1, math.min(5, #extra) do
-            local f = extra[i]
-            local main, detail = R.Describe(f)
-            P.Row({ link = f.link, title = color(GOLD, D.SlotNames[f.slot]) .. "   " .. f.link, sub = main, sub2 = detail,
-                    right = color(GREEN, ns.Gear.UpText(f.cmp)) })
+    if #entries == 0 then P.Note("Every slot is in good shape for your level.", GRAY) end
+    local limit = gearShowAll and #entries or math.min(3, #entries)
+    for i = 1, limit do
+        local e = entries[i]
+        local cur = c.gear and c.gear[e.slot]
+        local now = cur and (color(GRAY, "You wear: ") .. cur.link .. color(GRAY, ", item level " .. (cur.ilvl or "?"))) or color(GRAY, "Nothing equipped there.")
+        if e.best then
+            local main, detail = R.Describe(e.best)
+            local link = e.best.link
+            P.Row({ key = "chase:" .. e.slot, link = link, title = slotName(e.slot) .. link, sub = main,
+                    right = color(GREEN, ns.Gear.UpText(e.best.cmp)),
+                    more = { ns.Gear.Why(link, e.best.cmp, 5), detail, alsoLine(e.finds, e.best), now },
+                    actions = { { label = "Item details", kind = "secondary", onClick = function() showItem(link) end } } })
+        else
+            P.Row({ icon = (not e.w.link) and "Interface\\PaperDoll\\UI-Backpack-EmptySlot" or nil, link = e.w.link,
+                    title = slotName(e.slot) .. (e.w.link or "Empty slot"),
+                    sub = "No upgrade found yet. Check the auction house, or run dungeons for your level.",
+                    right = e.w.link and color(GRAY, e.w.gap .. " levels behind") or nil })
         end
     end
-    for _, hint in ipairs(R.MissingData()) do P.Note(hint, GRAY) end
+    if #entries > 3 then
+        P.Row({ title = color(GRAY, gearShowAll and "Show fewer" or ("Show " .. (#entries - 3) .. " more slots")),
+                onClick = function() gearShowAll = not gearShowAll ns.RenderUI() end })
+    end
+    for _, hint in ipairs(R.MissingData()) do
+        P.Tip("gear-" .. hint:sub(1, 24), hint)
+    end
 
-    -- Coming soon: upgrades that unlock in the next few levels.
+    -- Coming soon -------------------------------------------------------
     P.Section("Soon", "Coming soon", 1.5)
-    P.Header("Coming soon", "unlocks in the next few levels")
-    local soon = ns.Research.ComingSoon(4)
+    local soon = R.ComingSoon(4)
     if #soon == 0 then
         P.Note("Nothing new unlocks in the next few levels yet. Quest rewards and dungeon drops show up here as the addon finds them.", GRAY)
     end
     for i = 1, math.min(8, #soon) do
         local f = soon[i]
-        local main, detail = ns.Research.Describe(f)
-        P.Row({ link = f.link, title = color(GOLD, "Level " .. f.reqLevel) .. "   " .. f.link,
-                sub = (D.SlotNames[f.slot] or "") .. ": " .. main, sub2 = detail, sub3 = ns.Gear.Why(f.link, f.cmp),
-                right = color(GREEN, ns.Gear.UpText(f.cmp)) })
+        local main, detail = R.Describe(f)
+        P.Row({ key = "soon:" .. tostring(f.id or f.link), link = f.link, title = color(GRAY, "Lvl " .. f.reqLevel .. "  ·  ") .. f.link,
+                sub = (D.SlotNames[f.slot] or "") .. ": " .. main, right = color(GREEN, ns.Gear.UpText(f.cmp)),
+                more = { ns.Gear.Why(f.link, f.cmp), detail },
+                actions = { { label = "Item details", kind = "secondary", onClick = function() showItem(f.link) end } } })
     end
 
+    -- Equipped ------------------------------------------------------------
     P.Section("Equipped", "Equipped", 2)
-    P.Header("Equipped")
     for _, slot in ipairs(D.SlotOrder) do
         local g = c.gear[slot]
         if g then
-            local dura = ""
-            if g.dura and g.dura < 0.5 then dura = ", " .. color(RED, string.format("%d%% durability", g.dura * 100)) end
-            P.Row({ link = g.link, sub = D.SlotNames[slot] .. ", item level " .. g.ilvl .. dura,
-                    right = color(GRAY, "item level " .. (g.ilvl or "?")), tip = string.format("Score for your spec: %.0f", g.score or 0) })
+            local low = g.dura and g.dura < 0.5
+            P.Row({ link = g.link, title = slotName(slot) .. g.link,
+                    sub = "Item level " .. (g.ilvl or "?") .. (low and ("  ·  " .. color("ff8040", string.format("%d%% durability, repair soon", g.dura * 100))) or ""),
+                    tip = string.format("Score for your spec: %.0f", g.score or 0) })
         end
     end
+
+    -- Spec and stats --------------------------------------------------------
+    P.Section("Spec", "Spec and stats", 3)
+    local choices = { { label = "Auto", active = not manual, onClick = function() ns:SetSpec("auto") ns.Gear.Snapshot() end } }
+    for _, sp in ipairs(D.Specs[c.class] or {}) do
+        choices[#choices + 1] = { label = sp.name .. "  " .. color(GRAY, sp.role), active = manual and sp.name == spec.name,
+            onClick = function() ns.db.settings.specOverride = sp.name ns.Gear.Snapshot() end }
+    end
+    P.Choices("Score gear for", choices)
+    if guess then
+        P.Note(UnitLevel("player") < 10 and "Talents start at level 10. Until then, pick the role you play above so gear advice fits." or "Your spec couldn't be detected from your talents. Pick the one you play above so gear advice fits.", GRAY)
+    elseif not manual then
+        P.Note("Detected " .. how .. ".", GRAY)
+    end
+    local wl = {}
+    for k, v in pairs(weights) do wl[#wl + 1] = { k, v } end
+    table.sort(wl, function(a, b) return a[2] > b[2] end)
+    local ws = {}
+    for i = 1, math.min(5, #wl) do ws[#ws + 1] = D.StatNames[wl[i][1]] or wl[i][1] end
+    P.Row({ icon = ICONS.Talents, title = "What matters most for " .. spec.name, sub = table.concat(ws, "  >  ") })
 end
 
 -- Tapping an item on the Bags page opens a row of large buttons under it:
