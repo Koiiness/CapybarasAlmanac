@@ -27,6 +27,7 @@ Quests.lua
 QuestDB.lua
 Tooltip.lua
 Celebrate.lua
+Theme.lua
 UI.lua
 Minimap.lua
 Share.lua

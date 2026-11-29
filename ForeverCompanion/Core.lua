@@ -12,6 +12,7 @@ local DEFAULTS = {
         playStyle = "both",    -- "solo", "group" or "both": how dungeons and group quests are weighed
         reserveLevels = 4,     -- levels of class training to keep gold for
         guildShare = true,     -- swap class training prices with guildmates who have the addon
+        theme = "auto",        -- "auto" (your faction), "Horde" or "Alliance"
         ahCutPct = 5,          -- auction house cut, percent
         ahMinGain = 1000,      -- copper: AH must beat the next option by this much to be worth listing
         specOverride = nil,    -- spec name from Data.Specs, e.g. "Shadow"; nil = detect from talents
@@ -107,9 +108,10 @@ function ns.Money(copper)
     local g = math.floor(copper / 10000)
     local s = math.floor((copper % 10000) / 100)
     local c = copper % 100
-    if g > 0 then return string.format("|cffffd700%dg|r %ds", g, s) end
-    if s > 0 then return string.format("%ds %dc", s, c) end
-    return string.format("%dc", c)
+    -- Coin colors: gold, silver and copper.
+    if g > 0 then return string.format("|cffe9c46a%dg|r |cffc9ccd2%ds|r", g, s) end
+    if s > 0 then return string.format("|cffc9ccd2%ds|r |cffd39a6a%dc|r", s, c) end
+    return string.format("|cffd39a6a%dc|r", c)
 end
 
 function ns.Color(hex, text) return "|cff" .. hex .. tostring(text) .. "|r" end

@@ -7,7 +7,8 @@ local M = ns.Money
 
 local WIDTH, HEIGHT, SIDEBAR = 780, 560, 160
 local CONTENT_W = WIDTH - SIDEBAR - 46
-local ACCENT = { 0.5, 0.83, 1 }
+local TH = ns.Theme
+local ACCENT = { 0.5, 0.83, 1 }   -- the theme's light faction tint; refreshed every render
 
 local frame, scroll, content, subtitle, footerText, footerButtons, navButtons
 local current = "Overview"
@@ -42,7 +43,49 @@ end
 -- Small helpers
 ----------------------------------------------------------------------
 local function color(hex, s) return "|cff" .. hex .. tostring(s) .. "|r" end
-local GREEN, RED, GOLD, GRAY, PURPLE, BLUE = "4cff4c", "ff6060", "ffd100", "9a9a9a", "b97cff", "80d4ff"
+-- Text colors by meaning. GOLD is the "highlight" color for names in text:
+-- plain bright white, since gold is kept for money (ns.Money colors it).
+local GREEN, RED, GOLD, GRAY, PURPLE, BLUE = "7fd35a", "ff8a7a", "ffffff", "9a9ca3", "b9a3ff", "c9d6ee"
+
+local function rgb(t) return t[1], t[2], t[3], t[4] or 1 end
+local function fontOf(kind) return TH.Font(kind) end
+
+-- Flat buttons in three kinds plus danger: primary (light fill, one per view),
+-- secondary (outlined), plain (text only), danger (red outline, for removing things).
+local function flatButton(parent)
+    local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+    b.text = b:CreateFontString(nil, "OVERLAY")
+    b.text:SetFontObject(fontOf("body"))
+    b.text:SetPoint("CENTER")
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.08)
+    function b:SetLabel(text) self.text:SetText(text) end
+    function b:SetKind(kind)
+        local t = TH.Get()
+        if kind == "primary" then
+            self:SetBackdropColor(rgb(t.primary)) self:SetBackdropBorderColor(rgb(t.primary))
+            self.text:SetTextColor(rgb(t.primaryText))
+        elseif kind == "danger" then
+            self:SetBackdropColor(0, 0, 0, 0) self:SetBackdropBorderColor(rgb(t.danger))
+            self.text:SetTextColor(1, 0.54, 0.48)
+        elseif kind == "selected" then
+            self:SetBackdropColor(t.accentLight[1], t.accentLight[2], t.accentLight[3], 0.18)
+            self:SetBackdropBorderColor(t.accentLight[1], t.accentLight[2], t.accentLight[3], 0.9)
+            self.text:SetTextColor(1, 1, 1)
+        elseif kind == "plain" then
+            self:SetBackdropColor(0, 0, 0, 0) self:SetBackdropBorderColor(0, 0, 0, 0)
+            self.text:SetTextColor(0.62, 0.63, 0.66)
+        else
+            self:SetBackdropColor(0, 0, 0, 0) self:SetBackdropBorderColor(1, 1, 1, 0.22)
+            self.text:SetTextColor(0.92, 0.92, 0.93)
+        end
+    end
+    function b:FitWidth(min) self:SetWidth(math.max(min or 64, self.text:GetStringWidth() + 26)) end
+    b:SetKind("secondary")
+    return b
+end
 
 local function itemIcon(linkOrID)
     if not linkOrID then return end
@@ -157,12 +200,14 @@ function P.Header(text, right)
     if sec.skipping then return end
     local w = acquire("header", function()
         local f = CreateFrame("Frame", nil, content)
-        f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        f.text = f:CreateFontString(nil, "OVERLAY")
+        f.text:SetFontObject(fontOf("title"))
         f.text:SetPoint("TOPLEFT", 2, -6)
         f.text:SetJustifyH("LEFT")
-        f.right = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        f.right = f:CreateFontString(nil, "OVERLAY")
+        f.right:SetFontObject(fontOf("small"))
         f.line = f:CreateTexture(nil, "ARTWORK")
-        f.line:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 0.35)
+        f.line:SetColorTexture(1, 1, 1, 0.08)
         f.line:SetHeight(1)
         f.line:SetPoint("BOTTOMLEFT", 0, 2)
         f.line:SetPoint("BOTTOMRIGHT", 0, 2)
@@ -170,7 +215,9 @@ function P.Header(text, right)
     end)
     if y > 0 then y = y + 10 end
     w.text:SetText(text)
+    w.text:SetTextColor(0.95, 0.94, 0.93)
     w.right:SetText(right or "")
+    w.right:SetTextColor(0.62, 0.63, 0.66)
     w.right:ClearAllPoints()
     local h = 30
     -- If the title and the right-hand text would collide, put the right text underneath.
@@ -189,11 +236,14 @@ function P.SubHeader(text)
     if sec.skipping then return end
     local w = acquire("subheader", function()
         local f = CreateFrame("Frame", nil, content)
-        f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        f.text = f:CreateFontString(nil, "OVERLAY")
+        f.text:SetFontObject(fontOf("heading"))
         f.text:SetPoint("BOTTOMLEFT", 2, 3)
         return f
     end)
     w.text:SetText(text)
+    w.text:SetTextColor(0.80, 0.80, 0.82)
+    if y > 0 then y = y + 6 end
     place(w, 24)
 end
 
@@ -218,6 +268,11 @@ function P.Tiles(tiles)
             f.label:SetJustifyH("LEFT")
             return f
         end)
+        do
+            local t = TH.Get()
+            w:SetBackdropColor(rgb(t.panel))
+            w:SetBackdropBorderColor(rgb(t.border))
+        end
         w.value:SetFontObject("GameFontHighlightLarge")
         w.value:SetText(t[3] and color(t[3], t[1]) or t[1])
         -- Long values (e.g. a spec name) drop to a smaller font instead of being cut off.
@@ -237,35 +292,54 @@ function P.Row(opts)
         local f = CreateFrame("Button", nil, content)
         f.bg = f:CreateTexture(nil, "BACKGROUND")
         f.bg:SetAllPoints()
+        f.div = f:CreateTexture(nil, "BORDER")
+        f.div:SetPoint("BOTTOMLEFT", 0, 0)
+        f.div:SetPoint("BOTTOMRIGHT", 0, 0)
+        f.div:SetHeight(1)
         f.hl = f:CreateTexture(nil, "HIGHLIGHT")
         f.hl:SetAllPoints()
-        f.hl:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 0.12)
+        f.hl:SetColorTexture(1, 1, 1, 0.05)
+        -- WoW icons in a thin frame (item quality color for items).
+        f.iconFrame = CreateFrame("Frame", nil, f, "BackdropTemplate")
+        f.iconFrame:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+        f.iconFrame:SetSize(30, 30)
+        f.iconFrame:SetPoint("LEFT", 6, 0)
         f.icon = f:CreateTexture(nil, "ARTWORK")
-        f.icon:SetSize(28, 28)
-        f.icon:SetPoint("LEFT", 6, 0)
+        f.icon:SetPoint("TOPLEFT", f.iconFrame, "TOPLEFT", 1, -1)
+        f.icon:SetPoint("BOTTOMRIGHT", f.iconFrame, "BOTTOMRIGHT", -1, 1)
         f.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
         f.title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        f.title:SetFontObject(fontOf("body"))
         f.title:SetJustifyH("LEFT")
         f.title:SetWordWrap(true)
         if f.title.SetMaxLines then f.title:SetMaxLines(2) end
         f.sub = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        f.sub:SetFontObject(fontOf("small"))
+        f.sub:SetTextColor(0.62, 0.63, 0.66)
         f.sub:SetJustifyH("LEFT")
         f.sub:SetWordWrap(true)
         if f.sub.SetMaxLines then f.sub:SetMaxLines(4) end
         f.sub2 = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        f.sub2:SetFontObject(fontOf("small"))
+        f.sub2:SetTextColor(0.62, 0.63, 0.66)
         f.sub2:SetJustifyH("LEFT")
         f.sub2:SetWordWrap(true)
         if f.sub2.SetMaxLines then f.sub2:SetMaxLines(3) end
         f.sub3 = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        f.sub3:SetFontObject(fontOf("small"))
+        f.sub3:SetTextColor(0.62, 0.63, 0.66)
         f.sub3:SetJustifyH("LEFT")
         f.sub3:SetWordWrap(true)
         if f.sub3.SetMaxLines then f.sub3:SetMaxLines(3) end
         f.right = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        f.right:SetFontObject(fontOf("body"))
         f.right:SetJustifyH("RIGHT")
         f.right:SetWordWrap(false)
-        f.arrow = f:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-        f.arrow:SetPoint("RIGHT", -4, 0)
-        f.arrow:SetText(">")
+        f.arrow = f:CreateTexture(nil, "ARTWORK")
+        f.arrow:SetSize(12, 12)
+        f.arrow:SetPoint("RIGHT", -6, 0)
+        f.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+        f.arrow:SetVertexColor(0.55, 0.56, 0.6)
         f:RegisterForClicks("LeftButtonUp")
         f:SetScript("OnEnter", function(self)
             if self.link then
@@ -302,14 +376,19 @@ function P.Row(opts)
         return f
     end)
     rowIndex = rowIndex + 1
-    w.bg:SetColorTexture(1, 1, 1, rowIndex % 2 == 0 and 0.035 or 0.015)
+    w.bg:SetColorTexture(0, 0, 0, 0)
+    w.div:SetColorTexture(1, 1, 1, 0.06)
     w.link, w.tip, w.onClick = opts.link, opts.tip, opts.onClick
     local icon = opts.icon or (opts.link and itemIcon(opts.link))
     local x = 10
     if icon then
-        w.icon:SetTexture(icon) w.icon:Show() x = 44
+        w.icon:SetTexture(icon) w.icon:Show() w.iconFrame:Show() x = 46
+        local q = opts.link and select(3, C.GetItemInfo(opts.link))
+        local qr, qg, qb = 0.30, 0.31, 0.34
+        if q and q >= 2 and GetItemQualityColor then qr, qg, qb = GetItemQualityColor(q) end
+        w.iconFrame:SetBackdropBorderColor(qr, qg, qb, 1)
     else
-        w.icon:Hide()
+        w.icon:Hide() w.iconFrame:Hide()
     end
     -- Text wraps instead of trailing off; the row grows to fit.
     local indent = opts.indent or 0
@@ -377,6 +456,7 @@ function P.Choices(label, choices)
             return f
         end)
         holder.text:SetText((label:gsub(":$", "")))
+        holder.text:SetTextColor(0.80, 0.80, 0.82)
         holder:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
         holder:SetSize(CONTENT_W, 20)
         y = y + 22
@@ -384,33 +464,22 @@ function P.Choices(label, choices)
     local x, rowY = 0, y
     for _, ch in ipairs(choices) do
         local b = acquire("choice", function()
-            local f = CreateFrame("Button", nil, content, "BackdropTemplate")
-            f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-            f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-            f.text:SetPoint("CENTER")
-            local hl = f:CreateTexture(nil, "HIGHLIGHT")
-            hl:SetAllPoints()
-            hl:SetColorTexture(1, 1, 1, 0.08)
+            local f = flatButton(content)
             f:SetScript("OnMouseDown", dragStart)
             f:SetScript("OnClick", function(self) if not wasDrag() and self.fn then self.fn() end end)
             return f
         end)
-        b.text:SetText(ch.label)
-        local w = math.max(72, b.text:GetStringWidth() + 32)
-        if x + w > CONTENT_W and x > 0 then x, rowY = 0, rowY + 48 end
+        b:SetLabel(ch.label)
+        local w = math.max(64, b.text:GetStringWidth() + 26)
+        if x + w > CONTENT_W and x > 0 then x, rowY = 0, rowY + 38 end
         b:SetPoint("TOPLEFT", content, "TOPLEFT", x, -rowY)
-        b:SetSize(w, 40)
-        if ch.active then
-            b:SetBackdropColor(ACCENT[1], ACCENT[2], ACCENT[3], 0.35)
-            b:SetBackdropBorderColor(ACCENT[1], ACCENT[2], ACCENT[3], 0.9)
-        else
-            b:SetBackdropColor(1, 1, 1, 0.04)
-            b:SetBackdropBorderColor(1, 1, 1, 0.15)
-        end
+        b:SetSize(w, 30)
+        -- kind: "primary", "danger", "plain"; toggles show the chosen one as selected.
+        b:SetKind(ch.kind or (ch.active and "selected" or "secondary"))
         b.fn = ch.onClick
         x = x + w + 8
     end
-    y = rowY + 50
+    y = rowY + 40
 end
 
 
@@ -419,47 +488,86 @@ end
 function P.Hero(opts)
     if sec.skipping then return end
     local w = acquire("hero", function()
-        local f = newBackdrop(content, 0.12, 0.10, 0.04, 0.97)
-        f:SetBackdropBorderColor(1, 0.82, 0, 0.75)
+        local f = newBackdrop(content, 0.12, 0.13, 0.15, 1)
+        f.edge = f:CreateTexture(nil, "ARTWORK")
+        f.edge:SetPoint("TOPLEFT", 0, 0)
+        f.edge:SetPoint("BOTTOMLEFT", 0, 0)
+        f.edge:SetWidth(3)
+        f.iconFrame = CreateFrame("Frame", nil, f, "BackdropTemplate")
+        f.iconFrame:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+        f.iconFrame:SetSize(30, 30)
+        f.iconFrame:SetPoint("LEFT", 12, 0)
         f.icon = f:CreateTexture(nil, "ARTWORK")
-        f.icon:SetSize(40, 40)
-        f.icon:SetPoint("TOPLEFT", 12, -12)
+        f.icon:SetPoint("TOPLEFT", f.iconFrame, "TOPLEFT", 1, -1)
+        f.icon:SetPoint("BOTTOMRIGHT", f.iconFrame, "BOTTOMRIGHT", -1, 1)
         f.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-        f.kicker = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        f.kicker:SetPoint("TOPLEFT", 64, -10)
-        f.kicker:SetText("NEXT UP")
-        f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        f.title:SetPoint("TOPLEFT", f.kicker, "BOTTOMLEFT", 0, -3)
+        f.kicker = f:CreateFontString(nil, "OVERLAY")
+        f.kicker:SetFontObject(fontOf("small"))
+        f.kicker:SetText("Next up")
+        f.title = f:CreateFontString(nil, "OVERLAY")
+        f.title:SetFontObject(fontOf("heading"))
         f.title:SetJustifyH("LEFT")
-        f.sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
+        f.title:SetTextColor(1, 1, 1)
+        f.sub = f:CreateFontString(nil, "OVERLAY")
+        f.sub:SetFontObject(fontOf("small"))
         f.sub:SetJustifyH("LEFT")
-        f.sub:SetSpacing(2)
-        f.main = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        f.main:SetSize(130, 40)
-        f.main:SetPoint("BOTTOMRIGHT", -12, 12)
+        f.sub:SetTextColor(0.62, 0.63, 0.66)
+        f.sub:SetWordWrap(true)
+        if f.sub.SetMaxLines then f.sub:SetMaxLines(2) end
+        f.main = flatButton(f)
+        f.main:SetHeight(28)
+        f.main:SetKind("primary")
         f.main:SetScript("OnClick", function(self) if self.fn then self.fn() end end)
-        f.skip = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        f.skip:SetSize(100, 40)
-        f.skip:SetPoint("RIGHT", f.main, "LEFT", -8, 0)
-        f.skip:SetText("Not now")
+        f.skip = flatButton(f)
+        f.skip:SetHeight(28)
+        f.skip:SetKind("plain")
+        f.skip:SetLabel("Not now")
+        f.skip:FitWidth(60)
         f.skip:SetScript("OnClick", function(self) if self.fn then self.fn() end end)
         return f
     end)
+    local t = TH.Get()
+    w:SetBackdropColor(rgb(t.panel))
+    w:SetBackdropBorderColor(rgb(t.border))
+    w.edge:SetColorTexture(rgb(t.accent))
+    w.iconFrame:SetBackdropBorderColor(rgb(t.accentLight))
+    w.kicker:SetTextColor(rgb(t.accentLight))
     w.icon:SetTexture(opts.icon or "Interface\\Icons\\INV_Misc_Book_09")
-    local textW = CONTENT_W - 64 - 16
+    -- Buttons on the right; text fills the rest.
+    local buttonsW = 0
+    w.main:ClearAllPoints()
+    w.skip:ClearAllPoints()
+    w.main:SetShown(opts.action ~= nil)
+    w.skip:SetShown(opts.onSkip ~= nil)
+    w.main.fn, w.skip.fn = opts.action, opts.onSkip
+    local anchor
+    if opts.onSkip then
+        w.skip:SetPoint("RIGHT", -8, 0)
+        buttonsW = buttonsW + w.skip:GetWidth() + 4
+        anchor = w.skip
+    end
+    if opts.action then
+        w.main:SetLabel(opts.button or "Show me")
+        w.main:FitWidth(80)
+        if anchor then w.main:SetPoint("RIGHT", anchor, "LEFT", -4, 0) else w.main:SetPoint("RIGHT", -10, 0) end
+        buttonsW = buttonsW + w.main:GetWidth() + 8
+    end
+    local textX = 52
+    local textW = CONTENT_W - textX - buttonsW - 12
+    w.kicker:ClearAllPoints()
+    w.title:ClearAllPoints()
+    w.sub:ClearAllPoints()
     w.title:SetWidth(textW)
     w.title:SetText(opts.title)
     w.sub:SetWidth(textW)
     w.sub:SetText(opts.sub or "")
-    w.main:SetShown(opts.action ~= nil)
-    w.main:SetText(opts.button or "Show me")
-    w.main.fn = opts.action
-    w.skip:SetShown(opts.onSkip ~= nil)
-    w.skip.fn = opts.onSkip
-    local textH = 10 + 12 + 3 + w.title:GetStringHeight() + 4 + w.sub:GetStringHeight()
-    local h = textH + ((opts.action or opts.onSkip) and 62 or 14)
-    place(w, math.max(h, 70))
+    local textH = 13 + 2 + w.title:GetStringHeight() + ((opts.sub and opts.sub ~= "") and (2 + w.sub:GetStringHeight()) or 0)
+    local h = math.max(48, textH + 16)
+    w.kicker:SetPoint("TOPLEFT", textX, -(h - textH) / 2)
+    w.title:SetPoint("TOPLEFT", w.kicker, "BOTTOMLEFT", 0, -2)
+    w.sub:SetPoint("TOPLEFT", w.title, "BOTTOMLEFT", 0, -2)
+    w.sub:SetShown(opts.sub ~= nil and opts.sub ~= "")
+    place(w, h)
     y = y + 10
 end
 
@@ -496,8 +604,11 @@ function P.Fold(key, title, right, defaultOpen)
     w.sign:SetText(open and "-" or "+")
     w.text:SetText(title)
     w.right:SetText(right or "")
-    w:SetBackdropColor(1, 1, 1, open and 0.06 or 0.03)
-    w:SetBackdropBorderColor(1, 1, 1, 0.12)
+    do
+        local t = TH.Get()
+        w:SetBackdropColor(t.panel[1], t.panel[2], t.panel[3], open and 1 or 0.6)
+        w:SetBackdropBorderColor(rgb(t.border))
+    end
     y = y + 6
     place(w, 40)
     y = y + 6
@@ -513,21 +624,21 @@ function P.Tip(key, text)
     if ns.db.tipsSeen[key] then return end
     local w = acquire("tip", function()
         local f = newBackdrop(content, 0.10, 0.16, 0.22, 0.95)
-        f:SetBackdropBorderColor(ACCENT[1], ACCENT[2], ACCENT[3], 0.6)
         f.icon = f:CreateTexture(nil, "ARTWORK")
         f.icon:SetSize(24, 24)
         f.icon:SetPoint("TOPLEFT", 10, -10)
         f.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_11")
         f.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
         f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        f.text:SetFontObject(fontOf("body"))
         f.text:SetPoint("TOPLEFT", 44, -10)
         f.text:SetJustifyH("LEFT")
         f.text:SetJustifyV("TOP")
         f.text:SetSpacing(2)
-        f.button = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        f.button:SetSize(100, 40)
+        f.button = flatButton(f)
+        f.button:SetSize(80, 28)
         f.button:SetPoint("BOTTOMRIGHT", -10, 10)
-        f.button:SetText("Got it")
+        f.button:SetLabel("Got it")
         f.button:SetScript("OnClick", function(self)
             ns.db.tipsSeen[self.key] = true
             ns.RenderUI()
@@ -535,7 +646,12 @@ function P.Tip(key, text)
         return f
     end)
     w.button.key = key
-    w.text:SetWidth(CONTENT_W - 44 - 110)
+    do
+        local t = TH.Get()
+        w:SetBackdropColor(rgb(t.panel))
+        w:SetBackdropBorderColor(t.accentLight[1], t.accentLight[2], t.accentLight[3], 0.45)
+    end
+    w.text:SetWidth(CONTENT_W - 44 - 100)
     w.text:SetText(text)
     local h = math.max(62, w.text:GetStringHeight() + 22)
     if y > 0 then y = y + 6 end
@@ -548,6 +664,7 @@ function P.Note(text, hex)
     local w = acquire("note", function()
         local f = CreateFrame("Frame", nil, content)
         f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        f.text:SetFontObject(fontOf("small"))
         f.text:SetPoint("TOPLEFT", 4, 0)
         f.text:SetJustifyH("LEFT")
         f.text:SetJustifyV("TOP")
@@ -557,6 +674,51 @@ function P.Note(text, hex)
     w.text:SetWidth(CONTENT_W - 8)
     w.text:SetText(hex and color(hex, text) or text)
     place(w, w.text:GetStringHeight() + 6)
+end
+
+-- A big "how close am I" meter: "5g 72s / 9g 10s", a thick bar, and how much
+-- is left (or that you're covered). opts: { label, value, max, money, note }
+function P.Meter(opts)
+    if sec.skipping then return end
+    local w = acquire("meter", function()
+        local f = CreateFrame("Frame", nil, content)
+        f.label = f:CreateFontString(nil, "OVERLAY")
+        f.label:SetFontObject(fontOf("small"))
+        f.label:SetPoint("TOPLEFT", 0, 0)
+        f.value = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+        f.value:SetPoint("TOPLEFT", f.label, "BOTTOMLEFT", 0, -3)
+        f.pct = f:CreateFontString(nil, "OVERLAY")
+        f.pct:SetFontObject(fontOf("heading"))
+        f.pct:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", 0, -38)
+        f.bg = f:CreateTexture(nil, "BACKGROUND")
+        f.bg:SetPoint("TOPLEFT", 0, -44)
+        f.bg:SetPoint("TOPRIGHT", 0, -44)
+        f.bg:SetHeight(12)
+        f.fill = f:CreateTexture(nil, "ARTWORK")
+        f.fill:SetPoint("TOPLEFT", f.bg, "TOPLEFT")
+        f.fill:SetHeight(12)
+        f.note = f:CreateFontString(nil, "OVERLAY")
+        f.note:SetFontObject(fontOf("small"))
+        f.note:SetPoint("TOPLEFT", f.bg, "BOTTOMLEFT", 0, -5)
+        f.note:SetJustifyH("LEFT")
+        return f
+    end)
+    local t = TH.Get()
+    local pct = (opts.max and opts.max > 0) and math.min(1, opts.value / opts.max) or 1
+    local done = pct >= 1
+    w.label:SetText(opts.label or "")
+    w.label:SetTextColor(0.62, 0.63, 0.66)
+    local fmt = opts.money and M or tostring
+    w.value:SetText(fmt(opts.value) .. color(GRAY, "  /  ") .. fmt(opts.max))
+    w.pct:SetText(done and color(GREEN, "Covered") or color("ffffff", string.format("%d%%", math.floor(pct * 100))))
+    w.bg:SetColorTexture(1, 1, 1, 0.08)
+    if done then w.fill:SetColorTexture(0.50, 0.83, 0.35, 1) else w.fill:SetColorTexture(rgb(t.accentLight)) end
+    w.fill:SetWidth(math.max(2, CONTENT_W * pct))
+    w.note:SetWidth(CONTENT_W)
+    w.note:SetText(opts.note or "")
+    w.note:SetTextColor(0.62, 0.63, 0.66)
+    place(w, 44 + 12 + ((opts.note and opts.note ~= "") and (5 + w.note:GetStringHeight()) or 0) + 4)
+    y = y + 6
 end
 
 function P.Bar(label, value, max, hex, valueText)
@@ -577,7 +739,7 @@ function P.Bar(label, value, max, hex, valueText)
         return f
     end)
     local pct = (max and max > 0) and math.min(1, value / max) or 0
-    local r, g, b = 0.5, 0.83, 1
+    local r, g, b = ACCENT[1], ACCENT[2], ACCENT[3]
     if hex then r, g, b = tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 end
     w.fill:SetColorTexture(r, g, b, 0.85)
     w.fill:SetWidth(math.max(1, (CONTENT_W) * pct))
@@ -806,7 +968,7 @@ pages.Overview = function()
             local cash = totals.AH + totals.DE + totals.VENDOR
             local how = cash >= gap and ("Selling your bag items (~" .. M(cash) .. ") would cover it.")
                 or (cash > 0 and ("Selling your bag items (~" .. M(cash) .. ") gets you closer; quests pay gold too.") or "Quest rewards and vendoring loot will get you there.")
-            P.Row({ icon = ICONS.Coin, title = color(GOLD, "Safety net: " .. M(GetMoney()) .. " of " .. M(reserve)),
+            P.Row({ icon = ICONS.Coin, title = "Safety net", right = M(GetMoney()) .. color(GRAY, " / ") .. M(reserve),
                     sub = "Covers repairs and class training for your next few levels. " .. how, onClick = go(cash > 0 and "Bags" or "Money", cash > 0 and nil or "Safety") })
             n = n + 1
         end
@@ -1060,13 +1222,13 @@ keepBar = function(a)
         P.Note("Already kept (" .. a.reason .. "). Add it to your keep list so it's kept on every character, whatever happens?", GRAY)
     end
     local choices = {
-        { label = onList and "Stop keeping" or "Always keep", active = false, onClick = function()
+        { label = onList and "Remove from keep list" or "Always keep", kind = onList and "danger" or "primary", onClick = function()
             keepPick = nil
             ns.Disposition.SetKept(a.id, not onList)
         end },
     }
-    if a.link then choices[#choices + 1] = { label = "Details", active = false, onClick = function() showDetails(a.link) end } end
-    choices[#choices + 1] = { label = "Cancel", active = false, onClick = function() keepPick = nil ns.RenderUI() end }
+    if a.link then choices[#choices + 1] = { label = "Details", kind = "secondary", onClick = function() showDetails(a.link) end } end
+    choices[#choices + 1] = { label = "Cancel", kind = "plain", onClick = function() keepPick = nil ns.RenderUI() end }
     P.Choices(nil, choices)
 end
 
@@ -1398,15 +1560,19 @@ pages.Money = function()
         P.Section("Safety", "Safety net", 0)
         P.Header("Your gold safety net", "on this character")
         P.Tip("safety", "Your safety net keeps gold for what every character needs: new spells from your class trainer, and repairs. Gold above it is yours to spend on fun.")
-        P.Bar("Safety net", math.min(money, reserve), math.max(reserve, 1), money >= reserve and "4cff4c" or "ffd100",
-            M(math.min(money, reserve)) .. " of " .. M(reserve))
-        if money < reserve then
-            local _, bt = ns.Disposition.EvaluateBags()
-            local cash = bt.AH + bt.DE + bt.VENDOR
-            local gap = reserve - money
-            P.Note(cash >= gap and ("Selling your bag items (~" .. M(cash) .. ") would cover the " .. M(gap) .. " gap. The Bags page shows what to sell where.")
-                or (cash > 0 and ("Selling your bag items (~" .. M(cash) .. ") gets you closer; quest rewards and vendoring loot cover the rest.")
-                or "Quest rewards and vendoring loot will close the gap as you play."), GRAY)
+        do
+            local note
+            if money >= reserve then
+                note = "Training and repairs are covered. Everything above it is yours to spend."
+            else
+                local _, bt = ns.Disposition.EvaluateBags()
+                local cash = bt.AH + bt.DE + bt.VENDOR
+                local gap = reserve - money
+                note = M(gap) .. " to go. " .. (cash >= gap and ("Selling your bag items (~" .. M(cash) .. ") would cover it; the Bags page shows what to sell where.")
+                    or (cash > 0 and ("Selling your bag items (~" .. M(cash) .. ") gets you closer; quest rewards and loot cover the rest.")
+                    or "Quest rewards and vendoring loot will close the gap as you play."))
+            end
+            P.Meter({ label = "Safety net", value = money, max = math.max(reserve, 1), money = true, note = note })
         end
         P.Row({ icon = ICONS.Coin, title = "Spendable", sub = "What you can spend on crafting and the AH without touching your safety net",
                 right = spendable > 0 and color(GREEN, M(spendable)) or color(GRAY, "0, all set aside") })
@@ -1596,6 +1762,16 @@ pages.Settings = function()
     })
 
     P.Section("Alerts", "Alerts & display", 3)
+    P.Header("Look")
+    do
+        local theme = s.theme or "auto"
+        local function setTheme(v) return function() s.theme = v ns.ApplyTheme() ns.RenderUI() end end
+        P.Choices("Theme:", {
+            { label = "Match my faction", active = theme == "auto", onClick = setTheme("auto") },
+            { label = "Horde", active = theme == "Horde", onClick = setTheme("Horde") },
+            { label = "Alliance", active = theme == "Alliance", onClick = setTheme("Alliance") },
+        })
+    end
     P.Header("Alerts")
     P.Choices("Upgrade and level-up cards:", {
         { label = "On", active = onOff("celebrate", true), onClick = set("celebrate", true) },
@@ -1794,6 +1970,7 @@ local function updateFooter()
     for _, b in ipairs(footerButtons) do
         b:SetShown(isBags)
         if atVendor then b:Enable() else b:Disable() end
+        b:SetAlpha(atVendor and 1 or 0.45)
     end
     if isBags and not atVendor then
         footerText:SetText(color(GRAY, "Talk to a vendor to use the sell buttons."))
@@ -1815,12 +1992,11 @@ local function drawSectionTabs()
     local x, rowY = 0, sec.tabsY + 4
     for _, s in ipairs(list) do
         local b = acquire("sectiontab", function()
-            local f = CreateFrame("Button", nil, content, "BackdropTemplate")
-            f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-            f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-            f.text:SetPoint("CENTER")
+            local f = CreateFrame("Button", nil, content)
+            f.text = f:CreateFontString(nil, "OVERLAY")
+            f.text:SetFontObject(fontOf("body"))
+            f.text:SetPoint("CENTER", 0, 1)
             f.line = f:CreateTexture(nil, "ARTWORK")
-            f.line:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 1)
             f.line:SetPoint("BOTTOMLEFT", 1, 1)
             f.line:SetPoint("BOTTOMRIGHT", -1, 1)
             f.line:SetHeight(2)
@@ -1839,15 +2015,14 @@ local function drawSectionTabs()
         local active = sectionState[current] == s.name
         b.section = s.name
         b.text:SetText(s.label)
-        b.text:SetFontObject(active and "GameFontNormal" or "GameFontHighlight")
+        if active then b.text:SetTextColor(1, 1, 1) else b.text:SetTextColor(0.62, 0.63, 0.66) end
+        b.line:SetColorTexture(rgb(TH.Get().accentLight))
         b.line:SetShown(active)
-        b:SetBackdropColor(1, 1, 1, active and 0.10 or 0.03)
-        b:SetBackdropBorderColor(1, 1, 1, active and 0.25 or 0.10)
-        local w = b.text:GetStringWidth() + 32
+        local w = b.text:GetStringWidth() + 20
         if x + w > CONTENT_W and x > 0 then x, rowY = 0, rowY + 46 end
         b:SetPoint("TOPLEFT", content, "TOPLEFT", x, -rowY)
-        b:SetSize(w, 40)
-        x = x + w + 8
+        b:SetSize(w, 34)
+        x = x + w + 6
     end
     return math.floor((rowY - sec.tabsY - 4) / 46) + 1
 end
@@ -1895,7 +2070,6 @@ local function navButton(parent, name, index)
     b.bg = b:CreateTexture(nil, "BACKGROUND")
     b.bg:SetAllPoints()
     b.bar = b:CreateTexture(nil, "ARTWORK")
-    b.bar:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 1)
     b.bar:SetPoint("TOPLEFT")
     b.bar:SetPoint("BOTTOMLEFT")
     b.bar:SetWidth(3)
@@ -1907,13 +2081,18 @@ local function navButton(parent, name, index)
     b.icon:SetPoint("LEFT", 10, 0)
     b.icon:SetTexture(ICONS[name])
     b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    b.label = b:CreateFontString(nil, "OVERLAY")
+    b.label:SetFontObject(fontOf("body"))
     b.label:SetPoint("LEFT", b.icon, "RIGHT", 10, 0)
     b.label:SetText(name)
     function b:SetActive(on)
+        local t = TH.Get()
+        self.bar:SetColorTexture(rgb(t.accent))
         self.bar:SetShown(on)
-        self.bg:SetColorTexture(1, 1, 1, on and 0.09 or 0)
-        self.label:SetFontObject(on and "GameFontNormal" or "GameFontHighlight")
+        if on then self.bg:SetColorTexture(rgb(t.panel)) else self.bg:SetColorTexture(0, 0, 0, 0) end
+        if on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(0.66, 0.67, 0.70) end
+        self.icon:SetDesaturated(not on)
+        self.icon:SetAlpha(on and 1 or 0.8)
     end
     b:SetScript("OnClick", function() current = name scroll:SetVerticalScroll(0) ns.RenderUI() end)
     return b
@@ -1931,22 +2110,27 @@ local function build()
     frame:SetScript("OnDragStart", frame.StartMoving)
     frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
     frame:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-    frame:SetBackdropColor(0.06, 0.065, 0.08, 0.97)
-    frame:SetBackdropBorderColor(0.3, 0.32, 0.38, 1)
+    frame:SetBackdropColor(0.06, 0.065, 0.08, 0.98)
     tinsert(UISpecialFrames, "ForeverCompanionFrame")  -- Escape closes it
 
     -- Title bar
     local bar = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
-    bar:SetColorTexture(0.1, 0.11, 0.14, 1)
     bar:SetPoint("TOPLEFT", 1, -1)
     bar:SetPoint("TOPRIGHT", -1, -1)
     bar:SetHeight(40)
-    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 14, -13)
+    -- The faction stripe along the top.
+    local stripe = frame:CreateTexture(nil, "ARTWORK")
+    stripe:SetPoint("TOPLEFT", 1, -1)
+    stripe:SetPoint("TOPRIGHT", -1, -1)
+    stripe:SetHeight(3)
+    local title = frame:CreateFontString(nil, "OVERLAY")
+    title:SetFontObject(fontOf("title"))
+    title:SetPoint("TOPLEFT", 14, -14)
     title:SetText("Forever Companion")
-    subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    subtitle:SetPoint("LEFT", title, "RIGHT", 14, 0)
-    subtitle:SetTextColor(0.7, 0.7, 0.7)
+    subtitle = frame:CreateFontString(nil, "OVERLAY")
+    subtitle:SetFontObject(fontOf("small"))
+    subtitle:SetPoint("LEFT", title, "RIGHT", 14, -1)
+    subtitle:SetTextColor(0.62, 0.63, 0.66)
     local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -4, -5)
 
@@ -1957,18 +2141,37 @@ local function build()
     side:SetWidth(SIDEBAR)
     local sbg = side:CreateTexture(nil, "BACKGROUND")
     sbg:SetAllPoints()
-    sbg:SetColorTexture(0.08, 0.085, 0.105, 1)
+    local sline = side:CreateTexture(nil, "BORDER")
+    sline:SetPoint("TOPRIGHT") sline:SetPoint("BOTTOMRIGHT") sline:SetWidth(1)
+    sline:SetColorTexture(1, 1, 1, 0.06)
+    -- Colors that follow the theme (Horde or Alliance); re-applied when it changes.
+    function ns.ApplyTheme()
+        TH.Reset()
+        local t = TH.Get()
+        ACCENT[1], ACCENT[2], ACCENT[3] = t.accentLight[1], t.accentLight[2], t.accentLight[3]
+        frame:SetBackdropColor(rgb(t.window))
+        frame:SetBackdropBorderColor(rgb(t.border))
+        bar:SetColorTexture(rgb(t.side))
+        stripe:SetColorTexture(rgb(t.accent))
+        title:SetTextColor(0.95, 0.94, 0.93)
+        sbg:SetColorTexture(rgb(t.side))
+        if footerButtons then for _, fb in ipairs(footerButtons) do fb:SetKind("secondary") end end
+        if ns.noteButton then ns.noteButton:SetKind("secondary") end
+    end
     navButtons = {}
     for i, name in ipairs(PAGE_ORDER) do navButtons[name] = navButton(side, name, i) end
     local help = side:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    help:SetFontObject(fontOf("small"))
+    help:SetTextColor(0.5, 0.51, 0.55)
     help:SetPoint("BOTTOMLEFT", 12, 14)
     help:SetWidth(SIDEBAR - 20)
     help:SetJustifyH("LEFT")
     help:SetText("/fc help for commands\nDrag the title bar to move")
-    local noteBtn = CreateFrame("Button", nil, side, "UIPanelButtonTemplate")
-    noteBtn:SetSize(SIDEBAR - 20, 40)
+    local noteBtn = flatButton(side)
+    ns.noteButton = noteBtn
+    noteBtn:SetSize(SIDEBAR - 20, 32)
     noteBtn:SetPoint("BOTTOMLEFT", help, "TOPLEFT", -2, 8)
-    noteBtn:SetText("Leave a note")
+    noteBtn:SetLabel("Leave a note")
     noteBtn:SetScript("OnClick", function() StaticPopup_Show("FOREVERCOMPANION_NOTE", current) end)
     noteBtn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -1998,11 +2201,11 @@ local function build()
     line:SetPoint("BOTTOMRIGHT", -1, 52)
     footerButtons = {}
     local function footerButton(label, tip, fn)
-        local b = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        b:SetSize(160, 40)
-        if #footerButtons == 0 then b:SetPoint("BOTTOMLEFT", SIDEBAR + 14, 9)
+        local b = flatButton(frame)
+        b:SetSize(150, 32)
+        if #footerButtons == 0 then b:SetPoint("BOTTOMLEFT", SIDEBAR + 14, 11)
         else b:SetPoint("LEFT", footerButtons[#footerButtons], "RIGHT", 8, 0) end
-        b:SetText(label)
+        b:SetLabel(label)
         b:SetScript("OnClick", fn)
         b:SetMotionScriptsWhileDisabled(true)
         b:SetScript("OnEnter", function(self)
@@ -2017,9 +2220,11 @@ local function build()
     footerButton("Sell Vendor items", "Sells everything in the Vendor items list. You'll be asked first.",
         function() StaticPopup_Show("FOREVERCOMPANION_SELL") end)
     footerText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    footerText:SetFontObject(fontOf("small"))
     footerText:SetJustifyH("LEFT")
 
     frame:SetScale(ns.db.settings.touch and 1.25 or 1)
+    ns.ApplyTheme()
     frame:SetScript("OnShow", ns.RenderUI)
     frame:Hide()
 end
