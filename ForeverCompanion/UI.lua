@@ -1315,37 +1315,18 @@ pages.Gear = function()
     P.Row({ icon = ICONS.Talents, title = "What matters most for " .. spec.name, sub = table.concat(ws, "  >  ") })
 end
 
--- Tapping an item on the Bags page opens a row of large buttons under it:
--- keep it for good (or stop keeping it), see its details, or cancel.
-local keepPick, keepBar
-function ns.KeepPrompt(id)
-    keepPick = (keepPick ~= id) and id or nil
-    ns.RenderUI()
-end
-local function showDetails(link)
-    if not (link and ItemRefTooltip) then return end
-    pcall(function()
-        if not ItemRefTooltip:IsShown() then ItemRefTooltip:SetOwner(UIParent, "ANCHOR_PRESERVE") end
-        ItemRefTooltip:SetHyperlink(link)
-        ItemRefTooltip:Show()
-    end)
-end
-keepBar = function(a)
-    if keepPick ~= a.id then return end
-    local onList = ns.Disposition.IsKept(a.id)
-    if not onList and a.action == "KEEP" and a.reason then
-        P.Note("Already kept (" .. a.reason .. "). Add it to your keep list so it's kept on every character, whatever happens?", GRAY)
-    end
-    local choices = {
-        { label = onList and "Remove from keep list" or "Always keep", kind = onList and "danger" or "primary", onClick = function()
-            keepPick = nil
-            ns.Disposition.SetKept(a.id, not onList)
-        end },
+-- Bags: tapping an item opens it in place (other options, disenchant odds)
+-- with buttons: keep it for good (or remove it from the keep list) and details.
+local function keepActions(id, link, reason)
+    local onList = ns.Disposition.IsKept(id)
+    local acts = {
+        { label = onList and "Remove from keep list" or "Always keep", kind = onList and "danger" or "primary",
+          onClick = function() ns.Disposition.SetKept(id, not onList) end },
     }
-    if a.link then choices[#choices + 1] = { label = "Details", kind = "secondary", onClick = function() showDetails(a.link) end } end
-    choices[#choices + 1] = { label = "Cancel", kind = "plain", onClick = function() keepPick = nil ns.RenderUI() end }
-    P.Choices(nil, choices)
+    if link then acts[#acts + 1] = { label = "Item details", kind = "secondary", onClick = function() showItem(link) end } end
+    return acts
 end
+function ns.KeepPrompt() end   -- older callers; tapping a row now opens it
 
 pages.Bags = function()
     local list, totals = ns.Disposition.EvaluateBags()
@@ -1360,69 +1341,60 @@ pages.Bags = function()
             local atVendor = ns.Bags.MerchantOpen()
             local covers = totals.VENDOR >= gap
             P.Hero({ icon = ICONS.Coin,
-                     title = covers and ("Selling your Vendor items (~" .. M(totals.VENDOR) .. ") covers your safety net")
+                     title = covers and ("Selling your vendor items (~" .. M(totals.VENDOR) .. ") fills your safety net")
                          or ("Your safety net is " .. M(gap) .. " short"),
-                     sub = (covers and "" or ("Vendor items ~" .. M(totals.VENDOR) .. ", auction items ~" .. M(totals.AH) .. ". "))
-                         .. (atVendor and "You're at a vendor now." or "Talk to any vendor, then sell from here."),
-                     button = "Sell Vendor items",
+                     sub = atVendor and "You're at a vendor now." or "Talk to any vendor, then sell from here.",
+                     button = "Sell vendor items",
                      action = atVendor and function() StaticPopup_Show("FOREVERCOMPANION_SELL") end or nil })
         end
     end
-    P.Tiles({
-        { M(totals.AH), counts.AH .. " to auction", GOLD },
-        { M(totals.DE), counts.DE .. " to disenchant", PURPLE },
-        { M(totals.VENDOR), counts.VENDOR .. " vendor items" },
-        { counts.KEEP, "to keep", BLUE },
-    })
 
-    local src = ns.Prices.SourceName()
-    local scanInfo = ""
-    if not TSM_API and not (Auctionator and Auctionator.API) then
-        local last = ns.db.lastFullScan
-        scanInfo = last and (" Last full scan " .. ns.Duration(time() - last) .. " ago.") or " No scan yet: open the auction house and a scan starts by itself."
-    end
     local ench = ns.Professions.Rank("Enchanting")
-    local sectionNotes = {
-        AH = "Auction prices from " .. src .. "." .. scanInfo,
-        DE = ench and ("You can disenchant items that need up to " .. ench .. " Enchanting.") or nil,
-        VENDOR = not ench and "You don't have Enchanting, so nothing is marked Disenchant; hover an item for its disenchant value." or nil,
-    }
-    local short = { AH = "Auction", DE = "Disenchant", VENDOR = "Vendor", KEEP = "Keep" }
-
+    -- Each tab: label, one line on why, and where prices come from when it matters.
     local sections = {
-        { "AH", "Sell on the auction house", "Worth more there than at a vendor, even after the auction house's 5% fee." },
-        { "DE", "Disenchant", "The materials are worth more than selling the item." },
-        { "VENDOR", "Vendor items", "Nothing beats the vendor price." },
+        { "AH", "Auction", "Worth more on the auction house, even after its 5% fee." },
+        { "DE", "Disenchant", "The enchanting materials are worth more than the item." },
+        { "VENDOR", "Vendor", "Nothing beats the vendor price." },
         { "KEEP", "Keep", "Upgrades, quest items, materials your recipes use, and your keep list." },
     }
-    P.Note("Tap any item to keep it for good (it'll never be suggested for selling) or to see its details.", GRAY)
+    local bagTips = {
+        AH = "The auction house sells to other players. It keeps 5% of the sale, and listing costs a small deposit you get back if it sells.",
+        DE = "Disenchanting (part of Enchanting) breaks gear into enchanting materials. Tap an item to see what it can turn into.",
+        VENDOR = "Gray items are junk: any merchant buys them. The Sell gray junk button below does it in one tap at a vendor.",
+        KEEP = "Kept items are things you'll use: upgrades, potions and food, profession tools, and crafting materials.",
+    }
     for i, sd in ipairs(sections) do
-        local action, title, why = sd[1], sd[2], sd[3]
+        local action, label, why = sd[1], sd[2], sd[3]
         if counts[action] > 0 then
             local total = action == "AH" and totals.AH or action == "DE" and totals.DE or action == "VENDOR" and totals.VENDOR or nil
-            P.Section(action, short[action] .. " (" .. counts[action] .. ")", i)
-            P.Header(title, total and M(total) or nil)
-            local bagTips = {
-                AH = "The auction house sells to other players. It keeps 5% of the sale, and listing costs a small deposit you get back if it sells.",
-                DE = "Disenchanting (part of Enchanting) breaks gear into enchanting materials. Hover an item to see what it can turn into.",
-                VENDOR = "Gray items are junk: any merchant buys them. The Sell gray junk button below does it in one tap at a vendor.",
-                KEEP = "Kept items are things you'll use: upgrades, potions and food, profession tools, and crafting materials.",
-            }
+            P.Section(action, label .. " (" .. counts[action] .. ")", i)
             P.Tip("bags-" .. action, bagTips[action])
-            P.Note(why .. (sectionNotes[action] and ("  " .. sectionNotes[action]) or ""), GRAY)
+            local line = why
+            if total then line = M(total) .. color(GRAY, " in all.  ") .. color(GRAY, why) else line = color(GRAY, why) end
+            if action == "AH" and not TSM_API and not (Auctionator and Auctionator.API) and not ns.db.lastFullScan then
+                line = line .. color(GRAY, "  Open the auction house once for prices.")
+            end
+            if action == "VENDOR" and not ench and counts.DE == 0 then
+                line = line .. color(GRAY, "  (Without Enchanting, gear goes to the vendor or auction house.)")
+            end
+            P.Note(line)
             for _, a in ipairs(list) do
                 if a.action == action then
                     local alt = {}
                     if action ~= "VENDOR" and a.vendor > 0 then alt[#alt + 1] = "vendor " .. M(a.vendor) end
                     if action ~= "AH" and a.ah then alt[#alt + 1] = "auction ~" .. M(a.ah) end
-                    if action ~= "DE" and a.de and a.de > 0 then alt[#alt + 1] = "disenchant ~" .. M(a.de) end
-                    local sub = a.reason or ""
-                    if #alt > 0 then sub = sub .. (sub ~= "" and "   " or "") .. color(GRAY, "Other options: " .. table.concat(alt, ", ")) end
+                    if action ~= "DE" and a.de and a.de > 0 then alt[#alt + 1] = "disenchant ~" .. M(a.de) .. (a.canDE and "" or (" (needs " .. a.deSkill .. " Enchanting)")) end
+                    local more = {}
+                    if #alt > 0 then more[#more + 1] = color(GRAY, "Other options: ") .. table.concat(alt, ", ") end
+                    local odds = ns.Disposition.OddsLines(a)
+                    if #odds > 0 then more[#more + 1] = color(GRAY, "Disenchants into: ") .. table.concat(odds, ", ") end
+                    if not a.kept and action == "KEEP" and a.reason then
+                        more[#more + 1] = color(GRAY, "Already kept (" .. a.reason .. "). Always keep adds it to your keep list for every character.")
+                    end
                     local value = (action == "AH" and a.ah) or (action == "DE" and a.de) or (action == "VENDOR" and a.vendor) or nil
-                    P.Row({ link = a.link, title = a.link .. (a.count > 1 and color(GRAY, "  x" .. a.count) or ""),
-                            sub = sub ~= "" and sub or nil, right = value and M(value) or nil,
-                            onClick = function() ns.KeepPrompt(a.id) end })
-                    keepBar(a)
+                    P.Row({ key = "bag:" .. a.id, link = a.link, title = a.link .. (a.count > 1 and color(GRAY, "  x" .. a.count) or ""),
+                            sub = a.reason and (a.reason:sub(1, 1):upper() .. a.reason:sub(2)) or nil, right = value and M(value) or nil,
+                            more = more, actions = keepActions(a.id, a.link) })
                 end
             end
         end
@@ -1435,13 +1407,11 @@ pages.Bags = function()
     if #kept > 0 then
         table.sort(kept, function(x, y) return (x.name or "") < (y.name or "") end)
         P.Section("KeepList", "Keep list (" .. #kept .. ")", 10)
-        P.Header("Your keep list")
-        P.Note("Never suggested for selling, on any of your characters. Tap one to take it off the list.", GRAY)
+        P.Note(color(GRAY, "Never suggested for selling, on any of your characters. Tap one to remove it."))
         for _, k in ipairs(kept) do
             local link = select(2, C.GetItemInfo(k.id))
-            P.Row({ link = link, title = link or k.name or ("Item " .. k.id),
-                    onClick = function() ns.KeepPrompt(k.id) end })
-            keepBar({ id = k.id, link = link })
+            P.Row({ key = "keep:" .. k.id, link = link, title = link or k.name or ("Item " .. k.id),
+                    actions = keepActions(k.id, link) })
         end
     end
 end
@@ -2389,7 +2359,7 @@ local function build()
         footerButtons[#footerButtons + 1] = b
     end
     footerButton("Sell gray junk", "Sells every gray (poor quality) item.", function() ns.Bags.SellJunk() end)
-    footerButton("Sell Vendor items", "Sells everything in the Vendor items list. You'll be asked first.",
+    footerButton("Sell vendor items", "Sells everything on the Vendor tab. You'll be asked first.",
         function() StaticPopup_Show("FOREVERCOMPANION_SELL") end)
     footerText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     footerText:SetFontObject(fontOf("small"))
@@ -2402,7 +2372,7 @@ local function build()
 end
 
 StaticPopupDialogs["FOREVERCOMPANION_SELL"] = {
-    text = "Sell everything in the Vendor items list? You can buy back the last 12 items from the vendor.",
+    text = "Sell everything on the Vendor tab? You can buy back the last 12 items from the vendor.",
     button1 = YES, button2 = NO,
     OnAccept = function() ns.Bags.SellAdvised() end,
     timeout = 0, whileDead = true, hideOnEscape = true,
