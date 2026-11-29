@@ -1,70 +1,112 @@
-# Updates Forever Companion from GitHub into WoW: Forever's AddOns folder (Windows).
+# Installs or updates Forever Companion in WoW: Forever's AddOns folder (Windows).
 # Run it with "Update Forever Companion.bat" (double-click). Safe to run any time:
-# it only replaces the ForeverCompanion addon folder; your settings and notes
-# live in WTF and are not touched.
+# it only replaces the ForeverCompanion addon folder. Your settings and notes
+# live in WTF and are never touched. If anything goes wrong, your current
+# version stays installed.
+#
+#   -Dev   install the latest work in progress (the main branch) instead of
+#          the latest release. For testing; guildmates don't need it.
+
+param([switch]$Dev)
 
 $ErrorActionPreference = 'Stop'
-$repoZip = 'https://github.com/Koiiness/ForeverCompanion/archive/refs/heads/main.zip'
-
-# Where WoW: Forever is installed: remembered after the first run.
+$ProgressPreference = 'SilentlyContinue'   # the progress bar makes downloads very slow
+$releaseZip = 'https://github.com/Koiiness/ForeverCompanion/releases/latest/download/ForeverCompanion.zip'
+$mainZip = 'https://github.com/Koiiness/ForeverCompanion/archive/refs/heads/main.zip'
 $configFile = Join-Path $PSScriptRoot 'wow-forever-path.txt'
-$forever = $null
-if (Test-Path $configFile) {
-    $forever = (Get-Content $configFile -Raw).Trim()
-    if (-not (Test-Path $forever)) { $forever = $null }
+
+# Accepts the _forever_ folder itself, or a folder that contains it
+# (e.g. "World of Warcraft"). Returns the _forever_ path or $null.
+function Resolve-Forever([string]$path) {
+    if (-not $path -or -not (Test-Path $path)) { return $null }
+    if ((Split-Path $path -Leaf) -eq '_forever_') { return $path }
+    $inside = Join-Path $path '_forever_'
+    if (Test-Path $inside) { return $inside }
+    return $null
 }
-if (-not $forever) {
-    $candidates = @(
-        (Join-Path ${env:ProgramFiles(x86)} 'World of Warcraft\_forever_'),
-        (Join-Path $env:ProgramFiles 'World of Warcraft\_forever_'),
-        'C:\World of Warcraft\_forever_',
-        'D:\World of Warcraft\_forever_',
-        'D:\Games\World of Warcraft\_forever_',
-        'E:\World of Warcraft\_forever_'
-    )
-    $forever = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
-}
-if (-not $forever) {
+
+function Find-Forever {
+    if (Test-Path $configFile) {
+        $saved = Resolve-Forever ((Get-Content $configFile -Raw).Trim())
+        if ($saved) { return $saved }
+    }
+    # Common install folders on every drive.
+    foreach ($drive in Get-PSDrive -PSProvider FileSystem) {
+        foreach ($sub in 'Program Files (x86)\World of Warcraft', 'Program Files\World of Warcraft',
+                         'World of Warcraft', 'Games\World of Warcraft', 'Battle.net\World of Warcraft') {
+            $found = Resolve-Forever (Join-Path $drive.Root $sub)
+            if ($found) { return $found }
+        }
+    }
+    # Ask, until the pick is right or the user cancels.
     Add-Type -AssemblyName System.Windows.Forms
-    $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
-    $dialog.Description = 'Pick your World of Warcraft\_forever_ folder'
-    if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) {
-        Write-Host 'No folder picked; nothing was changed.'
+    while ($true) {
+        $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+        $dialog.Description = 'Pick your "World of Warcraft" folder (the one that contains _forever_)'
+        if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return $null }
+        $found = Resolve-Forever $dialog.SelectedPath
+        if ($found) { return $found }
+        [System.Windows.Forms.MessageBox]::Show(
+            "That folder doesn't contain WoW: Forever (a folder named _forever_). Please pick your World of Warcraft folder.",
+            'Forever Companion') | Out-Null
+    }
+}
+
+$tmp = $null
+try {
+    $forever = Find-Forever
+    if (-not $forever) {
+        Write-Host 'No WoW: Forever folder picked; nothing was changed.'
         exit 1
     }
-    $forever = $dialog.SelectedPath
-}
-Set-Content -Path $configFile -Value $forever
+    Set-Content -Path $configFile -Value $forever
+    $addons = Join-Path $forever 'Interface\AddOns'
+    New-Item -ItemType Directory -Force -Path $addons | Out-Null
 
-$addons = Join-Path $forever 'Interface\AddOns'
-New-Item -ItemType Directory -Force -Path $addons | Out-Null
-
-$tmp = Join-Path $env:TEMP ('forevercompanion-update-' + [guid]::NewGuid().ToString())
-New-Item -ItemType Directory -Path $tmp | Out-Null
-try {
+    $tmp = Join-Path $env:TEMP ('forevercompanion-update-' + [guid]::NewGuid().ToString())
+    New-Item -ItemType Directory -Path $tmp | Out-Null
     $zip = Join-Path $tmp 'forevercompanion.zip'
-    Write-Host 'Downloading the latest Forever Companion from GitHub...'
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    Invoke-WebRequest -Uri $repoZip -OutFile $zip -UseBasicParsing
+    if ($Dev) {
+        Write-Host 'Downloading the latest work in progress from GitHub...'
+        Invoke-WebRequest -Uri $mainZip -OutFile $zip -UseBasicParsing
+    } else {
+        Write-Host 'Downloading the latest Forever Companion release from GitHub...'
+        try {
+            Invoke-WebRequest -Uri $releaseZip -OutFile $zip -UseBasicParsing
+        } catch {
+            Write-Host 'No release found; using the latest version on GitHub instead.'
+            Invoke-WebRequest -Uri $mainZip -OutFile $zip -UseBasicParsing
+        }
+    }
     Expand-Archive -Path $zip -DestinationPath $tmp
 
-    # The download contains ForeverCompanion-main\ForeverCompanion\ (the addon).
-    $source = Get-ChildItem -Path $tmp -Directory |
-        ForEach-Object { Join-Path $_.FullName 'ForeverCompanion' } |
-        Where-Object { Test-Path (Join-Path $_ 'ForeverCompanion.toc') } |
-        Select-Object -First 1
-    if (-not $source) { throw 'Could not find the addon inside the download.' }
+    # The addon is the folder holding ForeverCompanion.toc, wherever it is in the zip.
+    $toc = Get-ChildItem -Path $tmp -Recurse -Filter 'ForeverCompanion.toc' | Select-Object -First 1
+    if (-not $toc) { throw 'Could not find the addon inside the download.' }
+    $source = $toc.DirectoryName
 
+    # Install next to the old copy first, then swap, so a failure never leaves you without it.
     $dest = Join-Path $addons 'ForeverCompanion'
+    $staging = Join-Path $addons 'ForeverCompanion.new'
+    if (Test-Path $staging) { Remove-Item -Path $staging -Recurse -Force }
+    Copy-Item -Path $source -Destination $staging -Recurse
     if (Test-Path $dest) { Remove-Item -Path $dest -Recurse -Force }
-    Copy-Item -Path $source -Destination $dest -Recurse
+    Rename-Item -Path $staging -NewName 'ForeverCompanion'
 
     $version = (Select-String -Path (Join-Path $dest 'ForeverCompanion.toc') -Pattern '^## Version:\s*(.+)$').Matches[0].Groups[1].Value
     Write-Host ''
     Write-Host "Forever Companion $version is installed in:"
     Write-Host "  $dest"
-    Write-Host 'If the game is running, type /reload to load it.'
+    Write-Host 'If the game is running, type /reload in chat and press Enter.'
+    Write-Host '(Installed into the wrong place? Delete wow-forever-path.txt next to this file and run it again.)'
+}
+catch {
+    Write-Host ''
+    Write-Host "Couldn't update Forever Companion: $($_.Exception.Message)"
+    Write-Host 'Check your internet connection and run this again. Your current version is still installed.'
+    exit 1
 }
 finally {
-    Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    if ($tmp) { Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 }
