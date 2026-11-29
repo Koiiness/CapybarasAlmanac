@@ -150,8 +150,23 @@ function QD.StartZoneScan()
     -- in each zone). Quests don't change, so this is worked out once per
     -- Questie database and kept (ns.db.zoneLevels).
     local zl = ns.db.zoneLevels and ns.db.zoneLevels[faction]
-    local ZONE_VERSION = 2   -- bump to work zone levels out again
+    local ZONE_VERSION = 3   -- bump to work zone levels out again
     local levelsByZone = (not zl or zl.n ~= #ids or zl.v ~= ZONE_VERSION) and {} or nil
+    -- Which faction each zone's quests are for, to leave out the other
+    -- faction's zones (Elwynn Forest for the Horde, Durotar for the Alliance).
+    local sides = levelsByZone and {} or nil
+    local fm = L.Enum and L.Enum.factionRaceMasks or {}
+    local otherFaction = myFaction == "H" and "A" or "H"
+    local function questSide(q, npc)
+        local races = Q.requiredRaces(q)
+        if races and races ~= 0 and fm.Alliance and fm.Horde then
+            local a, h = bit.band(races, fm.Alliance) ~= 0, bit.band(races, fm.Horde) ~= 0
+            if a and not h then return "A" end
+            if h and not a then return "H" end
+        end
+        local f = npc and N.friendlyToFaction and N.friendlyToFaction(npc)
+        if f == "A" or f == "H" then return f end
+    end
     local ticker
     ticker = C_Timer.NewTicker(0.05, function()
         if InCombatLockdown() then return end
@@ -172,7 +187,14 @@ function QD.StartZoneScan()
                 -- (class quests from city trainers would otherwise land in the city).
                 local where = Q.zoneOrSort(q)
                 local zone = (where and where > 0 and where) or (npc and N.zoneID(npc))
-                if not (friendly and zone and zone > 0) then return end
+                if not (zone and zone > 0) then return end
+                local side = questSide(q, npc)
+                if sides and side then
+                    local z = sides[zone] or { A = 0, H = 0 }
+                    z[side] = z[side] + 1
+                    sides[zone] = z
+                end
+                if not friendly or side == otherFaction then return end
                 if levelsByZone and ql <= 60 and not (Q.requiredClasses and (Q.requiredClasses(q) or 0) > 0)
                     and not (Q.requiredSkill and Q.requiredSkill(q)) then
                     local t = levelsByZone[zone] or {}
@@ -194,9 +216,13 @@ function QD.StartZoneScan()
             ticker:Cancel()
             zoneScanning = false
             if levelsByZone then
-                local zones = {}
+                local zones, hostile = {}, {}
+                for area, z in pairs(sides) do
+                    -- Mostly the other faction's quests: their territory.
+                    if z[otherFaction] >= 5 and z[myFaction] < z[otherFaction] * 0.25 then hostile[area] = true end
+                end
                 for area, t in pairs(levelsByZone) do
-                    if #t >= 10 then
+                    if #t >= 10 and not hostile[area] then
                         table.sort(t)
                         -- The middle of the zone's quest levels (15th to 85th percentile),
                         -- so a few low or high stragglers don't stretch the range.
@@ -213,13 +239,16 @@ function QD.StartZoneScan()
                     return a.name < b.name
                 end)
                 ns.db.zoneLevels = ns.db.zoneLevels or {}
-                ns.db.zoneLevels[faction] = { n = #ids, v = ZONE_VERSION, t = time(), zones = zones }
+                ns.db.zoneLevels[faction] = { n = #ids, v = ZONE_VERSION, t = time(), zones = zones, hostile = hostile }
             end
             local list = {}
+            local hostileZones = ns.db.zoneLevels and ns.db.zoneLevels[faction] and ns.db.zoneLevels[faction].hostile or {}
             for area, z in pairs(byZone) do
-                z.name = areaName(area) or ("Zone " .. area)
-                z.count = #z.quests
-                list[#list + 1] = z
+                if not hostileZones[area] then
+                    z.name = areaName(area) or ("Zone " .. area)
+                    z.count = #z.quests
+                    list[#list + 1] = z
+                end
             end
             table.sort(list, function(a, b)
                 if a.count ~= b.count then return a.count > b.count end
