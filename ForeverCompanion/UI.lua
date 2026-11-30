@@ -854,20 +854,22 @@ function P.Tip(key, text)
     local w = acquire("tip", function()
         local f = newBackdrop(content, 0.10, 0.16, 0.22, 0.95)
         f.icon = f:CreateTexture(nil, "ARTWORK")
-        f.icon:SetSize(24, 24)
-        f.icon:SetPoint("TOPLEFT", 10, -10)
+        f.icon:SetSize(16, 16)
+        f.icon:SetPoint("TOPLEFT", 8, -7)
         f.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_11")
         f.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
         f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         f.text:SetFontObject(fontOf("body"))
-        f.text:SetPoint("TOPLEFT", 44, -10)
+        f.text:SetPoint("TOPLEFT", 30, -7)
+        f.text:SetFontObject(fontOf("small"))
         f.text:SetJustifyH("LEFT")
         f.text:SetJustifyV("TOP")
         f.text:SetSpacing(2)
+        -- A small plain "Got it", not a big red button competing with Next up.
         f.button = flatButton(f)
-        f.button:SetSize(72, 24)
-
-        f.button:SetPoint("BOTTOMRIGHT", -10, 10)
+        f.button:SetKind("plain")
+        f.button:SetSize(52, 18)
+        f.button:SetPoint("TOPRIGHT", -6, -4)
         f.button:SetLabel("Got it")
         f.button:SetScript("OnClick", function(self)
             ns.db.tipsSeen[self.key] = true
@@ -880,9 +882,10 @@ function P.Tip(key, text)
     w:SetBackdropBorderColor(0.4, 0.75, 1, 1)
     -- Text across the full width, the button under it (a narrow column next
     -- to the button made tall cards).
-    w.text:SetWidth(CONTENT_W - 44 - 12)
+    -- A slim banner: the text, and "Got it" at its right.
+    w.text:SetWidth(CONTENT_W - 30 - 64)
     w.text:SetText(text)
-    local h = math.max(62, w.text:GetStringHeight() + 22 + 30)
+    local h = math.max(30, w.text:GetStringHeight() + 14)
     if y > 0 then y = y + 6 end
     place(w, h)
     y = y + 8
@@ -1516,10 +1519,10 @@ pages.Gear = function()
     local lastLvl
     for i = 1, math.min(10, #soon) do
         local f = soon[i]
-        if f.reqLevel ~= lastLvl then
-            lastLvl = f.reqLevel
+        if f.when ~= lastLvl then
+            lastLvl = f.when
             local n = 0
-            for _, g in ipairs(soon) do if g.reqLevel == lastLvl then n = n + 1 end end
+            for _, g in ipairs(soon) do if g.when == lastLvl then n = n + 1 end end
             P.Header("Level " .. lastLvl .. (lastLvl == level + 1 and color(GRAY, "  ·  next level") or ""), color(GRAY, n .. (n == 1 and " upgrade" or " upgrades")))
         end
         local main, detail = R.Describe(f)

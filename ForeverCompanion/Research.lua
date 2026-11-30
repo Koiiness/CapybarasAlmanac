@@ -654,7 +654,10 @@ function R.ComingSoon(levels)
             for _, e in ipairs(list) do
                 local src = e.source or {}
                 local raidLater = src.kind == "dungeon" and (src.raid or not src.lo) and level < 55
-                if e.reqLevel > level and e.reqLevel <= level + levels and not seen[e.id] and not raidLater then
+                -- When you can really get it: wearable, and the dungeon or quest within reach.
+                local when = math.max(e.reqLevel, (src.kind == "dungeon" and src.lo and src.lo - 2) or 0, (src.kind == "quest" and src.req) or 0)
+                e.when = when
+                if when > level and when <= level + levels and not seen[e.id] and not raidLater then
                     seen[e.id] = true
                     e.slot = slot
                     out[#out + 1] = e
@@ -663,7 +666,7 @@ function R.ComingSoon(levels)
         end
     end
     table.sort(out, function(a, b)
-        if a.reqLevel ~= b.reqLevel then return a.reqLevel < b.reqLevel end
+        if a.when ~= b.when then return a.when < b.when end
         -- Biggest gain first (as the Big / Good / Small word); unmeasured last.
         local pa, pb = a.cmp.pct or 0, b.cmp.pct or 0
         if pa ~= pb then return pa > pb end
