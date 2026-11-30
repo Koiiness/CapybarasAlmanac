@@ -167,19 +167,29 @@ end
 ----------------------------------------------------------------------
 -- Modern trade skill UI
 ----------------------------------------------------------------------
+local namelessTries = 0
 local function scanModern()
     local T = C_TradeSkillUI
     if not (T and T.GetAllRecipeIDs and T.GetRecipeInfo) then return false end
     if (T.IsTradeSkillLinked and T.IsTradeSkillLinked()) or (T.IsTradeSkillGuild and T.IsTradeSkillGuild())
         or (T.IsNPCCrafting and T.IsNPCCrafting()) then return true end
     local base = T.GetBaseProfessionInfo and T.GetBaseProfessionInfo()
-    local profName = base and base.professionName
-    if not profName and T.GetTradeSkillLine then profName = select(2, T.GetTradeSkillLine()) end
-    if not profName and GetProfessions then
+    -- The window sometimes reports an empty name just after it opens.
+    local function named(s) return s ~= "" and s or nil end
+    local profName = named(base and base.professionName)
+    if not profName and T.GetTradeSkillLine then profName = named(select(2, T.GetTradeSkillLine())) end
+    if not profName then
         -- Fall back to the profession whose window is open.
         local child = T.GetChildProfessionInfo and T.GetChildProfessionInfo()
-        profName = child and (child.parentProfessionName or child.professionName)
+        profName = child and (named(child.parentProfessionName) or named(child.professionName))
     end
+    if not profName then
+        -- Try again shortly (a few times), once the window has filled in.
+        namelessTries = namelessTries + 1
+        if namelessTries <= 4 then ns:Debounce("trade", 0.5, function() PR.Rescan() end) end
+        return true
+    end
+    namelessTries = 0
     readLiveSkill(T, profName)
     local recipes = {}
     for _, id in ipairs(T.GetAllRecipeIDs() or {}) do
@@ -248,6 +258,7 @@ end
 local function scanTrade()
     if not scanModern() then scanLegacyTrade() end
 end
+function PR.Rescan() scanTrade() end
 
 ns:Listen("READY", function()
     for _, rec in pairs(ns.char and ns.char.recipes or {}) do markSeen(rec) end

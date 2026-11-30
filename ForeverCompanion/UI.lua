@@ -2581,7 +2581,14 @@ local DOCK = {
     { "ProfessionsFrame", "Professions", function()
         local T = C_TradeSkillUI
         local ok, base = pcall(function() return T and T.GetBaseProfessionInfo and T.GetBaseProfessionInfo() end)
-        return ok and base and base.professionName or nil
+        local n = ok and base and base.professionName
+        if n == "" then n = nil end
+        if not n and T and T.GetChildProfessionInfo then
+            local ok2, child = pcall(T.GetChildProfessionInfo)
+            n = ok2 and child and (child.parentProfessionName ~= "" and child.parentProfessionName or child.professionName) or nil
+            if n == "" then n = nil end
+        end
+        return n
     end },
     { "TradeSkillFrame", "Professions", function() return GetTradeSkillLine and GetTradeSkillLine() or nil end },
     { "ClassTalentFrame", "Talents", "Next" },

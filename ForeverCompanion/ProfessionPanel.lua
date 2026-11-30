@@ -33,6 +33,12 @@ local function selection()
         local ok, base = pcall(T.GetBaseProfessionInfo)
         profName = ok and base and base.professionName or nil
     end
+    if profName == "" then profName = nil end
+    if not profName and T and T.GetChildProfessionInfo then
+        local ok, child = pcall(T.GetChildProfessionInfo)
+        local n = ok and child and (child.parentProfessionName ~= "" and child.parentProfessionName or child.professionName)
+        if n and n ~= "" then profName = n end
+    end
     if not profName and GetTradeSkillLine then profName = GetTradeSkillLine() end
     local recipeName
     local form = ProfessionsFrame and ProfessionsFrame.CraftingPage and ProfessionsFrame.CraftingPage.SchematicForm
