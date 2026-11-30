@@ -359,6 +359,9 @@ local function buildIndex()
     local myFaction = UnitFactionGroup("player")
     for _, e in ipairs(R.atlas or {}) do
         local side = e.boss and e.boss:match("%((%a+) Quest%)")
+        -- Dungeons deep in the other faction's land (The Deadmines for Horde).
+        local home = D.DungeonFaction[e.instance]
+        if home and myFaction and home ~= myFaction then side = home end
         if not (side and myFaction and (side == "Alliance" or side == "Horde") and side ~= myFaction) then
             add(bySlot, e.id, { kind = "dungeon", instance = e.instance, boss = e.boss, lo = e.lo, hi = e.hi, rate = e.rate,
                                 raid = e.raid, atlas = true })

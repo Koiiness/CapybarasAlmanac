@@ -138,7 +138,7 @@ local PAGE_HINTS = {
     Professions = "Open each profession window once so its recipes are recorded.",
     Talents = "Talents come from the game's own tree for your spec.",
     Quests = "Quest colors match the game: yellow gives the best XP for your level.",
-    Money = "Covers every character you've logged in with this addon. Prices come from your AH scans.",
+    Money = "The safety net is this character's; gold ideas cover all your characters. Prices come from your AH scans.",
     Settings = "Changes save right away.",
 }
 
@@ -1332,7 +1332,9 @@ pages.Gear = function()
         local parts = {}
         local function add(x) if x and x ~= "" then parts[#parts + 1] = x end end
         if src.kind == "dungeon" then
-            add(src.instance or "Dungeon") add(src.boss) add(src.rate and R.FormatRate(src.rate))
+            add(src.instance or "Dungeon")
+            if not docked then add(src.boss) end
+            add(src.rate and (R.FormatRate(src.rate) .. " drop"))
             add((src.lo and src.hi) and ("Lvl\194\160" .. src.lo .. "-" .. src.hi) or nil)
         elseif src.kind == "quest" then
             if src.pickup then add("Quest: " .. (src.quest or "?") .. (src.qlevel and (" [" .. src.qlevel .. "]") or "")) add(src.zone)
@@ -1513,7 +1515,7 @@ pages.Gear = function()
     end
     for _, hint in ipairs(ready and R.MissingData() or {}) do
         -- Items still loading is a passing state, not advice to dismiss.
-        if hint:find("^Still loading") then P.Note(hint, GRAY) else P.Tip("gear-" .. hint:sub(1, 24), hint) end
+        if hint:find("^Still loading") or hint:find("^Questie: reading") then P.Note(hint, GRAY) else P.Tip("gear-" .. hint:sub(1, 24), hint) end
     end
 
     -- Coming soon -------------------------------------------------------
@@ -1617,7 +1619,7 @@ pages.Bags = function()
     local sections = {
         { "AH", "Auction", "Worth more on the auction house, even after its 5% fee." },
         { "DE", "Disenchant", "The enchanting materials are worth more than the item." },
-        { "VENDOR", "Vendor", "Nothing beats the vendor price." },
+        { "VENDOR", "Vendor", "Selling these to a vendor pays best for you." },
         { "KEEP", "Keep", "Upgrades, quest items, materials your recipes use, and your keep list." },
     }
     local bagTips = {
@@ -1655,7 +1657,7 @@ pages.Bags = function()
                         more[#more + 1] = color(GRAY, "Already kept (" .. a.reason .. "). Always keep adds it to your keep list for every character.")
                     end
                     local value = (action == "AH" and a.ah) or (action == "DE" and a.de) or (action == "VENDOR" and a.vendor) or nil
-                    P.Row({ key = "bag:" .. a.id, link = a.link, title = a.link .. (a.count > 1 and color(GRAY, "  x" .. a.count) or ""),
+                    P.Row({ key = "bag:" .. a.id, link = a.link, title = ((a.link or ""):gsub("%[(.-)%]", "%1")) .. (a.count > 1 and color(GRAY, "  x" .. a.count) or ""),
                             sub = a.reason and (a.reason:sub(1, 1):upper() .. a.reason:sub(2)) or nil, right = value and M(value) or nil,
                             more = more, actions = keepActions(a.id, a.link) })
                 end
@@ -2293,6 +2295,15 @@ pages.Talents = function()
         P.Note(color(GRAY, "Build: " .. g.build.name .. ", from " .. g.build.source .. "."))
     else
         P.Section("Next", "Best next", 1)
+        -- No Forever leveling build for this spec yet: still say when the next
+        -- point comes and what's open, rather than just listing the tree.
+        local free = (UnitCharacterPoints and UnitCharacterPoints("player")) or 0
+        local firstOpen
+        for _, t in ipairs(r.next or {}) do if t.open and t.rank < t.max then firstOpen = t break end end
+        P.Hero({ icon = ICONS.Talents,
+                 title = (free > 0 and "You have a talent point to spend" or ("Next talent point at level " .. (UnitLevel("player") + 1)))
+                     .. (firstOpen and (": " .. firstOpen.name .. " is open") or ""),
+                 sub = "There's no Forever leveling build for " .. spec.name .. " here yet. The talents open in your tree are below, top first." })
         local shown = 0
         for _, t in ipairs(r.next or {}) do
             if shown >= 8 then break end
@@ -2302,7 +2313,6 @@ pages.Talents = function()
                     right = string.format("%d / %d", t.rank, t.max) })
         end
         if shown == 0 then P.Note("Nothing left to take in this tree.", GRAY) end
-        P.Note("No suggested build for " .. spec.name .. " yet, so these are listed in tree order.", GRAY)
     end
 
     -- Other trees, briefly (with your talents).
@@ -2416,7 +2426,7 @@ local function updateFooter()
     local isDocked = sizeMode() == "docked"
     footerText:SetShown(not isDocked)   -- beside a window the disabled buttons say it on hover
     if isDocked then
-        scroll:SetPoint("BOTTOMRIGHT", -34, isBags and 46 or 10)
+        scroll:SetPoint("BOTTOMRIGHT", -34, isBags and 46 or 18)
     end
 end
 
@@ -2641,20 +2651,13 @@ local function build()
     if bar then bar:SetAlpha(0) bar:EnableMouse(false) end
     local fadeHost = CreateFrame("Frame", nil, frame)
     fadeHost:SetFrameLevel(scroll:GetFrameLevel() + 5)
-    fadeHost:SetPoint("BOTTOMLEFT", scroll, "BOTTOMLEFT", 0, 0)
-    fadeHost:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", 0, 0)
-    fadeHost:SetHeight(28)
-    local fade = fadeHost:CreateTexture(nil, "OVERLAY")
-    fade:SetAllPoints()
-    fade:SetColorTexture(0, 0, 0, 1)
-    if fade.SetGradient and CreateColor then
-        fade:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.85), CreateColor(0, 0, 0, 0))
-    else
-        fade:SetAlpha(0.4)
-    end
+    -- Just under the list, never over its text.
+    fadeHost:SetPoint("TOPLEFT", scroll, "BOTTOMLEFT", 0, 0)
+    fadeHost:SetPoint("TOPRIGHT", scroll, "BOTTOMRIGHT", 0, 0)
+    fadeHost:SetHeight(12)
     local more = fadeHost:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    more:SetPoint("BOTTOM", 0, 2)
-    more:SetText("more below")
+    more:SetPoint("TOP", 0, 0)
+    more:SetText("more below  v")
     fadeHost:Hide()
     local function updateFade()
         local range = scroll:GetVerticalScrollRange() or 0
@@ -2736,7 +2739,7 @@ local function build()
         sizeBtn:SetShown(not isDocked)
         scroll:ClearAllPoints()
         scroll:SetPoint("TOPLEFT", 16, (isDocked or chrome) and -30 or -36)
-        scroll:SetPoint("BOTTOMRIGHT", -34, isDocked and 14 or 46)
+        scroll:SetPoint("BOTTOMRIGHT", -34, isDocked and 18 or 46)
         content:SetWidth(CONTENT_W)
         for i, fb in ipairs(footerButtons) do fb:SetWidth(compact and 118 or 140) end
         if chrome then chrome:Show() chrome.bg:Show() frame:SetBackdrop(nil)
