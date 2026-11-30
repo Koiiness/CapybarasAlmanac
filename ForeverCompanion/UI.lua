@@ -2430,6 +2430,28 @@ local function build()
     frame:SetBackdrop(TH.DIALOG)
     tinsert(UISpecialFrames, "ForeverCompanionFrame")  -- Escape closes it
 
+    -- Beside a WoW window: that window's own frame (metal border, rock
+    -- background), so it reads as part of it.
+    local chrome
+    if NineSliceUtil and NineSliceUtil.ApplyLayoutByName then
+        local ok, c = pcall(CreateFrame, "Frame", nil, frame, "NineSlicePanelTemplate")
+        if ok and c and pcall(NineSliceUtil.ApplyLayoutByName, c, "ButtonFrameTemplateNoPortrait") then
+            chrome = c
+            chrome:SetAllPoints()
+            chrome:SetFrameLevel(frame:GetFrameLevel() + 1)
+            chrome.bg = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
+            chrome.bg:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock", "REPEAT", "REPEAT")
+            chrome.bg:SetHorizTile(true)
+            chrome.bg:SetVertTile(true)
+            chrome.bg:SetPoint("TOPLEFT", 2, -21)
+            chrome.bg:SetPoint("BOTTOMRIGHT", -2, 2)
+            chrome:Hide()
+            chrome.bg:Hide()
+        elseif ok and c then
+            c:Hide()
+        end
+    end
+
     -- The gold header plate with the title, like WoW's own dialogs.
     local header = frame:CreateTexture(nil, "ARTWORK")
     header:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Header")
@@ -2527,7 +2549,11 @@ local function build()
         noteBtn:SetShown(not isDocked)
         header:SetShown(not isDocked)
         title:ClearAllPoints()
-        if isDocked then title:SetPoint("TOPLEFT", 14, -12) else title:SetPoint("TOP", header, "TOP", 0, -14) end
+        if isDocked and chrome then title:SetPoint("TOP", 0, -5)
+        elseif isDocked then title:SetPoint("TOPLEFT", 14, -12)
+        else title:SetPoint("TOP", header, "TOP", 0, -14) end
+        close:ClearAllPoints()
+        if isDocked and chrome then close:SetPoint("TOPRIGHT", 1, 0) else close:SetPoint("TOPRIGHT", -5, -5) end
         sizeBtn:SetShown(not isDocked)
         scroll:ClearAllPoints()
         scroll:SetPoint("TOPLEFT", 16, isDocked and -30 or -36)
@@ -2535,8 +2561,14 @@ local function build()
         content:SetWidth(CONTENT_W)
         for i, fb in ipairs(footerButtons) do fb:SetWidth(compact and 118 or 140) end
         -- Beside a WoW window: a tooltip-style panel, a little smaller.
-        if isDocked then TH.SkinTooltip(frame, 0.88) else frame:SetBackdrop(TH.DIALOG) frame:SetBackdropColor(1, 1, 1, 1) frame:SetBackdropBorderColor(1, 1, 1, 1) end
-        frame:SetScale((isDocked and 0.86 or 1) * (ns.db.settings.touch and 1.25 or 1))
+        if chrome then chrome:SetShown(isDocked) chrome.bg:SetShown(isDocked) end
+        if isDocked and chrome then frame:SetBackdrop(nil)
+        else frame:SetBackdrop(TH.DIALOG) frame:SetBackdropColor(1, 1, 1, 1) frame:SetBackdropBorderColor(1, 1, 1, 1) end
+        -- Docked: scale, layer and height follow the WoW window (placeDocked).
+        if not isDocked then
+            frame:SetScale(ns.db.settings.touch and 1.25 or 1)
+            frame:SetFrameStrata("HIGH")
+        end
         sizeBtn:SetLabel(compact and "Full size" or "Compact")
         sizeBtn:FitWidth(56)
     end
@@ -2603,13 +2635,43 @@ local DOCK = {
 local dockClosed = {}   -- WoW windows you closed Forever Companion beside (until they close)
 local savedPoint
 
+-- How far things hang off a window's side (the Professions window's side
+-- tabs), so the page sits just past them.
+local function sideExtent(host, right)
+    local edge = right and host:GetRight() or host:GetLeft()
+    if not edge then return 0 end
+    local far = edge
+    local function scan(f, depth)
+        for _, c in ipairs({ f:GetChildren() }) do
+            if c ~= frame and c:IsShown() then
+                local l, r = c:GetLeft(), c:GetRight()
+                if l and r then
+                    if right and l >= edge - 4 and r > far and r - edge < 120 then far = r end
+                    if not right and r <= edge + 4 and l < far and edge - l < 120 then far = l end
+                end
+                if depth < 2 then scan(c, depth + 1) end
+            end
+        end
+    end
+    pcall(scan, host, 1)
+    return math.abs(far - edge)
+end
+
 local function placeDocked(host)
+    -- Like a panel the window slides out: same scale, layer, top and
+    -- height, attached to its edge.
+    frame:SetScale(host:GetEffectiveScale() / UIParent:GetEffectiveScale() * (ns.db.settings.touch and 1.25 or 1))
+    frame:SetFrameStrata(host:GetFrameStrata())
+    frame:SetFrameLevel(host:GetFrameLevel() + 20)
+    local h = host:GetHeight()
+    if h and h > 300 then frame:SetHeight(h) end
     frame:ClearAllPoints()
-    -- Beside the window, on whichever side has room.
     local cx = host:GetCenter()
     local onRight = not cx or cx < (UIParent:GetWidth() / 2)
-    if onRight then frame:SetPoint("TOPLEFT", host, "TOPRIGHT", 36, 0)
-    else frame:SetPoint("TOPRIGHT", host, "TOPLEFT", -36, 0) end
+    local gap = sideExtent(host, onRight)
+    if gap > 0 then gap = gap + 2 end
+    if onRight then frame:SetPoint("TOPLEFT", host, "TOPRIGHT", gap, 0)
+    else frame:SetPoint("TOPRIGHT", host, "TOPLEFT", -gap, 0) end
 end
 
 function ns.Undock()
@@ -2627,77 +2689,118 @@ end
 -- is remembered per window (ns.db.ui.dockOpen).
 local tabs = {}
 local openDock
+-- The window's own bottom tabs (Character, Reputation, Currency...), in order.
+local function hostTabs(host)
+    local list = {}
+    if type(host.Tabs) == "table" then
+        for _, tb in ipairs(host.Tabs) do list[#list + 1] = tb end
+    else
+        local n = host:GetName()
+        for i = 1, 12 do
+            local tb = n and _G[n .. "Tab" .. i]
+            if not tb then break end
+            list[#list + 1] = tb
+        end
+    end
+    -- Only tabs along the bottom edge, shown right now.
+    local out = {}
+    local bottom = host:GetBottom()
+    for _, tb in ipairs(list) do
+        local top = tb:IsShown() and tb:GetTop()
+        if top and bottom and top <= bottom + 12 then out[#out + 1] = tb end
+    end
+    return out
+end
+
+-- WoW's own tab button, so it looks like one of the window's tabs.
+local function nativeTab()
+    for _, template in ipairs({ "PanelTabButtonTemplate", "CharacterFrameTabButtonTemplate", "CharacterFrameTabTemplate" }) do
+        local ok, b = pcall(CreateFrame, "Button", nil, UIParent, template)
+        if ok and b then return b end
+    end
+end
+
+local function setTabSelected(t, on)
+    if not t.native then return end
+    if on and PanelTemplates_SelectTab then pcall(PanelTemplates_SelectTab, t)
+    elseif not on and PanelTemplates_DeselectTab then pcall(PanelTemplates_DeselectTab, t) end
+end
+
 local function dockTab(host, page, tab)
     local name = host:GetName() or tostring(host)
     local t = tabs[host]
     if not t then
         -- Parented to the screen, not the window: some of WoW's windows clip
-        -- anything drawn outside their edges, which hid the tab.
-        t = CreateFrame("Button", nil, UIParent, "BackdropTemplate")
-        t:SetSize(112, 26)
+        -- anything drawn outside their edges.
+        t = nativeTab()
+        if t then
+            t.native = true
+            t:SetText("Companion")
+            if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, t, 0) end
+        else
+            t = CreateFrame("Button", nil, UIParent, "BackdropTemplate")
+            t:SetBackdrop(ROUNDED)
+            TH.SkinTooltip(t, 0.9)
+            t.label = t:CreateFontString(nil, "OVERLAY")
+            t.label:SetFontObject(GameFontNormalSmall)
+            t.label:SetPoint("CENTER")
+            t.label:SetText("Companion")
+            t:SetSize(math.ceil(t.label:GetStringWidth()) + 24, 26)
+        end
         t:SetClampedToScreen(true)
-        t:SetBackdrop(ROUNDED)
-        t.icon = t:CreateTexture(nil, "ARTWORK")
-        t.icon:SetSize(16, 16)
-        t.icon:SetPoint("LEFT", 7, 0)
-        t.label = t:CreateFontString(nil, "OVERLAY")
-        t.label:SetFontObject(GameFontNormalSmall)
-        t.label:SetPoint("LEFT", t.icon, "RIGHT", 5, 0)
-        t.label:SetText("Companion")
-        t:SetWidth(math.ceil(t.label:GetStringWidth()) + 40)
-        t.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
-        t.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-        local hl = t:CreateTexture(nil, "HIGHLIGHT")
-        hl:SetAllPoints()
-        hl:SetColorTexture(1, 1, 1, 0.12)
         t:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText("Forever Companion", 1, 1, 1)
-            GameTooltip:AddLine(docked == host and "Click to close" or ("Click for " .. page .. " advice"), 0.7, 0.7, 0.7)
+            GameTooltip:AddLine(docked == host and "Click to close" or ("Advice for this window: " .. page), 0.7, 0.7, 0.7)
             GameTooltip:Show()
         end)
         t:SetScript("OnLeave", GameTooltip_Hide)
-        t:SetScript("OnClick", function()
+        t:SetScript("OnClick", function(self)
             ns.db.ui = ns.db.ui or {}
             ns.db.ui.dockOpen = ns.db.ui.dockOpen or {}
             if docked == host and frame and frame:IsShown() then
                 ns.db.ui.dockOpen[name] = false
                 frame:Hide()
+                setTabSelected(self, false)
             else
                 ns.db.ui.dockOpen[name] = true
                 dockClosed[host] = nil
                 openDock(host, page, tab)
             end
+            if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then pcall(PlaySound, SOUNDKIT.IG_CHARACTER_INFO_TAB) end
         end)
         tabs[host] = t
     end
-    TH.SkinTooltip(t, 0.9)
-    -- Above the window and anything else at its level: the window's own
-    -- side tabs (Professions) were covering it.
-    t:SetFrameStrata("HIGH")
-    t:SetFrameLevel(10)
+    -- Same scale and layer as the window, just above it.
+    t:SetScale(host:GetEffectiveScale() / UIParent:GetEffectiveScale())
+    t:SetFrameStrata(host:GetFrameStrata())
+    t:SetFrameLevel(host:GetFrameLevel() + 30)
     t:ClearAllPoints()
-    -- Hanging below the window's bottom-right corner, like WoW's own bottom
-    -- tabs; nothing else of WoW's sits there.
-    t:SetPoint("TOPRIGHT", host, "BOTTOMRIGHT", -14, 3)
+    -- Right after the window's last bottom tab; windows without bottom tabs
+    -- get it under their bottom-left corner, where WoW puts tabs.
+    local own = hostTabs(host)
+    local last = own[#own]
+    if last then
+        local prev = own[#own - 1]
+        local gap = (prev and last:GetLeft() and prev:GetRight()) and (last:GetLeft() - prev:GetRight()) or 0
+        t:SetPoint("TOPLEFT", last, "TOPRIGHT", gap, 0)
+    elseif (host:GetBottom() or 100) < 40 then
+        -- Down at the screen's edge (your bags): on top instead.
+        t:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", -12, -2)
+    else
+        t:SetPoint("TOPLEFT", host, "BOTTOMLEFT", 12, t.native and 2 or 3)
+    end
+    setTabSelected(t, docked == host and frame and frame:IsShown())
     t:SetShown(ns.db.settings.dock ~= false)
-    C_Timer.After(2, function()
-        local d = ns.db.diag and ns.db.diag.dock and ns.db.diag.dock.tabs and ns.db.diag.dock.tabs[name]
-        if d then d.visibleLater = t:IsVisible() d.hostShownLater = host:IsShown() end
-    end)
     -- Where it ended up, for checking from the saved file.
     ns.db.diag = ns.db.diag or {}
     ns.db.diag.dock = ns.db.diag.dock or {}
     ns.db.diag.dock.tabs = ns.db.diag.dock.tabs or {}
     local function n(v) return v and math.floor(v + 0.5) end
     ns.db.diag.dock.tabs[name] = {
-        t = date("%H:%M:%S"), shown = t:IsShown(), visible = t:IsVisible(),
+        t = date("%H:%M:%S"), native = t.native or false, hostTabs = #own, visible = t:IsVisible(),
         left = n(t:GetLeft()), top = n(t:GetTop()), w = n(t:GetWidth()), h = n(t:GetHeight()),
-        alpha = t.GetEffectiveAlpha and t:GetEffectiveAlpha() or t:GetAlpha(),
-        strata = t:GetFrameStrata(), level = t:GetFrameLevel(),
-        hostStrata = host:GetFrameStrata(), hostLevel = host:GetFrameLevel(),
-        hostLeft = n(host:GetLeft()), hostRight = n(host:GetRight()), hostTop = n(host:GetTop()),
-        screenW = n(UIParent:GetWidth()), icon = tostring(t.icon:GetTexture()),
+        hostLeft = n(host:GetLeft()), hostRight = n(host:GetRight()), hostTop = n(host:GetTop()), hostBottom = n(host:GetBottom()),
     }
     return name
 end
@@ -2732,6 +2835,7 @@ openDock = function(host, page, tab)
     if relayout then relayout() end
     placeDocked(host)
     frame:Show()
+    for h, tb in pairs(tabs) do setTabSelected(tb, h == host) end
     ns.RenderUI()
 end
 
@@ -2774,6 +2878,7 @@ ns:Listen("READY", function()
     C_Timer.After(1.2, function()
         if not frame then build() end
         frame:HookScript("OnHide", function()
+            for _, tb in pairs(tabs) do setTabSelected(tb, false) end
             if docked then
                 -- Closed by you (not because WoW's window closed): remember it for that window.
                 local name = docked:GetName()
