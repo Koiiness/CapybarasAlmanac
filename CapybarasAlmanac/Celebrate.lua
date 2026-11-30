@@ -2,7 +2,7 @@
 --   * you get an item that's an upgrade (loot, quest reward, mail, AH...)
 --   * you get gear you'll be able to wear in a few levels
 --   * you level up: what's new for you at the new level
--- Cards show one at a time at the top of the screen. /fc celebrate turns them off.
+-- Cards show one at a time at the top of the screen. /ca celebrate turns them off.
 local _, ns = ...
 local C, D = ns.C, ns.Data
 local CE = {}
@@ -26,7 +26,7 @@ end
 -- The card
 ----------------------------------------------------------------------
 local function buildCard()
-    local f = CreateFrame("Frame", "ForeverCompanionToast", UIParent, "BackdropTemplate")
+    local f = CreateFrame("Frame", "CapybarasAlmanacToast", UIParent, "BackdropTemplate")
     f:SetSize(380, 96)
     f:SetPoint("TOP", UIParent, "TOP", 0, -120)
     f:SetFrameStrata("DIALOG")
@@ -196,7 +196,7 @@ local function judge(link)
         CE.Push({ icon = icon, title = "Upgrade!", line1 = link,
                   line2 = string.format("|cff4cff4c%s|r for %s, %s%s", (ns.Gear.UpPhrase(cmp):gsub("^%l", string.upper)), ns:SpecLabel(), slotName, why and ("\n" .. why) or ""),
                   sound = "upgrade", action = equipAction(link, cmp.slot), buttonText = "Equip", needsOutOfCombat = true,
-                  chatHint = "equip it from /fc, Gear" })
+                  chatHint = "equip it from /ca, Gear" })
     end
     return true
 end

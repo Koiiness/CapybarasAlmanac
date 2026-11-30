@@ -1,7 +1,7 @@
 -- Gold: a safety net so the addon never pushes you into being broke.
 --   * upcoming class training (recorded when you visit your class trainer)
 --   * repairs (recorded at vendors that repair; estimated until then)
---   * a savings goal (riding and a mount at 40 by default; /fc goal to change)
+--   * a savings goal (riding and a mount at 40 by default; /ca goal to change)
 -- Your safety net is training for the next few levels plus repairs; gold
 -- above that is spendable. Crafting and buying suggestions use it.
 local _, ns = ...
@@ -197,12 +197,12 @@ ns:On("PLAYER_MONEY", function()
     end
 end)
 
-ns:Command("goal", "<gold> <name> set a savings goal (e.g. /fc goal 90 Mount), 'none' to turn off, empty for default", function(arg)
+ns:Command("goal", "<gold> <name> set a savings goal (e.g. /ca goal 90 Mount), 'none' to turn off, empty for default", function(arg)
     arg = strtrim(arg or "")
     if arg == "" then ns.char.goal = nil ns:Print("savings goal back to the default.") return end
     if arg:lower() == "none" then ns.char.goal = false ns:Print("savings goal turned off.") return end
     local gold, name = arg:match("^(%d+%.?%d*)%s*(.*)$")
-    if not gold then ns:Print("usage: /fc goal 90 Riding and mount") return end
+    if not gold then ns:Print("usage: /ca goal 90 Riding and mount") return end
     ns.char.goal = { name = (name ~= "" and name or "Savings goal"), amount = math.floor(tonumber(gold) * 10000) }
     ns.char.goalCelebrated = nil
     ns:Print("savings goal: " .. ns.char.goal.name .. ", " .. ns.Money(ns.char.goal.amount) .. ".")

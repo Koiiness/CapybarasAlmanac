@@ -7,14 +7,14 @@ local ICON = "Interface\\Icons\\INV_Misc_Book_09"
 
 local function onClick(button)
     if button == "RightButton" then
-        StaticPopup_Show("FOREVERCOMPANION_NOTE", ns.CurrentPage and ns.CurrentPage() or "Overview")
+        StaticPopup_Show("CAPYBARASALMANAC_NOTE", ns.CurrentPage and ns.CurrentPage() or "Overview")
     else
         ns:ToggleUI()
     end
 end
 
 local function fillTooltip(tt)
-    tt:AddLine("Forever Companion")
+    tt:AddLine("Capybaras' Almanac")
     if ns.char then
         -- The same Next up as the Overview page (from when it was last shown).
         local h = ns.lastHero
@@ -45,7 +45,7 @@ local function updatePosition()
 end
 
 local function makeOwnButton()
-    button = CreateFrame("Button", "ForeverCompanionMinimapButton", Minimap)
+    button = CreateFrame("Button", "CapybarasAlmanacMinimapButton", Minimap)
     button:SetSize(31, 31)
     button:SetFrameStrata("MEDIUM")
     button:SetFrameLevel(8)
@@ -98,7 +98,7 @@ ns:Listen("READY", function()
     local DBIcon = LibStub and LibStub("LibDBIcon-1.0", true)
     if LDB and DBIcon then
         local obj = LDB:NewDataObject(ADDON, {
-            type = "launcher", text = "Forever Companion", icon = ICON,
+            type = "launcher", text = "Capybaras' Almanac", icon = ICON,
             OnClick = function(_, b) onClick(b) end,
             OnTooltipShow = function(tt) fillTooltip(tt) end,
         })

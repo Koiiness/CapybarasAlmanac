@@ -30,7 +30,7 @@ end
 
 local applyGuide  -- defined below; declared here so S.Report can call it
 
--- Returns a report table used by the UI and /fc spec.
+-- Returns a report table used by the UI and /ca spec.
 function S.Report()
     local class = ns.char.class
     local spec, manual, how, guess = ns:GetSpec()
@@ -194,7 +194,7 @@ local function talentLine(tooltip, name)
     d.name, d.advice, d.t = name, text or "(none)", date("%H:%M:%S")
     if text then
         tooltip:AddLine(" ")
-        tooltip:AddLine("|cff7fd4ffCompanion:|r " .. text, r, g, b, true)
+        tooltip:AddLine("|cff7fd4ffAlmanac:|r " .. text, r, g, b, true)
         tooltip:Show()
     end
 end
@@ -312,7 +312,7 @@ ns:Command("spec", "show your spec, talents and what to take next", function()
     local r = S.Report()
     ns:Print("gear is scored for " .. r.role .. ", " .. tostring(r.how) .. ".")
     if r.modern then
-        print("  The game didn't report talent trees. Run /fc talentdebug.")
+        print("  The game didn't report talent trees. Run /ca talentdebug.")
         return
     end
     for i, tree in ipairs(r.trees) do

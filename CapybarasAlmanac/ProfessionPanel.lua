@@ -1,4 +1,4 @@
--- ProfessionPanel (experiment): a slim Forever Companion panel docked beside
+-- ProfessionPanel (experiment): a slim Capybaras' Almanac panel docked beside
 -- the game's profession window, so the advice is where you craft:
 --   * Next for skill-ups: the first step of your leveling path
 --   * The selected recipe: skill-up chance, what to do with what you make
@@ -55,7 +55,7 @@ end
 
 local function build()
     if panel then return panel end
-    local f = CreateFrame("Frame", "ForeverCompanionProfessionPanel", UIParent, "BackdropTemplate")
+    local f = CreateFrame("Frame", "CapybarasAlmanacProfessionPanel", UIParent, "BackdropTemplate")
     f:SetWidth(250)
     f:SetFrameStrata("HIGH")
     f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
@@ -64,7 +64,7 @@ local function build()
     f.title = f:CreateFontString(nil, "OVERLAY")
     f.title:SetFontObject(TH.Font("heading"))
     f.title:SetPoint("TOPLEFT", 12, -12)
-    f.title:SetText("Forever Companion")
+    f.title:SetText("Capybaras' Almanac")
     f.body = f:CreateFontString(nil, "OVERLAY")
     f.body:SetFontObject(TH.Font("small"))
     f.body:SetPoint("TOPLEFT", 12, -34)
@@ -80,7 +80,7 @@ local function build()
     f.open.text = f.open:CreateFontString(nil, "OVERLAY")
     f.open.text:SetFontObject(TH.Font("small"))
     f.open.text:SetPoint("CENTER")
-    f.open.text:SetText("Full plan in Forever Companion")
+    f.open.text:SetText("Full plan in Capybaras' Almanac")
     f.open:SetScript("OnClick", function() if ns.OpenPage then ns:OpenPage("Professions") end end)
     f:Hide()
     panel = f
@@ -163,7 +163,7 @@ end
 local lastSel
 local function update(force)
     local h = host()
-    -- When Forever Companion docks beside the window, the page shows this instead.
+    -- When Capybaras' Almanac docks beside the window, the page shows this instead.
     if h and ns.db.settings.dock ~= false then
         if panel then panel:Hide() end
         local profName, recipeName = selection()

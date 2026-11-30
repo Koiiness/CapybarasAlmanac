@@ -1,5 +1,5 @@
 -- BagBadges (experiment): a small corner badge on each item in WoW's bags
--- saying what Forever Companion suggests, so you see it at a glance; the
+-- saying what Capybaras' Almanac suggests, so you see it at a glance; the
 -- item's tooltip says why.
 --   green arrow  an upgrade you can wear
 --   coin         sell to a vendor
@@ -184,7 +184,7 @@ local function paintSlots()
                     local up = slotUpgrade[id]
                     if up then
                         GameTooltip:AddLine(" ")
-                        GameTooltip:AddLine("Forever Companion: upgrade in your bags", 0.5, 0.83, 1)
+                        GameTooltip:AddLine("Capybaras' Almanac: upgrade in your bags", 0.5, 0.83, 1)
                         GameTooltip:AddDoubleLine(up.link, ns.Gear.UpText(up.cmp), 1, 1, 1, 0.5, 0.83, 0.35)
                         GameTooltip:Show()
                         return
@@ -193,7 +193,7 @@ local function paintSlots()
                     if okB and best then
                         local main = ns.Research.Describe(best)
                         GameTooltip:AddLine(" ")
-                        GameTooltip:AddLine("Forever Companion: best to chase", 0.5, 0.83, 1)
+                        GameTooltip:AddLine("Capybaras' Almanac: best to chase", 0.5, 0.83, 1)
                         GameTooltip:AddDoubleLine(best.link, ns.Gear.UpText(best.cmp), 1, 1, 1, 0.5, 0.83, 0.35)
                         if main then GameTooltip:AddLine(main, 0.7, 0.7, 0.7, true) end
                         GameTooltip:Show()

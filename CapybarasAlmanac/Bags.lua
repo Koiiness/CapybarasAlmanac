@@ -74,7 +74,7 @@ function B.Find(query)
 end
 
 ns:Command("find", "<name> find an item in bags and banks of all your characters", function(arg)
-    if not arg or arg == "" then ns:Print("usage: /fc find <item name>") return end
+    if not arg or arg == "" then ns:Print("usage: /ca find <item name>") return end
     local any = false
     for _, r in pairs(B.Find(arg)) do
         any = true
@@ -159,7 +159,7 @@ end
 
 ns:Command("selljunk", "sell gray items (vendor window must be open)", function() B.SellJunk() end)
 
--- /fc keep <item>: never suggest selling it. /fc unkeep <item>: undo.
+-- /ca keep <item>: never suggest selling it. /ca unkeep <item>: undo.
 local function itemFromArg(arg)
     if not arg or arg == "" then return end
     local id = C.ItemID(arg) or tonumber(arg)
@@ -171,7 +171,7 @@ local function itemFromArg(arg)
 end
 ns:Command("keep", "<item> never suggest selling this item (shift-click it into chat, or type its name)", function(arg)
     local id = itemFromArg(arg)
-    if not id then ns:Print("which item? Shift-click it after /fc keep, or type its name.") return end
+    if not id then ns:Print("which item? Shift-click it after /ca keep, or type its name.") return end
     ns.Disposition.SetKept(id, true)
     ns:Print((select(2, C.GetItemInfo(id)) or ("item " .. id)) .. " is on your keep list; it won't be suggested for selling.")
 end)

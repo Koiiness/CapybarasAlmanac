@@ -88,7 +88,7 @@ function TH.Reset() cache = nil end
 local fonts = {}
 local function font(name, file, size, fallback)
     if fonts[name] then return fonts[name] end
-    local f = CreateFont("ForeverCompanionFont" .. name)
+    local f = CreateFont("CapybarasAlmanacFont" .. name)
     if not (file and pcall(f.SetFont, f, file, size, "") and f:GetFont()) then
         f:CopyFontObject(fallback)
     end

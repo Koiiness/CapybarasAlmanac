@@ -21,12 +21,12 @@ end
 function SH.Text()
     local c = ns.char
     local who = c and ns.CharLabel(c, ns:CharKey()) or (UnitName("player") or "?")
-    local header = string.format("**Forever Companion %s feedback** from %s, %s", version(), who, date("%Y-%m-%d"))
+    local header = string.format("**Capybaras' Almanac %s feedback** from %s, %s", version(), who, date("%Y-%m-%d"))
     local notes = ns.db.notes or {}
     local errors = ns.db.errors or {}
     local lines = { header }
     if #notes == 0 and #errors == 0 then
-        lines[#lines + 1] = "(No notes or errors yet. Leave a note with the button in the sidebar or /fc note <text>.)"
+        lines[#lines + 1] = "(No notes or errors yet. Leave a note with the button in the sidebar or /ca note <text>.)"
         return table.concat(lines, "\n"), 0, 0
     end
 
@@ -72,7 +72,7 @@ end
 ----------------------------------------------------------------------
 local win
 local function build()
-    local f = CreateFrame("Frame", "ForeverCompanionShare", UIParent, "BackdropTemplate")
+    local f = CreateFrame("Frame", "CapybarasAlmanacShare", UIParent, "BackdropTemplate")
     f:SetSize(560, 400)
     f:SetPoint("CENTER")
     f:SetFrameStrata("DIALOG")
@@ -84,7 +84,7 @@ local function build()
     f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
     f:SetBackdropColor(0.06, 0.065, 0.08, 0.98)
     f:SetBackdropBorderColor(0.5, 0.83, 1, 0.8)
-    tinsert(UISpecialFrames, "ForeverCompanionShare")
+    tinsert(UISpecialFrames, "CapybarasAlmanacShare")
 
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 14, -12)
@@ -127,7 +127,7 @@ local function build()
     end
     button("Select all again", 14, function() box:SetFocus() box:HighlightText() end)
     f.clear = button("Clear notes I've sent", 194, function()
-        StaticPopup_Show("FOREVERCOMPANION_CLEARNOTES")
+        StaticPopup_Show("CAPYBARASALMANAC_CLEARNOTES")
     end)
     local count = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     count:SetPoint("BOTTOMRIGHT", -16, 26)
@@ -148,7 +148,7 @@ function SH.Open()
     win.box:HighlightText()
 end
 
-StaticPopupDialogs["FOREVERCOMPANION_CLEARNOTES"] = {
+StaticPopupDialogs["CAPYBARASALMANAC_CLEARNOTES"] = {
     text = "Clear your notes and the error log? Do this after you've pasted them into Discord.",
     button1 = YES, button2 = NO,
     OnAccept = function()

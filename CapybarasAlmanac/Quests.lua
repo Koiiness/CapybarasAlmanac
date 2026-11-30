@@ -215,7 +215,7 @@ ns:On("PLAYER_LEVEL_UP", function(_, newLevel)
         local tips = {}
         if newLevel and newLevel % 2 == 0 then tips[#tips + 1] = "new spells may be at your class trainer" end
         local ups = ns.Gear and ns.Gear.BagUpgrades() or {}
-        if #ups > 0 then tips[#tips + 1] = #ups .. " gear upgrade(s) in your bags (/fc gear)" end
+        if #ups > 0 then tips[#tips + 1] = #ups .. " gear upgrade(s) in your bags (/ca gear)" end
         local zones = Q.Zones()
         if #zones > 0 then tips[#tips + 1] = "good zones: " .. table.concat(zones, ", ", 1, math.min(3, #zones)) end
         if #tips > 0 then ns:Print("level " .. (newLevel or UnitLevel("player")) .. "! " .. table.concat(tips, "; ") .. ".") end

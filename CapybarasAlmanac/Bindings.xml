@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="CAPYBARASALMANAC_TOGGLE" header="CAPYBARASALMANAC" category="ADDONS">
+        CapybarasAlmanac_Toggle()
+    </Binding>
+</Bindings>

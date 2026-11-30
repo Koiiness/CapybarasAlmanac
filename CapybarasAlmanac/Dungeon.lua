@@ -17,7 +17,7 @@ local function rateText(r) return r and (ns.Research.FormatRate(r) .. " drop") o
 
 local function build()
     if panel then return panel end
-    local f = CreateFrame("Frame", "ForeverCompanionWantedHere", UIParent, "BackdropTemplate")
+    local f = CreateFrame("Frame", "CapybarasAlmanacWantedHere", UIParent, "BackdropTemplate")
     f:SetSize(250, 60)
     f:SetFrameStrata("MEDIUM")
     -- WoW's rounded tooltip border; slightly smaller than the rest of the UI.
@@ -119,14 +119,14 @@ function DG.Refresh(announce)
     -- One chat line on arrival, so it's there even with the panel closed.
     if announce then
         if #list == 0 then
-            print("|cff7fd4ffForever Companion|r " .. gray("Nothing in " .. name .. " is an upgrade for you right now. Have a good run!"))
+            print("|cff7fd4ffCapybaras' Almanac|r " .. gray("Nothing in " .. name .. " is an upgrade for you right now. Have a good run!"))
         else
             local parts = {}
             for i = 1, math.min(3, #list) do
                 local w = list[i]
                 parts[#parts + 1] = (w.link or "?") .. gray(" (" .. (w.boss or "?") .. ", " .. rateText(w.rate) .. ")")
             end
-            print("|cff7fd4ffForever Companion|r wanted in " .. name .. ": " .. table.concat(parts, ", ")
+            print("|cff7fd4ffCapybaras' Almanac|r wanted in " .. name .. ": " .. table.concat(parts, ", ")
                 .. (#list > 3 and gray(" and " .. (#list - 3) .. " more") or ""))
         end
     end
@@ -181,7 +181,7 @@ function DG.Place()
     -- whatever would cover it.
     local covers = {}
     for _, n in ipairs(BAGS) do covers[#covers + 1] = _G[n] end
-    covers[#covers + 1] = _G.ForeverCompanionFrame
+    covers[#covers + 1] = _G.CapybarasAlmanacFrame
     local function overlaps(b)
         if not (b and b:IsShown() and b:GetLeft() and f:GetLeft()) then return false end
         local s = f:GetEffectiveScale() / b:GetEffectiveScale()
@@ -199,7 +199,7 @@ function DG.Place()
 end
 ns:Listen("READY", function()
     C_Timer.After(1.5, function()
-        local watch = { _G.ForeverCompanionFrame }
+        local watch = { _G.CapybarasAlmanacFrame }
         for _, n in ipairs(BAGS) do watch[#watch + 1] = _G[n] end
         for _, b in ipairs(watch) do
             if b and b.HookScript then
@@ -242,7 +242,7 @@ local function addBossLines(tooltip)
     local list = name and wantedByBoss[name]
     if not list then return end
     tooltip:AddLine(" ")
-    tooltip:AddLine("Forever Companion: drops for you", 0.5, 0.83, 1)
+    tooltip:AddLine("Capybaras' Almanac: drops for you", 0.5, 0.83, 1)
     for i = 1, math.min(4, #list) do
         local w = list[i]
         tooltip:AddDoubleLine(w.link or "?", (w.cmp and ns.Gear.UpText(w.cmp) .. ", " or "") .. rateText(w.rate),

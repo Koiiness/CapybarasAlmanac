@@ -27,7 +27,7 @@ local DEFAULTS = {
 ----------------------------------------------------------------------
 -- Printing
 ----------------------------------------------------------------------
-local PREFIX = "|cff7fd4ffForever Companion|r: "
+local PREFIX = "|cff7fd4ffCapybaras' Almanac|r: "
 function ns:Print(...)
     print(PREFIX .. strjoin(" ", tostringall(...)))
 end
@@ -52,7 +52,7 @@ function ns:Recorded(kind, text)
     local now = GetTime()
     if lastRecorded[kind] and now - lastRecorded[kind] < 180 then return end
     lastRecorded[kind] = now
-    print("|cff7fd4ffForever Companion|r |cff9a9ca3recorded:|r " .. text)
+    print("|cff7fd4ffCapybaras' Almanac|r |cff9a9ca3recorded:|r " .. text)
 end
 
 -- WoW hides some unit details in instances (secret values); they can't be
@@ -89,7 +89,7 @@ function ns:On(event, fn)
 end
 
 -- A small profiler: how much time each event, message, delayed job and
--- page render takes. /fc perf shows the biggest costs.
+-- page render takes. /ca perf shows the biggest costs.
 local perf, now = {}, debugprofilestop or function() return GetTime() * 1000 end
 local function measure(key, started)
     local ms = now() - started
@@ -177,7 +177,7 @@ end
 
 function ns.Color(hex, text) return "|cff" .. hex .. tostring(text) .. "|r" end
 
--- /fc perf: the addon's biggest time costs since login (also saved for troubleshooting).
+-- /ca perf: the addon's biggest time costs since login (also saved for troubleshooting).
 function ns.PerfReport(n)
     local list = {}
     for k, p in pairs(perf) do list[#list + 1] = { k = k, calls = p.calls, ms = p.ms, max = p.max } end
@@ -258,9 +258,17 @@ end
 
 ns:On("ADDON_LOADED", function(_, name)
     if name ~= ADDON then return end
-    ForeverCompanionDB = ForeverCompanionDB or {}
-    applyDefaults(ForeverCompanionDB, DEFAULTS)
-    ns.db = ForeverCompanionDB
+    -- Renamed from Forever Companion: bring its saved data across once.
+    -- (Its file is copied to CapybarasAlmanac.lua by the installer; the
+    -- old table name is listed in the TOC so it loads, then cleared so it
+    -- isn't saved twice.)
+    if not CapybarasAlmanacDB and type(ForeverCompanionDB) == "table" then
+        CapybarasAlmanacDB = ForeverCompanionDB
+    end
+    ForeverCompanionDB = nil
+    CapybarasAlmanacDB = CapybarasAlmanacDB or {}
+    applyDefaults(CapybarasAlmanacDB, DEFAULTS)
+    ns.db = CapybarasAlmanacDB
 end)
 
 ns:On("PLAYER_LOGIN", function()
@@ -304,7 +312,7 @@ ns:On("PLAYER_LOGIN", function()
     ns:Fire("READY")
     if not ns.db.welcomed then
         ns.db.welcomed = true
-        ns:Print("welcome! Type |cffffff00/fc|r or click the minimap button to open it, |cffffff00/fc help|r for commands.")
+        ns:Print("welcome! Type |cffffff00/ca|r or click the minimap button to open it, |cffffff00/ca help|r for commands.")
     end
 end)
 
@@ -314,7 +322,7 @@ end)
 local commands = {}
 function ns:Command(name, help, fn) commands[name] = { help = help, fn = fn } end
 
--- Commands for checking the addon itself: listed under /fc dev, not /fc help.
+-- Commands for checking the addon itself: listed under /ca dev, not /ca help.
 local DEV = { talentdebug = true, testcard = true, tour = true, shots = true, perf = true }
 
 local function printHelp()
@@ -323,13 +331,14 @@ local function printHelp()
     for k in pairs(commands) do if not DEV[k] then names[#names + 1] = k end end
     table.sort(names)
     for _, k in ipairs(names) do
-        print("  |cffffff00/fc " .. k .. "|r  " .. commands[k].help)
+        print("  |cffffff00/ca " .. k .. "|r  " .. commands[k].help)
     end
 end
 
-SLASH_FOREVERCOMPANION1 = "/fc"
-SLASH_FOREVERCOMPANION2 = "/forevercompanion"
-SlashCmdList.FOREVERCOMPANION = function(msg)
+SLASH_CAPYBARASALMANAC1 = "/ca"
+SLASH_CAPYBARASALMANAC2 = "/almanac"
+SLASH_CAPYBARASALMANAC3 = "/fc"   -- the old Forever Companion command still works
+SlashCmdList.CAPYBARASALMANAC = function(msg)
     msg = strtrim(msg or "")
     local cmd, rest = msg:match("^(%S*)%s*(.-)$")
     cmd = (cmd or ""):lower()
@@ -340,7 +349,7 @@ SlashCmdList.FOREVERCOMPANION = function(msg)
     if cmd == "help" then printHelp() return end
     if cmd == "dev" then
         ns:Print("commands for checking the addon:")
-        for k in pairs(DEV) do if commands[k] then print("  |cffffff00/fc " .. k .. "|r  " .. commands[k].help) end end
+        for k in pairs(DEV) do if commands[k] then print("  |cffffff00/ca " .. k .. "|r  " .. commands[k].help) end end
         return
     end
     local c = commands[cmd]
@@ -393,15 +402,15 @@ end
 
 ns:Command("note", "<text> leave a note (saved when you /reload or log out)", function(arg)
     if ns:AddNote(arg) then
-        ns:Print("note saved. To send your notes, use Share notes in Settings > Data (or /fc share) and paste into Discord.")
+        ns:Print("note saved. To send your notes, use Share notes in Settings > Data (or /ca share) and paste into Discord.")
     else
-        ns:Print("usage: /fc note <what you want to say>")
+        ns:Print("usage: /ca note <what you want to say>")
     end
 end)
 
 ns:Command("notes", "list your saved notes", function()
     local notes = ns.db.notes or {}
-    if #notes == 0 then ns:Print("no notes yet. Add one with /fc note <text>.") return end
+    if #notes == 0 then ns:Print("no notes yet. Add one with /ca note <text>.") return end
     for i, n in ipairs(notes) do print(string.format("  %d. [%s] %s", i, n.t, n.text)) end
 end)
 
@@ -441,11 +450,11 @@ do
                 -- (Blizzard's included) would look like ours.
                 local ours = {}
                 for line in stack:gmatch("[^\n]+") do
-                    if not line:find("ForeverCompanion/Core.lua", 1, true) then ours[#ours + 1] = line end
+                    if not line:find("CapybarasAlmanac/Core.lua", 1, true) then ours[#ours + 1] = line end
                 end
                 stack = table.concat(ours, "\n")
-                if text:find("ForeverCompanion", 1, true) or text:find("AtlasLoot", 1, true) or text:find("AtlasBIS", 1, true)
-                    or stack:find("ForeverCompanion", 1, true) then
+                if text:find("CapybarasAlmanac", 1, true) or text:find("AtlasLoot", 1, true) or text:find("AtlasBIS", 1, true)
+                    or stack:find("CapybarasAlmanac", 1, true) then
                     local entry = text .. (stack ~= "" and ("\n" .. stack) or "")
                     if ns.db then ns:LogError("lua", entry) else pendingErrors[#pendingErrors + 1] = entry end
                 end
@@ -467,8 +476,8 @@ local function freshChar(char)
     char.bankTime, char.bankGuid, char.avgIlvl, char.favor = nil, nil, nil, nil
 end
 
-StaticPopupDialogs["FOREVERCOMPANION_RESET"] = {
-    text = "Clear Forever Companion's saved data for %s?\n\nPrices, notes and settings are kept. Bags and gear refresh right away; open your bank and profession windows again to record them.",
+StaticPopupDialogs["CAPYBARASALMANAC_RESET"] = {
+    text = "Clear Capybaras' Almanac's saved data for %s?\n\nPrices, notes and settings are kept. Bags and gear refresh right away; open your bank and profession windows again to record them.",
     button1 = YES, button2 = NO,
     OnAccept = function(_, all)
         if all then
@@ -488,11 +497,11 @@ StaticPopupDialogs["FOREVERCOMPANION_RESET"] = {
 }
 
 ns:Command("reset", "clear this character's saved data (asks first)", function()
-    local dialog = StaticPopup_Show("FOREVERCOMPANION_RESET", ns.CharLabel(ns.char, ns:CharKey()))
+    local dialog = StaticPopup_Show("CAPYBARASALMANAC_RESET", ns.CharLabel(ns.char, ns:CharKey()))
     if dialog then dialog.data = false end
 end)
 
 ns:Command("resetall", "clear saved data for every character (asks first)", function()
-    local dialog = StaticPopup_Show("FOREVERCOMPANION_RESET", "ALL characters")
+    local dialog = StaticPopup_Show("CAPYBARASALMANAC_RESET", "ALL characters")
     if dialog then dialog.data = true end
 end)

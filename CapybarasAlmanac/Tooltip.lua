@@ -39,7 +39,7 @@ local function addLines(tooltip)
     if not a then return end
     local DS = ns.Disposition
     local detail = IsShiftKeyDown()
-    local NAME = "|cff7fd4ffCompanion:|r "
+    local NAME = "|cff7fd4ffAlmanac:|r "
 
     -- Three short lines: what it is for you, the one thing to do with it,
     -- and how to see more. WoW's own comparison already lists the stat

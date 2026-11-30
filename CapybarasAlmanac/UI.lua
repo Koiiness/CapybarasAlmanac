@@ -17,7 +17,7 @@ local ROUNDED = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface
 local SQUARE = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 }
 local WIDTH, HEIGHT, SIDEBAR = 780, 560, 160
 local CONTENT_W = WIDTH - SIDEBAR - 46
-local docked   -- the WoW window Forever Companion is attached to, if any
+local docked   -- the WoW window Capybaras' Almanac is attached to, if any
 local function sizeMode()
     if docked then return "docked" end
     return (ns.db and ns.db.settings.windowSize == "compact") and "compact" or "full"
@@ -2351,14 +2351,14 @@ pages.Settings = function()
             known[#known + 1] = string.format("%s (%d spell prices)", c:sub(1, 1) .. c:sub(2):lower(), n)
         end
         table.sort(known)
-        P.Note("Training prices never change, so each class only needs one trainer visit, by you or any guildmate with Forever Companion. "
+        P.Note("Training prices never change, so each class only needs one trainer visit, by you or any guildmate with Capybaras' Almanac. "
             .. (#known > 0 and ("Known so far: " .. table.concat(known, ", ") .. ".") or "None known yet: visit your class trainer once."), GRAY)
     end
     local goal = ns.Gold.Goal()
     P.Choices("Savings goal:", {
         { label = "Riding and mount", active = goal ~= nil and goal.default == true, onClick = function() ns.char.goal = nil ns.RenderUI() end },
         { label = (goal and not goal.default) and (goal.name .. ", " .. M(goal.amount)) or "My own goal...",
-          active = goal ~= nil and not goal.default, onClick = function() StaticPopup_Show("FOREVERCOMPANION_GOAL") end },
+          active = goal ~= nil and not goal.default, onClick = function() StaticPopup_Show("CAPYBARASALMANAC_GOAL") end },
         { label = "None", active = goal == nil, onClick = function() ns.char.goal = false ns.RenderUI() end },
     })
     P.Section("Selling", "Selling", 2.5)
@@ -2384,9 +2384,9 @@ pages.Settings = function()
             { label = "A card", active = style == "card", onClick = setStyle("card") },
             { label = "Off", active = style == "off", onClick = setStyle("off") },
         })
-        P.Choices(nil, { { label = "Preview", kind = "secondary", onClick = function() SlashCmdList.FOREVERCOMPANION("testcard") end } })
+        P.Choices(nil, { { label = "Preview", kind = "secondary", onClick = function() SlashCmdList.CAPYBARASALMANAC("testcard") end } })
     end
-    P.Choices("A Forever Companion tab on WoW's windows (Character, Bags, Professions, Talents...):", {
+    P.Choices("A Capybaras' Almanac tab on WoW's windows (Character, Bags, Professions, Talents...):", {
         { label = "Show", active = onOff("dock", true), onClick = set("dock", true) },
         { label = "Hide", active = not onOff("dock", true), onClick = set("dock", false) },
     })
@@ -2399,7 +2399,7 @@ pages.Settings = function()
         { label = "Compact (character panel size)", active = sizeMode() == "compact", onClick = function() ns.SetWindowSize("compact") end },
     })
     P.Choices("Beside the game's profession window:", {
-        { label = "Show Forever Companion advice", active = onOff("professionPanel", true), onClick = set("professionPanel", true) },
+        { label = "Show Capybaras' Almanac advice", active = onOff("professionPanel", true), onClick = set("professionPanel", true) },
         { label = "Don't", active = not onOff("professionPanel", true), onClick = set("professionPanel", false) },
     })
     P.Choices("In dungeons, show what's wanted there:", {
@@ -2436,11 +2436,11 @@ pages.Settings = function()
     P.SubHeader("Saved data")
     P.Note("Each character's bags, bank, gear and recipes are saved so pages can plan across characters. Prices, notes and settings are shared.", GRAY)
     P.Row({ title = color("ff6060", "Reset this character's data..."), sub = "Asks first. Bags and gear refresh right away; open your bank and profession windows again.",
-            onClick = function() SlashCmdList.FOREVERCOMPANION("reset") end })
+            onClick = function() SlashCmdList.CAPYBARASALMANAC("reset") end })
     P.Row({ title = color("ff6060", "Reset every character's data..."), sub = "Asks first. Prices, notes and settings are kept.",
-            onClick = function() SlashCmdList.FOREVERCOMPANION("resetall") end })
+            onClick = function() SlashCmdList.CAPYBARASALMANAC("resetall") end })
     P.Row({ icon = ICONS.Quest, title = "Show errors the addon caught", sub = "Also saved for troubleshooting",
-            onClick = function() SlashCmdList.FOREVERCOMPANION("errors") end })
+            onClick = function() SlashCmdList.CAPYBARASALMANAC("errors") end })
 end
 
 pages.Talents = function()
@@ -2450,7 +2450,7 @@ pages.Talents = function()
     if r.modern then
         P.Tiles({ { spec.name .. "  " .. color(GRAY, spec.role), label, r.guess and "f0a040" or BLUE } })
         P.Header("Couldn't read your talents")
-        P.Note("The game didn't report a talent tree Forever Companion can read. Gear advice still works using the spec above; " ..
+        P.Note("The game didn't report a talent tree Capybaras' Almanac can read. Gear advice still works using the spec above; " ..
             "pick a different one on the Gear page if it's wrong.", GRAY)
         P.Note("What the game reports (also saved so it can be checked outside the game):", GRAY)
         for _, line in ipairs(ns.Spec.SaveDiagnostics()) do P.Row({ title = line }) end
@@ -2841,7 +2841,7 @@ local relayout
 local function build()
     applySizeVars()
     -- WoW's classic dialog window: dark marble background and gold border.
-    frame = CreateFrame("Frame", "ForeverCompanionFrame", UIParent, "BackdropTemplate")
+    frame = CreateFrame("Frame", "CapybarasAlmanacFrame", UIParent, "BackdropTemplate")
     frame:SetSize(WIDTH, HEIGHT)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("HIGH")
@@ -2853,7 +2853,7 @@ local function build()
     frame:SetScript("OnDragStart", frame.StartMoving)
     frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
     frame:SetBackdrop(TH.DIALOG)
-    tinsert(UISpecialFrames, "ForeverCompanionFrame")  -- Escape closes it
+    tinsert(UISpecialFrames, "CapybarasAlmanacFrame")  -- Escape closes it
 
     -- Beside a WoW window: that window's own frame (metal border, rock
     -- background), so it reads as part of it.
@@ -2884,7 +2884,7 @@ local function build()
     header:SetPoint("TOP", 0, 12)
     local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     title:SetPoint("TOP", header, "TOP", 0, -14)
-    title:SetText("Forever Companion")
+    title:SetText("Capybaras' Almanac")
     subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     subtitle:SetPoint("TOPLEFT", 20, -20)
     subtitle:Hide()
@@ -2900,7 +2900,7 @@ local function build()
     local noteBtn = navButton(frame, "Settings", #PAGE_ORDER + 1)
     ns.noteButton = noteBtn
     noteBtn.icon:SetTexture("Interface\\Icons\\INV_Misc_Note_02")
-    noteBtn:SetScript("OnClick", function() StaticPopup_Show("FOREVERCOMPANION_NOTE", current) end)
+    noteBtn:SetScript("OnClick", function() StaticPopup_Show("CAPYBARASALMANAC_NOTE", current) end)
     noteBtn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText("Leave a note", 1, 1, 1)
@@ -2975,7 +2975,7 @@ local function build()
     end
     footerButton("Sell gray junk", "Sells every gray (poor quality) item.", function() ns.Bags.SellJunk() end)
     footerButton("Sell vendor items", "Sells everything on the Vendor tab. You'll be asked first.",
-        function() StaticPopup_Show("FOREVERCOMPANION_SELL") end)
+        function() StaticPopup_Show("CAPYBARASALMANAC_SELL") end)
     footerText = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     footerText:SetJustifyH("LEFT")
 
@@ -3036,7 +3036,7 @@ local function build()
     frame:Hide()
 end
 
-StaticPopupDialogs["FOREVERCOMPANION_SELL"] = {
+StaticPopupDialogs["CAPYBARASALMANAC_SELL"] = {
     text = "Sell everything on the Vendor tab? You can buy back the last 12 items from the vendor.",
     button1 = YES, button2 = NO,
     OnAccept = function() ns.Bags.SellAdvised() end,
@@ -3064,7 +3064,7 @@ end
 
 ----------------------------------------------------------------------
 -- Docking: open beside WoW's own windows, on the matching page, and close
--- with them. Opening /fc yourself undocks it back to its own spot.
+-- with them. Opening /ca yourself undocks it back to its own spot.
 ----------------------------------------------------------------------
 local DOCK = {
     -- frame name, page, tab (or a function returning one)
@@ -3090,7 +3090,7 @@ local DOCK = {
     { "TalentFrame", "Talents", "Next" },
     { "QuestLogFrame", "Quests", "Active" },
 }
-local dockClosed = {}   -- WoW windows you closed Forever Companion beside (until they close)
+local dockClosed = {}   -- WoW windows you closed Capybaras' Almanac beside (until they close)
 local savedPoint
 
 -- The tabs hanging down a window's side (Forever's Character window and the
@@ -3223,7 +3223,7 @@ function ns.Undock()
 end
 
 -- A small tab on the edge of each WoW window; clicking it slides the
--- matching Forever Companion page out beside the window. Whether it's open
+-- matching Capybaras' Almanac page out beside the window. Whether it's open
 -- is remembered per window (ns.db.ui.dockOpen).
 local tabs = {}
 local openDock
@@ -3369,7 +3369,7 @@ local function dockTab(host, page, tab)
             -- nothing more: the icon says it
         elseif t then
             t.native = true
-            t:SetText("Companion")
+            t:SetText("Almanac")
             if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, t, 0) end
         else
             t = CreateFrame("Button", nil, UIParent, "BackdropTemplate")
@@ -3378,13 +3378,13 @@ local function dockTab(host, page, tab)
             t.label = t:CreateFontString(nil, "OVERLAY")
             t.label:SetFontObject(GameFontNormalSmall)
             t.label:SetPoint("CENTER")
-            t.label:SetText("Companion")
+            t.label:SetText("Almanac")
             t:SetSize(math.ceil(t.label:GetStringWidth()) + 24, 26)
         end
         t:SetClampedToScreen(true)
         t:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText("Forever Companion", 1, 1, 1)
+            GameTooltip:SetText("Capybaras' Almanac", 1, 1, 1)
             GameTooltip:AddLine(docked == host and "Click to close" or ("Advice for this window: " .. page), 0.7, 0.7, 0.7)
             GameTooltip:Show()
         end)
@@ -3493,7 +3493,7 @@ openDock = function(host, page, tab)
     for h, tb in pairs(tabs) do setTabSelected(tb, h == host) end
     ns.RenderUI()
     -- For the author: a screenshot each time a page opens beside a window
-    -- (/fc shots), so layout can be checked without pressing a key.
+    -- (/ca shots), so layout can be checked without pressing a key.
     if ns.db.settings.autoShots and Screenshot then
         local name = host:GetName() or "?"
         lastShot = lastShot or {}
@@ -3626,7 +3626,7 @@ ns:Listen("READY", function() C_Timer.After(1, hookHosts) end)
 ns:On("ADDON_LOADED", function(_, name)
     if name and (name:find("Professions") or name:find("TradeSkill") or name:find("Talent")) then C_Timer.After(0.1, hookHosts) end
 end)
--- Closing Forever Companion beside a WoW window keeps it closed until that window closes.
+-- Closing Capybaras' Almanac beside a WoW window keeps it closed until that window closes.
 ns:Listen("READY", function()
     C_Timer.After(1.2, function()
         if not frame then build() end
@@ -3735,14 +3735,14 @@ end
 ns:On("MERCHANT_SHOW", function() ns.RefreshUI() end)
 ns:On("MERCHANT_CLOSED", function() ns.RefreshUI() end)
 
-BINDING_HEADER_FOREVERCOMPANION = "Forever Companion"
-BINDING_NAME_FOREVERCOMPANION_TOGGLE = "Toggle window"
+BINDING_HEADER_CAPYBARASALMANAC = "Capybaras' Almanac"
+BINDING_NAME_CAPYBARASALMANAC_TOGGLE = "Toggle window"
 
-function ForeverCompanion_Toggle() ns:ToggleUI() end
+function CapybarasAlmanac_Toggle() ns:ToggleUI() end
 
 ns.CurrentPage = function() return current end
 
-StaticPopupDialogs["FOREVERCOMPANION_NOTE"] = {
+StaticPopupDialogs["CAPYBARASALMANAC_NOTE"] = {
     text = "Note about the %s page (saved when you /reload or log out):",
     button1 = "Save", button2 = CANCEL,
     hasEditBox = 1, editBoxWidth = 320, maxLetters = 500,
@@ -3752,11 +3752,11 @@ StaticPopupDialogs["FOREVERCOMPANION_NOTE"] = {
     end,
     OnAccept = function(self)
         local eb = self.editBox or self.EditBox or (self.GetEditBox and self:GetEditBox())
-        if eb and ns:AddNote(eb:GetText()) then ns:Print("note saved. To send your notes, use Share notes in Settings > Data (or /fc share) and paste into Discord.") end
+        if eb and ns:AddNote(eb:GetText()) then ns:Print("note saved. To send your notes, use Share notes in Settings > Data (or /ca share) and paste into Discord.") end
     end,
     EditBoxOnEnterPressed = function(self)
         local parent = self:GetParent()
-        if ns:AddNote(self:GetText()) then ns:Print("note saved. To send your notes, use Share notes in Settings > Data (or /fc share) and paste into Discord.") end
+        if ns:AddNote(self:GetText()) then ns:Print("note saved. To send your notes, use Share notes in Settings > Data (or /ca share) and paste into Discord.") end
         parent:Hide()
     end,
     EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
@@ -3772,7 +3772,7 @@ local function setGoalFrom(text)
     ns.RenderUI()
     return true
 end
-StaticPopupDialogs["FOREVERCOMPANION_GOAL"] = {
+StaticPopupDialogs["CAPYBARASALMANAC_GOAL"] = {
     text = "Your savings goal: the gold, then a name (e.g. 50 Epic staff).",
     button1 = OKAY, button2 = CANCEL,
     hasEditBox = 1, editBoxWidth = 260, maxLetters = 60,
@@ -3811,7 +3811,7 @@ ns:Command("touch", "toggle touch mode (bigger window, easier to tap)", function
 
 ns:Command("shots", "take a screenshot whenever a page opens beside a WoW window (for checking layout)", function()
     ns.db.settings.autoShots = not ns.db.settings.autoShots
-    ns:Print(ns.db.settings.autoShots and "screenshots on: one each time a page opens beside a window. /fc shots again to stop."
+    ns:Print(ns.db.settings.autoShots and "screenshots on: one each time a page opens beside a window. /ca shots again to stop."
         or "screenshots off.")
 end)
 
@@ -3830,7 +3830,7 @@ blockedLog:SetScript("OnEvent", function(_, event, addon, fn)
 end)
 
 -- For UX reviews: opens every page and tab of the full window in turn and
--- takes a screenshot of each (/fc tour).
+-- takes a screenshot of each (/ca tour).
 ns:Command("tour", "screenshot every page and tab of the full window, for a UX review", function()
     if InCombatLockdown() then ns:Print("after combat.") return end
     if not frame then build() end

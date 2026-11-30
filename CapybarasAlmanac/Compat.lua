@@ -70,13 +70,13 @@ function C.TooltipLines(link)
         return out, complete
     end
     if not scanTip then
-        scanTip = CreateFrame("GameTooltip", "ForeverCompanionScanTip", nil, "GameTooltipTemplate")
+        scanTip = CreateFrame("GameTooltip", "CapybarasAlmanacScanTip", nil, "GameTooltipTemplate")
         scanTip:SetOwner(WorldFrame, "ANCHOR_NONE")
     end
     scanTip:ClearLines()
     scanTip:SetHyperlink(link)
     for i = 1, scanTip:NumLines() do
-        local fs = _G["ForeverCompanionScanTipTextLeft" .. i]
+        local fs = _G["CapybarasAlmanacScanTipTextLeft" .. i]
         local t = fs and fs:GetText()
         if t then out[#out + 1] = t end
     end
@@ -359,7 +359,7 @@ local function readTalentTreesImpl()
 end
 readTalentTrees = readTalentTreesImpl
 
--- What talent APIs this client has, for /fc talentdebug.
+-- What talent APIs this client has, for /ca talentdebug.
 function C.TalentDiagnostics()
     local out = {}
     local function add(k, v) out[#out + 1] = k .. ": " .. tostring(v) end

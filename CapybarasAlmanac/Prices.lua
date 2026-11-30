@@ -114,7 +114,7 @@ end
 function P.SourceName()
     if TSM_API then return "TradeSkillMaster" end
     if Auctionator and Auctionator.API then return "Auctionator" end
-    return "Forever Companion scans"
+    return "Capybaras' Almanac scans"
 end
 
 ----------------------------------------------------------------------
@@ -340,7 +340,7 @@ local function ensureButton()
     scanButton:SetScript("OnClick", function() P.StartScan(false) end)
     scanButton:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:AddLine("Forever Companion price scan")
+        GameTooltip:AddLine("Capybaras' Almanac price scan")
         GameTooltip:AddLine("Reads every auction so bag advice knows what items sell for. The server allows one scan every 15 minutes.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
@@ -383,7 +383,7 @@ end)
 
 ns:Command("price", "<item link or ID> show vendor, AH and disenchant value", function(arg)
     local id = C.ItemID(arg) or tonumber(arg)
-    if not id then ns:Print("shift-click an item into the command, e.g. /fc price [item]") return end
+    if not id then ns:Print("shift-click an item into the command, e.g. /ca price [item]") return end
     local adv = ns.Disposition and ns.Disposition.Evaluate({ id = id, link = select(2, C.GetItemInfo(id)), count = 1 })
     if not adv then ns:Print("item info not loaded yet; try again in a second.") return end
     ns:Print(ns.Disposition.Describe(adv))

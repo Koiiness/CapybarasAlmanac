@@ -1,10 +1,10 @@
 ## Interface: 16001
-## Title: Forever Companion
+## Title: Capybaras' Almanac
 ## Notes: Tracks gear, bags, professions and recipes; advises on upgrades, talents, questing and vendor / disenchant / AH decisions.
 ## Author: Koiiness
-## Version: 0.4.2
-## X-Website: https://github.com/Koiiness/ForeverCompanion
-## SavedVariables: ForeverCompanionDB
+## Version: 0.5.0
+## X-Website: https://github.com/Koiiness/CapybarasAlmanac
+## SavedVariables: CapybarasAlmanacDB, ForeverCompanionDB
 ## OptionalDeps: TradeSkillMaster, Auctionator, AtlasLootClassic, QuestieDB, Questie
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 

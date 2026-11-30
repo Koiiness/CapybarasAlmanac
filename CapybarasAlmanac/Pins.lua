@@ -269,7 +269,7 @@ local function ensureMapPin()
     mapPin.label:SetPoint("TOP", mapPin, "BOTTOM", 0, -2)
     mapPin:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(current and current.label or "Forever Companion pin", 1, 1, 1)
+        GameTooltip:SetText(current and current.label or "Capybaras' Almanac pin", 1, 1, 1)
         GameTooltip:AddLine("Click to clear this pin.", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
@@ -309,7 +309,7 @@ function PN.Clear()
     if mapPin then mapPin:Hide() end
     if C_Map and C_Map.ClearUserWaypoint then pcall(C_Map.ClearUserWaypoint) end
 end
-ns:Command("clearpin", "remove the Forever Companion map pin", function() PN.Clear() ns:Print("pin cleared.") end)
+ns:Command("clearpin", "remove the Capybaras' Almanac map pin", function() PN.Clear() ns:Print("pin cleared.") end)
 
 ----------------------------------------------------------------------
 -- Show it
