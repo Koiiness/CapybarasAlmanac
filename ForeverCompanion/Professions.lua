@@ -73,6 +73,57 @@ end
 
 local function addReagent(id) if id then ns.char.reagents[id] = true end end
 
+-- What a recipe makes, needs and where it comes from never changes, so it's
+-- looked up once per session; rescans (every craft, every skill-up) only
+-- read what does change: learned, difficulty and how many you can make.
+local staticInfo = {}
+local function recipeStatic(T, id, info)
+    local st = staticInfo[id]
+    if st and (st.source ~= nil or info.learned) then return st end
+    st = st or { reagents = {} }
+    if not st.looked then
+        st.looked = true
+        if T.GetRecipeOutputItemData then
+            local ok, o = pcall(T.GetRecipeOutputItemData, id)
+            if ok and o then st.item = o.itemID or C.ItemID(o.hyperlink) end
+        end
+        if not st.item and T.GetRecipeItemLink then
+            local ok, l = pcall(T.GetRecipeItemLink, id)
+            if ok then st.item = C.ItemID(l) end
+        end
+        if T.GetRecipeSchematic then
+            local ok, s = pcall(T.GetRecipeSchematic, id, false)
+            if ok and s and s.reagentSlotSchematics then
+                local mats = {}
+                for _, slot in ipairs(s.reagentSlotSchematics) do
+                    for _, r in ipairs(slot.reagents or {}) do
+                        if r.itemID then st.reagents[#st.reagents + 1] = r.itemID end
+                    end
+                    local first = slot.reagents and slot.reagents[1]
+                    if first and first.itemID and slot.required ~= false then
+                        mats[#mats + 1] = { id = first.itemID, qty = slot.quantityRequired or 1 }
+                    end
+                end
+                st.mats = PR.PackMats(mats)
+            end
+        end
+    end
+    -- Saved only when it holds something we can't look up elsewhere
+    -- (Merchant's Favor costs); vendors and drops come from Questie/AtlasLoot.
+    if not info.learned and st.source == nil then
+        st.source = false
+        if T.GetRecipeSourceText then
+            local ok, txt = pcall(T.GetRecipeSourceText, id)
+            if ok and txt then
+                txt = PR.CleanText(txt)
+                if txt:find("Favor") or txt:find("Cost") then st.source = txt end
+            end
+        end
+    end
+    staticInfo[id] = st
+    return st
+end
+
 ----------------------------------------------------------------------
 -- Modern trade skill UI
 ----------------------------------------------------------------------
@@ -93,49 +144,14 @@ local function scanModern()
     local recipes = {}
     for _, id in ipairs(T.GetAllRecipeIDs() or {}) do
         local info = T.GetRecipeInfo(id)
-        local item
-        if info and T.GetRecipeOutputItemData then
-            local ok, o = pcall(T.GetRecipeOutputItemData, id)
-            if ok and o then item = o.itemID or C.ItemID(o.hyperlink) end
-        end
-        if info and not item and T.GetRecipeItemLink then
-            local ok, l = pcall(T.GetRecipeItemLink, id)
-            if ok then item = C.ItemID(l) end
-        end
-        if info and not info.learned and info.name then
-            local source
-            if T.GetRecipeSourceText then
-                local ok, txt = pcall(T.GetRecipeSourceText, id)
-                -- Saved only when it holds something we can't look up elsewhere
-                -- (Merchant's Favor costs); vendors and drops come from Questie/AtlasLoot.
-                if ok and txt then
-                    txt = PR.CleanText(txt)
-                    if txt:find("Favor") or txt:find("Cost") then source = txt end
-                end
-            end
-            recipes[info.name] = { learned = false, item = item, source = source, spell = id }
-        end
-        if info and info.learned then
-            recipes[info.name] = { diff = DIFF[info.relativeDifficulty] or "?", num = info.numAvailable or 0, item = item, spell = id }
-        end
-        -- Materials for every recipe (learned or not), so unlearned ones can be
-        -- costed too. Only learned recipes mark their materials as "keep".
-        if info and info.name and recipes[info.name] then
-            if T.GetRecipeSchematic then
-                local ok, s = pcall(T.GetRecipeSchematic, id, false)
-                if ok and s and s.reagentSlotSchematics then
-                    local mats = {}
-                    for _, slot in ipairs(s.reagentSlotSchematics) do
-                        if info.learned then
-                            for _, r in ipairs(slot.reagents or {}) do addReagent(r.itemID) end
-                        end
-                        local first = slot.reagents and slot.reagents[1]
-                        if first and first.itemID and slot.required ~= false then
-                            mats[#mats + 1] = { id = first.itemID, qty = slot.quantityRequired or 1 }
-                        end
-                    end
-                    recipes[info.name].mats = PR.PackMats(mats)
-                end
+        if info and info.name then
+            local st = recipeStatic(T, id, info)
+            if not info.learned then
+                recipes[info.name] = { learned = false, item = st.item, source = st.source or nil, spell = id, mats = st.mats }
+            else
+                for _, rid in ipairs(st.reagents) do addReagent(rid) end
+                recipes[info.name] = { diff = DIFF[info.relativeDifficulty] or "?", num = info.numAvailable or 0,
+                                       item = st.item, spell = id, mats = st.mats }
             end
         end
     end
