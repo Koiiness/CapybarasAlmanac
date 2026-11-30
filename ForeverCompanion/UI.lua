@@ -1126,8 +1126,8 @@ pages.Overview = function()
         local group = (q.raid and "raid quest") or ((q.dungeon or (q.group or 0) >= 5) and "dungeon quest: bring a group")
             or ((q.group or 0) > 1 and ("group quest (" .. q.group .. " players)")) or nil
         if q.dungeon and q.pickup then where = (where and (where .. ", ") or "") .. "done in " .. q.dungeon end
-        return { key = "q:" .. q.name, icon = ICONS.Quest, title = verb .. q.name .. (q.needs and color("ff8040", "  (do " .. q.needs .. " first)") or "")
-                     .. (group and color("ff8040", "  (" .. group .. ")") or ""),
+        return { key = "q:" .. q.name, icon = ICONS.Quest, title = verb .. q.name .. (q.needs and color("f0a040", "  (do " .. q.needs .. " first)") or "")
+                     .. (group and color("f0a040", "  (" .. group .. ")") or ""),
                  sub = "Reward: " .. table.concat(parts, ", ") .. (where and color(GRAY, "  ·  " .. where) or ""),
                  more = function() local sp = spot() return sp and ns.Pins.Directions(sp) or nil end,
                  actions = function()
@@ -1355,9 +1355,7 @@ pages.Gear = function()
     local UP_ICON = "|TInterface\\Buttons\\Arrow-Up-Up:14:14:0:2:32:32:0:32:0:32:90:230:90|t"
     local function upWord(cmp)
         if not cmp then return "" end
-        local p = cmp.pct
-        local word = (not p or p <= 0) and "Upgrade" or (p >= 60 and "Big") or (p >= 20 and "Good") or "Small"
-        return UP_ICON .. " " .. color(GREEN, word)
+        return UP_ICON .. " " .. color(GREEN, ns.Gear.UpText(cmp))
     end
     -- Where to get it, as one plain line: "Uldaman · Ironaya · 38% · Lvl 41-51".
     local function where(f)
@@ -1369,16 +1367,16 @@ pages.Gear = function()
             if not docked then add(src.boss) end
             add(src.rate and (R.FormatRate(src.rate) .. " drop"))
             add((src.lo and src.hi) and ("Lvl\194\160" .. src.lo .. "-" .. src.hi) or nil)
-            add(color("ff8040", src.raid and "raid" or "bring a group"))
+            add(color("f0a040", src.raid and "raid" or "bring a group"))
         elseif src.kind == "quest" then
             if src.pickup then add("Quest: " .. (src.quest or "?") .. (src.qlevel and (" [" .. src.qlevel .. "]") or "")) add(src.zone)
             else add((src.quest or "Quest") .. (src.complete and " (ready to turn in)" or " (in your log)")) end
-            if src.raid then add(color("ff8040", "raid"))
-            elseif src.dungeon or (src.group or 0) >= 5 then add(color("ff8040", "bring a group")) end
+            if src.raid then add(color("f0a040", "raid"))
+            elseif src.dungeon or (src.group or 0) >= 5 then add(color("f0a040", "bring a group")) end
         elseif src.kind == "ah" then
             local price = ns.Prices.Market(f.id)
             add("Auction house") add(price and ("about " .. M(price)))
-            if price and price > GetMoney() then add(color("ff8040", "can't afford yet (you have " .. M(GetMoney()) .. ")"))
+            if price and price > GetMoney() then add(color("f0a040", "can't afford yet (you have " .. M(GetMoney()) .. ")"))
             elseif price and not ns.Gold.Affordable(price) then add(color(GOLD, "dips into your safety net")) end
         else
             if src.learned then
@@ -1408,7 +1406,7 @@ pages.Gear = function()
         actions[#actions + 1] = { label = "Item details", kind = "secondary", onClick = function() showItem(u.link) end }
         P.Row({ key = "up:" .. u.link, link = u.link, title = plain(u.link),
                 sub = color(GRAY, (D.SlotNames[u.cmp.slot] or "") .. "  ·  ") .. (canNow and color(GRAY, "replaces " .. (u.cmp.current and plain(u.cmp.current) or "an empty slot"))
-                    or color("ff8040", "wear it at level " .. req)),
+                    or color("f0a040", "wear it at level " .. req)),
                 right = upWord(u.cmp),
                 more = { ns.Gear.Why(u.link, u.cmp, 5), u.cmp.note and color(GRAY, u.cmp.note) or nil }, actions = actions })
     end
@@ -1500,7 +1498,9 @@ pages.Gear = function()
             if price and price > GetMoney() then return -0.5 end
         end
         -- A recipe you'd still have to find the pattern for comes after gear you can get now.
-        if src.kind == "craft" and not src.learned then return (e.best.cmp.size or 0) * 0.5 end
+        if src.kind == "craft" and not src.learned then return -0.25 + (e.best.cmp.size or 0) / 10000 end
+        -- Playing mostly solo: dungeon drops after things you can do alone.
+        if src.kind == "dungeon" and (ns.db.settings.playStyle == "solo") then return (e.best.cmp.size or 0) * 0.4 end
         return e.best.cmp.size or 0
     end
     table.sort(entries, function(a, b)
@@ -1609,7 +1609,7 @@ pages.Gear = function()
         if g then
             local low = g.dura and g.dura < 0.5
             P.Row({ link = g.link, title = slotName(slot) .. g.link,
-                    sub = "Item level " .. (g.ilvl or "?") .. (low and ("  ·  " .. color("ff8040", string.format("%d%% durability, repair soon", g.dura * 100))) or ""),
+                    sub = "Item level " .. (g.ilvl or "?") .. (low and ("  ·  " .. color("f0a040", string.format("%d%% durability, repair soon", g.dura * 100))) or ""),
                     tip = string.format("Score for your spec: %.0f", g.score or 0) })
         end
     end
@@ -1911,14 +1911,14 @@ pages.Professions = function()
                     else
                         why = color(GREEN, "Profit ~" .. M(g.profit) .. " each") .. color(GRAY, " (sells for more than its materials)")
                     end
-                    if g.upgrade and (g.levelsAway or 0) > 0 then why = why .. color("ff8040", "  ·  wear it at level " .. g.reqLevel) end
+                    if g.upgrade and (g.levelsAway or 0) > 0 then why = why .. color("f0a040", "  ·  wear it at level " .. g.reqLevel) end
                     -- The skill it needs, and how far you are from it.
                     if g.skill and g.skill > 0 then
                         why = why .. ((g.gap or 0) > 0
-                            and color("ff8040", string.format("  ·  needs %s %d (you're %d)", p.name, g.skill, g.skill - g.gap))
+                            and color("f0a040", string.format("  ·  needs %s %d (you're %d)", p.name, g.skill, g.skill - g.gap))
                             or color(GRAY, string.format("  ·  needs %s %d", p.name, g.skill)))
                     elseif (g.gap or 0) > 0 and not (g.where or ""):find("to go") then
-                        why = why .. color("ff8040", string.format("  ·  %d skill points away", g.gap))
+                        why = why .. color("f0a040", string.format("  ·  %d skill points away", g.gap))
                     end
                     -- First way to get it, plus how many others (all of them in the tooltip).
                     local ways = g.wayList or {}
@@ -2304,7 +2304,7 @@ pages.Talents = function()
     local spec = r.spec
     local label = r.manual and "Spec (chosen by you)" or (r.guess and "Spec (guessed)" or "Spec (detected)")
     if r.modern then
-        P.Tiles({ { spec.name .. "  " .. color(GRAY, spec.role), label, r.guess and "ff8040" or BLUE } })
+        P.Tiles({ { spec.name .. "  " .. color(GRAY, spec.role), label, r.guess and "f0a040" or BLUE } })
         P.Header("Couldn't read your talents")
         P.Note("The game didn't report a talent tree Forever Companion can read. Gear advice still works using the spec above; " ..
             "pick a different one on the Gear page if it's wrong.", GRAY)
@@ -2460,7 +2460,7 @@ pages.Quests = function()
                             local ok, t = pcall(ns.Pins.TurnInText, q.questID)
                             who = ok and t or nil
                         end
-                        local inside = q.turnInDungeon and color("ff8040", "  ·  inside " .. q.turnInDungeon .. ": bring a group") or ""
+                        local inside = q.turnInDungeon and color("f0a040", "  ·  inside " .. q.turnInDungeon .. ": bring a group") or ""
                         return who and (color(GRAY, "Turn in to " .. who) .. inside) or (inside ~= "" and inside:gsub("^  ·  ", "") or nil)
                     end)(),
                     more = function() local sp = q.questID and ns.Pins.ForQuest(q.questID, true) return sp and ("Turn in to " .. (sp.label or "?") .. ". " .. ns.Pins.Directions(sp)) or nil end,

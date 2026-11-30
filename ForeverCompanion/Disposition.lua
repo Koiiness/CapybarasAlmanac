@@ -210,6 +210,9 @@ function DS.KeepReason(name, classID, subclassID, reqLevel, itemID)
     local tool = DS.ToolFor(itemID, name)
     if tool == "travel" then return "you need this" end
     if tool == "campfire" then return "makes campfires for Cooking" end
+    -- Blood Shards: Mangletooth, caged in Camp Taurajo (The Barrens, 44.6 59.2),
+    -- trades them for free buffs (after "Blood Shards of Agamaggan"; Wowhead Forever quest 5052).
+    if itemID == 5075 then return "trade them to Mangletooth in Camp Taurajo (The Barrens) for free buffs" end
     if tool then return tool .. " tool" end
     if classID == 0 then  -- potions, elixirs, food, water, bandages, scrolls
         -- Buff food and XP boosts are worth keeping at any level.
@@ -339,6 +342,19 @@ evaluate = function(item)
     if ns.Professions.IsReagent(id) then return decide("KEEP", "used by your recipes") end
     local alt = ns.Professions.AltReagentOf and ns.Professions.AltReagentOf(id)
     if alt then return decide("KEEP", "your other character " .. alt .. " uses it: mail it to them") end
+
+    -- Mage comprehension scrolls (Forever: "Scroll: STHENIC LUNATE" style,
+    -- the word in capitals). Mages use them; a vendor pays almost nothing.
+    if name and name:match("^Scroll: [%u%s']+$") then
+        local mage
+        for key, ch in pairs(ns.db.chars or {}) do
+            if ch.class == "MAGE" then mage = ns.CharLabel(ch, key) break end
+        end
+        if ns.char and ns.char.class == "MAGE" then return decide("KEEP", "a comprehension scroll for you to learn") end
+        if mage then return decide("KEEP", "a mage comprehension scroll: mail it to " .. mage) end
+        if a.ah and not item.bound then return decide("AH", "a mage comprehension scroll: mages buy these") end
+        return decide("KEEP", "a mage comprehension scroll: give it to a guild mage, or list it on the auction house")
+    end
 
     -- Pick the best paying option. Listing on the AH has to be worth the
     -- trip: it must beat the next best option by at least ahMinGain.

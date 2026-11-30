@@ -445,11 +445,15 @@ function R.Ready() return index ~= nil end
 function R.PatternWay(recipe, train)
     if train and train.fromTrainer then return "trainer" end
     local QD = ns.QuestDB
+    -- Still reading QuestieDB's item names: say nothing yet rather than a
+    -- second-best answer that changes a minute later.
+    if QD and QD.Has and QD.Has() and not QD.nameIndexReady then return nil end
     local s = QD and QD.PatternSources and QD.PatternSources(recipe)
     if s then
         local v = s.vendors[1]
         if v and v.friendly then
-            return "pattern sold by " .. v.name .. (v.zone and (" (" .. v.zone .. ")") or "") .. (s.favor and " for Merchant's Favor" or "")
+            return "pattern sold by " .. v.name .. (v.zone and (" (" .. v.zone .. ")") or "")
+                .. (s.favor and " for Merchant's Favor (from crate turn-ins)" or "")
         end
         if s.quests[1] then return "pattern from the quest " .. s.quests[1] end
     end
