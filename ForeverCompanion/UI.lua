@@ -1377,6 +1377,16 @@ pages.Gear = function()
         if a.best and b.best and a.best.cmp.delta ~= b.best.cmp.delta then return a.best.cmp.delta > b.best.cmp.delta end
         return a.slot < b.slot
     end)
+    -- The same find for both rings or both trinkets: list it once.
+    do
+        local used, kept = {}, {}
+        for _, e in ipairs(entries) do
+            local id = e.best and e.best.id
+            if not (id and used[id]) then kept[#kept + 1] = e end
+            if id then used[id] = true end
+        end
+        entries = kept
+    end
     if #entries == 0 then P.Note("Every slot is in good shape for your level.", GRAY) end
     -- Beside the Character window the page is as tall as it, so show more.
     local first = docked and 5 or 3
@@ -2964,6 +2974,39 @@ local function onHostHide(host)
 end
 
 local hooked = {}
+-- Any WoW window opened over the page (Guild & Communities, Spellbook...):
+-- step aside until it closes.
+local function stepAsideFor(other)
+    if not (other and other ~= docked and docked and frame and frame:IsShown() and other:IsShown()) then return end
+    local l, r = other:GetLeft(), other:GetRight()
+    local fl, fr = frame:GetLeft(), frame:GetRight()
+    if not (l and fl) then return end
+    local s = frame:GetEffectiveScale() / other:GetEffectiveScale()
+    if fr * s > l and fl * s < r then
+        pausedFor = other
+        pausing = true
+        frame:Hide()
+        pausing = false
+        if not other.fcStepHooked then
+            other.fcStepHooked = true
+            other:HookScript("OnHide", function(self)
+                if pausedFor ~= self then return end
+                pausedFor = nil
+                if docked and docked:IsShown() and frame and not frame:IsShown() then
+                    placeDocked(docked)
+                    frame:Show()
+                    ns.RenderUI()
+                end
+            end)
+        end
+    end
+end
+if hooksecurefunc and ShowUIPanel then
+    hooksecurefunc("ShowUIPanel", function(f)
+        if f then C_Timer.After(0.05, function() pcall(stepAsideFor, f) end) end
+    end)
+end
+
 local function hookHosts()
     for _, d in ipairs(DOCK) do
         local f = _G[d[1]]
