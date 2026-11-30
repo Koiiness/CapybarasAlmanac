@@ -1305,7 +1305,7 @@ pages.Gear = function()
     local function plain(link) return ((link or ""):gsub("%[(.-)%]", "%1")) end
     -- How big an upgrade is, in a word (the exact stats are in the row's details).
     -- WoW's up arrow, tinted green (the earlier green stream icon pointed down).
-    local UP_ICON = "|TInterface\\Buttons\\Arrow-Up-Up:14:14:0:-2:32:32:0:32:0:32:90:230:90|t"
+    local UP_ICON = "|TInterface\\Buttons\\Arrow-Up-Up:14:14:0:0:32:32:0:32:0:32:90:230:90|t"
     local function upWord(cmp)
         if not cmp then return "" end
         local p = cmp.pct
@@ -1435,7 +1435,8 @@ pages.Gear = function()
         end
         entries = kept
     end
-    if #entries == 0 then P.Note("Every slot is in good shape for your level.", GRAY) end
+    if #entries == 0 and R.Ready and not R.Ready() then P.Note("Working it out...", GRAY)
+    elseif #entries == 0 then P.Note("Every slot is in good shape for your level.", GRAY) end
     -- Next up: the single best thing to chase, with a map pin when there's a place.
     local start = 1
     local top = entries[1] and entries[1].best

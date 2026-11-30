@@ -408,12 +408,15 @@ local function buildIndex()
     return bySlot, counts
 end
 
+-- Nothing built yet (just logged in): start building in the background and
+-- answer "nothing yet" meanwhile, so the first page open doesn't freeze.
+local EMPTY = {}
 function R.BuildIndex()
     if index then return index end
-    index, R.Counts = buildIndex()
-    R.memo = {}
-    return index
+    if refresh then refresh() end
+    return EMPTY
 end
+function R.Ready() return index ~= nil end
 
 local PAIRED = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
 
@@ -507,7 +510,7 @@ function R.ForSlot(slot, perKind)
     local key = slot .. ":" .. perKind
     if R.memo[key] then return R.memo[key] end
     local out = forSlot(idx, slot, perKind)
-    R.memo[key] = out
+    if idx ~= EMPTY then R.memo[key] = out end
     return out
 end
 
@@ -547,7 +550,6 @@ end)
 -- Something changed: redo it in the background (nothing built yet: the
 -- next use builds it).
 refresh = function()
-    if not index then return end
     dirty = true
     worker:Show()
 end
