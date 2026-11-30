@@ -878,9 +878,11 @@ function P.Tip(key, text)
     w.button.key = key
     TH.SkinTooltip(w, 0.8)
     w:SetBackdropBorderColor(0.4, 0.75, 1, 1)
-    w.text:SetWidth(CONTENT_W - 44 - 100)
+    -- Text across the full width, the button under it (a narrow column next
+    -- to the button made tall cards).
+    w.text:SetWidth(CONTENT_W - 44 - 12)
     w.text:SetText(text)
-    local h = math.max(62, w.text:GetStringHeight() + 22)
+    local h = math.max(62, w.text:GetStringHeight() + 22 + 30)
     if y > 0 then y = y + 6 end
     place(w, h)
     y = y + 8
@@ -1406,12 +1408,15 @@ pages.Gear = function()
         return best
     end
     local entries, seen = {}, {}
-    for _, w in ipairs(ns.Gear.WeakSlots()) do
+    -- Still working out the first research after login: say so, rather than
+    -- "nothing found".
+    local ready = not R.Ready or R.Ready()
+    for _, w in ipairs(ready and ns.Gear.WeakSlots() or {}) do
         local finds = R.ForSlot(w.slot, 3)
         entries[#entries + 1] = { slot = w.slot, best = bestNow(finds), finds = finds, w = w }
         seen[w.slot] = true
     end
-    for _, slot in ipairs(D.SlotOrder) do
+    for _, slot in ipairs(ready and D.SlotOrder or {}) do
         if not seen[slot] then
             local finds = R.ForSlot(slot, 3)
             local f = bestNow(finds)
@@ -1490,14 +1495,16 @@ pages.Gear = function()
         P.Row({ title = color(GRAY, gearShowAll and "Show fewer" or ("Show " .. (#entries - first - start + 1) .. " more slots")),
                 onClick = function() gearShowAll = not gearShowAll ns.RenderUI() end })
     end
-    for _, hint in ipairs(R.MissingData()) do
+    for _, hint in ipairs(ready and R.MissingData() or {}) do
         P.Tip("gear-" .. hint:sub(1, 24), hint)
     end
 
     -- Coming soon -------------------------------------------------------
     P.Section("Soon", "Coming soon", 1.5)
     local soon = R.ComingSoon(4)
-    if #soon == 0 then
+    if #soon == 0 and not ready then
+        P.Note("Working it out...", GRAY)
+    elseif #soon == 0 then
         P.Note("Nothing new unlocks in the next few levels yet. Quest rewards and dungeon drops show up here as the addon finds them.", GRAY)
     end
     -- Grouped by the level you can wear them, so each row is just the item.
