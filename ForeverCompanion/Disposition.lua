@@ -411,7 +411,21 @@ end
 -- Evaluate everything in your bags. Returns list, totals by action.
 function DS.EvaluateBags()
     local list, totals = {}, { KEEP = 0, VENDOR = 0, AH = 0, DE = 0 }
+    -- Stacks of the same item are one row (5 + 2 carcasses = 7).
+    local merged, byLink = {}, {}
     for _, item in ipairs(ns.char and ns.char.bags or {}) do
+        local key = item.link or item.id
+        local m = key and byLink[key]
+        if m and not item.bound == not m.bound then
+            m.count = (m.count or 1) + (item.count or 1)
+        else
+            m = {}
+            for k, v in pairs(item) do m[k] = v end
+            merged[#merged + 1] = m
+            if key then byLink[key] = m end
+        end
+    end
+    for _, item in ipairs(merged) do
         local a = DS.Evaluate(item)
         if a then
             list[#list + 1] = a

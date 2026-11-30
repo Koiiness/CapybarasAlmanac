@@ -140,6 +140,9 @@ local PAGE_HINTS = {
     Quests = "Quest colors match the game: yellow and orange give the most XP for the effort.",
     Money = "The safety net is this character's; gold ideas cover all your characters. Prices come from your AH scans.",
     Settings = "Changes save right away.",
+    -- Sub-tabs whose rows work differently from the page's.
+    ["Gear/Spec"] = "Your spec's stat weights decide what counts as an upgrade.",
+    ["Professions/Alts"] = "Your other characters' professions, as of their last login.",
 }
 
 ----------------------------------------------------------------------
@@ -584,8 +587,8 @@ function P.Choices(label, choices, indent, compact)
             local r = acquire("radio", function()
                 local f = CreateFrame("Button", nil, content)
                 f.ring = f:CreateTexture(nil, "ARTWORK")
-                f.ring:SetSize(16, 16)
-                f.ring:SetPoint("LEFT", 2, 0)
+                f.ring:SetSize(20, 20)
+                f.ring:SetPoint("LEFT", 4, 0)
                 f.ring:SetTexture("Interface\\Buttons\\UI-RadioButton")
                 f.text = f:CreateFontString(nil, "OVERLAY")
                 f.text:SetFontObject(fontOf("body"))
@@ -600,15 +603,16 @@ function P.Choices(label, choices, indent, compact)
             r.text:SetText(ch.label)
             -- UI-RadioButton holds four 16px states: off, on, highlight, disabled.
             if ch.active then r.ring:SetTexCoord(0.25, 0.5, 0, 1) else r.ring:SetTexCoord(0, 0.25, 0, 1) end
-            if ch.active then r.text:SetFontObject(GameFontHighlight) else r.text:SetFontObject(GameFontDisable) end
-            local w = r.text:GetStringWidth() + 32
-            if x + w > CONTENT_W and x > indent then x, rowY = indent, rowY + 28 end
+            -- Chosen in gold, the others in white (readable); the whole label is the tap target.
+            if ch.active then r.text:SetFontObject(GameFontNormal) else r.text:SetFontObject(GameFontHighlight) end
+            local w = r.text:GetStringWidth() + 44
+            if x + w > CONTENT_W and x > indent then x, rowY = indent, rowY + 36 end
             r:SetPoint("TOPLEFT", content, "TOPLEFT", x, -rowY)
-            r:SetSize(w, 26)
+            r:SetSize(w, 34)
             r.fn = ch.onClick
-            x = x + w + 14
+            x = x + w + 10
         end
-        y = rowY + 34
+        y = rowY + 40
         return
     end
     for _, ch in ipairs(choices) do
@@ -1042,13 +1046,20 @@ pages.Overview = function()
         end
         -- 3. Finished quests that would level you up.
         local tri = ns.Quests.Triage()
-        if not hero and #tri.complete > 0 and not skipped.turnin then
-            local levels = xpLeftNow and tri.completeXP >= xpLeftNow
-            hero = { key = "turnin", icon = ICONS.Quest, title = string.format("Turn in %d finished quest%s", #tri.complete, #tri.complete > 1 and "s" or ""),
-                     sub = (tri.completeXP > 0 and (tri.completeXP .. " XP") or "Free rewards") .. (levels and ", enough to level up!" or " waiting for you."),
+        -- Only quests you hand in out in the world (not inside a dungeon).
+        local open, openXP, inside = {}, 0, {}
+        for _, q in ipairs(tri.complete) do
+            if q.turnInDungeon then inside[#inside + 1] = q
+            else open[#open + 1] = q openXP = openXP + (q.xp or 0) end
+        end
+        if not hero and #open > 0 and not skipped.turnin then
+            local levels = xpLeftNow and openXP >= xpLeftNow
+            hero = { key = "turnin", icon = ICONS.Quest, title = string.format("Turn in %d finished quest%s", #open, #open > 1 and "s" or ""),
+                     sub = (openXP > 0 and (openXP .. " XP") or "Free rewards") .. (levels and ", enough to level up!" or " waiting for you.")
+                         .. (#inside > 0 and color(GRAY, string.format("  (%d more inside %s: bring a group)", #inside, inside[1].turnInDungeon)) or ""),
                      button = "Show on map", onSkip = skip("turnin"),
                      action = function()
-                         local q = tri.complete[1]
+                         local q = open[1]
                          if not (q and q.questID and ns.Pins.Show(ns.Pins.ForQuest(q.questID, true))) then go("Quests", "Turn in")() end
                      end }
         end
@@ -1125,7 +1136,7 @@ pages.Overview = function()
         local bits = {}
         if d.lo then bits[#bits + 1] = ns.LevelRange(d.lo, d.hi) end
         if d.below then bits[#bits + 1] = "quick run, below your level" end
-        if style == "solo" then bits[#bits + 1] = "needs a group" end
+        bits[#bits + 1] = "needs a group"
         return { key = "d:" .. d.name, icon = ICONS.Zone, title = "Run " .. d.name,
                  sub = sub or (string.format("%d upgrade%s: ", #d.items, #d.items > 1 and "s" or "") .. upgradeList(d.items, 3)
                      .. (#bits > 0 and color(GRAY, "  ·  " .. table.concat(bits, " · ")) or "")),
@@ -1193,7 +1204,7 @@ pages.Overview = function()
             and level >= (d.lo or 0) - 1 and level <= (d.hi or 0) then
             local bits = { ns.LevelRange(d.lo, d.hi) }
             if d.source == "forever" then table.insert(bits, 1, "New in Forever") end
-            if style == "solo" then bits[#bits + 1] = "needs a group" end
+            bits[#bits + 1] = "needs a group"
             adv[#adv + 1] = dungeonRow(d, table.concat(bits, "  ·  "))
             shownD = shownD + 1
         end
@@ -1206,7 +1217,8 @@ pages.Overview = function()
         -- Only when selling would actually help (the header already shows how full it is).
         if GetMoney() < reserve and cash > 0 then
             town[#town + 1] = { icon = ICONS.Coin, title = "Fill your safety net by selling",
-                                sub = "Your bag items (~" .. M(cash) .. ") " .. (cash >= reserve - GetMoney() and "would cover it" or "get you closer"),
+                                sub = "Your bag items (~" .. M(cash) .. ") " .. (cash >= reserve - GetMoney() and "would cover it" or "get you closer")
+                                    .. color(GRAY, (totals.AH > 0 and "; some sell best at the auction house" or "")),
                                 right = M(GetMoney()) .. color(GRAY, " / ") .. M(reserve), onClick = go("Bags") }
         end
     end
@@ -1260,7 +1272,8 @@ pages.Overview = function()
                                 sub = "Disenchanting it is worth more than selling", onClick = go("Money", "Mail") }
         end
     end
-    if totals.AH + totals.DE + totals.VENDOR > 0 then
+    -- (Skipped when the safety-net row above already says to sell them.)
+    if totals.AH + totals.DE + totals.VENDOR > 0 and not (GetMoney() < ns.Gold.Reserve()) then
         local parts = {}
         if totals.AH > 0 then parts[#parts + 1] = "auction ~" .. M(totals.AH) end
         if totals.DE > 0 then parts[#parts + 1] = "disenchant ~" .. M(totals.DE) end
@@ -1352,6 +1365,8 @@ pages.Gear = function()
         elseif src.kind == "quest" then
             if src.pickup then add("Quest: " .. (src.quest or "?") .. (src.qlevel and (" [" .. src.qlevel .. "]") or "")) add(src.zone)
             else add((src.quest or "Quest") .. (src.complete and " (ready to turn in)" or " (in your log)")) end
+            if src.raid then add(color("ff8040", "raid"))
+            elseif src.dungeon or (src.group or 0) >= 5 then add(color("ff8040", "bring a group")) end
         elseif src.kind == "ah" then
             local price = ns.Prices.Market(f.id)
             add("Auction house") add(price and ("about " .. M(price)))
@@ -1467,7 +1482,7 @@ pages.Gear = function()
     end
     -- Biggest upgrade first, by the same measure as the Big / Good / Small word.
     -- Gear whose gain can't be measured (just "Upgrade") goes after the rest.
-    local function size(e) return e.best and (e.best.cmp.size or e.best.cmp.pct or 0) or -1 end
+    local function size(e) return e.best and (e.best.cmp.size or 0) or -1 end
     table.sort(entries, function(a, b)
         if size(a) ~= size(b) then return size(a) > size(b) end
         return a.slot < b.slot
@@ -2055,7 +2070,7 @@ pages.Money = function()
             local parts = {}
             if row.ah > 0 then parts[#parts + 1] = string.format("auction %d item%s ~%s", row.ahItems, row.ahItems > 1 and "s" or "", M(row.ah)) end
             if row.mailDE > 0 then parts[#parts + 1] = "disenchant ~" .. M(row.mailDE) end
-            if row.junk > 0 then parts[#parts + 1] = "vendor junk " .. M(row.junk) end
+            if row.junk > 0 then parts[#parts + 1] = "gray junk " .. M(row.junk) end
             local me = row.char == ns.char
             P.Row({ icon = ICONS.Coin, title = row.label .. (me and color(GRAY, "  (you)") or ""),
                     sub = table.concat(parts, ", ") .. color(GRAY, "  ·  " .. M(row.gold) .. " on hand"),
@@ -2083,7 +2098,7 @@ pages.Money = function()
             plan.hiddenGrind, plan.hiddenGrind > 1 and "s" or "")))
     end
     if #plan.crafts == 0 then
-        P.Note("None of the recipes your characters know sells for more than its materials right now (with prices seen on at least two days). New recipes or price scans can change that.", GRAY)
+        P.Note("None of the recipes your characters know makes a worthwhile profit right now (with prices seen on at least two days). New recipes or price scans can change that.", GRAY)
     end
     for i = 1, math.min(6, #plan.crafts) do
         local cr = plan.crafts[i]
@@ -2139,8 +2154,11 @@ pages.Settings = function()
     P.Choices("Tips for newer players:", {
         { label = "Show tips", active = not s.knowWoW, onClick = set("knowWoW", false) },
         { label = "I know WoW (hide tips)", active = s.knowWoW == true, onClick = set("knowWoW", true) },
-        { label = "Show all tips again", active = false, onClick = function() ns.db.tipsSeen = {} s.knowWoW = false ns.RenderUI() end },
     })
+    if next(ns.db.tipsSeen or {}) then
+        P.Choices(nil, { { label = "Show tips I've dismissed again", kind = "secondary",
+                           onClick = function() ns.db.tipsSeen = {} s.knowWoW = false ns.RenderUI() end } })
+    end
 
     P.Section("Gold", "Gold", 2)
     local levels = s.reserveLevels or 4
@@ -2165,10 +2183,10 @@ pages.Settings = function()
     local goal = ns.Gold.Goal()
     P.Choices("Savings goal:", {
         { label = "Riding and mount", active = goal ~= nil and goal.default == true, onClick = function() ns.char.goal = nil ns.RenderUI() end },
+        { label = (goal and not goal.default) and (goal.name .. ", " .. M(goal.amount)) or "My own goal...",
+          active = goal ~= nil and not goal.default, onClick = function() StaticPopup_Show("FOREVERCOMPANION_GOAL") end },
         { label = "None", active = goal == nil, onClick = function() ns.char.goal = false ns.RenderUI() end },
     })
-    P.Note(((goal and not goal.default) and ("Custom goal: " .. goal.name .. ", " .. M(goal.amount) .. ".  ") or "")
-        .. "For your own goal type /fc goal <gold> <name>, e.g. /fc goal 50 Epic staff.", GRAY)
     P.Section("Selling", "Selling", 2.5)
     P.Choices("Sell gray items at vendors:", {
         { label = "Automatically", active = onOff("autoSellJunk", false), onClick = set("autoSellJunk", true) },
@@ -2391,7 +2409,9 @@ pages.Quests = function()
     if #t.complete > 0 then
         P.Section("Turn in", "Turn in (" .. #t.complete .. ")", 1)
         local toLevel = (UnitXPMax and UnitXP) and (UnitXPMax("player") - UnitXP("player")) or nil
-        if toLevel and toLevel > 0 and t.completeXP >= toLevel then
+        local openXP = 0
+        for _, q in ipairs(t.complete) do if not q.turnInDungeon then openXP = openXP + (q.xp or 0) end end
+        if toLevel and toLevel > 0 and openXP >= toLevel then
             P.Note(color(GREEN, t.completeXP .. " XP") .. color(GRAY, " waiting: turning them in levels you up."))
         else
             P.Note(color(GREEN, t.completeXP .. " XP") .. color(GRAY, string.format(" waiting, %.0f%% of a level", s.max > 0 and t.completeXP / s.max * 100 or 0)))
@@ -2406,7 +2426,8 @@ pages.Quests = function()
                             local ok, t = pcall(ns.Pins.TurnInText, q.questID)
                             who = ok and t or nil
                         end
-                        return who and color(GRAY, "Turn in to " .. who) or nil
+                        local inside = q.turnInDungeon and color("ff8040", "  ·  inside " .. q.turnInDungeon .. ": bring a group") or ""
+                        return who and (color(GRAY, "Turn in to " .. who) .. inside) or (inside ~= "" and inside:gsub("^  ·  ", "") or nil)
                     end)(),
                     more = function() local sp = q.questID and ns.Pins.ForQuest(q.questID, true) return sp and ("Turn in to " .. (sp.label or "?") .. ". " .. ns.Pins.Directions(sp)) or nil end,
                     actions = function()
@@ -2421,7 +2442,8 @@ pages.Quests = function()
     for _, q in ipairs(t.active) do
         local hex = ns.Quests.DiffHex[q.diff]
         local sub = q.advice
-        if q.diff == "yellow" and q.zone then sub = q.zone end
+        -- Yellow quests show where they are, unless a group warning matters more.
+        if q.diff == "yellow" and q.zone and (q.group or 0) < 2 then sub = q.zone end
         P.Row({ key = "aq:" .. tostring(q.questID or q.title), title = color(hex, q.title) .. color(GRAY, "  ·  Lvl " .. (q.level or 0)), sub = sub,
                 right = q.xp > 0 and (q.xp .. " XP") or nil,
                 more = q.questID and function()
@@ -2481,7 +2503,7 @@ local function updateFooter()
     if isBags and not atVendor then
         footerText:SetText(color(GRAY, "Talk to a vendor to use the sell buttons."))
     else
-        footerText:SetText(color(GRAY, PAGE_HINTS[current] or ""))
+        footerText:SetText(color(GRAY, PAGE_HINTS[current .. "/" .. tostring(sectionState[current])] or PAGE_HINTS[current] or ""))
     end
     footerText:ClearAllPoints()
     if isBags then footerText:SetPoint("LEFT", footerButtons[2], "RIGHT", 12, 0)
@@ -3542,6 +3564,35 @@ StaticPopupDialogs["FOREVERCOMPANION_NOTE"] = {
         local parent = self:GetParent()
         if ns:AddNote(self:GetText()) then ns:Print("note saved. To send your notes, use Share notes in Settings > Data (or /fc share) and paste into Discord.") end
         parent:Hide()
+    end,
+    EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+    timeout = 0, whileDead = true, hideOnEscape = true,
+}
+
+-- Your own savings goal: "<gold> <name>", e.g. "50 Epic staff".
+local function setGoalFrom(text)
+    local gold, name = (text or ""):match("^%s*(%d+)%s*(.-)%s*$")
+    if not gold then ns:Print("type the gold first, then a name, e.g. 50 Epic staff.") return false end
+    ns.char.goal = { name = (name ~= "" and name or "Savings goal"), amount = math.floor(tonumber(gold) * 10000) }
+    ns.char.goalCelebrated = nil
+    ns.RenderUI()
+    return true
+end
+StaticPopupDialogs["FOREVERCOMPANION_GOAL"] = {
+    text = "Your savings goal: the gold, then a name (e.g. 50 Epic staff).",
+    button1 = OKAY, button2 = CANCEL,
+    hasEditBox = 1, editBoxWidth = 260, maxLetters = 60,
+    OnShow = function(self)
+        local eb = self.editBox or self.EditBox or (self.GetEditBox and self:GetEditBox())
+        if eb then eb:SetText("") eb:SetFocus() end
+    end,
+    OnAccept = function(self)
+        local eb = self.editBox or self.EditBox or (self.GetEditBox and self:GetEditBox())
+        if eb then setGoalFrom(eb:GetText()) end
+    end,
+    EditBoxOnEnterPressed = function(self)
+        setGoalFrom(self:GetText())
+        self:GetParent():Hide()
     end,
     EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
     timeout = 0, whileDead = true, hideOnEscape = true,

@@ -351,10 +351,10 @@ local function buildIndex()
                 local ok, i = pcall(ns.QuestDB.Info, q.questID)
                 info = ok and i or nil
             end
+            local kind, size, where = ns.Quests.GroupInfo(q.questID, q.zone, q.group)
             add(bySlot, q.id, { kind = "quest", quest = q.title or q.quest, choice = q.choice, complete = q.complete,
-                                 group = q.group, questID = q.questID, qlevel = q.level or (info and info.level),
-                                 dungeon = (info and info.dungeon) or (q.zone and R.IsDungeon(q.zone) and q.zone) or nil,
-                                 raid = info and info.raid })
+                                 group = size or q.group, questID = q.questID, qlevel = q.level or (info and info.level),
+                                 dungeon = (kind == "dungeon") and (where or "a dungeon") or nil, raid = kind == "raid" or nil })
             counts.quest = counts.quest + 1
         end
     end
@@ -364,7 +364,8 @@ local function buildIndex()
         if ok and info and not info.inLog then
             add(bySlot, rw.item, { kind = "quest", quest = info.name, questID = rw.quest, pickup = true, starter = info.starter,
                                    zone = info.zone, needs = info.needs, qlevel = info.level, req = info.req,
-                                   dungeon = info.dungeon, raid = info.raid })
+                                   dungeon = (function() local k, _, w = ns.Quests.GroupInfo(rw.quest) return k == "dungeon" and (w or "a dungeon") or nil end)(),
+                                   raid = info.raid })
             counts.quest = counts.quest + 1
         end
     end

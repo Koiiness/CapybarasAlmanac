@@ -52,6 +52,17 @@ local function areaName(areaID)
     if C_Map and C_Map.GetAreaInfo then return C_Map.GetAreaInfo(areaID) end
 end
 
+-- The zone where you hand the quest in (its finishing NPC's zone), or nil.
+function QD.TurnInArea(qid)
+    local L = _G.LibQuestieDB
+    if not (L and qid) then return end
+    local ok, who = pcall(L.Quest.finishedBy, qid)
+    local npc = ok and type(who) == "table" and who[1] and who[1][1]
+    if not (npc and L.Npc and L.Npc.zoneID) then return end
+    local okZ, zid = pcall(L.Npc.zoneID, npc)
+    return okZ and areaName(zid) or nil
+end
+
 -- Display details for a quest: name, levels, where it starts, prerequisites.
 local infoCache = {}
 function QD.Info(qid)
@@ -69,8 +80,7 @@ function QD.Info(qid)
     end
     local area = areaName(Q.zoneOrSort(qid))
     info.zone = info.zone or area
-    -- Quests filed under a dungeon are done inside it (bring a group).
-    if area and ns.Research and ns.Research.IsDungeon and ns.Research.IsDungeon(area) then info.dungeon = area end
+    info.area = area   -- where QuestieDB files it (a dungeon's name for dungeon quests)
     local flags = Q.questFlags and Q.questFlags(qid)
     if flags and bit.band(flags, 64) ~= 0 then info.raid = true end
     local pre = Q.preQuestSingle(qid) or Q.preQuestGroup(qid)

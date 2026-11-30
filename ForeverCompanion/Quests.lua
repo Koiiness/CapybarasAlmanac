@@ -71,6 +71,33 @@ local ADVICE = {
     gray = "little XP now; fine to drop",
 }
 
+-- Is this a dungeon, raid or group quest? One answer for every page.
+-- Returns kind ("raid", "dungeon", "group" or nil), group size, dungeon name.
+-- Sources: the game's quest tag, the quest log (its suggested group size and
+-- the dungeon header it's filed under), and QuestieDB (the dungeon it's filed under).
+function Q.GroupInfo(questID, zone, group)
+    local R = ns.Research
+    local isDungeon = R and R.IsDungeon or function() return false end
+    local tag
+    if questID and C_QuestLog and C_QuestLog.GetQuestTagInfo then
+        local ok, t = pcall(C_QuestLog.GetQuestTagInfo, questID)
+        tag = ok and t and t.tagID or nil
+    elseif questID and GetQuestTagInfo then
+        local ok, t = pcall(GetQuestTagInfo, questID)
+        tag = ok and t or nil
+    end
+    if tag == 62 or tag == 88 or tag == 89 then return "raid", 10 end
+    local info
+    if questID and ns.QuestDB and _G.LibQuestieDB then
+        local ok, i = pcall(ns.QuestDB.Info, questID)
+        info = ok and i or nil
+    end
+    if info and info.raid then return "raid", 10 end
+    local where = (info and info.area and isDungeon(info.area) and info.area) or (zone and isDungeon(zone) and zone) or nil
+    if tag == 81 or where or (group or 0) >= 5 then return "dungeon", 5, where end
+    if tag == 1 or (group or 0) > 1 then return "group", math.max(group or 0, 2) end
+end
+
 function Q.Triage()
     local out = { complete = {}, active = {}, completeXP = 0 }
     for _, q in ipairs(C.GetQuests()) do
@@ -79,14 +106,12 @@ function Q.Triage()
             q.xp = C.QuestRewardXP(q.questID)
             q.advice = ADVICE[q.diff]
             -- Dungeon quests (a 5-player group): say so whatever your play style.
-            -- QuestieDB files dungeon quests under the dungeon (Questie's "D").
-            if q.questID and (q.group or 0) < 5 and ns.QuestDB and _G.LibQuestieDB then
-                local ok, info = pcall(ns.QuestDB.Info, q.questID)
-                if ok and info and (info.dungeon or info.raid) then q.group, q.dungeon = 5, info.dungeon end
-            end
-            -- The quest log files it under a dungeon (its header names one).
-            if (q.group or 0) < 5 and q.zone and ns.Research and ns.Research.IsDungeon and ns.Research.IsDungeon(q.zone) then
-                q.group, q.dungeon = 5, q.zone
+            local kind, size, where = Q.GroupInfo(q.questID, q.zone, q.group)
+            if kind == "dungeon" or kind == "raid" then q.group, q.dungeon = math.max(q.group or 0, size), where or q.dungeon end
+            -- Handed in inside a dungeon: not a quick turn-in.
+            if q.complete and ns.QuestDB and ns.QuestDB.TurnInArea and ns.Research and ns.Research.IsDungeon then
+                local area = ns.QuestDB.TurnInArea(q.questID)
+                if area and ns.Research.IsDungeon(area) then q.turnInDungeon = area end
             end
             if (q.group or 0) >= 5 then
                 q.advice = "dungeon or group quest: bring a group"
