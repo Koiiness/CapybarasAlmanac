@@ -79,6 +79,11 @@ function Q.Triage()
             q.xp = C.QuestRewardXP(q.questID)
             q.advice = ADVICE[q.diff]
             -- Dungeon quests (a 5-player group): say so whatever your play style.
+            -- QuestieDB files dungeon quests under the dungeon (Questie's "D").
+            if q.questID and (q.group or 0) < 5 and ns.QuestDB and _G.LibQuestieDB then
+                local ok, info = pcall(ns.QuestDB.Info, q.questID)
+                if ok and info and (info.dungeon or info.raid) then q.group, q.dungeon = 5, info.dungeon end
+            end
             if (q.group or 0) >= 5 then
                 q.advice = "dungeon or group quest: bring a group"
             elseif (q.group or 0) > 1 and ns.db.settings.playStyle == "solo" then
@@ -125,6 +130,23 @@ function Q.ZoneList()
             out[#out + 1] = { name = z.name, lo = z.lo, hi = z.hi, count = 0 }
         end
     end
+    -- Zones you already have quests in first, then the best fit for your
+    -- level (nearest the middle of its range), then the most quests.
+    local active = {}
+    for _, q in ipairs(C.GetQuests()) do
+        if q.zone and not q.header then active[q.zone] = (active[q.zone] or 0) + 1 end
+    end
+    local function fit(z)
+        if not (z.lo and z.hi) then return 99 end
+        return math.abs((z.lo + z.hi) / 2 - level)
+    end
+    table.sort(out, function(a, b)
+        local aa, ab = active[a.name] or 0, active[b.name] or 0
+        if (aa > 0) ~= (ab > 0) then return aa > 0 end
+        local fa, fb = fit(a), fit(b)
+        if fa ~= fb then return fa < fb end
+        return a.count > b.count
+    end)
     return out
 end
 
@@ -198,11 +220,11 @@ function Q.RewardItems()
                 end
                 for i = 1, nChoices or 0 do
                     local link = GetQuestLogItemLink("choice", i)
-                    if link then out[#out + 1] = { id = C.ItemID(link), link = link, quest = q.title, choice = true, complete = q.complete, group = q.group, questID = q.questID } end
+                    if link then out[#out + 1] = { id = C.ItemID(link), link = link, quest = q.title, choice = true, complete = q.complete, group = q.group, questID = q.questID, level = q.level } end
                 end
                 for i = 1, nRewards or 0 do
                     local link = GetQuestLogItemLink("reward", i)
-                    if link then out[#out + 1] = { id = C.ItemID(link), link = link, quest = q.title, complete = q.complete, group = q.group, questID = q.questID } end
+                    if link then out[#out + 1] = { id = C.ItemID(link), link = link, quest = q.title, complete = q.complete, group = q.group, questID = q.questID, level = q.level } end
                 end
             end)
             if not ok then break end

@@ -133,9 +133,9 @@ local ICONS = {
 local PAGE_ORDER = { "Overview", "Gear", "Bags", "Money", "Professions", "Talents", "Quests", "Settings" }
 local PAGE_HINTS = {
     Overview = "Tap a row to open its page.",
-    Gear = "Tap a row for the details; hover it for the item.",
+    Gear = "Tap an item row for why it's better and where to get it.",
     Bags = "Tap an item to keep it for good or see its details.",
-    Professions = "Tap a row for its materials and where to get them.",
+    Professions = "Tap a recipe for its materials and where to get them.",
     Talents = "Talents come from the game's own tree for your spec.",
     Quests = "Quest colors match the game: yellow and orange give the most XP for the effort.",
     Money = "The safety net is this character's; gold ideas cover all your characters. Prices come from your AH scans.",
@@ -1078,10 +1078,18 @@ pages.Overview = function()
     local adv, town, soon = {}, {}, {}
 
     local function upgradeList(items, n)
-        local parts = {}
-        for j = 1, math.min(n, #items) do
-            local it = items[j]
+        -- One entry per slot (the best item for it), with how many choices there are.
+        local parts, bySlot, order = {}, {}, {}
+        for _, it in ipairs(items) do
+            local e = bySlot[it.slot]
+            if not e then e = { it = it, n = 0 } bySlot[it.slot] = e order[#order + 1] = e
+            elseif it.f.cmp.delta > e.it.f.cmp.delta then e.it = it end
+            e.n = e.n + 1
+        end
+        for j = 1, math.min(n, #order) do
+            local it, count = order[j].it, order[j].n
             parts[#parts + 1] = (D.SlotNames[it.slot] or "?") .. color(GREEN, " " .. ns.Gear.UpText(it.f.cmp))
+                .. (count > 1 and color(GRAY, " (" .. count .. " choices)") or "")
                 .. (((it.f.reqLevel or 0) > UnitLevel("player")) and color(GRAY, " (at " .. it.f.reqLevel .. ")") or "")
                 .. ((it.f.source.rate and it.f.source.kind == "dungeon") and color(GRAY, ", " .. ns.Research.FormatRate(it.f.source.rate) .. " drop") or "")
         end
@@ -1347,6 +1355,7 @@ pages.Gear = function()
         elseif src.kind == "ah" then
             local price = ns.Prices.Market(f.id)
             add("Auction house") add(price and ("about " .. M(price)))
+            if price and not ns.Gold.Affordable(price) then add(color(GOLD, "dips into your safety net")) end
         else
             if src.learned then
                 add(src.prof or "Craft")
@@ -1987,7 +1996,7 @@ pages.Money = function()
                 for key, ch in pairs(ns.db.chars or {}) do
                     if ch ~= ns.char and (ch.money or 0) >= gap and (not rich or ch.money > rich.money) then rich = { label = ns.CharLabel(ch, key), money = ch.money } end
                 end
-                note = M(gap) .. " to go. " .. (rich and ("Your " .. rich.label .. " has " .. M(rich.money) .. ": mail " .. M(gap) .. " to close it today. ") or "") .. (cash >= gap and ("Selling your bag items (~" .. M(cash) .. ") would cover it; the Bags page shows what to sell where.")
+                note = M(gap) .. " to go. " .. (rich and ("Your alt " .. rich.label .. " has " .. M(rich.money) .. ": mail " .. M(gap) .. " to close it today. ") or "") .. (cash >= gap and ("Selling your bag items (~" .. M(cash) .. ") would cover it; the Bags page shows what to sell where.")
                     or (cash > 0 and ("Selling your bag items (~" .. M(cash) .. ") gets you closer; quest rewards and loot cover the rest.")
                     or "Quest rewards and vendoring loot will close the gap as you play."))
             end
@@ -2025,7 +2034,7 @@ pages.Money = function()
             if goal.default and goal.forever then
                 msg = msg .. string.format("  Forever prices you saw: riding %s, mount %s.", M(goal.riding), M(goal.mount))
             elseif goal.default then
-                msg = msg .. "  Classic price until you visit a riding trainer and a mount vendor (any character)."
+                msg = msg .. "  An estimate until you visit a riding trainer and a mount vendor (on any character)."
             end
             y = y + 8
             P.Meter({ label = "Saving for: " .. goal.name, value = money, max = goal.amount, money = true, note = msg, doneText = "Ready" })
@@ -2377,7 +2386,12 @@ pages.Quests = function()
     y = y + 4
     if #t.complete > 0 then
         P.Section("Turn in", "Turn in (" .. #t.complete .. ")", 1)
-        P.Note(color(GREEN, t.completeXP .. " XP") .. color(GRAY, string.format(" waiting, %.0f%% of a level", s.max > 0 and t.completeXP / s.max * 100 or 0)))
+        local toLevel = (UnitXPMax and UnitXP) and (UnitXPMax("player") - UnitXP("player")) or nil
+        if toLevel and toLevel > 0 and t.completeXP >= toLevel then
+            P.Note(color(GREEN, t.completeXP .. " XP") .. color(GRAY, " waiting: turning them in levels you up."))
+        else
+            P.Note(color(GREEN, t.completeXP .. " XP") .. color(GRAY, string.format(" waiting, %.0f%% of a level", s.max > 0 and t.completeXP / s.max * 100 or 0)))
+        end
         for _, q in ipairs(t.complete) do
             -- Where to turn it in, right on the row.
             local spot = q.questID and ns.Pins.ForQuest(q.questID, true)
@@ -3335,6 +3349,17 @@ local function stepAsideFor(other)
         end
     end
 end
+-- WoW sometimes places a window after our checks run (or without
+-- ShowUIPanel): while docked, look twice a second for any WoW panel that
+-- landed on the page.
+C_Timer.NewTicker(0.5, function()
+    if not (docked and frame and frame:IsShown() and GetUIPanel) then return end
+    for _, where in ipairs({ "left", "center", "right", "doublewide", "fullscreen" }) do
+        local p = GetUIPanel(where)
+        if p and p ~= docked and p ~= frame and p:IsShown() then pcall(stepAsideFor, p) end
+        if not frame:IsShown() then return end
+    end
+end)
 if hooksecurefunc and ShowUIPanel then
     hooksecurefunc("ShowUIPanel", function(f)
         if f then

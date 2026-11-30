@@ -112,7 +112,10 @@ function MO.Plan()
                             if not exact then estimated = true end
                         end
                         local value = market * cut()
-                        if cost and value - cost > 0 then
+                        -- The Professions page must agree it's a money maker (same recipe plan).
+                        local okPlan, pp = pcall(ns.Professions.Plan, r)
+                        local agrees = not okPlan or not pp or (pp.profit and pp.profit > 0)
+                        if cost and value - cost > 0 and agrees then
                             -- How you'd get the materials, and what that costs in gold and time.
                             local mp = ns.Mats and ns.Mats.Plan(r, value)
                             local factor = 1

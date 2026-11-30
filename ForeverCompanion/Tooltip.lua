@@ -78,7 +78,7 @@ local function addLines(tooltip)
     elseif a.action == "VENDOR" then action = "Sell to a vendor" .. (a.vendor > 0 and (" " .. ns.Money(a.vendor)) or "")
     elseif a.action == "AH" then action = "Sell on the auction house" .. (a.ah and (" ~" .. ns.Money(a.ah)) or "")
     elseif a.action == "DE" then action = "Disenchant" .. (a.de and (" (~" .. ns.Money(a.de) .. " in materials)") or "")
-    else action = a.kept and "Keep it (on your keep list)" or ("Keep it" .. ((a.reason and a.reason ~= "") and (": " .. a.reason) or "")) end
+    else action = a.kept and "Keep it (on your keep list)" or ("Keep it" .. ((a.reason and a.reason ~= "") and (", " .. a.reason) or "")) end
     if a.count > 1 and not isUpgrade then action = action .. " for the stack of " .. a.count end
     tooltip:AddLine((first and NAME or "") .. "Best: " .. action, 1, 1, 1, true)
 

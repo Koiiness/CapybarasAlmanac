@@ -374,8 +374,12 @@ evaluate = function(item)
     local reason
     if best == "VENDOR" and not market and not item.bound then reason = "no AH price yet" end
     if unlikely and best ~= "AH" then reason = (reason and reason .. "; " or "") .. unlikely end
+    -- The auction house pays a little more, but not enough to be worth listing.
+    if best == "VENDOR" and a.ah and not unlikely and a.ah > a.vendor then
+        reason = (reason and reason .. "; " or "") .. "the auction house only adds ~" .. ns.Money(a.ah - a.vendor) .. " after fees"
+    end
     if a.de and not a.canDE and a.de > bestVal then
-        reason = (reason and reason .. "; " or "") .. "an enchanter could get ~" .. ns.Money(a.de)
+        reason = (reason and reason .. "; " or "") .. "you don't enchant (an enchanter could get ~" .. ns.Money(a.de) .. ")"
     end
     -- Say why the vendor wins when nothing else explains it (a blue going to
     -- the vendor looks wrong without a reason).

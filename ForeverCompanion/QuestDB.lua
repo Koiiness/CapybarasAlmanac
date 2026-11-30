@@ -396,8 +396,13 @@ function QD.PatternSourceText(recipeName)
         local more = #entries - max
         parts[#parts + 1] = verb .. " " .. table.concat(names, ", ") .. (more > 0 and (" and " .. more .. " more") or "")
     end
-    list(s.vendors, "sold by", 2)
-    list(s.drops, "drops from", 2)
+    -- Only vendors who'll sell to you (when there are any).
+    local mine = {}
+    for _, v in ipairs(s.vendors) do if v.friendly then mine[#mine + 1] = v end end
+    if #mine > 0 then list(mine, "sold by", 2)
+    elseif #s.vendors > 0 then parts[#parts + 1] = "sold only to the other faction" end
+    if #s.drops > 3 then parts[#parts + 1] = "world drop (" .. #s.drops .. " kinds of enemies)"
+    else list(s.drops, "drops from", 2) end
     if #s.quests > 0 then parts[#parts + 1] = "quest reward: " .. table.concat(s.quests, ", ", 1, math.min(2, #s.quests)) end
     if #s.objects > 0 then parts[#parts + 1] = "found in " .. s.objects[1] end
     if #parts == 0 then return end

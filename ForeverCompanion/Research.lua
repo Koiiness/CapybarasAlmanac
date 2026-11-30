@@ -345,8 +345,15 @@ local function buildIndex()
     local bySlot = {}
     for _, q in ipairs(ns.Quests and ns.Quests.RewardItems() or {}) do
         if q.id then
+            -- QuestieDB knows the quest's level and whether it's done in a dungeon.
+            local info
+            if q.questID and ns.QuestDB and ns.QuestDB.Info and _G.LibQuestieDB then
+                local ok, i = pcall(ns.QuestDB.Info, q.questID)
+                info = ok and i or nil
+            end
             add(bySlot, q.id, { kind = "quest", quest = q.title or q.quest, choice = q.choice, complete = q.complete,
-                                 group = q.group, questID = q.questID })
+                                 group = q.group, questID = q.questID, qlevel = q.level or (info and info.level),
+                                 dungeon = info and info.dungeon, raid = info and info.raid })
             counts.quest = counts.quest + 1
         end
     end
@@ -431,6 +438,33 @@ function R.BuildIndex()
 end
 function R.Ready() return index ~= nil end
 
+-- The easiest way to get a recipe, in a few words ("trainer",
+-- "pattern sold by Gor'mak (The Barrens)", "pattern: world drop"), or nil.
+function R.PatternWay(recipe, train)
+    if train and train.fromTrainer then return "trainer" end
+    local QD = ns.QuestDB
+    local s = QD and QD.PatternSources and QD.PatternSources(recipe)
+    if s then
+        local v = s.vendors[1]
+        if v and v.friendly then return "pattern sold by " .. v.name .. (v.zone and (" (" .. v.zone .. ")") or "") end
+        if s.quests[1] then return "pattern from the quest " .. s.quests[1] end
+    end
+    local drop = R.PatternDrop(recipe)
+    local home = drop and D.DungeonFaction[drop.instance]
+    if drop and not (home and home ~= UnitFactionGroup("player")) then return "pattern drops in " .. drop.instance end
+    if s and #s.drops > 0 then
+        if #s.drops > 3 then return "pattern: world drop" end
+        local d = s.drops[1]
+        return "pattern drops from " .. d.name .. (d.zone and (" (" .. d.zone .. ")") or "")
+    end
+    local _, ahPrice = ns.Prices.PatternFor(recipe)
+    if ahPrice then return "pattern on AH ~" .. ns.Money(ahPrice) end
+    if s and s.vendors[1] then return "pattern sold only to the other faction" end
+    -- Still reading QuestieDB: say nothing rather than guess.
+    if QD and QD.Has and QD.Has() and not QD.nameIndexReady then return nil end
+    if train then return "trainer" end
+end
+
 -- For a recipe you don't know yet: one short line saying how to get it,
 -- e.g. "Blacksmithing 125 (you're 92) · trainer" or "pattern: sold by X (Zone)".
 -- Also returns the skill gap, so callers can leave far-off recipes for later.
@@ -445,14 +479,10 @@ function R.CraftHow(src, itemID)
     else
         add(who .. (src.prof or "craft"))
     end
-    local qd = ns.QuestDB and ns.QuestDB.PatternSourceText and ns.QuestDB.PatternSourceText(src.recipe)
-    local drop = R.PatternDrop(src.recipe)
-    local _, ahPrice = ns.Prices.PatternFor(src.recipe)
-    if train and train.fromTrainer then add("trainer")
-    elseif qd then add("pattern " .. (qd:match("^[^;]+")))
-    elseif drop then add("pattern drops in " .. drop.instance)
-    elseif ahPrice then add("pattern on AH ~" .. ns.Money(ahPrice))
-    elseif train then add("trainer") end
+    -- One source, the easiest for you, in a fixed order so every view agrees:
+    -- your trainer, a vendor of your faction, a quest, a dungeon, a world drop, the AH.
+    local how = R.PatternWay(src.recipe, train)
+    if how then add(how) end
     return table.concat(parts, " · "), train and src.mine and train.gap or 0
 end
 
@@ -926,6 +956,9 @@ function R.Plan()
             local q = quests[key]
             if not q then
                 local req = f.source.req
+                -- A quest well above you (red in your log) is for later, like one you can't pick up yet.
+                local ql = f.source.qlevel
+                if ql and ql > level + 3 and (not req or req < ql - 3) then req = ql - 3 end
                 q = { name = key, items = {}, score = 0, complete = f.source.complete, pickup = f.source.pickup, questID = f.source.questID,
                       starter = f.source.starter, zone = f.source.zone, needs = f.source.needs, req = req,
                       group = f.source.group, dungeon = f.source.dungeon, raid = f.source.raid,
