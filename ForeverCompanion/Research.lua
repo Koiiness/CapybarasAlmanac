@@ -898,7 +898,7 @@ function R.MissingData()
     if #missing > 0 then
         hints[#hints + 1] = "Crafting: open your " .. table.concat(missing, " and ") .. " window once so craftable gear can be suggested."
     end
-    if waiting > 0 then hints[#hints + 1] = "Still loading details for " .. waiting .. " items; this page updates as they arrive." end
+    if waiting > 0 then hints[#hints + 1] = "Checking " .. waiting .. " items; this page fills in as they load." end
     return hints
 end
 

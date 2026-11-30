@@ -162,11 +162,27 @@ local function tipBeside(row)
     local screen = UIParent:GetRight() or 1920
     -- Level with the row (row and window share a scale).
     local dy = math.min(0, ((row:GetTop() or 0) - (owner:GetTop() or 0)))
-    if right * owner:GetEffectiveScale() + 320 * UIParent:GetEffectiveScale() < screen * UIParent:GetEffectiveScale() then
+    local onRight = right * owner:GetEffectiveScale() + 320 * UIParent:GetEffectiveScale() < screen * UIParent:GetEffectiveScale()
+    if onRight then
         GameTooltip:SetPoint("TOPLEFT", owner, "TOPRIGHT", 6, dy)
     else
         GameTooltip:SetPoint("TOPRIGHT", owner, "TOPLEFT", -6, dy)
     end
+    -- WoW's "Currently equipped" comparisons go on the far side of the
+    -- tooltip, away from the window (not over the row you're reading).
+    C_Timer.After(0, function()
+        if not GameTooltip:IsShown() then return end
+        local prev = GameTooltip
+        for _, name in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2" }) do
+            local t = _G[name]
+            if t and t:IsShown() then
+                t:ClearAllPoints()
+                if onRight then t:SetPoint("TOPLEFT", prev, "TOPRIGHT", 2, 0)
+                else t:SetPoint("TOPRIGHT", prev, "TOPLEFT", -2, 0) end
+                prev = t
+            end
+        end
+    end)
 end
 
 ----------------------------------------------------------------------
@@ -345,8 +361,25 @@ function P.Row(opts)
     local expandable = opts.key and (opts.more or opts.actions or opts.moreTable) and true or false
     if expandable then
         local key = current .. ":" .. opts.key
-        opts.onClick = function() openRows[key] = not openRows[key] or nil ns.RenderUI() end
+        opts.onClick = function()
+            openRows[key] = not openRows[key] or nil
+            ns.rowOpening = openRows[key] and key or nil
+            ns.RenderUI()
+            -- Opened near the bottom: scroll so its details and buttons show
+            -- (not hidden under the footer).
+            C_Timer.After(0, function()
+                local ry = ns.rowY
+                ns.rowY, ns.rowOpening = nil, nil
+                if not (ry and scroll) then return end
+                local top, h = scroll:GetVerticalScroll() or 0, scroll:GetHeight() or 0
+                local want = ry + 190
+                if want > top + h then
+                    scroll:SetVerticalScroll(math.min(scroll:GetVerticalScrollRange() or 0, math.max(0, want - h, 0)))
+                end
+            end)
+        end
         opts.open = openRows[key] and true or false
+        if ns.rowOpening == key then ns.rowY = y end
     end
     local w = acquire("row", function()
         local f = CreateFrame("Button", nil, content)
@@ -787,7 +820,7 @@ function P.Hero(opts)
         f.sub:SetJustifyH("LEFT")
         f.sub:SetTextColor(0.62, 0.63, 0.66)
         f.sub:SetWordWrap(true)
-        if f.sub.SetMaxLines then f.sub:SetMaxLines(2) end
+        if f.sub.SetMaxLines then f.sub:SetMaxLines(3) end   -- three lines, so narrow (docked) cards say it all
         f.main = flatButton(f)
         f.main:SetHeight(24)
 
@@ -1233,9 +1266,13 @@ pages.Overview = function()
     end
     local maxD = style == "solo" and 1 or (style == "group" and 3 or 2)
     local shownD, shownNames = 0, {}
+    -- Dungeons with upgrades, the ones at your level first; quick runs far below
+    -- your level wait until after the level-right dungeons further down.
+    local belowRows = {}
     for _, d in ipairs(plan.dungeons) do
         shownNames[d.name] = true
         if d.when == "soon" then soon[#soon + 1] = dungeonRow(d)
+        elseif d.below then belowRows[#belowRows + 1] = d
         elseif shownD < maxD then adv[#adv + 1] = dungeonRow(d) shownD = shownD + 1 end
     end
     -- Dungeons for your level even without known upgrades (most of Forever's
@@ -1254,6 +1291,10 @@ pages.Overview = function()
             adv[#adv + 1] = dungeonRow(d, table.concat(bits, "  ·  ") .. color(WARN, "  ·  bring a group"))
             if shownD >= maxD then extra = extra + 1 else shownD = shownD + 1 end
         end
+    end
+    for _, d in ipairs(belowRows) do
+        if shownD >= maxD then break end
+        adv[#adv + 1] = dungeonRow(d) shownD = shownD + 1
     end
 
     -- In town ---------------------------------------------------------
@@ -2510,7 +2551,8 @@ pages.Quests = function()
         for _, q in ipairs(t.complete) do
             -- Where to turn it in, right on the row.
             local spot = q.questID and ns.Pins.ForQuest(q.questID, true)
-            P.Row({ key = "ti:" .. tostring(q.questID or q.title), icon = ICONS.Quest, title = q.title, right = q.xp > 0 and (ns.Num(q.xp) .. " XP") or nil,
+            P.Row({ key = "ti:" .. tostring(q.questID or q.title), icon = ICONS.Quest, title = q.title,
+                    right = q.xp > 0 and (ns.Num(q.xp) .. " XP") or color(GRAY, "no XP"),
                     sub = (function()
                         local who = spot and ns.Pins.WhoWhere(spot)
                         if not who and q.questID and ns.Pins.TurnInText then
