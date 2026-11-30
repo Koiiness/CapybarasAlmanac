@@ -132,12 +132,12 @@ local ICONS = {
 }
 local PAGE_ORDER = { "Overview", "Gear", "Bags", "Money", "Professions", "Talents", "Quests", "Settings" }
 local PAGE_HINTS = {
-    Overview = "Click a to-do item to jump to its page.",
-    Gear = "Tap or hover an item for full details. Shift-click to link it in chat.",
+    Overview = "Tap a row to open its page.",
+    Gear = "Tap a row for the details; hover it for the item.",
     Bags = "Tap an item to keep it for good or see its details.",
-    Professions = "Open each profession window once so its recipes are recorded.",
+    Professions = "Tap a row for its materials and where to get them.",
     Talents = "Talents come from the game's own tree for your spec.",
-    Quests = "Quest colors match the game: yellow gives the best XP for your level.",
+    Quests = "Quest colors match the game: yellow and orange give the most XP for the effort.",
     Money = "The safety net is this character's; gold ideas cover all your characters. Prices come from your AH scans.",
     Settings = "Changes save right away.",
 }
@@ -1607,7 +1607,7 @@ pages.Bags = function()
             P.Hero({ icon = ICONS.Coin,
                      title = covers and ("Selling your vendor items (~" .. M(totals.VENDOR) .. ") fills your safety net")
                          or ("Sell " .. n .. (n == 1 and " item" or " items") .. " for ~" .. M(totals.VENDOR)),
-                     sub = (covers and "" or ("Your safety net still needs " .. M(gap - totals.VENDOR) .. "; Money has bigger ways to earn it.  "))
+                     sub = (covers and "" or ("Your safety net needs " .. M(gap) .. " more; see the Money page.  "))
                          .. (atVendor and "You're at a vendor now." or "Talk to any vendor, then sell from here."),
                      button = "Sell vendor items",
                      action = atVendor and function() StaticPopup_Show("FOREVERCOMPANION_SELL") end or nil })
@@ -1735,7 +1735,11 @@ pages.Professions = function()
             local steps = path and path.steps or {}
 
             -- Next up for this profession: one clear thing to do.
-            if rank >= max and hint then
+            local GATHER_VERB = { Mining = "Mine ore veins", Herbalism = "Pick herbs", Skinning = "Skin beasts", Fishing = "Fish" }
+            if gathering and rank < max then
+                P.Hero({ icon = ICONS.Professions, title = (GATHER_VERB[p.name] or "Gather") .. " to level " .. p.name,
+                         sub = "Each one that isn't gray on your minimap gives a point." .. (#steps > 0 and " Crafting below is a bonus." or "") })
+            elseif rank >= max and hint then
                 P.Hero({ icon = ICONS.Trainer, title = hint, sub = "You're at the cap for your current rank. Training raises it so you can keep leveling." })
             elseif steps[1] then
                 local s1 = steps[1]
@@ -1774,7 +1778,8 @@ pages.Professions = function()
             end
             if #steps > 0 then
                 if path.stuck then
-                    P.Note(string.format("After %d none of your recipes give points: learn new ones (see Trainer and Recipes to get).", path.reached), GRAY)
+                    P.Note(gathering and string.format("After %d, gathering is how this skill grows.", path.reached)
+                        or string.format("After %d none of your recipes give points: learn new ones (see Trainer and Recipes to get).", path.reached), GRAY)
                 end
 
                 -- One combined shopping list for the whole path, in a row that opens.
@@ -1958,7 +1963,12 @@ pages.Money = function()
                 local _, bt = ns.Disposition.EvaluateBags()
                 local cash = bt.AH + bt.DE + bt.VENDOR
                 local gap = reserve - money
-                note = M(gap) .. " to go. " .. (cash >= gap and ("Selling your bag items (~" .. M(cash) .. ") would cover it; the Bags page shows what to sell where.")
+                -- Another of your characters with gold to spare: the quickest fix.
+                local rich
+                for key, ch in pairs(ns.db.chars or {}) do
+                    if ch ~= ns.char and (ch.money or 0) >= gap and (not rich or ch.money > rich.money) then rich = { label = ns.CharLabel(ch, key), money = ch.money } end
+                end
+                note = M(gap) .. " to go. " .. (rich and ("Your " .. rich.label .. " has " .. M(rich.money) .. ": mail " .. M(gap) .. " to close it today. ") or "") .. (cash >= gap and ("Selling your bag items (~" .. M(cash) .. ") would cover it; the Bags page shows what to sell where.")
                     or (cash > 0 and ("Selling your bag items (~" .. M(cash) .. ") gets you closer; quest rewards and loot cover the rest.")
                     or "Quest rewards and vendoring loot will close the gap as you play."))
             end
@@ -2000,7 +2010,7 @@ pages.Money = function()
     end
 
     -- Cash in: what each character could sell.
-    P.Section("Cash", plan.totalCash > 0 and ("Cash in (~" .. M(plan.totalCash) .. ")") or "Cash in", 1)
+    P.Section("Cash", plan.totalCash > 0 and ("Cash in, all characters (~" .. M(plan.totalCash) .. ")") or "Cash in", 1)
     P.Tip("money-alts", "Other characters' numbers are from the last time you logged in on them. Log in on each once, and open their bank and profession windows, to include them.")
     local any = false
     for _, row in ipairs(plan.chars) do
@@ -2670,9 +2680,11 @@ local function build()
     fadeHost:SetPoint("TOPLEFT", scroll, "BOTTOMLEFT", 0, 0)
     fadeHost:SetPoint("TOPRIGHT", scroll, "BOTTOMRIGHT", 0, 0)
     fadeHost:SetHeight(12)
-    local more = fadeHost:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    more:SetPoint("TOP", 0, 0)
-    more:SetText("more below  v")
+    local more = fadeHost:CreateTexture(nil, "OVERLAY")
+    more:SetSize(14, 14)
+    more:SetPoint("TOPRIGHT", 0, 2)
+    more:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
+    more:SetAlpha(0.8)
     fadeHost:Hide()
     local function updateFade()
         local range = scroll:GetVerticalScrollRange() or 0

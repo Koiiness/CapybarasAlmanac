@@ -335,7 +335,7 @@ evaluate = function(item)
     end
     if ns.Professions.IsReagent(id) then return decide("KEEP", "used by your recipes") end
     local alt = ns.Professions.AltReagentOf and ns.Professions.AltReagentOf(id)
-    if alt then return decide("KEEP", "your " .. alt .. " uses it: mail it to them") end
+    if alt then return decide("KEEP", "your other character " .. alt .. " uses it: mail it to them") end
 
     -- Pick the best paying option. Listing on the AH has to be worth the
     -- trip: it must beat the next best option by at least ahMinGain.
