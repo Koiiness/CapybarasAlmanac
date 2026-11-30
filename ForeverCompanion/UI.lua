@@ -2909,7 +2909,9 @@ local function sideTab(like)
             local isIcon = r == like.Icon or r == like.icon or (type(path) == "string" and path:lower():find("icons"))
             regions[#regions + 1] = string.format("%s %s %s %dx%d %s", tostring(layer), tostring(atlas), tostring(path),
                 math.floor((r:GetWidth() or 0) + 0.5), math.floor((r:GetHeight() or 0) + 0.5), r:IsShown() and "shown" or "hidden")
-            if r:IsShown() or layer == "HIGHLIGHT" then
+            -- Not the "selected" frame: WoW's own tab stays the selected one.
+            local selected = type(atlas) == "string" and atlas:find("selected")
+            if not selected and (r:IsShown() or layer == "HIGHLIGHT") then
                 local t = b:CreateTexture(nil, layer, nil, sub)
                 if isIcon then
                     t:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
