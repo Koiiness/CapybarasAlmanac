@@ -83,6 +83,29 @@ end
 
 -- How to get `qty` of a material. Returns
 -- { id, name, qty, have, missing, holders, how, effort, cost (gold to spend), value (market value of all qty), text }
+-- A recipe one of your characters knows that makes this item from
+-- materials you already have. Returns "Smelt Copper (Name)" or nil.
+function MA.MakeFrom(itemID, qty)
+    local hold = MA.Holdings()
+    for key, ch in pairs(ns.db.chars or {}) do
+        for prof, rec in pairs(ch.recipes or {}) do
+            for name, r in pairs(rec.list or {}) do
+                if r.item == itemID and r.learned ~= false then
+                    local mats = ns.Professions.Mats(r)
+                    local enough = #mats > 0
+                    for _, m in ipairs(mats) do
+                        local h = hold[m.id]
+                        if not h or h.total < m.qty * qty then enough = false break end
+                    end
+                    if enough then
+                        return name .. ((ch == ns.char) and "" or (" (" .. ns.CharLabel(ch, key) .. ")"))
+                    end
+                end
+            end
+        end
+    end
+end
+
 function MA.Source(itemID, qty)
     local level = UnitLevel("player")
     local name = C.GetItemInfo(itemID)
@@ -105,6 +128,12 @@ function MA.Source(itemID, qty)
         local v = q.vendors[1]
         s.how, s.effort, s.cost = "vendor", EFFORT.vendor, (sell and sell * 4 or market or 0) * s.missing
         s.where = v.name .. (v.zone and (" (" .. v.zone .. ")") or "")
+        return s
+    end
+    -- 1b. You can make it from what you have (Smelt Copper with your ore).
+    local mk = MA.MakeFrom(itemID, s.missing)
+    if mk then
+        s.how, s.effort, s.cost, s.where = "make", EFFORT.vendor, 0, mk
         return s
     end
     -- 2. One of your characters can gather it.
@@ -145,7 +174,7 @@ function MA.Source(itemID, qty)
 end
 
 local HOW_TEXT = {
-    have = "|cff4cff4chave|r", vendor = "|cffd0d0d0vendor|r", gather = "|cff80d4ffgather|r",
+    have = "|cff4cff4chave|r", vendor = "|cffd0d0d0vendor|r", gather = "|cff80d4ffgather|r", make = "|cff4cff4cmake|r",
     farm = "|cff80d4fffarm|r", ah = "|cffffd700AH|r", grind = "|cffff8040grind|r", unknown = "|cff9a9a9a?|r",
 }
 
@@ -165,7 +194,7 @@ function MA.Text(s)
     local got = s.have > 0 and ("have " .. s.have .. ", ") or ""
     local detail = ""
     if s.how == "vendor" then detail = " ~" .. ns.Money(s.cost) .. (s.where and (" at " .. s.where) or "")
-    elseif s.how == "gather" or s.how == "farm" or s.how == "grind" then detail = s.where and (" " .. s.where) or ""
+    elseif s.how == "gather" or s.how == "farm" or s.how == "grind" or s.how == "make" then detail = s.where and (" " .. s.where) or ""
     elseif s.how == "ah" then detail = " ~" .. ns.Money(s.cost)
     elseif s.how == "unknown" and s.where then detail = " (needs " .. s.where .. ")" end
     return head .. got .. HOW_TEXT[s.how] .. "|cff9a9a9a" .. detail .. "|r"

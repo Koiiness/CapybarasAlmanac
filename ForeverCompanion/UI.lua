@@ -136,7 +136,7 @@ local PAGE_HINTS = {
     Gear = "Tap an item row for why it's better and where to get it.",
     Bags = "Tap an item to keep it for good or see its details.",
     Professions = "Tap a recipe for its materials and where to get them.",
-    Talents = "Talents come from the game's own tree for your spec.",
+    Talents = "Picks follow Icy Veins' WoW Forever leveling build for your spec.",
     Quests = "Quest colors match the game: yellow and orange give the most XP for the effort.",
     Money = "The safety net is this character's; gold ideas cover all your characters. Prices come from your AH scans.",
     Settings = "Changes save right away.",
@@ -596,10 +596,15 @@ function P.Choices(label, choices, indent, compact)
                 local hl = f:CreateTexture(nil, "HIGHLIGHT")
                 hl:SetAllPoints()
                 hl:SetColorTexture(1, 1, 1, 0.05)
+                -- The chosen option gets a soft gold backing, so it reads as "on" at a glance.
+                f.sel = f:CreateTexture(nil, "BACKGROUND")
+                f.sel:SetAllPoints()
+                f.sel:SetColorTexture(1, 0.82, 0, 0.12)
                 f:SetScript("OnMouseDown", dragStart)
                 f:SetScript("OnClick", function(self) if not wasDrag() and self.fn then self.fn() end end)
                 return f
             end)
+            r.sel:SetShown(ch.active and true or false)
             r.text:SetText(ch.label)
             -- UI-RadioButton holds four 16px states: off, on, highlight, disabled.
             if ch.active then r.ring:SetTexCoord(0.25, 0.5, 0, 1) else r.ring:SetTexCoord(0, 0.25, 0, 1) end
@@ -1074,6 +1079,8 @@ pages.Overview = function()
         end
         if hero then P.Hero(hero) end
         ns.heroKey = hero and hero.key or nil
+        -- The minimap button's tooltip shows the same Next up.
+        ns.lastHero = hero and { title = hero.title, sub = hero.sub } or nil
     end
 
 
@@ -1136,7 +1143,7 @@ pages.Overview = function()
         local bits = {}
         if d.lo then bits[#bits + 1] = ns.LevelRange(d.lo, d.hi) end
         if d.below then bits[#bits + 1] = "quick run, below your level" end
-        bits[#bits + 1] = "needs a group"
+        bits[#bits + 1] = "bring a group"
         return { key = "d:" .. d.name, icon = ICONS.Zone, title = "Run " .. d.name,
                  sub = sub or (string.format("%d upgrade%s: ", #d.items, #d.items > 1 and "s" or "") .. upgradeList(d.items, 3)
                      .. (#bits > 0 and color(GRAY, "  ·  " .. table.concat(bits, " · ")) or "")),
@@ -1204,7 +1211,7 @@ pages.Overview = function()
             and level >= (d.lo or 0) - 1 and level <= (d.hi or 0) then
             local bits = { ns.LevelRange(d.lo, d.hi) }
             if d.source == "forever" then table.insert(bits, 1, "New in Forever") end
-            bits[#bits + 1] = "needs a group"
+            bits[#bits + 1] = "bring a group"
             adv[#adv + 1] = dungeonRow(d, table.concat(bits, "  ·  "))
             shownD = shownD + 1
         end
@@ -1362,6 +1369,7 @@ pages.Gear = function()
             if not docked then add(src.boss) end
             add(src.rate and (R.FormatRate(src.rate) .. " drop"))
             add((src.lo and src.hi) and ("Lvl\194\160" .. src.lo .. "-" .. src.hi) or nil)
+            add(color("ff8040", src.raid and "raid" or "bring a group"))
         elseif src.kind == "quest" then
             if src.pickup then add("Quest: " .. (src.quest or "?") .. (src.qlevel and (" [" .. src.qlevel .. "]") or "")) add(src.zone)
             else add((src.quest or "Quest") .. (src.complete and " (ready to turn in)" or " (in your log)")) end
@@ -1370,7 +1378,8 @@ pages.Gear = function()
         elseif src.kind == "ah" then
             local price = ns.Prices.Market(f.id)
             add("Auction house") add(price and ("about " .. M(price)))
-            if price and not ns.Gold.Affordable(price) then add(color(GOLD, "dips into your safety net")) end
+            if price and price > GetMoney() then add(color("ff8040", "can't afford yet (you have " .. M(GetMoney()) .. ")"))
+            elseif price and not ns.Gold.Affordable(price) then add(color(GOLD, "dips into your safety net")) end
         else
             if src.learned then
                 add(src.prof or "Craft")
@@ -1482,7 +1491,16 @@ pages.Gear = function()
     end
     -- Biggest upgrade first, by the same measure as the Big / Good / Small word.
     -- Gear whose gain can't be measured (just "Upgrade") goes after the rest.
-    local function size(e) return e.best and (e.best.cmp.size or 0) or -1 end
+    local function size(e)
+        if not e.best then return -1 end
+        -- Auction house gear you can't pay for yet goes last.
+        local src = e.best.source or {}
+        if src.kind == "ah" then
+            local price = ns.Prices.Market(e.best.id)
+            if price and price > GetMoney() then return -0.5 end
+        end
+        return e.best.cmp.size or 0
+    end
     table.sort(entries, function(a, b)
         if size(a) ~= size(b) then return size(a) > size(b) end
         return a.slot < b.slot
@@ -1653,6 +1671,10 @@ pages.Bags = function()
         end
     end
 
+    -- Nothing to sell: say so plainly (the Keep list follows).
+    if counts.AH + counts.DE + counts.VENDOR == 0 then
+        P.Note(color(GREEN, "Nothing worth selling right now.") .. color(GRAY, " Everything in your bags is worth keeping; the list is below."))
+    end
     local ench = ns.Professions.Rank("Enchanting")
     -- Each tab: label, one line on why, and where prices come from when it matters.
     local sections = {
@@ -1794,10 +1816,12 @@ pages.Professions = function()
             end
 
             -- Step 1 is the Next up card; the path lists what comes after it.
-            if #steps > 1 then
-                P.SubHeader(string.format("Then, to %d", path.reached))
+            -- (Gathering's card is about gathering, so its crafting steps all show here.)
+            local first = gathering and 1 or 2
+            if #steps >= first then
+                P.SubHeader(gathering and string.format("Bonus: crafting to %d", path.reached) or string.format("Then, to %d", path.reached))
                 local CHANCE_WORD = { optimal = "orange", medium = "yellow", easy = "green" }
-                for i = 2, math.min(4, #steps) do
+                for i = first, math.min(first + 2, #steps) do
                     local s = steps[i]
                     local link = s.r.item and select(2, ns.C.GetItemInfo(s.r.item))
                     P.Row({ link = link, icon = (not link) and ICONS.Professions or nil,
@@ -1805,14 +1829,14 @@ pages.Professions = function()
                             sub = string.format("Skill %d to %d  ·  %s", s.from, s.to, CHANCE_WORD[s.color] or s.color),
                             right = color(GRAY, "+" .. (s.to - s.from)) })
                 end
-                if #steps > 4 then
+                if #steps > first + 2 then
                     local rest = {}
-                    for i = 5, #steps do
+                    for i = first + 3, #steps do
                         local st = steps[i]
                         rest[#rest + 1] = string.format("%d.  Make %d x %s", i, st.crafts, color(PR.DiffColor[st.color] or "ffffff", st.name))
                             .. color(GRAY, string.format("  ·  skill %d to %d", st.from, st.to))
                     end
-                    P.Row({ key = "path-rest:" .. p.name, title = color(GRAY, string.format("%d more step%s", #steps - 4, #steps > 5 and "s" or "")), more = rest })
+                    P.Row({ key = "path-rest:" .. p.name, title = color(GRAY, string.format("%d more step%s", #steps - first - 2, (#steps - first - 2) > 1 and "s" or "")), more = rest })
                 end
             end
             if #steps > 0 then
@@ -1838,13 +1862,18 @@ pages.Professions = function()
                 end
                 local ok = ns.Gold.Affordable(spend)
                 -- Free isn't the same as owned: materials you'd gather or farm still need doing.
-                local toGather = {}
+                local toGather, toMake = {}, {}
                 for _, it in ipairs(list) do
-                    if it.how ~= "have" and (it.cost or 0) == 0 and (it.missing or 0) > 0 then
+                    if it.how == "make" and (it.missing or 0) > 0 then
+                        toMake[#toMake + 1] = it.missing .. " " .. (it.name or "?")
+                    elseif it.how ~= "have" and (it.cost or 0) == 0 and (it.missing or 0) > 0 then
                         toGather[#toGather + 1] = it.missing .. " " .. (it.name or "?")
                     end
                 end
-                local gatherText = #toGather > 0 and ("Gather " .. table.concat(toGather, ", ") .. " yourself") or nil
+                local bits = {}
+                if #toMake > 0 then bits[#bits + 1] = "Make " .. table.concat(toMake, ", ") .. " from what you have" end
+                if #toGather > 0 then bits[#bits + 1] = "Gather " .. table.concat(toGather, ", ") .. " yourself" end
+                local gatherText = #bits > 0 and table.concat(bits, "; ") or nil
                 P.Row({ key = "shop:" .. p.name, icon = ICONS.Coin, title = "Shopping list for the path",
                         sub = spend > 0 and (#list .. (#list == 1 and " material" or " materials")
                             .. ((spend > GetMoney() and color(GOLD, "  ·  more than you have now")) or (ok and "") or color(GOLD, "  ·  dips into your safety net")))
@@ -2409,12 +2438,16 @@ pages.Quests = function()
     if #t.complete > 0 then
         P.Section("Turn in", "Turn in (" .. #t.complete .. ")", 1)
         local toLevel = (UnitXPMax and UnitXP) and (UnitXPMax("player") - UnitXP("player")) or nil
-        local openXP = 0
-        for _, q in ipairs(t.complete) do if not q.turnInDungeon then openXP = openXP + (q.xp or 0) end end
+        local openXP, insideXP, insideName = 0, 0, nil
+        for _, q in ipairs(t.complete) do
+            if q.turnInDungeon then insideXP, insideName = insideXP + (q.xp or 0), q.turnInDungeon
+            else openXP = openXP + (q.xp or 0) end
+        end
+        local inside = insideXP > 0 and color(GRAY, "  ·  " .. ns.Num(insideXP) .. " more inside " .. insideName .. " (bring a group)") or ""
         if toLevel and toLevel > 0 and openXP >= toLevel then
-            P.Note(color(GREEN, t.completeXP .. " XP") .. color(GRAY, " waiting: turning them in levels you up."))
+            P.Note(color(GREEN, ns.Num(openXP) .. " XP") .. color(GRAY, " you can turn in now: levels you up.") .. inside)
         else
-            P.Note(color(GREEN, t.completeXP .. " XP") .. color(GRAY, string.format(" waiting, %.0f%% of a level", s.max > 0 and t.completeXP / s.max * 100 or 0)))
+            P.Note(color(GREEN, ns.Num(openXP) .. " XP") .. color(GRAY, string.format(" you can turn in now, %.0f%% of a level", s.max > 0 and openXP / s.max * 100 or 0)) .. inside)
         end
         for _, q in ipairs(t.complete) do
             -- Where to turn it in, right on the row.

@@ -114,7 +114,7 @@ function Q.Triage()
                 if area and ns.Research.IsDungeon(area) then q.turnInDungeon = area end
             end
             if (q.group or 0) >= 5 then
-                q.advice = "dungeon or group quest: bring a group"
+                q.advice = "dungeon quest: bring a group"
             elseif (q.group or 0) > 1 and ns.db.settings.playStyle == "solo" then
                 q.advice = "group quest (" .. q.group .. " players): ask your guild, or save it for later"
                 if q.diff == "yellow" or q.diff == "green" then q.diff = "orange" end
@@ -169,7 +169,15 @@ function Q.ZoneList()
         if not (z.lo and z.hi) then return 99 end
         return math.abs((z.lo + z.hi) / 2 - level)
     end
+    -- Zones you've outgrown (quests gray for you) only if you still have quests there.
+    local kept = {}
+    for _, z in ipairs(out) do
+        if (active[z.name] or 0) > 0 or not z.hi or z.hi >= level - 2 then kept[#kept + 1] = z end
+    end
+    out = kept
     table.sort(out, function(a, b)
+        local oa, ob = (a.hi and a.hi < level - 2) or false, (b.hi and b.hi < level - 2) or false
+        if oa ~= ob then return ob end   -- outgrown zones last
         local aa, ab = active[a.name] or 0, active[b.name] or 0
         if (aa > 0) ~= (ab > 0) then return aa > 0 end
         local fa, fb = fit(a), fit(b)

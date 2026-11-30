@@ -16,11 +16,13 @@ end
 local function fillTooltip(tt)
     tt:AddLine("Forever Companion")
     if ns.char then
-        local ok, plan = pcall(ns.Research.Plan)
-        if ok and plan then
-            local q, d = plan.quests[1], plan.dungeons[1]
-            if q then tt:AddLine("Quest: " .. q.name, 1, 1, 1) end
-            if d then tt:AddLine("Dungeon: " .. d.name .. " (" .. #d.items .. " upgrades)", 1, 1, 1) end
+        -- The same Next up as the Overview page (from when it was last shown).
+        local h = ns.lastHero
+        if h then
+            tt:AddLine("Next up: " .. (h.title or ""), 1, 1, 1, true)
+            if h.sub and h.sub ~= "" then tt:AddLine(h.sub, 0.8, 0.8, 0.8, true) end
+        else
+            tt:AddLine("Open it to see what to do next.", 0.8, 0.8, 0.8)
         end
         local r = ns.Spec.Report()
         if r.unspent and r.unspent > 0 then tt:AddLine(r.unspent .. " unspent talent point(s)", 0.3, 1, 0.3) end
