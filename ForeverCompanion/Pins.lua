@@ -20,7 +20,8 @@ function PN.TurnInText(qid)
     local ok, who = pcall(L.Quest.finishedBy, qid)
     local npc = ok and type(who) == "table" and who[1] and who[1][1]
     if not npc then return end
-    local N = L.NPC
+    local N = L.Npc
+    if not (N and N.name) then return end
     local okN, name = pcall(N.name, npc)
     local okZ, zid = pcall(function() return N.zoneID and N.zoneID(npc) end)
     local zone = okZ and zid and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(zid) or nil

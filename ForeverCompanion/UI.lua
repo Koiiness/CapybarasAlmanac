@@ -2349,7 +2349,11 @@ pages.Quests = function()
             local spot = q.questID and ns.Pins.ForQuest(q.questID, true)
             P.Row({ key = "ti:" .. tostring(q.questID or q.title), icon = ICONS.Quest, title = q.title, right = q.xp > 0 and (ns.Num(q.xp) .. " XP") or nil,
                     sub = (function()
-                        local who = (spot and ns.Pins.WhoWhere(spot)) or (q.questID and ns.Pins.TurnInText and ns.Pins.TurnInText(q.questID))
+                        local who = spot and ns.Pins.WhoWhere(spot)
+                        if not who and q.questID and ns.Pins.TurnInText then
+                            local ok, t = pcall(ns.Pins.TurnInText, q.questID)
+                            who = ok and t or nil
+                        end
                         return who and color(GRAY, "Turn in to " .. who) or nil
                     end)(),
                     more = function() local sp = q.questID and ns.Pins.ForQuest(q.questID, true) return sp and ("Turn in to " .. (sp.label or "?") .. ". " .. ns.Pins.Directions(sp)) or nil end,
