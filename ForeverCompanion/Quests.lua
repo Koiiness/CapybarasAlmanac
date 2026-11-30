@@ -213,9 +213,31 @@ end
 
 -- Quest rewards change only when the log does; re-read them at most every 5 s.
 local lastInvalidate = 0
+-- QUEST_LOG_UPDATE fires constantly; only redo gear research when the
+-- quests in your log (or their completion) actually changed.
+local lastLog
+local function logSignature()
+    local parts = {}
+    local n = (C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetNumQuestLogEntries()) or (GetNumQuestLogEntries and GetNumQuestLogEntries()) or 0
+    for i = 1, n do
+        local id, done
+        if C_QuestLog and C_QuestLog.GetInfo then
+            local info = C_QuestLog.GetInfo(i)
+            if info and not info.isHeader then id = info.questID done = C_QuestLog.IsComplete and C_QuestLog.IsComplete(id) end
+        elseif GetQuestLogTitle then
+            local _, _, _, isHeader, _, complete, _, qid = GetQuestLogTitle(i)
+            if not isHeader then id, done = qid, complete end
+        end
+        if id then parts[#parts + 1] = id .. (done and "+" or "") end
+    end
+    return table.concat(parts, ",")
+end
 ns:On("QUEST_LOG_UPDATE", function()
     if GetTime() - lastInvalidate < 5 then return end
     lastInvalidate = GetTime()
+    local ok, sig = pcall(logSignature)
+    if ok and sig == lastLog then return end
+    lastLog = ok and sig or nil
     rewardCache = nil
     if ns.Research then ns.Research.Invalidate() end
 end)

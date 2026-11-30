@@ -2849,8 +2849,8 @@ local function dockTab(host, page, tab)
         local prev = own[#own - 1]
         local gap = (prev and last:GetLeft() and prev:GetRight()) and (last:GetLeft() - prev:GetRight()) or 0
         t:SetPoint("TOPLEFT", last, "TOPRIGHT", gap, 0)
-    elseif (host:GetBottom() or 100) < 40 then
-        -- Down at the screen's edge (your bags): on top instead.
+    elseif (host:GetBottom() or 500) < math.max(120, ((MainMenuBar and MainMenuBar:IsShown() and MainMenuBar:GetTop()) or 0) + 36) then
+        -- Down by the action bars (your bags): on top instead, where nothing covers it.
         t:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", -12, -2)
     else
         t:SetPoint("TOPLEFT", host, "BOTTOMLEFT", 12, t.native and 2 or 3)

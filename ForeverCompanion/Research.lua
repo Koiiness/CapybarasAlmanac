@@ -702,7 +702,18 @@ ns:On("EJ_LOOT_DATA_RECIEVED", function() index = nil end)
 ns:Listen("PRICES_CHANGED", function() index = nil end)
 ns:Listen("GEAR_CHANGED", function() index = nil end)
 function R.Invalidate() index = nil end
-ns:Listen("PROFESSIONS_CHANGED", function() index = nil end)
+-- Profession rescans happen after every craft; crafting sources only change
+-- when you learn a recipe (on any of your characters).
+local lastLearned
+ns:Listen("PROFESSIONS_CHANGED", function()
+    local n = 0
+    for _, char in pairs(ns.db.chars or {}) do
+        for _, rec in pairs(char.recipes or {}) do
+            for _, r in pairs(rec.list or {}) do if r.learned ~= false then n = n + 1 end end
+        end
+    end
+    if n ~= lastLearned then lastLearned = n index = nil end
+end)
 
 ----------------------------------------------------------------------
 -- Plan: roll every slot's upgrades up into "do these quests" and "run

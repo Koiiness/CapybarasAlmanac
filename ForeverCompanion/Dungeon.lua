@@ -164,11 +164,43 @@ function DG.Refresh(announce)
         f.empty:ClearAllPoints()
         f.empty:SetPoint("BOTTOMLEFT", 12, 8)
     end
+    DG.Place()
+    f:Show()
+end
+
+-- Where you left it, unless an open bag window would cover it: then just
+-- left of the bags, back again when they close.
+local BAGS = { "ContainerFrameCombinedBags", "ContainerFrame1" }
+function DG.Place()
+    local f = panel
+    if not f then return end
     f:ClearAllPoints()
     local pos = ns.db.ui and ns.db.ui.wantedPos
     if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("RIGHT", UIParent, "RIGHT", -60, 120) end
-    f:Show()
+    for _, n in ipairs(BAGS) do
+        local b = _G[n]
+        if b and b:IsShown() and b:GetLeft() and f:GetLeft() then
+            local s = f:GetEffectiveScale() / b:GetEffectiveScale()
+            local fl, fr, ft, fb = f:GetLeft() * s, f:GetRight() * s, f:GetTop() * s, f:GetBottom() * s
+            if fr > b:GetLeft() and fl < b:GetRight() and ft > b:GetBottom() and fb < b:GetTop() then
+                f:ClearAllPoints()
+                f:SetPoint("BOTTOMRIGHT", b, "BOTTOMLEFT", -8, 0)
+                return
+            end
+        end
+    end
 end
+ns:Listen("READY", function()
+    C_Timer.After(1.5, function()
+        for _, n in ipairs(BAGS) do
+            local b = _G[n]
+            if b and b.HookScript then
+                b:HookScript("OnShow", function() C_Timer.After(0, DG.Place) end)
+                b:HookScript("OnHide", function() C_Timer.After(0, DG.Place) end)
+            end
+        end
+    end)
+end)
 
 local lastInstance
 local function onZone()
