@@ -188,7 +188,12 @@ local function scanModern()
         local info = T.GetRecipeInfo(id)
         if info and info.name then
             local st = recipeStatic(T, id, info)
-            if not info.learned then
+            -- Forever lists some recipes twice under one name (an old and a new
+            -- version); the one you know wins.
+            local have = recipes[info.name]
+            if not info.learned and have and have.learned ~= false then
+                -- already known under this name
+            elseif not info.learned then
                 recipes[info.name] = { learned = false, item = st.item, source = st.source or nil, spell = id, mats = st.mats }
             else
                 for _, rid in ipairs(st.reagents) do addReagent(rid) end
