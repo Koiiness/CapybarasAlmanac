@@ -2266,12 +2266,9 @@ pages.Talents = function()
         P.Section("Next", "Best next", 1)
         P.Tip("talents", "You get a talent point every level from 10. This shows the next pick in a proven leveling build; your class trainer can reset talents for a small fee if you change your mind.")
         if g.best then
-            local b, other = g.best, nil
-            -- You picked your spec yourself: lead with that tree's pick.
-            local _, chosen = ns:GetSpec()
-            -- ...and in groups the guide's solo picks (kill-based regen) help little.
-            local stay = chosen or ns.db.settings.playStyle == "group"
-            if stay and b.tree and b.tree ~= spec.tree and g.bestInTree then b, other = g.bestInTree, g.best end
+            -- Spec decides the lead (your tree's pick when you chose it or play
+            -- in groups); the guide's own pick is shown below as the solo option.
+            local b, other = g.best, (g.guidePick and g.guidePick ~= g.best) and g.guidePick or nil
             local free = (UnitCharacterPoints and UnitCharacterPoints("player")) or 0
             local lead = free > 0 and "Take " or ("At level " .. (UnitLevel("player") + 1) .. ": take ")
             P.Hero({ icon = ICONS.Talents, title = lead .. b.name .. string.format(", rank %d of %d", b.rank + 1, b.max),

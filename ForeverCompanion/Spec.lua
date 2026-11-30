@@ -98,8 +98,81 @@ function applyGuide(r, class)
             if not g.bestInTree and s.open and s.tree == r.spec.tree then g.bestInTree = s end
         end
     end
+    -- You chose your spec yourself, or you play in groups: lead with that
+    -- tree's pick everywhere (the guide's solo picks, like Spirit Tap's
+    -- kill-based regen, help a group healer little). The guide's own pick is kept.
+    local _, chosen = ns:GetSpec()
+    local stay = chosen or ns.db.settings.playStyle == "group"
+    g.guidePick = g.best
+    if stay and g.best and g.best.tree ~= r.spec.tree and g.bestInTree then g.best = g.bestInTree end
     r.guide = g
 end
+
+-- What the build says about one talent, for its tooltip in WoW's talent tree.
+local reportCache, reportAt = nil, 0
+function S.TalentAdvice(name)
+    if not name then return end
+    if not reportCache or GetTime() - reportAt > 2 then
+        local ok, r = pcall(S.Report)
+        reportCache, reportAt = ok and r or nil, GetTime()
+    end
+    local r = reportCache
+    local g = r and r.guide
+    if not g then return end
+    local key = name:lower()
+    if g.best and g.best.name:lower() == key then
+        return "Take this next: it's your build's next pick (rank " .. (g.best.rank + 1) .. " of " .. g.best.max .. ").", 0.3, 1, 0.3
+    end
+    for i, s in ipairs(g.remaining) do
+        if s.name:lower() == key then
+            if g.guidePick == s and g.best ~= s then
+                return "The leveling guide takes this for soloing; in groups your " .. r.spec.name .. " pick comes first.", 0.85, 0.85, 0.85
+            end
+            return "Later in your build (" .. (s.target) .. " points in it).", 0.85, 0.85, 0.85
+        end
+    end
+    for _, s in ipairs(g.steps) do
+        if s.name:lower() == key then return "Done: your build has what it needs here.", 0.6, 0.6, 0.6 end
+    end
+    return "Not part of your build (" .. g.build.name .. ").", 0.6, 0.6, 0.6
+end
+
+-- Add that line to talent tooltips in WoW's talent window.
+local function talentLine(tooltip, name)
+    local text, r, g, b = S.TalentAdvice(name)
+    if text then
+        tooltip:AddLine(" ")
+        tooltip:AddLine("|cff7fd4ffCompanion:|r " .. text, r, g, b, true)
+        tooltip:Show()
+    end
+end
+local function fromTalentWindow(tooltip)
+    local f = tooltip.GetOwner and tooltip:GetOwner()
+    for _ = 1, 8 do
+        if not f then return false end
+        local n = f.GetName and f:GetName()
+        if n and n:find("Talent") then return true end
+        f = f.GetParent and f:GetParent()
+    end
+    return false
+end
+ns:Listen("READY", function()
+    -- Classic-style talent frame.
+    if GameTooltip.SetTalent then
+        hooksecurefunc(GameTooltip, "SetTalent", function(self, tab, index)
+            local name = GetTalentInfo and GetTalentInfo(tab, index)
+            pcall(talentLine, self, name)
+        end)
+    end
+    -- Modern talent tree: its buttons show spell tooltips.
+    if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum.TooltipDataType then
+        TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Spell, function(tooltip)
+            if tooltip ~= GameTooltip or not fromTalentWindow(tooltip) then return end
+            local name = tooltip.GetSpell and tooltip:GetSpell()
+            pcall(talentLine, tooltip, name)
+        end)
+    end
+end)
 
 -- The best talent to take next: from the Forever build when there is one,
 -- otherwise the first open talent in your spec's tree.
