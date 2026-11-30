@@ -351,6 +351,14 @@ evaluate = function(item)
     if a.de and not a.canDE and a.de > bestVal then
         reason = (reason and reason .. "; " or "") .. "an enchanter could get ~" .. ns.Money(a.de)
     end
+    -- Say why the vendor wins when nothing else explains it (a blue going to
+    -- the vendor looks wrong without a reason).
+    if best == "VENDOR" and not reason then
+        local bits = {}
+        if item.bound then bits[#bits + 1] = "soulbound, so not for the auction house" end
+        if a.de and a.canDE then bits[#bits + 1] = "pays more than disenchanting (~" .. ns.Money(a.de) .. ")" end
+        if #bits > 0 then reason = table.concat(bits, "; ") end
+    end
     return decide(best, reason)
 end
 
