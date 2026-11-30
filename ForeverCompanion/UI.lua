@@ -1300,6 +1300,37 @@ pages.Gear = function()
     local spec, manual, how, guess = ns:GetSpec()
     local R = ns.Research
     local slotName = function(slot) return color(GRAY, (D.SlotNames[slot] or "?") .. "  ·  ") end
+    local level = UnitLevel("player")
+    -- Item names as in WoW's own lists: no chat-link brackets.
+    local function plain(link) return ((link or ""):gsub("%[(.-)%]", "%1")) end
+    -- How big an upgrade is, in a word (the exact stats are in the row's details).
+    local UP_ICON = "|TInterface\\Buttons\\UI-MicroStream-Green:12:12|t"
+    local function upWord(cmp)
+        if not cmp then return "" end
+        local p = cmp.pct
+        local word = (not p or p <= 0) and "Upgrade" or (p >= 60 and "Big") or (p >= 20 and "Good") or "Small"
+        return UP_ICON .. " " .. color(GREEN, word)
+    end
+    -- Where to get it, as one plain line: "Uldaman · Ironaya · 38% · Lvl 41-51".
+    local function where(f)
+        local src = f.source or {}
+        local parts = {}
+        local function add(x) if x and x ~= "" then parts[#parts + 1] = x end end
+        if src.kind == "dungeon" then
+            add(src.instance or "Dungeon") add(src.boss) add(src.rate and R.FormatRate(src.rate))
+            add((src.lo and src.hi) and ("Lvl " .. src.lo .. "-" .. src.hi) or nil)
+        elseif src.kind == "quest" then
+            if src.pickup then add("Quest: " .. (src.quest or "?")) add(src.zone)
+            else add((src.quest or "Quest") .. (src.complete and " (ready to turn in)" or " (in your log)")) end
+        elseif src.kind == "ah" then
+            local price = ns.Prices.Market(f.id)
+            add("Auction house") add(price and ("about " .. M(price)))
+        else
+            add(src.prof or "Craft")
+            add(src.learned and (src.mine and "you know it" or ((src.who or "an alt") .. " knows it")) or "learn the recipe")
+        end
+        return table.concat(parts, "  ·  ")
+    end
 
     -- Upgrades in your bags -------------------------------------------
     local function upgradeRows()
@@ -1315,9 +1346,10 @@ pages.Gear = function()
             end }
         end
         actions[#actions + 1] = { label = "Item details", kind = "secondary", onClick = function() showItem(u.link) end }
-        P.Row({ key = "up:" .. u.link, link = u.link, title = slotName(u.cmp.slot) .. u.link,
-                sub = canNow and ("Replaces " .. (u.cmp.current or "an empty slot")) or color("ff8040", "Wear it at level " .. req),
-                right = color(GREEN, ns.Gear.UpText(u.cmp)),
+        P.Row({ key = "up:" .. u.link, link = u.link, title = plain(u.link),
+                sub = color(GRAY, (D.SlotNames[u.cmp.slot] or "") .. "  ·  ") .. (canNow and color(GRAY, "replaces " .. (u.cmp.current and plain(u.cmp.current) or "an empty slot"))
+                    or color("ff8040", "wear it at level " .. req)),
+                right = upWord(u.cmp),
                 more = { ns.Gear.Why(u.link, u.cmp, 5), u.cmp.note and color(GRAY, u.cmp.note) or nil }, actions = actions })
     end
     end
@@ -1326,7 +1358,7 @@ pages.Gear = function()
     -- of What to chase.
     if not docked then
         P.Section("Upgrades", #ups > 0 and ("Upgrades (" .. #ups .. ")") or "Upgrades", 1)
-        P.Tip("upgrades", "Green percentages show how much better an item is for your spec. Stats matter more than item level; the Spec and stats tab shows which stats help you most.")
+        P.Tip("upgrades", "The green arrow says how big an upgrade is for your spec: Big, Good or Small. Tap a row for the exact stats; the Spec and stats tab shows which stats help you most.")
         if #ups == 0 then P.Note("None right now. Gear you pick up is checked automatically, and you'll get a card when it's an upgrade.", GRAY) end
         upgradeRows()
     end
@@ -1355,21 +1387,34 @@ pages.Gear = function()
         end
         return #parts > 0 and color(GRAY, "Also: " .. table.concat(parts, "  ·  ")) or nil
     end
-    local entries, seen = {}, {}
-    for _, w in ipairs(ns.Gear.WeakSlots()) do
-        local finds = R.ForSlot(w.slot, 1)
+    -- What to chase is what you can wear now, from somewhere you can go now;
+    -- later gear is under Coming soon.
+    local function reachable(f)
+        if not f or (f.reqLevel or 0) > level then return false end
+        local src = f.source or {}
+        if src.kind == "dungeon" and src.lo and src.lo > level + 4 then return false end
+        return true
+    end
+    local function bestNow(finds)
         local best
         for _, kind in ipairs({ "quest", "dungeon", "ah", "craft" }) do
-            local f = finds[kind][1]
-            if f and (not best or f.cmp.delta > best.cmp.delta) then best = f end
+            for _, f in ipairs(finds[kind] or {}) do
+                if reachable(f) and (not best or f.cmp.delta > best.cmp.delta) then best = f end
+            end
         end
-        entries[#entries + 1] = { slot = w.slot, best = best, finds = finds, w = w }
+        return best
+    end
+    local entries, seen = {}, {}
+    for _, w in ipairs(ns.Gear.WeakSlots()) do
+        local finds = R.ForSlot(w.slot, 3)
+        entries[#entries + 1] = { slot = w.slot, best = bestNow(finds), finds = finds, w = w }
         seen[w.slot] = true
     end
     for _, slot in ipairs(D.SlotOrder) do
         if not seen[slot] then
-            local f = R.Best(slot)
-            if f then entries[#entries + 1] = { slot = slot, best = f, finds = R.ForSlot(slot, 1) } end
+            local finds = R.ForSlot(slot, 3)
+            local f = bestNow(finds)
+            if f then entries[#entries + 1] = { slot = slot, best = f, finds = finds } end
         end
     end
     table.sort(entries, function(a, b)
@@ -1388,10 +1433,22 @@ pages.Gear = function()
         entries = kept
     end
     if #entries == 0 then P.Note("Every slot is in good shape for your level.", GRAY) end
+    -- Next up: the single best thing to chase, with a map pin when there's a place.
+    local start = 1
+    local top = entries[1] and entries[1].best
+    if top then
+        local src = top.source or {}
+        local sp = (src.kind == "dungeon" and ns.Pins.ForDungeon(src.instance)) or (src.kind == "quest" and src.questID and ns.Pins.ForQuest(src.questID)) or nil
+        local act = sp and ns.Pins.Action(sp)
+        P.Hero({ icon = itemIcon(top.link), title = plain(top.link) .. color(GRAY, "  for your " .. (D.SlotNames[entries[1].slot] or "gear"):lower()),
+                 sub = where(top) .. "  ·  " .. upWord(top.cmp),
+                 button = act and act.label, action = act and act.onClick })
+        start = 2
+    end
     -- Beside the Character window the page is as tall as it, so show more.
     local first = docked and 5 or 3
-    local limit = gearShowAll and #entries or math.min(first, #entries)
-    for i = 1, limit do
+    local limit = gearShowAll and #entries or math.min(first + start - 1, #entries)
+    for i = start, limit do
         local e = entries[i]
         local cur = c.gear and c.gear[e.slot]
         local now = cur and (color(GRAY, "You wear: ") .. cur.link .. color(GRAY, ", item level " .. (cur.ilvl or "?"))) or color(GRAY, "Nothing equipped there.")
@@ -1403,8 +1460,9 @@ pages.Gear = function()
                 if src.kind == "dungeon" then return ns.Pins.ForDungeon(src.instance) end
                 if src.kind == "quest" and src.questID then return ns.Pins.ForQuest(src.questID) end
             end
-            P.Row({ key = "chase:" .. e.slot, link = link, title = slotName(e.slot) .. link, sub = main,
-                    right = color(GREEN, ns.Gear.UpText(e.best.cmp)),
+            P.Row({ key = "chase:" .. e.slot, link = link, title = plain(link),
+                    sub = color(GRAY, (D.SlotNames[e.slot] or "") .. "  ·  " .. where(e.best)),
+                    right = upWord(e.best.cmp),
                     more = function()
                         local sp = spot()
                         return { ns.Gear.Why(link, e.best.cmp, 5), detail, sp and ns.Pins.Directions(sp) or nil, alsoLine(e.finds, e.best), now }
@@ -1418,13 +1476,13 @@ pages.Gear = function()
                     end })
         else
             P.Row({ icon = (not e.w.link) and "Interface\\PaperDoll\\UI-Backpack-EmptySlot" or nil, link = e.w.link,
-                    title = slotName(e.slot) .. (e.w.link or "Empty slot"),
-                    sub = "No upgrade found yet. Check the auction house, or run dungeons for your level.",
+                    title = e.w.link and plain(e.w.link) or "Empty slot",
+                    sub = color(GRAY, (D.SlotNames[e.slot] or "") .. "  ·  no upgrade found yet; check the auction house or dungeons for your level"),
                     right = e.w.link and color(GRAY, e.w.gap .. " levels behind") or nil })
         end
     end
-    if #entries > first then
-        P.Row({ title = color(GRAY, gearShowAll and "Show fewer" or ("Show " .. (#entries - first) .. " more slots")),
+    if #entries > first + start - 1 then
+        P.Row({ title = color(GRAY, gearShowAll and "Show fewer" or ("Show " .. (#entries - first - start + 1) .. " more slots")),
                 onClick = function() gearShowAll = not gearShowAll ns.RenderUI() end })
     end
     for _, hint in ipairs(R.MissingData()) do
@@ -1437,11 +1495,19 @@ pages.Gear = function()
     if #soon == 0 then
         P.Note("Nothing new unlocks in the next few levels yet. Quest rewards and dungeon drops show up here as the addon finds them.", GRAY)
     end
-    for i = 1, math.min(8, #soon) do
+    -- Grouped by the level you can wear them, so each row is just the item.
+    local lastLvl
+    for i = 1, math.min(10, #soon) do
         local f = soon[i]
+        if f.reqLevel ~= lastLvl then
+            lastLvl = f.reqLevel
+            local n = 0
+            for _, g in ipairs(soon) do if g.reqLevel == lastLvl then n = n + 1 end end
+            P.Header("Level " .. lastLvl .. (lastLvl == level + 1 and color(GRAY, "  ·  next level") or ""), color(GRAY, n .. (n == 1 and " upgrade" or " upgrades")))
+        end
         local main, detail = R.Describe(f)
-        P.Row({ key = "soon:" .. tostring(f.id or f.link), link = f.link, title = color(GRAY, "Lvl " .. f.reqLevel .. "  ·  ") .. f.link,
-                sub = (D.SlotNames[f.slot] or "") .. ": " .. main, right = color(GREEN, ns.Gear.UpText(f.cmp)),
+        P.Row({ key = "soon:" .. tostring(f.id or f.link), link = f.link, title = plain(f.link),
+                sub = color(GRAY, (D.SlotNames[f.slot] or "") .. "  ·  " .. where(f)), right = upWord(f.cmp),
                 more = { ns.Gear.Why(f.link, f.cmp), detail },
                 actions = { { label = "Item details", kind = "secondary", onClick = function() showItem(f.link) end } } })
     end
@@ -2719,12 +2785,17 @@ local function placeDocked(host)
     -- Low windows: start just above the action bars so the page never covers them.
     local lift = 0
     if low then
-        local bar = _G.MainMenuBar or _G.MainActionBar
-        local barTop = bar and bar:IsShown() and bar:GetTop()
-        local hb = host:GetBottom()
-        if barTop and hb then
-            local s = (bar:GetEffectiveScale() / host:GetEffectiveScale())
-            lift = math.max(0, barTop * s - hb + 4)
+        -- The tallest row of action buttons that's showing.
+        local hb, top = host:GetBottom(), nil
+        for _, n in ipairs({ "ActionButton1", "MultiBarBottomLeftButton1", "MultiBarBottomRightButton1" }) do
+            local b = _G[n]
+            if b and b:IsVisible() and b:GetTop() then
+                local t = b:GetTop() * b:GetEffectiveScale() / host:GetEffectiveScale()
+                if not top or t > top then top = t end
+            end
+        end
+        if top and hb then
+            lift = math.max(0, top - hb + 4)
             frame:SetHeight(math.max(h or 0, 520) - lift)
         end
     end
