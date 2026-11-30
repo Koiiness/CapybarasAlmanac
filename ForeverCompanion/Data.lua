@@ -97,7 +97,7 @@ D.WeaponSkills = {
 D.DualWield = { WARRIOR = 20, ROGUE = 1, HUNTER = 20 }  -- class -> level learned
 
 ----------------------------------------------------------------------
--- Stat weights. Keys: str agi sta int spi ap rap sp heal crit hit
+-- Stat weights. Keys: str agi sta int spi ap rap sp (spell damage) heal (spell healing) crit hit
 -- (crit/hit per 1%), haste mastery vers (ratings), armor, def, dodge,
 -- parry, block, mp5, dps (weapon DPS). Rough leveling values.
 ----------------------------------------------------------------------
@@ -107,7 +107,7 @@ D.Weights = {
         dps    = { str = 1.0, agi = 1.0, sta = 0.4, ap = 0.5, crit = 12, hit = 12, haste = 0.6, mastery = 0.5, vers = 0.5, dps = 3.0 },
         ranged = { agi = 1.0, sta = 0.4, int = 0.3, rap = 0.45, ap = 0.45, crit = 12, hit = 12, haste = 0.5, dps = 3.0 },
         caster = { int = 0.9, spi = 0.4, sta = 0.4, sp = 1.0, crit = 10, hit = 12, haste = 0.6, mp5 = 1.0 },
-        heal   = { int = 1.0, spi = 0.6, sta = 0.3, heal = 0.9, sp = 0.9, mp5 = 1.5, crit = 6, haste = 0.5 },
+        heal   = { int = 1.0, spi = 0.6, sta = 0.3, heal = 0.9, sp = 0.2, mp5 = 1.5, crit = 6, haste = 0.5 },
     },
     WARRIOR = {
         dps  = { str = 1.0, agi = 0.6, sta = 0.5, ap = 0.5, crit = 14, hit = 14, armor = 0.005, dps = 4.0 },
@@ -116,7 +116,7 @@ D.Weights = {
     PALADIN = {
         dps  = { str = 1.0, int = 0.3, sta = 0.5, agi = 0.4, ap = 0.5, crit = 12, hit = 12, sp = 0.3, dps = 4.0 },
         tank = { sta = 1.0, str = 0.4, def = 1.2, armor = 0.04, block = 4, dodge = 10, parry = 10, sp = 0.5 },
-        heal = { int = 1.0, spi = 0.3, sta = 0.3, heal = 0.9, sp = 0.9, mp5 = 1.5, crit = 8 },
+        heal = { int = 1.0, spi = 0.3, sta = 0.3, heal = 0.9, sp = 0.2, mp5 = 1.5, crit = 8 },
     },
     HUNTER = {
         ranged = { agi = 1.0, int = 0.35, sta = 0.4, rap = 0.45, ap = 0.45, crit = 12, hit = 14, dps = 3.0 },
@@ -126,12 +126,12 @@ D.Weights = {
     },
     PRIEST = {
         caster = { int = 0.8, spi = 0.8, sta = 0.5, sp = 1.0, crit = 8, hit = 12, mp5 = 1.0 },
-        heal   = { int = 1.0, spi = 0.8, sta = 0.3, heal = 0.9, sp = 0.9, mp5 = 1.5, crit = 6 },
+        heal   = { int = 1.0, spi = 0.8, sta = 0.3, heal = 0.9, sp = 0.2, mp5 = 1.5, crit = 6 },
     },
     SHAMAN = {
         dps    = { str = 1.0, agi = 0.7, int = 0.4, sta = 0.5, ap = 0.5, crit = 12, hit = 12, dps = 4.0 },
         caster = { int = 0.9, spi = 0.3, sta = 0.4, sp = 1.0, crit = 10, hit = 12, mp5 = 1.2 },
-        heal   = { int = 1.0, spi = 0.4, sta = 0.3, heal = 0.9, sp = 0.9, mp5 = 1.6, crit = 6 },
+        heal   = { int = 1.0, spi = 0.4, sta = 0.3, heal = 0.9, sp = 0.2, mp5 = 1.6, crit = 6 },
     },
     MAGE = {
         caster = { int = 0.8, spi = 0.5, sta = 0.5, sp = 1.0, crit = 10, hit = 14, mp5 = 0.8 },
@@ -143,7 +143,7 @@ D.Weights = {
         dps    = { agi = 1.0, str = 1.0, sta = 0.5, ap = 0.5, crit = 12, hit = 12, armor = 0.01 },
         tank   = { sta = 1.0, agi = 0.8, armor = 0.05, str = 0.5, dodge = 12, def = 1.0 },
         caster = { int = 0.9, spi = 0.4, sta = 0.4, sp = 1.0, crit = 10, hit = 12, mp5 = 1.0 },
-        heal   = { int = 1.0, spi = 0.8, sta = 0.3, heal = 0.9, sp = 0.9, mp5 = 1.5 },
+        heal   = { int = 1.0, spi = 0.8, sta = 0.3, heal = 0.9, sp = 0.2, mp5 = 1.5 },
     },
 }
 
@@ -274,7 +274,7 @@ D.ForeverTalentTree = {
 -- Display names for the stat keys used in scoring.
 D.StatNames = {
     str = "Strength", agi = "Agility", sta = "Stamina", int = "Intellect", spi = "Spirit",
-    ap = "Attack Power", rap = "Ranged Attack Power", sp = "Spell Power", heal = "Healing",
+    ap = "Attack Power", rap = "Ranged Attack Power", sp = "Spell Damage", heal = "Spell Healing",
     crit = "Crit", hit = "Hit", haste = "Haste", mastery = "Mastery", vers = "Versatility",
     armor = "Armor", def = "Defense", dodge = "Dodge", parry = "Parry", block = "Block",
     mp5 = "Mana per 5", dps = "Weapon DPS",

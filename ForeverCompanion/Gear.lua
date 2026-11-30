@@ -215,7 +215,8 @@ local STAT_KEYS = {
     ITEM_MOD_STRENGTH_SHORT = "str", ITEM_MOD_AGILITY_SHORT = "agi", ITEM_MOD_STAMINA_SHORT = "sta",
     ITEM_MOD_INTELLECT_SHORT = "int", ITEM_MOD_SPIRIT_SHORT = "spi",
     ITEM_MOD_ATTACK_POWER_SHORT = "ap", ITEM_MOD_RANGED_ATTACK_POWER_SHORT = "rap",
-    ITEM_MOD_SPELL_POWER_SHORT = "sp", ITEM_MOD_SPELL_HEALING_DONE_SHORT = "heal",
+    ITEM_MOD_SPELL_POWER_SHORT = "both", ITEM_MOD_SPELL_HEALING_DONE_SHORT = "heal",
+    ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = "sp",
     ITEM_MOD_CRIT_RATING_SHORT = "critRating", ITEM_MOD_HIT_RATING_SHORT = "hitRating",
     ITEM_MOD_HASTE_RATING_SHORT = "haste", ITEM_MOD_MASTERY_RATING_SHORT = "mastery",
     ITEM_MOD_VERSATILITY = "vers", RESISTANCE0_NAME = "armor",
@@ -230,8 +231,6 @@ local TEXT_PATTERNS = {
     { "chance to get a critical strike by (%d+)%%", "crit" },
     { "chance to hit with spells by (%d+)%%", "hit" },
     { "chance to hit by (%d+)%%", "hit" },
-    { "damage and healing done by magical spells and effects by up to (%d+)", "sp" },
-    { "healing done by spells and effects by up to (%d+)", "heal" },
     { "^Equip: %+(%d+) ranged Attack Power", "rap" },
     { "^Equip: %+(%d+) Attack Power", "ap" },
     { "[Rr]estores (%d+) mana per 5 sec", "mp5" },
@@ -240,6 +239,31 @@ local TEXT_PATTERNS = {
     { "chance to parry an attack by (%d+)%%", "parry" },
     { "chance to block attacks with a shield by (%d+)%%", "block" },
 }
+-- Spell bonuses, read the way WoW's own item comparison counts them: healing
+-- and spell damage separately, and "damage and healing" toward both.
+local SPELL_PATTERNS = {
+    { "healing done by up to (%d+) and damage done by up to (%d+)", "heal", "sp" },
+    { "damage and healing done by magical spells and effects by up to (%d+)", "both" },
+    { "healing done by spells and effects by up to (%d+)", "heal" },
+    { "damage done by magical spells and effects by up to (%d+)", "sp" },
+}
+local function spellBonus(line, into)
+    for _, p in ipairs(SPELL_PATTERNS) do
+        local a, b = line:match(p[1])
+        if a then
+            a = tonumber(a)
+            if p[2] == "both" then
+                into.heal = (into.heal or 0) + a
+                into.sp = (into.sp or 0) + a
+            else
+                into[p[2]] = (into[p[2]] or 0) + a
+                if b and p[3] then into[p[3]] = (into[p[3]] or 0) + tonumber(b) end
+            end
+            return true
+        end
+    end
+end
+
 -- Ratings converted to percent with a rough level-60 conversion.
 local RATING_PER_PCT = { critRating = { "crit", 14 }, hitRating = { "hit", 10 },
                          dodgeRating = { "dodge", 12 }, parryRating = { "parry", 20 }, blockRating = { "block", 5 } }
@@ -264,11 +288,17 @@ function G.Stats(link)
     for key, conv in pairs(RATING_PER_PCT) do
         if out[key] then out[conv[1]] = (out[conv[1]] or 0) + out[key] / conv[2]; out[key] = nil end
     end
-    local fromText = {}
+    -- "Spell power" counts toward healing and spell damage alike.
+    if out.both then
+        out.heal = (out.heal or 0) + out.both
+        out.sp = (out.sp or 0) + out.both
+        out.both = nil
+    end
+    local fromText, spellText = {}, {}
     local lines, tipComplete = C.TooltipLines(link)
     for _, line in ipairs(lines) do
-        -- Only lines with a number can hold a stat.
-        if line:find("%d") then
+        -- Only lines with a number can hold a stat; set bonuses aren't the item's own.
+        if line:find("%d") and not line:find("^%(%d") and not line:find("^Set:") and not spellBonus(line, spellText) then
             for _, pat in ipairs(TEXT_PATTERNS) do
                 local n = line:match(pat[1])
                 if n then fromText[pat[2]] = (fromText[pat[2]] or 0) + tonumber(n); break end
@@ -278,6 +308,8 @@ function G.Stats(link)
     for k, v in pairs(fromText) do
         if not out[k] then out[k] = v end
     end
+    -- The tooltip's wording is exact; it wins over the item's stat list.
+    if next(spellText) then out.heal, out.sp = spellText.heal, spellText.sp end
     local complete = tipComplete and C.GetItemInfo(link) ~= nil
     if complete then statCache[link] = out partialCache[link] = nil
     else partialCache[link] = { out = out, t = GetTime() } end
@@ -307,6 +339,7 @@ local STAT_WORDS = { strength = "str", agility = "agi", stamina = "sta", intelle
 -- "Set: Increases healing done by spells and effects by up to 22."
 function G.EffectStats(text)
     local out = {}
+    spellBonus(text, out)
     for _, p in ipairs(TEXT_PATTERNS) do
         if p[1]:sub(1, 1) ~= "^" then
             local n = text:match(p[1])
