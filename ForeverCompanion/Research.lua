@@ -289,6 +289,7 @@ end)
 -- Candidate index: slot -> itemID -> { sources }
 ----------------------------------------------------------------------
 local index
+local refresh   -- redoes the research in the background (defined below)
 local waiting = 0
 -- Items we asked the game to load, and how many index builds have waited on
 -- each. Items that never load (bad IDs) are given up on after 3 tries.
@@ -322,9 +323,15 @@ end
 R.Counts = { quest = 0, dungeon = 0, ah = 0, craft = 0 }
 R.memo = {}
 
-function R.BuildIndex()
-    if index then return index end
-    R.memo = {}
+-- Rebuilding is done in the background (a few ms a frame) when something
+-- changes; until it's done the last answer is used. breathe() hands the
+-- frame back when the slice is used up (only inside the background worker).
+local sliceEnd = math.huge
+local function breathe()
+    if ns.Now() > sliceEnd and coroutine.running() then coroutine.yield() end
+end
+
+local function buildIndex()
     waiting = 0
     local counts = { quest = 0, dungeon = 0, ah = 0, craft = 0 }
     local bySlot = {}
@@ -381,6 +388,7 @@ function R.BuildIndex()
     for key, char in pairs(ns.db.chars) do
         for prof, rec in pairs(char.recipes or {}) do
             for name, r in pairs(rec.list or {}) do
+                breathe()
                 if r.item then
                     add(bySlot, r.item, { kind = "craft", prof = prof, recipe = name, learned = r.learned ~= false,
                                           source = r.source, who = ns.CharLabel(char, key), mine = (char == ns.char) })
@@ -390,14 +398,20 @@ function R.BuildIndex()
         end
     end
     for itemID in pairs(ns.db.prices) do
+        breathe()
         local classID = select(12, C.GetItemInfo(itemID))
         if classID == nil or classID == 2 or classID == 4 then
             add(bySlot, itemID, { kind = "ah" })
             counts.ah = counts.ah + 1
         end
     end
-    R.Counts = counts
-    index = bySlot
+    return bySlot, counts
+end
+
+function R.BuildIndex()
+    if index then return index end
+    index, R.Counts = buildIndex()
+    R.memo = {}
     return index
 end
 
@@ -438,7 +452,7 @@ ns:Listen("BAGS_CHANGED", function()
     for _, out in pairs(R.memo) do
         for _, list in pairs(out) do
             for _, f in ipairs(list) do
-                if owned(f.id) then R.memo = {} return end
+                if owned(f.id) then refresh() return end
             end
         end
     end
@@ -454,15 +468,11 @@ function R.Worth(itemID, link, reqLevel, cmp)
     return true
 end
 
-function R.ForSlot(slot, perKind)
-    ensureJournal()
-    perKind = perKind or 2
-    R.BuildIndex()
-    local key = slot .. ":" .. perKind
-    if R.memo[key] then return R.memo[key] end
+local function forSlot(idx, slot, perKind)
     local level = UnitLevel("player")
     local out = { quest = {}, dungeon = {}, ah = {}, craft = {} }
-    for itemID, e in pairs(R.BuildIndex()[slot] or {}) do
+    for itemID, e in pairs(idx[slot] or {}) do
+        breathe()
         local _, link, _, _, reqLevel = C.GetItemInfo(itemID)
         if link and (reqLevel or 0) <= level + 5 then
             local cmp = ns.Gear.Compare(link)
@@ -487,8 +497,59 @@ function R.ForSlot(slot, perKind)
         end)
         for i = #out[kind], perKind + 1, -1 do out[kind][i] = nil end
     end
+    return out
+end
+
+function R.ForSlot(slot, perKind)
+    ensureJournal()
+    perKind = perKind or 2
+    local idx = R.BuildIndex()
+    local key = slot .. ":" .. perKind
+    if R.memo[key] then return R.memo[key] end
+    local out = forSlot(idx, slot, perKind)
     R.memo[key] = out
     return out
+end
+
+-- Background rebuild: the new index and every slot's lists, then swapped in.
+local rebuild, dirty
+local worker = CreateFrame("Frame")
+worker:Hide()
+worker:SetScript("OnUpdate", function(self)
+    if not rebuild then
+        dirty = false
+        rebuild = coroutine.create(function()
+            local idx, counts = buildIndex()
+            local memo = {}
+            for _, slot in ipairs(D.SlotOrder) do
+                for _, k in ipairs({ 1, 3 }) do memo[slot .. ":" .. k] = forSlot(idx, slot, k) end
+            end
+            return idx, counts, memo
+        end)
+    end
+    sliceEnd = ns.Now() + 3
+    local ok, idx, counts, memo = coroutine.resume(rebuild)
+    sliceEnd = math.huge
+    if not ok then
+        rebuild = nil
+        self:Hide()
+        ns:LogError("gear research", idx)
+        index = nil
+        return
+    end
+    if coroutine.status(rebuild) == "dead" then
+        rebuild = nil
+        index, R.Counts, R.memo = idx, counts, memo
+        if not dirty then self:Hide() end
+        if ns.RefreshUI then ns.RefreshUI() end
+    end
+end)
+-- Something changed: redo it in the background (nothing built yet: the
+-- next use builds it).
+refresh = function()
+    if not index then return end
+    dirty = true
+    worker:Show()
 end
 
 function R.Best(slot)
@@ -724,15 +785,15 @@ ns:On("GET_ITEM_INFO_RECEIVED", function(_, itemID)
         local wait = math.max(2, 20 - (GetTime() - lastArrivalRebuild))
         ns:Debounce("research", wait, function()
             lastArrivalRebuild = GetTime()
-            index = nil
+            refresh()
             if ns.RefreshUI then ns.RefreshUI() end
         end)
     end
 end)
-ns:On("EJ_LOOT_DATA_RECIEVED", function() index = nil end)
-ns:Listen("PRICES_CHANGED", function() index = nil end)
-ns:Listen("GEAR_CHANGED", function() index = nil end)
-function R.Invalidate() index = nil end
+ns:On("EJ_LOOT_DATA_RECIEVED", function() refresh() end)
+ns:Listen("PRICES_CHANGED", function() refresh() end)
+ns:Listen("GEAR_CHANGED", function() refresh() end)
+function R.Invalidate() refresh() end
 -- Profession rescans happen after every craft; crafting sources only change
 -- when you learn a recipe (on any of your characters).
 local lastLearned
@@ -743,7 +804,7 @@ ns:Listen("PROFESSIONS_CHANGED", function()
             for _, r in pairs(rec.list or {}) do if r.learned ~= false then n = n + 1 end end
         end
     end
-    if n ~= lastLearned then lastLearned = n index = nil end
+    if n ~= lastLearned then lastLearned = n refresh() end
 end)
 
 ----------------------------------------------------------------------
