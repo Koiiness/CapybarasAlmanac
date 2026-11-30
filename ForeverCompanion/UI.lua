@@ -2692,16 +2692,21 @@ local function placeDocked(host)
     frame:SetFrameStrata(host:GetFrameStrata())
     frame:SetFrameLevel(host:GetFrameLevel() + 20)
     local h = host:GetHeight()
-    if h and h > 300 then frame:SetHeight(h) end
+    -- Windows down by the action bars (your bags) are short: the page lines
+    -- up with their bottom and grows upward to a readable height.
+    local low = (host:GetBottom() or 500) < 200
+    if low then frame:SetHeight(math.max(h or 0, 520))
+    elseif h and h > 300 then frame:SetHeight(h) end
     frame:ClearAllPoints()
     local cx = host:GetCenter()
     local onRight = not cx or cx < (UIParent:GetWidth() / 2)
     local gap = sideExtent(host, onRight)
     -- The window frame's border is drawn a few units inside its edge.
     if gap > 10 then gap = gap - 5 end
+    local v = low and "BOTTOM" or "TOP"
     -- On the left, clear of the window's corner portrait.
-    if onRight then frame:SetPoint("TOPLEFT", host, "TOPRIGHT", gap, 0)
-    else frame:SetPoint("TOPRIGHT", host, "TOPLEFT", -(gap + 10), 0) end
+    if onRight then frame:SetPoint(v .. "LEFT", host, v .. "RIGHT", gap, 0)
+    else frame:SetPoint(v .. "RIGHT", host, v .. "LEFT", -(gap + 10), 0) end
 end
 
 function ns.Undock()
