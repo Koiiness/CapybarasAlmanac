@@ -37,6 +37,20 @@ local function readLiveSkill(T, profName)
         end
     end
     if best then liveSkill[profName] = best end
+    -- What the window reported, for checking from the saved file.
+    if ns.db then
+        ns.db.diag = ns.db.diag or {}
+        local d = { t = date("%H:%M:%S"), best = best and best.rank }
+        for _, fn in ipairs({ "GetChildProfessionInfo", "GetBaseProfessionInfo" }) do
+            local ok, info = pcall(function() return T[fn] and T[fn]() end)
+            if ok and info then d[fn] = string.format("%s %s/%s", tostring(info.professionName), tostring(info.skillLevel), tostring(info.maxSkillLevel)) end
+        end
+        local snap
+        for _, p in ipairs(C.GetProfessions() or {}) do if p.name == profName then snap = p.rank end end
+        d.skillLine = snap
+        ns.db.diag.liveSkill = ns.db.diag.liveSkill or {}
+        ns.db.diag.liveSkill[profName] = d
+    end
 end
 
 function PR.Rank(name)
