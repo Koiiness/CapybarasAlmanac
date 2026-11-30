@@ -224,6 +224,12 @@ ns:On("ZONE_CHANGED_NEW_AREA", onZone)
 -- Equipping something can change what counts as an upgrade.
 ns:Listen("GEAR_CHANGED", function() if current then ns:Debounce("wanted", 2, function() DG.Refresh(false) end) end end)
 
+-- Right after a reload the items aren't loaded yet (no icon, no stats):
+-- refresh once they arrive.
+ns:On("GET_ITEM_INFO_RECEIVED", function()
+    if panel and panel:IsShown() then ns:Debounce("wanted-items", 1, function() DG.Refresh(false) end) end
+end)
+
 ns:Command("wanted", "show or hide what you want from the dungeon you're in", function()
     if panel and panel:IsShown() then panel:Hide() else DG.Refresh(true) end
 end)

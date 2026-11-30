@@ -3154,10 +3154,11 @@ local blockedLog = CreateFrame("Frame")
 blockedLog:RegisterEvent("ADDON_ACTION_BLOCKED")
 blockedLog:RegisterEvent("ADDON_ACTION_FORBIDDEN")
 blockedLog:SetScript("OnEvent", function(_, event, addon, fn)
-    if addon ~= "ForeverCompanion" then return end
+    -- Every addon's, so "Interface action failed" can be traced even when
+    -- WoW blames another addon.
     ns.db.diag = ns.db.diag or {}
     ns.db.diag.blocked = ns.db.diag.blocked or {}
-    table.insert(ns.db.diag.blocked, 1, string.format("%s %s %s in combat=%s %s", date("%H:%M:%S"), event, tostring(fn),
+    table.insert(ns.db.diag.blocked, 1, string.format("%s %s %s %s in combat=%s %s", date("%H:%M:%S"), event, tostring(addon), tostring(fn),
         tostring(InCombatLockdown()), (debugstack and debugstack(3, 6, 0) or ""):gsub("\n", " | ")))
     for i = #ns.db.diag.blocked, 11, -1 do ns.db.diag.blocked[i] = nil end
 end)
