@@ -2882,26 +2882,71 @@ end
 -- A side tab like the window's own (Forever's Character and Professions
 -- windows have their tabs down the right side), with a book icon.
 local function sideTab(like)
+    -- A copy of the window's own last side tab (same size and textures), with
+    -- a book for its icon, so it looks like one of WoW's tabs.
     local b = CreateFrame("Button", nil, UIParent)
-    -- A little smaller than the window's own tabs: it adds to them, it isn't one of them.
-    local w, h = like:GetWidth() * 0.72, like:GetHeight() * 0.72
+    local w, h = like:GetWidth(), like:GetHeight()
     b:SetSize(w, h)
-    b.tab = b:CreateTexture(nil, "BACKGROUND")
-    b.tab:SetSize(w * 2, h * 2)
-    b.tab:SetPoint("TOPLEFT", -3 * w / 32, 11 * h / 32)
-    if not GetFileIDFromPath or GetFileIDFromPath(SIDE_TAB) then b.tab:SetTexture(SIDE_TAB) end
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetAllPoints()
-    b.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
-    local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
-    hl:SetBlendMode("ADD")
-    b.checked = b:CreateTexture(nil, "OVERLAY")
-    b.checked:SetAllPoints()
-    b.checked:SetTexture("Interface\\Buttons\\CheckButtonHilight")
-    b.checked:SetBlendMode("ADD")
-    b.checked:Hide()
+    local bl, bt = like:GetLeft(), like:GetTop()
+    local copied, regions = 0, {}
+    for _, r in ipairs({ like:GetRegions() }) do
+        if r:IsObjectType("Texture") then
+            local layer, sub = r:GetDrawLayer()
+            local path = r.GetTextureFilePath and r:GetTextureFilePath() or r:GetTexture()
+            local atlas = r.GetAtlas and r:GetAtlas()
+            local isIcon = r == like.Icon or r == like.icon or (type(path) == "string" and path:lower():find("icons"))
+            regions[#regions + 1] = string.format("%s %s %s %dx%d %s", tostring(layer), tostring(atlas), tostring(path),
+                math.floor((r:GetWidth() or 0) + 0.5), math.floor((r:GetHeight() or 0) + 0.5), r:IsShown() and "shown" or "hidden")
+            if r:IsShown() or layer == "HIGHLIGHT" then
+                local t = b:CreateTexture(nil, layer, nil, sub)
+                if isIcon then
+                    t:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+                    t:SetTexCoord(r:GetTexCoord())
+                    b.icon = t
+                elseif atlas then
+                    t:SetAtlas(atlas)
+                else
+                    t:SetTexture(r:GetTexture())
+                    t:SetTexCoord(r:GetTexCoord())
+                end
+                t:SetVertexColor(r:GetVertexColor())
+                t:SetAlpha(r:GetAlpha())
+                t:SetBlendMode(r:GetBlendMode())
+                local l, top = r:GetLeft(), r:GetTop()
+                if l and bl then
+                    t:SetSize(r:GetWidth(), r:GetHeight())
+                    t:SetPoint("TOPLEFT", b, "TOPLEFT", l - bl, top - bt)
+                else
+                    t:SetAllPoints()
+                end
+                copied = copied + 1
+            end
+        end
+    end
+    ns.db.diag = ns.db.diag or {}
+    ns.db.diag.sideTabLook = { like = like:GetName() or "?", copied = copied, regions = regions }
+    -- Nothing to copy: the classic spellbook-style tab.
+    if copied == 0 then
+        b.tab = b:CreateTexture(nil, "BACKGROUND")
+        b.tab:SetSize(w * 2, h * 2)
+        b.tab:SetPoint("TOPLEFT", -3 * w / 32, 11 * h / 32)
+        if not GetFileIDFromPath or GetFileIDFromPath(SIDE_TAB) then b.tab:SetTexture(SIDE_TAB) end
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetPoint("TOPLEFT", 4, -4)
+        b.icon:SetPoint("BOTTOMRIGHT", -4, 4)
+        b.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+        local hl = b:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints()
+        hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+        hl:SetBlendMode("ADD")
+    end
+    if not b.icon then
+        -- Copied the frame but found no icon: put the book inside it.
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetPoint("TOPLEFT", w * 0.16, -h * 0.16)
+        b.icon:SetPoint("BOTTOMRIGHT", -w * 0.16, h * 0.16)
+        b.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+    end
     b.side = true
     return b
 end
