@@ -2716,9 +2716,21 @@ local function placeDocked(host)
     -- The window frame's border is drawn a few units inside its edge.
     if gap > 10 then gap = gap - 5 end
     local v = low and "BOTTOM" or "TOP"
+    -- Low windows: start just above the action bars so the page never covers them.
+    local lift = 0
+    if low then
+        local bar = _G.MainMenuBar or _G.MainActionBar
+        local barTop = bar and bar:IsShown() and bar:GetTop()
+        local hb = host:GetBottom()
+        if barTop and hb then
+            local s = (bar:GetEffectiveScale() / host:GetEffectiveScale())
+            lift = math.max(0, barTop * s - hb + 4)
+            frame:SetHeight(math.max(h or 0, 520) - lift)
+        end
+    end
     -- On the left, clear of the window's corner portrait.
-    if onRight then frame:SetPoint(v .. "LEFT", host, v .. "RIGHT", gap, 0)
-    else frame:SetPoint(v .. "RIGHT", host, v .. "LEFT", -(gap + 10), 0) end
+    if onRight then frame:SetPoint(v .. "LEFT", host, v .. "RIGHT", gap, lift)
+    else frame:SetPoint(v .. "RIGHT", host, v .. "LEFT", -(gap + 10), lift) end
 end
 
 function ns.Undock()
