@@ -2841,6 +2841,19 @@ local function placeDocked(host)
             lift = math.max(0, top - hb + 4)
             frame:SetHeight(math.max(h or 0, 520) - lift)
         end
+        -- Stop below your target and focus frames if they're in the way.
+        local pageTop = (hb or 0) + lift + frame:GetHeight() * frame:GetScale() / (host:GetEffectiveScale() / UIParent:GetEffectiveScale())
+        for _, n in ipairs({ "TargetFrame", "FocusFrame" }) do
+            local t = _G[n]
+            if t and t:IsVisible() and t:GetBottom() then
+                local tb = t:GetBottom() * t:GetEffectiveScale() / host:GetEffectiveScale()
+                local room = tb - 6 - ((hb or 0) + lift)
+                if tb < pageTop and room >= 300 then
+                    frame:SetHeight(room * (host:GetEffectiveScale() / UIParent:GetEffectiveScale()) / frame:GetScale())
+                    pageTop = tb - 6
+                end
+            end
+        end
     end
     -- On the left, clear of the window's corner portrait.
     if onRight then frame:SetPoint(v .. "LEFT", host, v .. "RIGHT", gap, lift)
@@ -3457,4 +3470,29 @@ ns:Command("tour", "screenshot every page and tab of the full window, for a UX r
     ns.db.diag.tour = {}
     ns:Print("tour: a screenshot of each page and tab, about 2.5 s each. Don't press anything until it's done.")
     nextStep()
+end)
+
+-- Never cover your target or your view in a fight: the page beside a WoW
+-- window hides for combat and comes back after.
+local hiddenForCombat
+ns:On("PLAYER_REGEN_DISABLED", function()
+    if frame and frame:IsShown() and docked then
+        hiddenForCombat = docked
+        pausing = true
+        frame:Hide()
+        pausing = false
+    end
+end)
+ns:On("PLAYER_REGEN_ENABLED", function()
+    local host = hiddenForCombat
+    hiddenForCombat = nil
+    if host and host:IsShown() and docked == host and frame and not frame:IsShown() then
+        placeDocked(host)
+        frame:Show()
+        ns.RenderUI()
+    end
+end)
+-- A new target: the page beside your bags makes room for its frame.
+ns:On("PLAYER_TARGET_CHANGED", function()
+    if frame and frame:IsShown() and docked and not InCombatLockdown() then placeDocked(docked) end
 end)
