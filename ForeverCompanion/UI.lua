@@ -1419,7 +1419,8 @@ pages.Gear = function()
         end
     end
     -- Biggest upgrade first, by the same measure as the Big / Good / Small word.
-    local function size(e) return e.best and (e.best.cmp.pct or 1000) or -1 end
+    -- Gear whose gain can't be measured (just "Upgrade") goes after the rest.
+    local function size(e) return e.best and (e.best.cmp.pct or 0) or -1 end
     table.sort(entries, function(a, b)
         if size(a) ~= size(b) then return size(a) > size(b) end
         return a.slot < b.slot

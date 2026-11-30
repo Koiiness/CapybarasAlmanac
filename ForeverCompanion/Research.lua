@@ -637,7 +637,9 @@ function R.ComingSoon(levels)
     end
     table.sort(out, function(a, b)
         if a.reqLevel ~= b.reqLevel then return a.reqLevel < b.reqLevel end
-        if a.cmp.delta ~= b.cmp.delta then return a.cmp.delta > b.cmp.delta end
+        -- Biggest gain first (as the Big / Good / Small word); unmeasured last.
+        local pa, pb = a.cmp.pct or 0, b.cmp.pct or 0
+        if pa ~= pb then return pa > pb end
         return a.id < b.id
     end)
     return out
