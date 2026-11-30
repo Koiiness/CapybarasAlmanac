@@ -1759,8 +1759,9 @@ pages.Bags = function()
                          sub = "That fills your safety net today (it can spare " .. M(alt.spare) .. "). Selling the items below adds ~" .. M(totals.VENDOR) .. "." })
             else
             P.Hero({ icon = ICONS.Coin,
-                     title = covers and ("Selling your vendor items (~" .. M(totals.VENDOR) .. ") fills your safety net")
-                         or ("Sell " .. n .. (n == 1 and " item" or " items") .. " for ~" .. M(totals.VENDOR)),
+                     -- Vendor prices are exact: no "~".
+                     title = covers and ("Selling your vendor items (" .. M(totals.VENDOR) .. ") fills your safety net")
+                         or ("Sell " .. n .. (n == 1 and " item" or " items") .. " for " .. M(totals.VENDOR)),
                      -- No button here: "Sell vendor items" sits at the bottom of the page.
                      sub = (atVendor and "Tap Sell vendor items below." or "Talk to any vendor, then sell from here.")
                          .. (covers and "" or ("  Your safety net still needs " .. M(gap) .. " more.")) })
