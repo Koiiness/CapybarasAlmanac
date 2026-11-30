@@ -1793,10 +1793,18 @@ pages.Professions = function()
                     lines[#lines + 1] = ns.Mats.Text(it) .. "  " .. ((it.cost or 0) > 0 and M(it.cost) or color(GREEN, "covered"))
                 end
                 local ok = ns.Gold.Affordable(spend)
+                -- Free isn't the same as owned: materials you'd gather or farm still need doing.
+                local toGather = {}
+                for _, it in ipairs(list) do
+                    if it.how ~= "have" and (it.cost or 0) == 0 and (it.missing or 0) > 0 then
+                        toGather[#toGather + 1] = it.missing .. " " .. (it.name or "?")
+                    end
+                end
+                local gatherText = #toGather > 0 and ("Gather " .. table.concat(toGather, ", ") .. " yourself") or nil
                 P.Row({ key = "shop:" .. p.name, icon = ICONS.Coin, title = "Shopping list for the path",
                         sub = spend > 0 and (#list .. (#list == 1 and " material" or " materials")
                             .. ((spend > GetMoney() and color(GOLD, "  ·  more than you have now")) or (ok and "") or color(GOLD, "  ·  dips into your safety net")))
-                            or color(GREEN, "You have everything for this path"),
+                            or (gatherText and color(GRAY, gatherText)) or color(GREEN, "You have everything for this path"),
                         right = spend > 0 and M(spend) or nil, more = lines })
             elseif rank < max then
                 P.Note("Nothing you know gives skill points right now.", GRAY)
@@ -2029,7 +2037,7 @@ pages.Money = function()
             plan.hiddenGrind, plan.hiddenGrind > 1 and "s" or "")))
     end
     if #plan.crafts == 0 then
-        P.Note("No profitable recipes found yet. Open each character's profession windows once so recipes are recorded, and open the auction house once for prices.", GRAY)
+        P.Note("None of the recipes your characters know sells for more than its materials right now (with prices seen on at least two days). New recipes or price scans can change that.", GRAY)
     end
     for i = 1, math.min(6, #plan.crafts) do
         local cr = plan.crafts[i]
@@ -2309,7 +2317,7 @@ pages.Talents = function()
             if shown >= 8 then break end
             shown = shown + 1
             P.Row({ title = t.open and t.name or color(GRAY, t.name),
-                    sub = t.open and (t.rank > 0 and "Keep ranking this up" or "Available now") or "Locked until you spend more points in this tree",
+                    sub = t.open and (t.rank > 0 and "Keep ranking this up" or "Open to take") or "Locked until you spend more points in this tree",
                     right = string.format("%d / %d", t.rank, t.max) })
         end
         if shown == 0 then P.Note("Nothing left to take in this tree.", GRAY) end
@@ -2340,7 +2348,10 @@ pages.Quests = function()
             -- Where to turn it in, right on the row.
             local spot = q.questID and ns.Pins.ForQuest(q.questID, true)
             P.Row({ key = "ti:" .. tostring(q.questID or q.title), icon = ICONS.Quest, title = q.title, right = q.xp > 0 and (ns.Num(q.xp) .. " XP") or nil,
-                    sub = spot and color(GRAY, "Turn in to " .. ns.Pins.WhoWhere(spot)) or nil,
+                    sub = (function()
+                        local who = (spot and ns.Pins.WhoWhere(spot)) or (q.questID and ns.Pins.TurnInText and ns.Pins.TurnInText(q.questID))
+                        return who and color(GRAY, "Turn in to " .. who) or nil
+                    end)(),
                     more = function() local sp = q.questID and ns.Pins.ForQuest(q.questID, true) return sp and ("Turn in to " .. (sp.label or "?") .. ". " .. ns.Pins.Directions(sp)) or nil end,
                     actions = function()
                         local sp = q.questID and ns.Pins.ForQuest(q.questID, true)

@@ -432,13 +432,24 @@ function R.WhereFor(itemID)
     for _, slots in pairs(index) do
         local e = slots[itemID]
         if e and e.sources and e.sources[1] then
+            -- The easiest way to get it: a recipe you know, then a quest,
+            -- a dungeon, the auction house, and last a recipe to learn.
+            local function rank(x)
+                if x.kind == "craft" and x.learned and x.mine then return 1 end
+                if x.kind == "quest" then return 2 end
+                if x.kind == "dungeon" then return 3 end
+                if x.kind == "ah" then return 4 end
+                if x.kind == "craft" and x.learned then return 5 end
+                return 6
+            end
             local s = e.sources[1]
+            for _, x in ipairs(e.sources) do if rank(x) < rank(s) then s = x end end
             local parts = {}
             local function add(x) if x and x ~= "" then parts[#parts + 1] = x end end
             if s.kind == "dungeon" then add(s.instance) add(s.boss) add(s.rate and R.FormatRate(s.rate))
             elseif s.kind == "quest" then add("quest " .. (s.quest or "?")) add(s.zone)
             elseif s.kind == "ah" then add("the auction house")
-            else add((s.prof or "a profession") .. (s.learned and (s.mine and " (you know it)" or (" (" .. (s.who or "an alt") .. ")")) or "")) end
+            else add((s.prof or "a profession") .. (s.learned and (s.mine and " (you know it)" or (" (" .. (s.who or "an alt") .. " knows it)")) or " (learn the recipe)")) end
             return table.concat(parts, " · ")
         end
     end
@@ -658,7 +669,8 @@ function R.ComingSoon(levels)
                 local src = e.source or {}
                 local raidLater = src.kind == "dungeon" and (src.raid or not src.lo) and level < 55
                 -- When you can really get it: wearable, and the dungeon or quest within reach.
-                local when = math.max(e.reqLevel, (src.kind == "dungeon" and src.lo and src.lo - 2) or 0, (src.kind == "quest" and src.req) or 0)
+                local when = math.max(e.reqLevel, (src.kind == "dungeon" and src.lo and src.lo - 2) or 0,
+                    (src.kind == "quest" and src.req) or 0, (src.kind == "quest" and src.qlevel and src.qlevel - 3) or 0)
                 e.when = when
                 if when > level and when <= level + levels and not seen[e.id] and not raidLater then
                     seen[e.id] = true

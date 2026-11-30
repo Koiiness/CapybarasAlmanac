@@ -78,7 +78,10 @@ function Q.Triage()
             q.diff = Q.Difficulty(q.level)
             q.xp = C.QuestRewardXP(q.questID)
             q.advice = ADVICE[q.diff]
-            if (q.group or 0) > 1 and ns.db.settings.playStyle == "solo" then
+            -- Dungeon quests (a 5-player group): say so whatever your play style.
+            if (q.group or 0) >= 5 then
+                q.advice = "dungeon or group quest: bring a group"
+            elseif (q.group or 0) > 1 and ns.db.settings.playStyle == "solo" then
                 q.advice = "group quest (" .. q.group .. " players): ask your guild, or save it for later"
                 if q.diff == "yellow" or q.diff == "green" then q.diff = "orange" end
             end

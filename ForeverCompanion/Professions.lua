@@ -587,6 +587,12 @@ function PR.Recipe(profName, recipeName)
 end
 
 function PR.IsReagent(itemID) return ns.char and ns.char.reagents[itemID] or false end
+-- Another of your characters whose recipes use it (for "mail it to them").
+function PR.AltReagentOf(itemID)
+    for key, char in pairs(ns.db.chars or {}) do
+        if char ~= ns.char and char.reagents and char.reagents[itemID] then return ns.CharLabel(char, key) end
+    end
+end
 
 ns:Command("prof", "show professions, skill-up recipes and trainer reminders", function()
     PR.SnapshotSkills()

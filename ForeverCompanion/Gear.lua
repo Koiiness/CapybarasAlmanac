@@ -502,15 +502,23 @@ end
 -- Returns { delta, pct, slot, current = link or nil, note } or nil when the
 -- item isn't gear for this character.
 -- Your average equipped slot's score (for sizing upgrades).
-local avgCache
+local avgCache, avgKey
 ns:Listen("GEAR_CHANGED", function() avgCache = nil end)
 function G.AverageSlotScore()
+    -- Armor slots only: a weapon's DPS weighs so much it would make every
+    -- armor upgrade look small. Recomputed when your spec (weights) changes.
+    local key = ns:SpecLabel()
+    if avgCache and avgKey ~= key then avgCache = nil end
     if avgCache then return avgCache end
     local total, n = 0, 0
-    for _, g in pairs(ns.char and ns.char.gear or {}) do
-        if g.score and g.score > 0 then total, n = total + g.score, n + 1 end
+    local weights = G.Weights()
+    for slot, g in pairs(ns.char and ns.char.gear or {}) do
+        if slot ~= 16 and slot ~= 17 and slot ~= 18 and g.link then
+            local sc = G.Score(g.link, weights)
+            if sc and sc > 0 then total, n = total + sc, n + 1 end
+        end
     end
-    avgCache = n > 0 and total / n or nil
+    avgCache, avgKey = n > 0 and total / n or nil, key
     return avgCache
 end
 
@@ -585,7 +593,8 @@ function G.Compare(link)
     local pct = (cur and cur > 0) and (delta / cur * 100) or nil
     -- How big, for Big / Good / Small: against the larger of your current
     -- item and your average slot, so a weak ring's small swap isn't "Big".
-    local avg = G.AverageSlotScore()
+    local isWeapon = slot == 16 or slot == 17 or slot == 18
+    local avg = not isWeapon and G.AverageSlotScore() or nil
     local base = math.max(cur or 0, avg or 0)
     local size = base > 0 and (delta / base * 100) or pct
     local note = reason

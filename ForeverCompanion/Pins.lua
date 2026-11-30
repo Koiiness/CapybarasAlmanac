@@ -12,6 +12,22 @@ ns.Pins = PN
 
 local function DB() return _G.LibQuestieDB end
 local function areaName(areaId) return areaId and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(areaId) or nil end
+-- Who takes a quest in, even when Questie has no map spot for them (inside a
+-- dungeon): "Deathstalker Adamant, Shadowfang Keep".
+function PN.TurnInText(qid)
+    local L = DB()
+    if not (L and qid) then return end
+    local ok, who = pcall(L.Quest.finishedBy, qid)
+    local npc = ok and type(who) == "table" and who[1] and who[1][1]
+    if not npc then return end
+    local N = L.NPC
+    local okN, name = pcall(N.name, npc)
+    local okZ, zid = pcall(function() return N.zoneID and N.zoneID(npc) end)
+    local zone = okZ and zid and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(zid) or nil
+    if not (okN and name) then return end
+    return name .. (zone and (", " .. zone) or "")
+end
+
 -- "Wharfmaster Dizzywig, Ratchet" style: who and where, for a list row.
 function PN.WhoWhere(spot)
     if not spot then return end
