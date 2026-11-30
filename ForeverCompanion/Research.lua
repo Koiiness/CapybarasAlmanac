@@ -408,13 +408,28 @@ local PAIRED = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
 -- One rule for "worth chasing", used by What to chase, Wanted here and the
 -- plan: a real upgrade for your spec, wearable within 5 levels, and not
 -- something you already have (equipped, in your bags or bank).
+local ownedNames   -- names of everything you have, rebuilt when bags or gear change
+ns:Listen("BAGS_CHANGED", function() ownedNames = nil end)
+ns:Listen("GEAR_CHANGED", function() ownedNames = nil end)
 local function owned(itemID)
     local count = (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(itemID, true)) or (GetItemCount and GetItemCount(itemID, true)) or 0
     if count > 0 then return true end
     for _, g in pairs(ns.char and ns.char.gear or {}) do
         if g.link and C.ItemID(g.link) == itemID then return true end
     end
-    return false
+    -- Forever has some items twice under one name (an old and a new ID):
+    -- owning either counts.
+    local name = C.GetItemInfo(itemID)
+    if name and not ownedNames then
+        ownedNames = {}
+        for _, list in ipairs({ ns.char and ns.char.bags or {}, ns.char and ns.char.bank or {}, ns.char and ns.char.gear or {} }) do
+            for _, it in pairs(list) do
+                local n = it.link and it.link:match("%[(.-)%]")
+                if n then ownedNames[n] = true end
+            end
+        end
+    end
+    return name and ownedNames[name] or false
 end
 R.Owned = owned
 -- Looting doesn't rebuild the research, so when something it lists is now in
