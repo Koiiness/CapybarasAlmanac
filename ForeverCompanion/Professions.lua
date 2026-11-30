@@ -80,7 +80,7 @@ local KNOWN_SHIFT = { Tailoring = -25 }
 function PR.ShiftFor(r)
     local p = profOf[r]
     local d = p and ns.db.profShift and ns.db.profShift[p]
-    return (d and d.s) or (p and KNOWN_SHIFT[p]) or 0
+    return (d and d.s) or (p and not (PR.ForeverRanges and PR.ForeverRanges()) and KNOWN_SHIFT[p]) or 0
 end
 
 local announced = {}
@@ -737,6 +737,35 @@ end
 -- so these are worked out from your current skill instead.
 ----------------------------------------------------------------------
 local thresholdCache = {}
+-- AtlasLoot Forever carries Forever's own skill-up ranges (from Wowhead's
+-- Forever data) and applies them to its recipe table when its Crafting module
+-- loads. Load it once, so paths use Forever's ranges, not Classic's.
+local foreverRanges = false
+local function checkForeverRanges()
+    local P = _G.AtlasLoot and _G.AtlasLoot.Data and _G.AtlasLoot.Data.Profession
+    local d = P and P.GetProfessionData and P.GetProfessionData(2668)   -- Rough Bronze Leggings: yellow 120 in Forever
+    foreverRanges = d and d[4] == 120 or false
+    return foreverRanges
+end
+function PR.ForeverRanges() return foreverRanges end
+ns:Listen("READY", function()
+    C_Timer.After(6, function()
+        if not _G.AtlasLoot or checkForeverRanges() then return end
+        if InCombatLockdown() then return end
+        local load = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
+        if load then pcall(load, "AtlasLootClassic_Crafting") end
+        C_Timer.After(1, function()
+            if checkForeverRanges() then
+                wipe(thresholdCache)
+                -- Shifts learned against Classic's ranges don't apply to Forever's.
+                if ns.db.profShiftSource ~= "forever" then
+                    ns.db.profShift, ns.db.profShiftSource = {}, "forever"
+                end
+                ns:Fire("PROFESSIONS_CHANGED")
+            end
+        end)
+    end)
+end)
 function PR.Thresholds(r)
     if not r then return end
     local key = r.spell or r.item

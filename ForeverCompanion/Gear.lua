@@ -621,7 +621,8 @@ function G.Compare(link)
         local _, curDone = G.Stats(curLink)
         if curLink and not curDone then complete = false end
     end
-    return { delta = delta, pct = pct, size = (pct and size) or nil, slot = slot, current = curLink, note = note, partial = not complete,
+    -- An empty slot is sized against your average slot too.
+    return { delta = delta, pct = pct, size = (base > 0) and size or nil, slot = slot, current = curLink, note = note, partial = not complete,
              setLoss = loss, setName = setName, lostBonus = lostText }
 end
 

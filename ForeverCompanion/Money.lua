@@ -29,6 +29,12 @@ function MO.ItemValue(item)
                 vendor = item.noValue and 0 or (sell or 0) * count, bound = item.bound }
     if classID == 12 or (ns.Crates and ns.Crates.Parse(name)) then v.keep = true end
     if ns.Disposition.KeepReason(name, classID, subclassID, reqLevel, id) then v.keep = true end
+    -- Kept on the Bags page too: your keep list, and materials any of your
+    -- characters' recipes use (so Cash in never says to sell them).
+    if ns.Disposition.IsKept and ns.Disposition.IsKept(id) then v.keep = true end
+    for _, ch in pairs(ns.db.chars or {}) do
+        if ch.reagents and ch.reagents[id] then v.keep = true break end
+    end
     local market = ns.Prices.Market(id)
     if market and not item.bound then v.ah = market * count * cut() end
     local de, skill = ns.Disposition.DEValue(item.link or id)

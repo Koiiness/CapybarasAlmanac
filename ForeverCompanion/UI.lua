@@ -2314,7 +2314,11 @@ pages.Talents = function()
         -- point comes and what's open, rather than just listing the tree.
         local free = (UnitCharacterPoints and UnitCharacterPoints("player")) or 0
         local firstOpen
-        for _, t in ipairs(r.next or {}) do if t.open and t.rank < t.max then firstOpen = t break end end
+        -- The deepest open talent: deeper tiers are usually the stronger picks,
+        -- and they lead toward the tree's big talents.
+        for _, t in ipairs(r.next or {}) do
+            if t.open and t.rank < t.max and (not firstOpen or (t.tier or 0) > (firstOpen.tier or 0)) then firstOpen = t end
+        end
         P.Hero({ icon = ICONS.Talents,
                  title = (free > 0 and "You have a talent point to spend" or ("Next talent point at level " .. (UnitLevel("player") + 1)))
                      .. (firstOpen and (": " .. firstOpen.name .. " is open") or ""),
