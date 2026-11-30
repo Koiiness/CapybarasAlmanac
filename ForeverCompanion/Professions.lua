@@ -363,6 +363,36 @@ end
 -- bags). Crafting rescans the window after every craft; that alone doesn't
 -- redo the work.
 local listCache = {}
+local building = {}   -- key -> { sig, co }
+local runner = CreateFrame("Frame")
+runner:Hide()
+runner:SetScript("OnUpdate", function(self)
+    local stopAt = ns.Now() + 3
+    local done = false
+    for k, b in pairs(building) do
+        while ns.Now() < stopAt do
+            local ok, res = coroutine.resume(b.co)
+            if not ok then
+                building[k] = nil
+                ns:LogError("recipe lists", res)
+                break
+            end
+            if coroutine.status(b.co) == "dead" then
+                building[k] = nil
+                listCache[k] = { sig = b.sig, t = GetTime(), list = res or {} }
+                done = true
+                break
+            end
+        end
+        if ns.Now() >= stopAt then break end
+    end
+    if not next(building) then self:Hide() end
+    if done and ns.RefreshUI then ns.RefreshUI() end
+end)
+-- Inside the worker: hand the frame back every few recipes.
+local function breathe(n)
+    if n % 6 == 0 and coroutine.running() then coroutine.yield() end
+end
 local function cached(kind, profName, limit, build)
     local rec = ns.char.recipes[profName]
     local learned = 0
@@ -370,16 +400,24 @@ local function cached(kind, profName, limit, build)
     local sig = table.concat({ tostring(PR.Rank(profName)), UnitLevel("player"), learned }, ":")
     local k = kind .. "|" .. tostring(profName)
     local hit = listCache[k]
-    if not (hit and hit.sig == sig and GetTime() - hit.t < 60) then
-        hit = { sig = sig, t = GetTime(), list = build(profName) }
-        listCache[k] = hit
+    if not (hit and hit.sig == sig and GetTime() - hit.t < 60) and not building[k] then
+        -- Worked out a few recipes per frame; until then the last answer
+        -- (or nothing yet) is shown, and the page redraws when it's done.
+        building[k] = { sig = sig, co = coroutine.create(function() return build(profName) end) }
+        runner:Show()
     end
     local out = {}
-    for i = 1, math.min(limit, #hit.list) do out[i] = hit.list[i] end
-    return out
+    local list = hit and hit.list or {}
+    for i = 1, math.min(limit, #list) do out[i] = list[i] end
+    return out, (building[k] and not hit) and true or nil
 end
+
+-- Still working out a list for the first time?
+function PR.ListPending(kind, profName) return building[kind .. "|" .. tostring(profName)] ~= nil and not listCache[kind .. "|" .. tostring(profName)] end
+-- Something it depends on changed: redo it in the background, showing the
+-- old answer until then.
 for _, msg in ipairs({ "PRICES_CHANGED", "GEAR_CHANGED", "TRAINING_CHANGED", "KEEP_CHANGED" }) do
-    ns:Listen(msg, function() wipe(listCache) end)
+    ns:Listen(msg, function() for _, hit in pairs(listCache) do hit.sig = nil end end)
 end
 
 local toGet, profitable
@@ -389,7 +427,9 @@ function PR.Profitable(profName, limit) return cached("profit", profName, limit 
 profitable = function(profName)
     local rec = ns.char.recipes[profName]
     local out = {}
+    local n = 0
     for name, r in pairs(rec and rec.list or {}) do
+        n = n + 1 breathe(n)
         if r.learned ~= false and r.item then
             local plan = PR.Plan(r)
             if plan.profit and plan.profit > 0 then out[#out + 1] = { name = name, r = r, plan = plan } end
@@ -454,7 +494,9 @@ toGet = function(profName)
     local out = {}
     local level = UnitLevel("player")
     local have = PR.Rank(profName) or 0
+    local n = 0
     for name, r in pairs(rec and rec.list or {}) do
+        n = n + 1 breathe(n)
         if r.learned == false and r.item then
             local train = PR.TrainInfo(name, r.item, profName)
             local gap = train and train.gap

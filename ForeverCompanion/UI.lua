@@ -1686,12 +1686,16 @@ pages.Professions = function()
 
             -- Folded away until you want them.
             local money = PR.Profitable(p.name, 3)
-            if P.Fold(p.name .. "-money", "Make money", #money > 0 and (#money .. " recipes") or "none yet") then
+            local function count(n, word, kind)
+                if n > 0 then return n .. word end
+                return PR.ListPending and PR.ListPending(kind, p.name) and "checking..." or "none yet"
+            end
+            if P.Fold(p.name .. "-money", "Make money", count(#money, " recipes", "profit")) then
                 if #money == 0 then P.Note("No recipe you know sells for more than its materials yet (with the prices known so far).", GRAY) end
                 for _, m in ipairs(money) do recipeRow(m.name, m.r) end
             end
             local toGet = PR.ToGet(p.name, 5)
-            if P.Fold(p.name .. "-toget", "Recipes to get", #toGet > 0 and (#toGet .. " worth learning") or "none yet") then
+            if P.Fold(p.name .. "-toget", "Recipes to get", count(#toGet, " worth learning", "toget")) then
                 P.Note(color(GRAY, "Upgrades you can wear soon first, then money makers. Tap one to see where to get it."))
                 if #toGet == 0 then
                     P.Note("No recipe within reach of your skill makes an upgrade for you or a profit right now (with the prices known so far).", GRAY)
@@ -2824,9 +2828,24 @@ do
         wrap(ns.Professions, "ToGet", "Professions.ToGet")
         wrap(ns.Professions, "Profitable", "Professions.Profitable")
         wrap(ns.Professions, "Path", "Professions.Path")
+        wrap(ns.Professions, "Plan", "Professions.Plan")
+        wrap(ns.Gear, "Why", "Gear.Why")
         wrap(ns.Professions, "TrainableNow", "Professions.TrainableNow")
         wrap(ns.Mats, "Plan", "Mats.Plan")
     end)
+    -- Drawing time too, per kind of widget (only counted while rendering).
+    for _, n in ipairs({ "Row", "Detail", "DetailTable", "Meter", "Fold", "Note", "Choices" }) do
+        local f = P[n]
+        if type(f) == "function" then
+            P[n] = function(...)
+                if not memo then return f(...) end
+                local t = ns.Now()
+                local a, b, c = f(...)
+                ns.Measure("draw " .. n, t)
+                return a, b, c
+            end
+        end
+    end
     local render = ns.RenderUI
     ns.RenderUI = function(...)
         local outer = memo == nil
