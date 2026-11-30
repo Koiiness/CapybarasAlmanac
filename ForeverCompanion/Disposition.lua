@@ -175,11 +175,13 @@ local TOOL_IDS = {
     [6366] = "Fishing", [6367] = "Fishing", [12225] = "Fishing", [19022] = "Fishing", [19970] = "Fishing",
     [6218] = "Enchanting", [6339] = "Enchanting", [11130] = "Enchanting", [11145] = "Enchanting",
     [16207] = "Enchanting", [6948] = "travel",
+    [4471] = "campfire", [4470] = "campfire",  -- Flint and Tinder, Simple Wood (Forever: needed for campfires)
 }
 local TOOL_NAMES = {
     ["Blacksmith Hammer"] = "Blacksmithing", ["Mining Pick"] = "Mining", ["Skinning Knife"] = "Skinning",
     ["Arclight Spanner"] = "Engineering", ["Gyromatic Micro-Adjustor"] = "Engineering",
     ["Philosopher's Stone"] = "Alchemy", ["Hearthstone"] = "travel",
+    ["Flint and Tinder"] = "campfire", ["Simple Wood"] = "campfire",
 }
 -- Name patterns for tool families (Forever may add new ones).
 local TOOL_PATTERNS = {
@@ -207,6 +209,7 @@ end
 function DS.KeepReason(name, classID, subclassID, reqLevel, itemID)
     local tool = DS.ToolFor(itemID, name)
     if tool == "travel" then return "you need this" end
+    if tool == "campfire" then return "makes campfires for Cooking" end
     if tool then return tool .. " tool" end
     if classID == 0 then  -- potions, elixirs, food, water, bandages, scrolls
         -- Buff food and XP boosts are worth keeping at any level.
