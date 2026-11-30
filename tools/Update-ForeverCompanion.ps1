@@ -70,8 +70,19 @@ try {
     $zip = Join-Path $tmp 'forevercompanion.zip'
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     if ($Dev) {
-        Write-Host 'Downloading the latest work in progress from GitHub...'
-        Invoke-WebRequest -Uri $mainZip -OutFile $zip -UseBasicParsing
+        $branchName = if ($Branch) { $Branch } else { 'main' }
+        Write-Host "Downloading the latest work in progress ($branchName) from GitHub..."
+        # GitHub caches branch zips for a few minutes after a push, so ask for
+        # the branch's newest commit and download exactly that one.
+        $url = $mainZip
+        try {
+            $sha = Invoke-RestMethod -Uri "https://api.github.com/repos/Koiiness/ForeverCompanion/commits/$branchName" -Headers @{ Accept = 'application/vnd.github.sha' } -UseBasicParsing
+            if ("$sha" -match '^[0-9a-f]{40}$') {
+                $url = "https://github.com/Koiiness/ForeverCompanion/archive/$sha.zip"
+                Write-Host ('Newest commit: ' + "$sha".Substring(0, 7))
+            }
+        } catch { }
+        Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
     } else {
         Write-Host 'Downloading the latest Forever Companion release from GitHub...'
         try {
