@@ -3174,7 +3174,11 @@ local function stepAsideFor(other)
     local fl, fr = frame:GetLeft(), frame:GetRight()
     if not (l and fl) then return end
     local s = frame:GetEffectiveScale() / other:GetEffectiveScale()
-    if fr * s > l and fl * s < r then
+    local hit = fr * s > l and fl * s < r
+    ns.db.diag = ns.db.diag or {}
+    ns.db.diag.stepAside = string.format("%s %s over %s: other %d-%d, page %d-%d -> %s", date("%H:%M:%S"),
+        tostring(other:GetName()), tostring(docked:GetName()), l, r, fl * s, fr * s, hit and "step aside" or "clear")
+    if hit then
         pausedFor = other
         pausing = true
         frame:Hide()
@@ -3195,7 +3199,10 @@ local function stepAsideFor(other)
 end
 if hooksecurefunc and ShowUIPanel then
     hooksecurefunc("ShowUIPanel", function(f)
-        if f then C_Timer.After(0.05, function() pcall(stepAsideFor, f) end) end
+        if f then
+            C_Timer.After(0.05, function() pcall(stepAsideFor, f) end)
+            C_Timer.After(0.4, function() pcall(stepAsideFor, f) end)
+        end
     end)
 end
 
@@ -3208,7 +3215,9 @@ local function hookHosts()
             ns.db.diag.dock = ns.db.diag.dock or {}
             ns.db.diag.dock.hooked = ns.db.diag.dock.hooked or {}
             ns.db.diag.dock.hooked[d[1]] = date("%H:%M:%S")
-            f:HookScript("OnShow", function(self) C_Timer.After(0.05, function()
+            f:HookScript("OnShow", function(self)
+                C_Timer.After(0.4, function() pcall(stepAsideFor, self) end)
+                C_Timer.After(0.05, function()
                 if not self:IsShown() then return end
                 -- WoW opened another window where the page is: step aside until it closes.
                 if docked and docked ~= self and frame and frame:IsShown() then
