@@ -2599,8 +2599,11 @@ local function dockTab(host, page, tab)
     local name = host:GetName() or tostring(host)
     local t = tabs[host]
     if not t then
-        t = CreateFrame("Button", nil, host, "BackdropTemplate")
+        -- Parented to the screen, not the window: some of WoW's windows clip
+        -- anything drawn outside their edges, which hid the tab.
+        t = CreateFrame("Button", nil, UIParent, "BackdropTemplate")
         t:SetSize(30, 30)
+        t:SetClampedToScreen(true)
         t:SetBackdrop(ROUNDED)
         t.icon = t:CreateTexture(nil, "ARTWORK")
         t.icon:SetSize(18, 18)
@@ -2632,12 +2635,28 @@ local function dockTab(host, page, tab)
         tabs[host] = t
     end
     TH.SkinTooltip(t, 0.9)
+    t:SetFrameStrata(host:GetFrameStrata())
+    t:SetFrameLevel(host:GetFrameLevel() + 20)
     t:ClearAllPoints()
     -- On the outer edge, near the top, like WoW's own side tabs.
     local cx = host:GetCenter()
     if not cx or cx < (UIParent:GetWidth() / 2) then t:SetPoint("TOPLEFT", host, "TOPRIGHT", 0, -70)
     else t:SetPoint("TOPRIGHT", host, "TOPLEFT", 0, -70) end
     t:SetShown(ns.db.settings.dock ~= false)
+    -- Where it ended up, for checking from the saved file.
+    ns.db.diag = ns.db.diag or {}
+    ns.db.diag.dock = ns.db.diag.dock or {}
+    ns.db.diag.dock.tabs = ns.db.diag.dock.tabs or {}
+    local function n(v) return v and math.floor(v + 0.5) end
+    ns.db.diag.dock.tabs[name] = {
+        t = date("%H:%M:%S"), shown = t:IsShown(), visible = t:IsVisible(),
+        left = n(t:GetLeft()), top = n(t:GetTop()), w = n(t:GetWidth()), h = n(t:GetHeight()),
+        alpha = t.GetEffectiveAlpha and t:GetEffectiveAlpha() or t:GetAlpha(),
+        strata = t:GetFrameStrata(), level = t:GetFrameLevel(),
+        hostStrata = host:GetFrameStrata(), hostLevel = host:GetFrameLevel(),
+        hostLeft = n(host:GetLeft()), hostRight = n(host:GetRight()), hostTop = n(host:GetTop()),
+        screenW = n(UIParent:GetWidth()), icon = tostring(t.icon:GetTexture()),
+    }
     return name
 end
 
@@ -2676,6 +2695,7 @@ end
 
 local function onHostHide(host)
     dockClosed[host] = nil
+    if tabs[host] then tabs[host]:Hide() end
     if docked ~= host then return end
     docked = nil
     -- Another docked window still open? Move there; otherwise close.
