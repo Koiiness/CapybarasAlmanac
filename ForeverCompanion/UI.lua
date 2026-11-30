@@ -1396,6 +1396,8 @@ pages.Gear = function()
         if not f or (f.reqLevel or 0) > level then return false end
         local src = f.source or {}
         if src.kind == "dungeon" and src.lo and src.lo > level + 4 then return false end
+        -- Raids aren't somewhere you can go until the level cap.
+        if src.kind == "dungeon" and src.raid and level < 55 then return false end
         return true
     end
     local function bestNow(finds)
