@@ -338,7 +338,9 @@ evaluate = function(item)
     -- Pick the best paying option. Listing on the AH has to be worth the
     -- trip: it must beat the next best option by at least ahMinGain.
     local best, bestVal = "VENDOR", a.vendor
-    if a.canDE and a.de and a.de > bestVal then best, bestVal = "DE", a.de end
+    -- Disenchanting means selling the materials, which pays the AH cut too.
+    local deNet = a.de and a.de * (1 - s.ahCutPct / 100)
+    if a.canDE and deNet and deNet > bestVal then best, bestVal = "DE", deNet end
     -- Only suggest the auction house when it's likely to sell: plain
     -- (white or gray) gear almost never does, and an item with just a couple
     -- of auctions up, seen on one day, probably isn't moving.

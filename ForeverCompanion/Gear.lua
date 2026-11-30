@@ -10,6 +10,8 @@ ns.Gear = G
 -- Feral (Bear)...) decides which stat weights apply.
 ----------------------------------------------------------------------
 local function myClass() return ns.char and ns.char.class or select(2, UnitClass("player")) end
+-- How much a point of wand DPS is worth to classes that wand while leveling.
+local WAND = { PRIEST = 0.6, MAGE = 0.6, WARLOCK = 0.6 }
 local function firstWord(s) return s and s:lower():match("^(%a+)") end
 
 local function matchSpec(specs, name)
@@ -233,7 +235,7 @@ local TEXT_PATTERNS = {
     { "chance to hit by (%d+)%%", "hit" },
     { "^Equip: %+(%d+) ranged Attack Power", "rap" },
     { "^Equip: %+(%d+) Attack Power", "ap" },
-    { "[Rr]estores (%d+) mana per 5 sec", "mp5" },
+    { "[Rr]estores (%d+) [Mm]ana per 5 sec", "mp5" },
     { "Increased Defense %+(%d+)", "def" },
     { "chance to dodge an attack by (%d+)%%", "dodge" },
     { "chance to parry an attack by (%d+)%%", "parry" },
@@ -288,6 +290,9 @@ function G.Stats(link)
         local key = STAT_KEYS[k]
         if key then out[key] = (out[key] or 0) + v end
     end
+    -- A wand's damage is what a caster uses it for while leveling.
+    local _, _, _, _, _, _, _, _, _, _, _, classID, subclassID = C.GetItemInfo(link)
+    if classID == 2 and subclassID == 19 and out.dps then out.wand, out.dps = out.dps, nil end
     for key, conv in pairs(RATING_PER_PCT) do
         if out[key] then out[conv[1]] = (out[conv[1]] or 0) + out[key] / conv[2]; out[key] = nil end
     end
@@ -333,7 +338,7 @@ function G.Score(link, weights)
     local stats, complete = G.Stats(link)
     local total = 0
     for stat, value in pairs(stats) do
-        total = total + value * (weights[stat] or 0)
+        total = total + value * (weights[stat] or (stat == "wand" and WAND[myClass()]) or 0)
     end
     return total, complete
 end
@@ -544,8 +549,39 @@ function G.Compare(link)
         loss = loss + l2
     end
     local delta = newScore - (cur or 0) - loss
+    -- Replacing your item loses its enchant: count that against the new one.
+    local enchLoss, enchText, curUse = 0, nil, false
+    if curLink then
+        for _, line in ipairs((C.TooltipLines(curLink))) do
+            local e = line:match("^Enchanted: (.+)$")
+            if e then
+                enchText = e
+                local found = {}
+                for w, n in e:gmatch("([%a ]+) %+(%d+)") do found[#found + 1] = { w, n } end
+                for n, w in e:gmatch("%+(%d+) ([%a ]+)") do found[#found + 1] = { w, n } end
+                for _, f in ipairs(found) do
+                    local word = f[1]:gsub("^%s*and%s+", ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
+                    local key = STAT_WORDS[word]
+                    if key and key ~= "all" then enchLoss = enchLoss + tonumber(f[2]) * (weights[key] or 0) end
+                end
+            end
+            if line:find("^Use:") then curUse = true end
+        end
+    end
+    delta = delta - enchLoss
     local pct = (cur and cur > 0) and (delta / cur * 100) or nil
     local note = reason
+    if enchLoss > 0 and enchText then
+        local t = "you'd lose its enchant (" .. enchText .. ")"
+        note = note and (note .. "; " .. t) or t
+    end
+    -- Your item's strength is a Use effect the score can't measure: don't
+    -- claim a size for the gain.
+    if curUse and (cur or 0) < 1 then
+        pct = nil
+        local t = "yours has a Use effect; compare it yourself"
+        note = note and (note .. "; " .. t) or t
+    end
     if loss > 0 and setName then
         local breaks = string.format("breaks %s %d-piece bonus (-%.1f)", setName, setHave, loss)
         note = note and (note .. "; " .. breaks) or breaks
@@ -674,7 +710,7 @@ function G.Why(link, cmp, limit)
     for k in pairs(old) do keys[k] = true end
     for k in pairs(keys) do
         local d = (new[k] or 0) - (old[k] or 0)
-        local w = d * (weights[k] or 0)
+        local w = d * (weights[k] or (k == "wand" and WAND[myClass()]) or 0)
         if math.abs(d) > 0.05 and w ~= 0 then diffs[#diffs + 1] = { k = k, d = d, w = w } end
     end
     table.sort(diffs, function(a, b)

@@ -1323,7 +1323,7 @@ pages.Gear = function()
             add(src.instance or "Dungeon") add(src.boss) add(src.rate and R.FormatRate(src.rate))
             add((src.lo and src.hi) and ("Lvl\194\160" .. src.lo .. "-" .. src.hi) or nil)
         elseif src.kind == "quest" then
-            if src.pickup then add("Quest: " .. (src.quest or "?")) add(src.zone)
+            if src.pickup then add("Quest: " .. (src.quest or "?") .. (src.qlevel and (" [" .. src.qlevel .. "]") or "")) add(src.zone)
             else add((src.quest or "Quest") .. (src.complete and " (ready to turn in)" or " (in your log)")) end
         elseif src.kind == "ah" then
             local price = ns.Prices.Market(f.id)
@@ -1398,6 +1398,8 @@ pages.Gear = function()
         if src.kind == "dungeon" and src.lo and src.lo > level + 4 then return false end
         -- Raids aren't somewhere you can go until the level cap.
         if src.kind == "dungeon" and (src.raid or not src.lo) and level < 55 then return false end
+        -- A quest you can't pick up yet, or well above you, belongs to later.
+        if src.kind == "quest" and ((src.req and src.req > level) or (src.qlevel and src.qlevel > level + 3)) then return false end
         return true
     end
     local function bestNow(finds)
@@ -1552,7 +1554,9 @@ pages.Gear = function()
         P.Note("Detected " .. how .. ".", GRAY)
     end
     local wl = {}
-    for k, v in pairs(weights) do wl[#wl + 1] = { k, v } end
+    -- Percent stats (crit, hit) are weighted per 1%, not per point: leave them
+    -- out of the ranking so it isn't misleading.
+    for k, v in pairs(weights) do if not D.PercentStats[k] then wl[#wl + 1] = { k, v } end end
     table.sort(wl, function(a, b) return a[2] > b[2] end)
     local ws = {}
     for i = 1, math.min(5, #wl) do ws[#ws + 1] = D.StatNames[wl[i][1]] or wl[i][1] end

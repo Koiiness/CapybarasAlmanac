@@ -132,6 +132,11 @@ function R.HasAtlasLoot()
     return _G.AtlasLoot ~= nil and _G.AtlasLoot.ItemDB ~= nil
 end
 
+-- Raids (AtlasLoot's module keys don't say so): not somewhere to go before the level cap.
+local RAIDS = { ["Molten Core"] = true, ["Onyxia's Lair"] = true, ["Blackwing Lair"] = true, ["Zul'Gurub"] = true,
+                ["Ruins of Ahn'Qiraj"] = true, ["Temple of Ahn'Qiraj"] = true, ["Naxxramas"] = true,
+                ["Ahn'Qiraj"] = true, ["Upper Blackrock Spire"] = false }
+
 function R.ScanAtlasLoot()
     if R.atlas then return true end
     if not R.HasAtlasLoot() then R.atlasStatus = "not installed" return false end
@@ -154,7 +159,7 @@ function R.ScanAtlasLoot()
             local instance = cleanName(content.name) or key
             local lr = type(content.LevelRange) == "table" and content.LevelRange or nil
             local lo, hi = lr and (lr[2] or lr[1]), lr and (lr[3] or lr[2])
-            local raid = key:find("Raid") ~= nil
+            local raid = key:find("Raid") ~= nil or RAIDS[instance] == true
             if lo then dungeons[#dungeons + 1] = { name = instance, enter = lr[1], lo = lo, hi = hi, raid = raid, source = "atlasloot" } end
             for _, boss in ipairs(content.items) do
                 if type(boss) == "table" then
@@ -629,7 +634,9 @@ function R.ComingSoon(levels)
     for _, slot in ipairs(D.SlotOrder) do
         for _, list in pairs(R.ForSlot(slot, 3)) do
             for _, e in ipairs(list) do
-                if e.reqLevel > level and e.reqLevel <= level + levels and not seen[e.id] then
+                local src = e.source or {}
+                local raidLater = src.kind == "dungeon" and (src.raid or not src.lo) and level < 55
+                if e.reqLevel > level and e.reqLevel <= level + levels and not seen[e.id] and not raidLater then
                     seen[e.id] = true
                     e.slot = slot
                     out[#out + 1] = e
