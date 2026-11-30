@@ -4,7 +4,7 @@
 ## Author: Koiiness
 ## Version: 0.5.0
 ## X-Website: https://github.com/Koiiness/CapybarasAlmanac
-## SavedVariables: CapybarasAlmanacDB, ForeverCompanionDB
+## SavedVariables: CapybarasAlmanacDB
 ## OptionalDeps: TradeSkillMaster, Auctionator, AtlasLootClassic, QuestieDB, Questie
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 

@@ -118,7 +118,14 @@ try {
             $sv = Join-Path $_.FullName 'SavedVariables'
             $from = Join-Path $sv 'ForeverCompanion.lua'
             $to = Join-Path $sv 'CapybarasAlmanac.lua'
-            if ((Test-Path $from) -and -not (Test-Path $to)) { Copy-Item -Path $from -Destination $to }
+            # Same data under the new name (the file has a line "ForeverCompanionDB = {").
+            if ((Test-Path $from) -and -not (Test-Path $to)) {
+                # UTF-8 without a byte-order mark, exactly as WoW wrote it.
+                $utf8 = New-Object System.Text.UTF8Encoding($false)
+                $text = [System.IO.File]::ReadAllText($from, $utf8)
+                $text = $text -replace '(?m)^ForeverCompanionDB = ', 'CapybarasAlmanacDB = '
+                [System.IO.File]::WriteAllText($to, $text, $utf8)
+            }
         }
     }
 

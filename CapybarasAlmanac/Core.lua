@@ -258,14 +258,10 @@ end
 
 ns:On("ADDON_LOADED", function(_, name)
     if name ~= ADDON then return end
-    -- Renamed from Forever Companion: bring its saved data across once.
-    -- (Its file is copied to CapybarasAlmanac.lua by the installer; the
-    -- old table name is listed in the TOC so it loads, then cleared so it
-    -- isn't saved twice.)
-    if not CapybarasAlmanacDB and type(ForeverCompanionDB) == "table" then
-        CapybarasAlmanacDB = ForeverCompanionDB
-    end
-    ForeverCompanionDB = nil
+    -- Renamed from Forever Companion: the installer copies the old saved
+    -- file across under the new name (CapybarasAlmanacDB). We never touch a
+    -- global called ForeverCompanionDB: another addon named "Forever
+    -- Companion" exists and may use it.
     CapybarasAlmanacDB = CapybarasAlmanacDB or {}
     applyDefaults(CapybarasAlmanacDB, DEFAULTS)
     ns.db = CapybarasAlmanacDB
