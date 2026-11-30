@@ -448,7 +448,9 @@ function R.PatternWay(recipe, train)
     local s = QD and QD.PatternSources and QD.PatternSources(recipe)
     if s then
         local v = s.vendors[1]
-        if v and v.friendly then return "pattern sold by " .. v.name .. (v.zone and (" (" .. v.zone .. ")") or "") end
+        if v and v.friendly then
+            return "pattern sold by " .. v.name .. (v.zone and (" (" .. v.zone .. ")") or "") .. (s.favor and " for Merchant's Favor" or "")
+        end
         if s.quests[1] then return "pattern from the quest " .. s.quests[1] end
     end
     local drop = R.PatternDrop(recipe)
@@ -738,7 +740,13 @@ function R.ComingSoon(levels)
                 local when = math.max(e.reqLevel, (src.kind == "dungeon" and src.lo and src.lo - 2) or 0,
                     (src.kind == "quest" and src.req) or 0, (src.kind == "quest" and src.qlevel and src.qlevel - 3) or 0)
                 e.when = when
-                if when > level and when <= level + levels and not seen[e.id] and not raidLater then
+                -- A recipe you'd need much more skill (and the pattern) for isn't "level N brings".
+                local farCraft = false
+                if src.kind == "craft" and not src.learned then
+                    local ok, _, gap = pcall(R.CraftHow, src, e.id)
+                    farCraft = ok and (gap or 0) > 15
+                end
+                if when > level and when <= level + levels and not seen[e.id] and not raidLater and not farCraft then
                     seen[e.id] = true
                     e.slot = slot
                     out[#out + 1] = e

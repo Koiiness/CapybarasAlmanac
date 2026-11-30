@@ -1499,6 +1499,8 @@ pages.Gear = function()
             local price = ns.Prices.Market(e.best.id)
             if price and price > GetMoney() then return -0.5 end
         end
+        -- A recipe you'd still have to find the pattern for comes after gear you can get now.
+        if src.kind == "craft" and not src.learned then return (e.best.cmp.size or 0) * 0.5 end
         return e.best.cmp.size or 0
     end
     table.sort(entries, function(a, b)

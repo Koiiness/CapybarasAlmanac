@@ -115,9 +115,10 @@ function Q.Triage()
             end
             if (q.group or 0) >= 5 then
                 q.advice = "dungeon quest: bring a group"
-            elseif (q.group or 0) > 1 and ns.db.settings.playStyle == "solo" then
-                q.advice = "group quest (" .. q.group .. " players): ask your guild, or save it for later"
-                if q.diff == "yellow" or q.diff == "green" then q.diff = "orange" end
+            elseif (q.group or 0) > 1 or kind == "group" then
+                local n = math.max(q.group or 0, size or 2)
+                q.advice = "elite or group quest (" .. n .. " players): bring a group"
+                if ns.db.settings.playStyle == "solo" and (q.diff == "yellow" or q.diff == "green") then q.diff = "orange" end
             end
             if q.complete then
                 table.insert(out.complete, q)
