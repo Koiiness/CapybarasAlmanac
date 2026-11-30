@@ -1304,8 +1304,8 @@ pages.Gear = function()
     -- Item names as in WoW's own lists: no chat-link brackets.
     local function plain(link) return ((link or ""):gsub("%[(.-)%]", "%1")) end
     -- How big an upgrade is, in a word (the exact stats are in the row's details).
-    -- WoW's up arrow, tinted green.
-    local UP_ICON = "|TInterface\\Buttons\\Arrow-Up-Up:14:14:0:-2:32:32:0:32:0:32:90:230:90|t"
+    -- WoW's arrow, tinted green; this client draws it pointing down, so it's flipped.
+    local UP_ICON = "|TInterface\\Buttons\\Arrow-Up-Up:14:14:0:-2:32:32:0:32:32:0:90:230:90|t"
     local function upWord(cmp)
         if not cmp then return "" end
         local p = cmp.pct
