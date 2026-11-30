@@ -951,7 +951,7 @@ function R.Plan()
             -- When it fits: now (in range or a quick run below you), soon (within
             -- 6 levels), or not at all. Raids only from level 55.
             local when, inLevels, below = "now", nil, false
-            if s.lo and level < s.lo - 1 then when, inLevels = "soon", s.lo - level end
+            if s.lo and level < s.lo - 2 then when, inLevels = "soon", s.lo - 2 - level end   -- same rule as Gear and Coming soon
             if s.hi and level > s.hi + 4 then below = true end
             local skip = (inLevels and inLevels > 6) or (s.raid and level < 55)
             if not skip then

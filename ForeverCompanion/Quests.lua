@@ -86,6 +86,14 @@ function Q.GroupInfo(questID, zone, group)
         local ok, t = pcall(GetQuestTagInfo, questID)
         tag = ok and t or nil
     end
+    -- Questie's corrected tags (it fixes quests the game mislabels, e.g. Elite).
+    if not tag and questID and _G.QuestieLoader and _G.QuestieLoader.ImportModule then
+        local ok, QDB = pcall(_G.QuestieLoader.ImportModule, _G.QuestieLoader, "QuestieDB")
+        if ok and QDB and QDB.GetQuestTagInfo then
+            local ok2, t = pcall(QDB.GetQuestTagInfo, questID)
+            if ok2 then tag = t end
+        end
+    end
     if tag == 62 or tag == 88 or tag == 89 then return "raid", 10 end
     local info
     if questID and ns.QuestDB and _G.LibQuestieDB then

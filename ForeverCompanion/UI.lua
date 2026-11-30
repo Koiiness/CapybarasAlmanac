@@ -1531,7 +1531,8 @@ pages.Gear = function()
     local function reachable(f)
         if not f or (f.reqLevel or 0) > level then return false end
         local src = f.source or {}
-        if src.kind == "dungeon" and src.lo and src.lo > level + 4 then return false end
+        -- Same rule as Coming soon: a dungeon is "now" from 2 levels below its minimum.
+        if src.kind == "dungeon" and src.lo and src.lo > level + 2 then return false end
         -- Raids aren't somewhere you can go until the level cap.
         if src.kind == "dungeon" and (src.raid or not src.lo) and level < 55 then return false end
         -- A quest you can't pick up yet, or well above you, belongs to later.
@@ -1750,7 +1751,7 @@ pages.Bags = function()
             if not covers then
                 for key, ch in pairs(ns.db.chars or {}) do
                     local spare = ns.Gold.AltSpare(ch)
-                    if ch ~= ns.char and spare >= gap and (not alt or spare > alt.spare) then alt = { label = ns.CharLabel(ch, key), spare = spare } end
+                    if ch ~= ns.char and spare and spare >= gap and (not alt or spare > alt.spare) then alt = { label = ns.CharLabel(ch, key), spare = spare } end
                 end
             end
             if alt then
@@ -2135,7 +2136,7 @@ pages.Money = function()
                 local rich
                 for key, ch in pairs(ns.db.chars or {}) do
                     local spare = ns.Gold.AltSpare(ch)
-                    if ch ~= ns.char and spare >= gap and (not rich or spare > rich.spare) then rich = { label = ns.CharLabel(ch, key), money = ch.money, spare = spare } end
+                    if ch ~= ns.char and spare and spare >= gap and (not rich or spare > rich.spare) then rich = { label = ns.CharLabel(ch, key), money = ch.money, spare = spare } end
                 end
                 note = M(gap) .. " to go. " .. (rich and ("Your alt " .. rich.label .. " can spare " .. M(rich.spare) .. " (after its own safety net): mail " .. M(gap) .. " to close it today. ") or "") .. (cash >= gap and ("Selling your bag items (~" .. M(cash) .. ") would cover it; the Bags page shows what to sell where.")
                     or (cash > 0 and ("Selling your bag items (~" .. M(cash) .. ") gets you closer; quest rewards and loot cover the rest.")

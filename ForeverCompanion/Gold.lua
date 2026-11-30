@@ -115,8 +115,10 @@ function GO.Reserve()
 end
 
 -- What an alt can spare: its gold minus its own safety net (as of its last login).
+-- Nil until that alt has logged in with this version (its training costs unknown).
 function GO.AltSpare(ch)
-    return math.max(0, (ch.money or 0) - (ch.reserveNeed or 0))
+    if not ch.reserveNeed then return nil end
+    return math.max(0, (ch.money or 0) - ch.reserveNeed)
 end
 
 function GO.Spendable()
