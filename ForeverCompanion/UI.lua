@@ -84,7 +84,13 @@ local function flatButton(parent)
         local plain = kind == "plain"
         for _, key in ipairs({ "Left", "Middle", "Right" }) do
             local tex = self[key] or (self:GetName() and _G[self:GetName() .. key])
-            if tex then tex:SetShown(not plain) end
+            if tex then
+                tex:SetShown(not plain)
+                -- WoW's button, toned from red to a muted gold: red stays for
+                -- removing things.
+                if tex.SetDesaturated then tex:SetDesaturated(kind ~= "danger") end
+                if kind == "danger" then tex:SetVertexColor(1, 1, 1) else tex:SetVertexColor(0.95, 0.78, 0.42) end
+            end
         end
         if plain then
             self:SetNormalFontObject(GameFontHighlightSmall)
@@ -196,9 +202,11 @@ resetSections()
 -- Sections left out of a page opened from a WoW window, because that window
 -- already shows them (the Character window shows your gear and stats).
 local DOCK_HIDE = { Gear = { Equipped = true, Spec = true } }
+-- Tabs that only repeat a WoW window (the Character window, the talent tree).
+local ALWAYS_HIDE = { Gear = { Equipped = true }, Talents = { Taken = true } }
 
 function P.Section(name, label, order)
-    if docked and DOCK_HIDE[current] and DOCK_HIDE[current][name] then
+    if (docked and DOCK_HIDE[current] and DOCK_HIDE[current][name]) or (ALWAYS_HIDE[current] and ALWAYS_HIDE[current][name]) then
         sec.skipping = true
         return
     end
@@ -2179,9 +2187,9 @@ pages.Settings = function()
             onClick = function() ns.Share.Open() end })
     P.SubHeader("Saved data")
     P.Note("Each character's bags, bank, gear and recipes are saved so pages can plan across characters. Prices, notes and settings are shared.", GRAY)
-    P.Row({ icon = ICONS.Bags, title = "Reset this character's data", sub = "Bags and gear refresh right away; open your bank and profession windows again.",
+    P.Row({ title = color("ff6060", "Reset this character's data..."), sub = "Asks first. Bags and gear refresh right away; open your bank and profession windows again.",
             onClick = function() SlashCmdList.FOREVERCOMPANION("reset") end })
-    P.Row({ icon = ICONS.Bags, title = "Reset every character's data", sub = "Prices, notes and settings are kept.",
+    P.Row({ title = color("ff6060", "Reset every character's data..."), sub = "Asks first. Prices, notes and settings are kept.",
             onClick = function() SlashCmdList.FOREVERCOMPANION("resetall") end })
     P.Row({ icon = ICONS.Quest, title = "Show errors the addon caught", sub = "Also saved for troubleshooting",
             onClick = function() SlashCmdList.FOREVERCOMPANION("errors") end })
@@ -2386,7 +2394,7 @@ local function updateFooter()
     for _, b in ipairs(footerButtons) do
         b:SetShown(isBags)
         if atVendor then b:Enable() else b:Disable() end
-        b:SetAlpha(atVendor and 1 or 0.45)
+        b:SetAlpha(atVendor and 1 or 0.75)
     end
     if isBags and not atVendor then
         footerText:SetText(color(GRAY, "Talk to a vendor to use the sell buttons."))
@@ -2494,6 +2502,7 @@ function ns.RenderUI()
         P.Note("Something went wrong drawing this page (saved to the error log): " .. tostring(err), RED)
     end
     content:SetHeight(math.max(y + 10, 10))
+    if ns.UpdateScrollFade then C_Timer.After(0, ns.UpdateScrollFade) end
     for name, b in pairs(navButtons) do b:SetActive(name == current) end
     local c = ns.char
     subtitle:SetText(string.format("%s, level %d %s", c.name or "", UnitLevel("player"), UnitClass("player") or ""))
@@ -2621,6 +2630,34 @@ local function build()
     scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 18, -36)
     scroll:SetPoint("BOTTOMRIGHT", -36, 46)
+    -- The template's scrollbar drew as odd loose buttons on this client; drag
+    -- or the mouse wheel scrolls, and a fade says when there's more below.
+    local bar = scroll.ScrollBar or (scroll:GetName() and _G[scroll:GetName() .. "ScrollBar"])
+    if bar then bar:SetAlpha(0) bar:EnableMouse(false) end
+    local fadeHost = CreateFrame("Frame", nil, frame)
+    fadeHost:SetFrameLevel(scroll:GetFrameLevel() + 5)
+    fadeHost:SetPoint("BOTTOMLEFT", scroll, "BOTTOMLEFT", 0, 0)
+    fadeHost:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", 0, 0)
+    fadeHost:SetHeight(28)
+    local fade = fadeHost:CreateTexture(nil, "OVERLAY")
+    fade:SetAllPoints()
+    fade:SetColorTexture(0, 0, 0, 1)
+    if fade.SetGradient and CreateColor then
+        fade:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.85), CreateColor(0, 0, 0, 0))
+    else
+        fade:SetAlpha(0.4)
+    end
+    local more = fadeHost:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    more:SetPoint("BOTTOM", 0, 2)
+    more:SetText("more below")
+    fadeHost:Hide()
+    local function updateFade()
+        local range = scroll:GetVerticalScrollRange() or 0
+        fadeHost:SetShown(range > 4 and (scroll:GetVerticalScroll() or 0) < range - 4)
+    end
+    scroll:HookScript("OnVerticalScroll", updateFade)
+    scroll:HookScript("OnScrollRangeChanged", updateFade)
+    ns.UpdateScrollFade = updateFade
     content = CreateFrame("Frame", nil, scroll)
     content:SetSize(CONTENT_W, 10)
     scroll:SetScrollChild(content)
@@ -2689,6 +2726,8 @@ local function build()
         else title:SetPoint("TOP", header, "TOP", 0, -14) end
         close:ClearAllPoints()
         if chrome then close:SetPoint("TOPRIGHT", 1, 0) else close:SetPoint("TOPRIGHT", -5, -5) end
+        -- Beside a WoW window its own close button (and our tab) close it.
+        close:SetShown(not isDocked)
         sizeBtn:SetShown(not isDocked)
         scroll:ClearAllPoints()
         scroll:SetPoint("TOPLEFT", 16, (isDocked or chrome) and -30 or -36)
