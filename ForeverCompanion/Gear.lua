@@ -599,6 +599,7 @@ function G.UpText(cmp)
 end
 
 -- Returns a colored, comma-separated explanation (or nil), and a plain list.
+local whySeen = {}
 function G.Why(link, cmp, limit)
     if not (link and cmp and cmp.slot) or cmp.unusable then return end
     limit = limit or 4
@@ -614,6 +615,26 @@ function G.Why(link, cmp, limit)
         addFrom(GetInventoryItemLink("player", 17))
     else
         addFrom(cmp.current)
+    end
+    -- For checking against WoW's comparison: what we read for the equipped item.
+    if cmp.current and ns.db and not whySeen[link .. cmp.current] then
+        whySeen[link .. cmp.current] = true
+        ns.db.diag = ns.db.diag or {}
+        local lines = {}
+        for _, l in ipairs((C.TooltipLines(cmp.current))) do
+            if l:find("%d") and #lines < 12 then lines[#lines + 1] = l end
+        end
+        local tipLines = {}
+        local slotID = cmp.slot
+        if slotID and C_TooltipInfo and C_TooltipInfo.GetInventoryItem then
+            local ok, data = pcall(C_TooltipInfo.GetInventoryItem, "player", slotID)
+            for _, ln in ipairs(ok and data and data.lines or {}) do
+                if ln.leftText and ln.leftText:find("%d") and #tipLines < 12 then tipLines[#tipLines + 1] = ln.leftText end
+            end
+        end
+        local function flat(t) local o = {} for k, v in pairs(t) do o[#o + 1] = k .. "=" .. v end table.sort(o) return table.concat(o, " ") end
+        ns.db.diag.why = { t = date("%H:%M:%S"), item = link, current = cmp.current, newStats = flat(new), oldStats = flat(old),
+                           oldFromLink = lines, oldFromSlot = tipLines }
     end
     local diffs, keys = {}, {}
     for k in pairs(new) do keys[k] = true end
