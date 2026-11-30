@@ -426,7 +426,7 @@ function P.Row(opts)
     local rightW = opts.right and math.min(200, w.right:GetStringWidth() + 4) or 0
     w.right:SetWidth(math.max(rightW, 1))
     -- Centered vertically, in line with the arrow.
-    w.right:SetPoint("RIGHT", -rightPad, 0)
+    w.right:SetPoint("TOPRIGHT", -rightPad, -7)   -- beside the title, so lines below can use the full width
     local textW = rowW - x - rightPad - 6
     local titleW = textW - (rightW > 0 and (rightW + 10) or 0)
 
@@ -441,7 +441,7 @@ function P.Row(opts)
         fs:ClearAllPoints()
         if text and text ~= "" then
             fs:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -3)
-            fs:SetWidth(titleW)   -- clear of the figure on the right
+            fs:SetWidth(textW)
             fs:SetText(text)
             fs:Show()
             h = h + 3 + fs:GetStringHeight()
@@ -2694,6 +2694,8 @@ local function placeDocked(host)
     local cx = host:GetCenter()
     local onRight = not cx or cx < (UIParent:GetWidth() / 2)
     local gap = sideExtent(host, onRight)
+    -- Side tab buttons reach a few units past their art.
+    if gap > 10 then gap = gap - 7 end
     if onRight then frame:SetPoint("TOPLEFT", host, "TOPRIGHT", gap, 0)
     else frame:SetPoint("TOPRIGHT", host, "TOPLEFT", -gap, 0) end
 end
@@ -2771,7 +2773,7 @@ local function sideTab(like)
 end
 
 local function setTabSelected(t, on)
-    if t.side then t.checked:SetShown(on and true or false) return end
+    if t.side then return end   -- WoW's own tab stays the selected one; this only adds a page beside
     if not t.native then return end
     if on and PanelTemplates_SelectTab then pcall(PanelTemplates_SelectTab, t)
     elseif not on and PanelTemplates_DeselectTab then pcall(PanelTemplates_DeselectTab, t) end
@@ -3110,4 +3112,17 @@ ns:Command("shots", "take a screenshot whenever a page opens beside a WoW window
     ns.db.settings.autoShots = not ns.db.settings.autoShots
     ns:Print(ns.db.settings.autoShots and "screenshots on: one each time a page opens beside a window. /fc shots again to stop."
         or "screenshots off.")
+end)
+
+-- "Interface action failed because of an AddOn": record what was blocked.
+local blockedLog = CreateFrame("Frame")
+blockedLog:RegisterEvent("ADDON_ACTION_BLOCKED")
+blockedLog:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+blockedLog:SetScript("OnEvent", function(_, event, addon, fn)
+    if addon ~= "ForeverCompanion" then return end
+    ns.db.diag = ns.db.diag or {}
+    ns.db.diag.blocked = ns.db.diag.blocked or {}
+    table.insert(ns.db.diag.blocked, 1, string.format("%s %s %s in combat=%s %s", date("%H:%M:%S"), event, tostring(fn),
+        tostring(InCombatLockdown()), (debugstack and debugstack(3, 6, 0) or ""):gsub("\n", " | ")))
+    for i = #ns.db.diag.blocked, 11, -1 do ns.db.diag.blocked[i] = nil end
 end)

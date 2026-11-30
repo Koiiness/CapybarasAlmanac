@@ -343,10 +343,15 @@ function R.BuildIndex()
             counts.quest = counts.quest + 1
         end
     end
+    -- AtlasLoot lists faction quests as "Quest Name (Alliance Quest)": skip the other side's.
+    local myFaction = UnitFactionGroup("player")
     for _, e in ipairs(R.atlas or {}) do
-        add(bySlot, e.id, { kind = "dungeon", instance = e.instance, boss = e.boss, lo = e.lo, hi = e.hi, rate = e.rate,
-                            raid = e.raid, atlas = true })
-        counts.dungeon = counts.dungeon + 1
+        local side = e.boss and e.boss:match("%((%a+) Quest%)")
+        if not (side and myFaction and (side == "Alliance" or side == "Horde") and side ~= myFaction) then
+            add(bySlot, e.id, { kind = "dungeon", instance = e.instance, boss = e.boss, lo = e.lo, hi = e.hi, rate = e.rate,
+                                raid = e.raid, atlas = true })
+            counts.dungeon = counts.dungeon + 1
+        end
     end
     -- Forever's new dungeons (not loaded by AtlasLoot; see Data.lua).
     for _, d in ipairs(D.ForeverDungeons) do
@@ -647,7 +652,7 @@ function R.MissingData()
             ns.QuestDB.status = "reading quests..."
             C_Timer.After(0, ns.QuestDB.StartScan)
         end
-        hints[#hints + 1] = ns.QuestDB.Has() and ("Questie: " .. ns.QuestDB.status .. ".")
+        hints[#hints + 1] = ns.QuestDB.Has() and ("Questie: " .. ns.QuestDB.status:gsub("%.+$", "") .. ".")
             or "Quests you haven't picked up: install Questie to see which quests reward upgrades."
     end
     if not R.atlas then
