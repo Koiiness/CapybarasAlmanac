@@ -1666,10 +1666,9 @@ pages.Bags = function()
             P.Hero({ icon = ICONS.Coin,
                      title = covers and ("Selling your vendor items (~" .. M(totals.VENDOR) .. ") fills your safety net")
                          or ("Sell " .. n .. (n == 1 and " item" or " items") .. " for ~" .. M(totals.VENDOR)),
-                     sub = (covers and "" or ("Your safety net needs " .. M(gap) .. " more; see the Money page.  "))
-                         .. (atVendor and "You're at a vendor now." or "Talk to any vendor, then sell from here."),
-                     button = "Sell vendor items",
-                     action = atVendor and function() StaticPopup_Show("FOREVERCOMPANION_SELL") end or nil })
+                     -- No button here: "Sell vendor items" sits at the bottom of the page.
+                     sub = (atVendor and "Tap Sell vendor items below." or "Talk to any vendor, then sell from here.")
+                         .. (covers and "" or ("  Your safety net still needs " .. M(gap) .. " more.")) })
         end
     end
 
@@ -3323,6 +3322,10 @@ openDock = function(host, page, tab)
     if not frame then build() end
     -- Opened on its own already: leave it where it is.
     if frame:IsShown() and not docked then return end
+    -- At a vendor, stay beside the vendor window when your bags open too
+    -- (selling is what you're there for, and the bags sit on the other side).
+    if docked and docked ~= host and docked == _G.MerchantFrame and docked:IsShown() and frame:IsShown()
+        and host:GetName() and host:GetName():find("^ContainerFrame") then return end
     if not docked then
         local p = { frame:GetPoint(1) }
         if p[1] then savedPoint = p end
