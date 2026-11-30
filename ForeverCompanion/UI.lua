@@ -1378,7 +1378,9 @@ pages.Gear = function()
         return a.slot < b.slot
     end)
     if #entries == 0 then P.Note("Every slot is in good shape for your level.", GRAY) end
-    local limit = gearShowAll and #entries or math.min(3, #entries)
+    -- Beside the Character window the page is as tall as it, so show more.
+    local first = docked and 5 or 3
+    local limit = gearShowAll and #entries or math.min(first, #entries)
     for i = 1, limit do
         local e = entries[i]
         local cur = c.gear and c.gear[e.slot]
@@ -1411,8 +1413,8 @@ pages.Gear = function()
                     right = e.w.link and color(GRAY, e.w.gap .. " levels behind") or nil })
         end
     end
-    if #entries > 3 then
-        P.Row({ title = color(GRAY, gearShowAll and "Show fewer" or ("Show " .. (#entries - 3) .. " more slots")),
+    if #entries > first then
+        P.Row({ title = color(GRAY, gearShowAll and "Show fewer" or ("Show " .. (#entries - first) .. " more slots")),
                 onClick = function() gearShowAll = not gearShowAll ns.RenderUI() end })
     end
     for _, hint in ipairs(R.MissingData()) do
