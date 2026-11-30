@@ -2894,6 +2894,7 @@ local function dockTo(host, page, tab)
 end
 
 local lastShot
+local pausedFor, pausing   -- a WoW window the page stepped aside for
 openDock = function(host, page, tab)
     if InCombatLockdown() or ns.db.settings.dock == false or dockClosed[host] then return end
     if not frame then build() end
@@ -2935,6 +2936,15 @@ end
 local function onHostHide(host)
     dockClosed[host] = nil
     if tabs[host] then tabs[host]:Hide() end
+    -- The window that pushed the page aside closed: bring it back.
+    if pausedFor == host then
+        pausedFor = nil
+        if docked and docked:IsShown() and frame and not frame:IsShown() then
+            placeDocked(docked)
+            frame:Show()
+            ns.RenderUI()
+        end
+    end
     if docked ~= host then return end
     docked = nil
     -- Another docked window still open? Move there; otherwise close.
@@ -2955,7 +2965,22 @@ local function hookHosts()
             ns.db.diag.dock = ns.db.diag.dock or {}
             ns.db.diag.dock.hooked = ns.db.diag.dock.hooked or {}
             ns.db.diag.dock.hooked[d[1]] = date("%H:%M:%S")
-            f:HookScript("OnShow", function(self) C_Timer.After(0.05, function() if self:IsShown() then dockTo(self, d[2], d[3]) end end) end)
+            f:HookScript("OnShow", function(self) C_Timer.After(0.05, function()
+                if not self:IsShown() then return end
+                -- WoW opened another window where the page is: step aside until it closes.
+                if docked and docked ~= self and frame and frame:IsShown() then
+                    local l, r = self:GetLeft(), self:GetRight()
+                    local fl, fr = frame:GetLeft(), frame:GetRight()
+                    local s = frame:GetEffectiveScale() / self:GetEffectiveScale()
+                    if l and fl and fr * s > l and fl * s < r then
+                        pausedFor = self
+                        pausing = true
+                        frame:Hide()
+                        pausing = false
+                    end
+                end
+                dockTo(self, d[2], d[3])
+            end) end)
             f:HookScript("OnHide", function(self) onHostHide(self) end)
             if f:IsShown() then dockTo(f, d[2], d[3]) end
         end
@@ -2971,6 +2996,7 @@ ns:Listen("READY", function()
     C_Timer.After(1.2, function()
         if not frame then build() end
         frame:HookScript("OnHide", function()
+            if pausing then return end   -- stepping aside for another window, not closed
             for _, tb in pairs(tabs) do setTabSelected(tb, false) end
             if docked then
                 -- Closed by you (not because WoW's window closed): remember it for that window.
