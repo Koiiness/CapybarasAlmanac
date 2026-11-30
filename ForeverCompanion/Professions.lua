@@ -74,10 +74,13 @@ local function markSeen(rec, profName)
 end
 -- How far Forever moved this recipe's profession's skill levels from the
 -- recipe database's (see PR.LearnColors).
+-- Known Forever shifts, used until this account has learned its own from
+-- the game's colors (Tailoring's skill-ups sit 25 below the database's).
+local KNOWN_SHIFT = { Tailoring = -25 }
 function PR.ShiftFor(r)
     local p = profOf[r]
     local d = p and ns.db.profShift and ns.db.profShift[p]
-    return d and d.s or 0
+    return (d and d.s) or (p and KNOWN_SHIFT[p]) or 0
 end
 
 local announced = {}
@@ -835,9 +838,17 @@ function PR.Chance(r, rank)
             if colorAt(t, k, sh, true) ~= NAME[code] then t = nil break end
         end
     end
+    -- The game's last color for it is a ceiling: skill only goes up, so a
+    -- recipe it showed gray is gray now, and one it showed green is no better.
+    local ORDER = { trivial = 0, easy = 1, medium = 2, optimal = 3 }
+    local seen = r.diff and ORDER[r.diff]
     if t then
         local c = colorAt(t, rank, sh, learned)
-        if c == "locked" or c == "trivial" then return 0, c end
+        if c == "locked" then return 0, c end
+        if seen and ORDER[c] and ORDER[c] > seen then
+            return STALE_CHANCE[r.diff], r.diff
+        end
+        if c == "trivial" then return 0, c end
         if c == "optimal" then return 1, c end
         return (t.gray + sh - rank) / (t.gray - t.yellow), c
     end

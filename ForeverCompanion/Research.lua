@@ -668,7 +668,7 @@ function R.ComingSoon(levels)
     table.sort(out, function(a, b)
         if a.when ~= b.when then return a.when < b.when end
         -- Biggest gain first (as the Big / Good / Small word); unmeasured last.
-        local pa, pb = a.cmp.pct or 0, b.cmp.pct or 0
+        local pa, pb = a.cmp.size or a.cmp.pct or 0, b.cmp.size or b.cmp.pct or 0
         if pa ~= pb then return pa > pb end
         return a.id < b.id
     end)
@@ -711,7 +711,9 @@ function R.Describe(entry)
     if s.kind == "quest" and s.pickup then
         text = "pick up " .. (s.quest or "a quest") .. (s.qlevel and (" [" .. s.qlevel .. "]") or "")
             .. (s.starter and (" from " .. s.starter) or "") .. (s.zone and (" in " .. s.zone) or "")
-        if s.needs then text = text .. " |cffff8040(do " .. s.needs .. " first)|r" end
+        if s.needs then
+            text = text .. " |cffff8040(" .. (s.needs == s.quest and "do its earlier part first" or ("do " .. s.needs .. " first")) .. ")|r"
+        end
         if s.req and s.req > UnitLevel("player") then text = text .. " |cffff8040(available at level " .. s.req .. ")|r" end
     elseif s.kind == "quest" then
         text = (s.quest or "a quest in your log") .. (s.choice and " (pick it as your reward)" or " (reward)")

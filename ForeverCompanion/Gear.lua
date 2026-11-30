@@ -501,6 +501,19 @@ end
 
 -- Returns { delta, pct, slot, current = link or nil, note } or nil when the
 -- item isn't gear for this character.
+-- Your average equipped slot's score (for sizing upgrades).
+local avgCache
+ns:Listen("GEAR_CHANGED", function() avgCache = nil end)
+function G.AverageSlotScore()
+    if avgCache then return avgCache end
+    local total, n = 0, 0
+    for _, g in pairs(ns.char and ns.char.gear or {}) do
+        if g.score and g.score > 0 then total, n = total + g.score, n + 1 end
+    end
+    avgCache = n > 0 and total / n or nil
+    return avgCache
+end
+
 function G.Compare(link)
     if not link then return end
     local usable, reason = G.CanUse(link)
@@ -570,6 +583,11 @@ function G.Compare(link)
     end
     delta = delta - enchLoss
     local pct = (cur and cur > 0) and (delta / cur * 100) or nil
+    -- How big, for Big / Good / Small: against the larger of your current
+    -- item and your average slot, so a weak ring's small swap isn't "Big".
+    local avg = G.AverageSlotScore()
+    local base = math.max(cur or 0, avg or 0)
+    local size = base > 0 and (delta / base * 100) or pct
     local note = reason
     if enchLoss > 0 and enchText then
         local t = "you'd lose its enchant (" .. enchText .. ")"
@@ -594,7 +612,7 @@ function G.Compare(link)
         local _, curDone = G.Stats(curLink)
         if curLink and not curDone then complete = false end
     end
-    return { delta = delta, pct = pct, slot = slot, current = curLink, note = note, partial = not complete,
+    return { delta = delta, pct = pct, size = (pct and size) or nil, slot = slot, current = curLink, note = note, partial = not complete,
              setLoss = loss, setName = setName, lostBonus = lostText }
 end
 
@@ -648,7 +666,7 @@ end
 -- against, "Upgrade" (empty slot) otherwise. The raw score stays in tooltips.
 -- How big an upgrade is, in a word, as on the Gear page.
 function G.SizeWord(cmp)
-    local p = cmp and cmp.pct
+    local p = cmp and (cmp.size or cmp.pct)
     if not p or p <= 0 then return nil end
     return (p >= 60 and "Big") or (p >= 20 and "Good") or "Small"
 end

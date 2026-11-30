@@ -1074,6 +1074,7 @@ pages.Overview = function()
         for j = 1, math.min(n, #items) do
             local it = items[j]
             parts[#parts + 1] = (D.SlotNames[it.slot] or "?") .. color(GREEN, " " .. ns.Gear.UpText(it.f.cmp))
+                .. (((it.f.reqLevel or 0) > UnitLevel("player")) and color(GRAY, " (at " .. it.f.reqLevel .. ")") or "")
                 .. ((it.f.source.rate and it.f.source.kind == "dungeon") and color(GRAY, ", " .. ns.Research.FormatRate(it.f.source.rate) .. " drop") or "")
         end
         return table.concat(parts, ", ")
@@ -1432,7 +1433,7 @@ pages.Gear = function()
     end
     -- Biggest upgrade first, by the same measure as the Big / Good / Small word.
     -- Gear whose gain can't be measured (just "Upgrade") goes after the rest.
-    local function size(e) return e.best and (e.best.cmp.pct or 0) or -1 end
+    local function size(e) return e.best and (e.best.cmp.size or e.best.cmp.pct or 0) or -1 end
     table.sort(entries, function(a, b)
         if size(a) ~= size(b) then return size(a) > size(b) end
         return a.slot < b.slot
@@ -2240,14 +2241,16 @@ pages.Talents = function()
             local b, other = g.best, nil
             -- You picked your spec yourself: lead with that tree's pick.
             local _, chosen = ns:GetSpec()
-            if chosen and b.tree and b.tree ~= spec.tree and g.bestInTree then b, other = g.bestInTree, g.best end
+            -- ...and in groups the guide's solo picks (kill-based regen) help little.
+            local stay = chosen or ns.db.settings.playStyle == "group"
+            if stay and b.tree and b.tree ~= spec.tree and g.bestInTree then b, other = g.bestInTree, g.best end
             local free = (UnitCharacterPoints and UnitCharacterPoints("player")) or 0
             local lead = free > 0 and "Take " or ("At level " .. (UnitLevel("player") + 1) .. ": take ")
             P.Hero({ icon = ICONS.Talents, title = lead .. b.name .. string.format(", rank %d of %d", b.rank + 1, b.max),
                      sub = why(b) or ("Next step in the " .. g.build.name .. " build") })
             if other then
                 local s = other
-                P.Row({ title = "The leveling guide's pick: " .. s.name .. string.format("   rank %d of %d", s.rank + 1, s.max),
+                P.Row({ title = "If you solo, the leveling guide's pick: " .. s.name .. string.format("   rank %d of %d", s.rank + 1, s.max),
                         sub = why(s) or "The guide's next pick", right = string.format("%d / %d", s.rank, s.max) })
             elseif b.tree and b.tree ~= spec.tree and g.bestInTree then
                 local s = g.bestInTree
