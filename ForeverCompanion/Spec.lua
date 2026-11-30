@@ -109,6 +109,32 @@ function applyGuide(r, class)
 end
 
 -- What the build says about one talent, for its tooltip in WoW's talent tree.
+-- No Forever build for this spec: point to the deepest open talent in your
+-- tree (the same pick the Talents page leads with).
+local function noBuildAdvice(r, key)
+    local specName = r.spec and r.spec.name or "spec"
+    local pick
+    for _, t in ipairs(r.next or {}) do
+        if t.open and (not pick or (t.tier or 0) > (pick.tier or 0)) then pick = t end
+    end
+    if pick and pick.name:lower() == key then
+        return "A good next point: the deepest talent open in your " .. specName .. " tree. (No Forever build for " .. specName .. " yet.)", 0.3, 1, 0.3
+    end
+    for _, t in ipairs(r.next or {}) do
+        if t.name:lower() == key then
+            if t.open then return "Open in your " .. specName .. " tree.", 0.85, 0.85, 0.85 end
+            return "In your " .. specName .. " tree; opens after more points there.", 0.6, 0.6, 0.6
+        end
+    end
+    for i, tree in ipairs(r.trees or {}) do
+        for _, t in ipairs(tree.talents or {}) do
+            if t.name:lower() == key then
+                if i == r.specTree then return "Maxed.", 0.6, 0.6, 0.6 end
+                return "Outside your " .. specName .. " tree.", 0.6, 0.6, 0.6
+            end
+        end
+    end
+end
 local reportCache, reportAt = nil, 0
 function S.TalentAdvice(name)
     if not name then return end
@@ -117,9 +143,10 @@ function S.TalentAdvice(name)
         reportCache, reportAt = ok and r or nil, GetTime()
     end
     local r = reportCache
-    local g = r and r.guide
-    if not g then return end
+    if not r then return end
+    local g = r.guide
     local key = name:lower()
+    if not g then return noBuildAdvice(r, key) end
     if g.best and g.best.name:lower() == key then
         return "Take this next: it's your build's next pick (rank " .. (g.best.rank + 1) .. " of " .. g.best.max .. ").", 0.3, 1, 0.3
     end
@@ -138,23 +165,47 @@ function S.TalentAdvice(name)
 end
 
 -- Add that line to talent tooltips in WoW's talent window.
+-- Forever's talent window is the modern one (talent nodes, mostly unnamed
+-- frames inside PlayerSpellsFrame), so we recognise its buttons by their node
+-- methods, and read the talent's name from the tooltip's title line.
+local done   -- the tooltip's title we already added a line for
 local function talentLine(tooltip, name)
+    if not name or done == name then return end
+    done = name
     local text, r, g, b = S.TalentAdvice(name)
+    ns.db.diag = ns.db.diag or {}
+    local d = ns.db.diag.talentHover or {}
+    ns.db.diag.talentHover = d
+    d.name, d.advice, d.t = name, text or "(none)", date("%H:%M:%S")
     if text then
         tooltip:AddLine(" ")
         tooltip:AddLine("|cff7fd4ffCompanion:|r " .. text, r, g, b, true)
         tooltip:Show()
     end
 end
-local function fromTalentWindow(tooltip)
-    local f = tooltip.GetOwner and tooltip:GetOwner()
+local function isTalentButton(f)
+    if not f then return false end
+    if f.GetNodeID or f.nodeID or f.GetNodeInfo or f.GetDefinitionID or f.GetEntryID then return true end
     for _ = 1, 8 do
         if not f then return false end
         local n = f.GetName and f:GetName()
-        if n and n:find("Talent") then return true end
+        if n and (n:find("Talent") or n:find("PlayerSpells")) then return true end
         f = f.GetParent and f:GetParent()
     end
     return false
+end
+local function ownerChain(f)
+    local out = {}
+    for _ = 1, 6 do
+        if not f then break end
+        out[#out + 1] = (f.GetName and f:GetName()) or (f.GetDebugName and f:GetDebugName()) or "?"
+        f = f.GetParent and f:GetParent()
+    end
+    return table.concat(out, " < ")
+end
+local function titleOf(tooltip)
+    local fs = _G[tooltip:GetName() .. "TextLeft1"]
+    return fs and fs:GetText()
 end
 ns:Listen("READY", function()
     -- Classic-style talent frame.
@@ -164,12 +215,28 @@ ns:Listen("READY", function()
             pcall(talentLine, self, name)
         end)
     end
-    -- Modern talent tree: its buttons show spell tooltips.
-    if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum.TooltipDataType then
-        TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Spell, function(tooltip)
-            if tooltip ~= GameTooltip or not fromTalentWindow(tooltip) then return end
-            local name = tooltip.GetSpell and tooltip:GetSpell()
-            pcall(talentLine, tooltip, name)
+    GameTooltip:HookScript("OnTooltipCleared", function() done = nil end)
+    GameTooltip:HookScript("OnHide", function() done = nil end)
+    -- Modern talent tree: whatever builds the tooltip, check once it shows.
+    local function check(tooltip)
+        local owner = tooltip.GetOwner and tooltip:GetOwner()
+        if not isTalentButton(owner) then return end
+        local ok, why = pcall(function()
+            ns.db.diag = ns.db.diag or {}
+            ns.db.diag.talentHover = ns.db.diag.talentHover or {}
+            ns.db.diag.talentHover.owner = ownerChain(owner)
+            talentLine(tooltip, titleOf(tooltip))
+        end)
+        if not ok then ns:LogError("talent tooltip", why) end
+    end
+    GameTooltip:HookScript("OnShow", function(self) C_Timer.After(0, function() if self:IsShown() then check(self) end end) end)
+    if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall then
+        -- After the talent window finishes writing the tooltip (it adds the
+        -- description after the title), so our line goes at the bottom.
+        pcall(TooltipDataProcessor.AddTooltipPostCall, TooltipDataProcessor.AllTypes or "ALL", function(tooltip)
+            if tooltip == GameTooltip then
+                C_Timer.After(0, function() if tooltip:IsShown() then check(tooltip) end end)
+            end
         end)
     end
 end)
