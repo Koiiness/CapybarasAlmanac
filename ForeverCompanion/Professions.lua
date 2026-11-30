@@ -766,21 +766,28 @@ local function checkForeverRanges()
     return foreverRanges
 end
 function PR.ForeverRanges() return foreverRanges end
+-- Forever's ranges are in place: shifts learned against Classic's ranges
+-- don't apply any more (they're relearned from the colors the game shows).
+local function useForeverRanges()
+    wipe(thresholdCache)
+    if ns.db.profShiftSource ~= "forever" then
+        ns.db.profShift, ns.db.profShiftSource = {}, "forever"
+    end
+    ns:Fire("PROFESSIONS_CHANGED")
+end
 ns:Listen("READY", function()
     C_Timer.After(6, function()
-        if not _G.AtlasLoot or checkForeverRanges() then return end
+        if not _G.AtlasLoot then return end
+        if checkForeverRanges() then
+            -- Already loaded (by AtlasLoot or another addon): still switch over once.
+            if ns.db.profShiftSource ~= "forever" then useForeverRanges() end
+            return
+        end
         if InCombatLockdown() then return end
         local load = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
         if load then pcall(load, "AtlasLootClassic_Crafting") end
         C_Timer.After(1, function()
-            if checkForeverRanges() then
-                wipe(thresholdCache)
-                -- Shifts learned against Classic's ranges don't apply to Forever's.
-                if ns.db.profShiftSource ~= "forever" then
-                    ns.db.profShift, ns.db.profShiftSource = {}, "forever"
-                end
-                ns:Fire("PROFESSIONS_CHANGED")
-            end
+            if checkForeverRanges() then useForeverRanges() end
         end)
     end)
 end)

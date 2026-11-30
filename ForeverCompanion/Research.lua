@@ -77,7 +77,17 @@ local function dungeonLevels(name)
 end
 
 -- Is this the name of a dungeon or raid we know?
-function R.IsDungeon(name) return dungeonLevels(name) ~= nil end
+local isDungeonCache = {}
+function R.IsDungeon(name)
+    if not name then return false end
+    local v = isDungeonCache[name]
+    if v == nil then
+        v = dungeonLevels(name) ~= nil
+        -- Only remember "yes", and "no" once the dungeon list is filled in.
+        if v or #R.Dungeons() > 0 then isDungeonCache[name] = v end
+    end
+    return v
+end
 
 function R.HasJournal()
     return EJ_GetNumTiers and EJ_SelectTier and EJ_GetInstanceByIndex and EJ_SelectInstance and EJ_GetNumLoot

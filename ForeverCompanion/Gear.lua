@@ -504,6 +504,9 @@ end
 -- Your average equipped slot's score (for sizing upgrades).
 local avgCache, avgKey
 ns:Listen("GEAR_CHANGED", function() avgCache = nil end)
+local enchCache = {}   -- equipped link + spec -> { enchant loss, enchant text, has Use }
+ns:Listen("GEAR_CHANGED", function() wipe(enchCache) end)
+ns:Listen("SPEC_CHANGED", function() wipe(enchCache) end)
 function G.AverageSlotScore()
     -- Armor slots only: a weapon's DPS weighs so much it would make every
     -- armor upgrade look small. Recomputed when your spec (weights) changes.
@@ -571,8 +574,13 @@ function G.Compare(link)
     end
     local delta = newScore - (cur or 0) - loss
     -- Replacing your item loses its enchant: count that against the new one.
+    -- (Read once per equipped item and spec; research compares thousands of items.)
     local enchLoss, enchText, curUse = 0, nil, false
-    if curLink then
+    local ek = curLink and (curLink .. "|" .. ns:SpecLabel())
+    local ec = ek and enchCache[ek]
+    if ec then
+        enchLoss, enchText, curUse = ec[1], ec[2], ec[3]
+    elseif curLink then
         for _, line in ipairs((C.TooltipLines(curLink))) do
             local e = line:match("^Enchanted: (.+)$")
             if e then
@@ -588,6 +596,7 @@ function G.Compare(link)
             end
             if line:find("^Use:") then curUse = true end
         end
+        enchCache[ek] = { enchLoss, enchText, curUse }
     end
     delta = delta - enchLoss
     local pct = (cur and cur > 0) and (delta / cur * 100) or nil
@@ -605,7 +614,7 @@ function G.Compare(link)
     -- Your item's strength is a Use effect the score can't measure: don't
     -- claim a size for the gain.
     if curUse and (cur or 0) < 1 then
-        pct = nil
+        pct, size = nil, nil
         local t = "yours has a Use effect; compare it yourself"
         note = note and (note .. "; " .. t) or t
     end

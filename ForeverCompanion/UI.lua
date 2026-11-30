@@ -1657,7 +1657,7 @@ pages.Gear = function()
     end
     for _, hint in ipairs(ready and R.MissingData() or {}) do
         -- Items still loading is a passing state, not advice to dismiss.
-        if hint:find("^Still loading") or hint:find("^Questie: reading") then P.Note(hint, GRAY) else P.Tip("gear-" .. hint:sub(1, 24), hint) end
+        if hint:find("^Checking") or hint:find("^Questie: reading") then P.Note(hint, GRAY) else P.Tip("gear-" .. hint:sub(1, 24), hint) end
     end
 
     -- Coming soon -------------------------------------------------------
@@ -2452,7 +2452,7 @@ pages.Talents = function()
             -- Spec decides the lead (your tree's pick when you chose it or play
             -- in groups); the guide's own pick is shown below as the solo option.
             local b, other = g.best, (g.guidePick and g.guidePick ~= g.best) and g.guidePick or nil
-            local free = (UnitCharacterPoints and UnitCharacterPoints("player")) or 0
+            local free = r.unspent or (UnitCharacterPoints and UnitCharacterPoints("player")) or 0
             local lead = free > 0 and "Take " or ("At level " .. (UnitLevel("player") + 1) .. ": take ")
             P.Hero({ icon = ICONS.Talents, title = lead .. b.name .. string.format(", rank %d of %d", b.rank + 1, b.max),
                      sub = why(b) or ("Next step in the " .. g.build.name .. " build") })
@@ -2495,7 +2495,7 @@ pages.Talents = function()
         P.Section("Next", "Best next", 1)
         -- No Forever leveling build for this spec yet: still say when the next
         -- point comes and what's open, rather than just listing the tree.
-        local free = (UnitCharacterPoints and UnitCharacterPoints("player")) or 0
+        local free = r.unspent or (UnitCharacterPoints and UnitCharacterPoints("player")) or 0
         local firstOpen
         -- The deepest open talent: deeper tiers are usually the stronger picks,
         -- and they lead toward the tree's big talents.
@@ -3474,6 +3474,7 @@ local function onHostHide(host)
     if pausedFor == host then
         pausedFor = nil
         if docked and docked:IsShown() and frame and not frame:IsShown() then
+            if InCombatLockdown() then ns.dockBackAfterCombat = docked return end
             placeDocked(docked)
             frame:Show()
             ns.RenderUI()
@@ -3513,6 +3514,8 @@ local function stepAsideFor(other)
                 if pausedFor ~= self then return end
                 pausedFor = nil
                 if docked and docked:IsShown() and frame and not frame:IsShown() then
+                    -- In a fight: come back when it ends (see PLAYER_REGEN_ENABLED).
+                    if InCombatLockdown() then ns.dockBackAfterCombat = docked return end
                     placeDocked(docked)
                     frame:Show()
                     ns.RenderUI()
@@ -3835,8 +3838,8 @@ ns:On("PLAYER_REGEN_DISABLED", function()
     end
 end)
 ns:On("PLAYER_REGEN_ENABLED", function()
-    local host = hiddenForCombat
-    hiddenForCombat = nil
+    local host = hiddenForCombat or ns.dockBackAfterCombat
+    hiddenForCombat, ns.dockBackAfterCombat = nil, nil
     if host and host:IsShown() and docked == host and frame and not frame:IsShown() then
         placeDocked(host)
         frame:Show()

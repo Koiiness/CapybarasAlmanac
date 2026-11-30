@@ -42,7 +42,7 @@ function GO.RecordRiding(name, cost, level, npc, zone)
     ns.db.ridingPrice = { name = name, cost = cost, level = level, npc = npc, zone = zone, t = time() }
 end
 ns:On("MERCHANT_SHOW", function()
-    if not (GetMerchantNumItems and GetMerchantItemInfo and GetMerchantItemLink) then return end
+    if not (GetMerchantNumItems and GetMerchantItemLink) then return end
     C_Timer.After(0.3, function()
         local ok, err = pcall(function()
             local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
@@ -50,7 +50,14 @@ ns:On("MERCHANT_SHOW", function()
                 local link = GetMerchantItemLink(i)
                 local classID, subID = link and instant and select(6, instant(link)), link and instant and select(7, instant(link))
                 if classID == 15 and subID == 5 then
-                    local name, _, price = GetMerchantItemInfo(i)
+                    local name, price
+                    if GetMerchantItemInfo then
+                        local n, _, p = GetMerchantItemInfo(i)
+                        name, price = n, p
+                    elseif C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+                        local info = C_MerchantFrame.GetItemInfo(i)
+                        name, price = info and info.name, info and info.price
+                    end
                     local cur = ns.db.mountPrice
                     if price and price > 0 and (not cur or price <= cur.cost) then
                         ns.db.mountPrice = { name = name, cost = price, npc = UnitName("npc"),
@@ -135,6 +142,8 @@ function GO.Goal()
     local riding, mount = ns.db.ridingPrice, ns.db.mountPrice
     local level = (riding and riding.level and riding.level > 0) and riding.level or 40
     -- Already riding: nothing to save for by default.
+    if IsPlayerSpell and (IsPlayerSpell(33388) or IsPlayerSpell(33391)) then return end
+    if riding and riding.spell and IsPlayerSpell and IsPlayerSpell(riding.spell) then return end
     if GetNumSkillLines and GetSkillLineInfo then
         for i = 1, GetNumSkillLines() do
             local skill = GetSkillLineInfo(i)

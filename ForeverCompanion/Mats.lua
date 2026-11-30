@@ -85,27 +85,42 @@ end
 -- { id, name, qty, have, missing, holders, how, effort, cost (gold to spend), value (market value of all qty), text }
 -- A recipe one of your characters knows that makes this item from
 -- materials you already have. Returns "Smelt Copper (Name)" or nil.
-function MA.MakeFrom(itemID, qty, depth)
-    depth = depth or 0
-    if depth > 2 then return end
-    local hold = MA.Holdings()
-    for key, ch in pairs(ns.db.chars or {}) do
-        for prof, rec in pairs(ch.recipes or {}) do
-            for name, r in pairs(rec.list or {}) do
-                if r.item == itemID and r.learned ~= false then
-                    local mats = ns.Professions.Mats(r)
-                    local enough = #mats > 0
-                    for _, m in ipairs(mats) do
-                        local h = hold[m.id]
-                        local have = h and h.total or 0
-                        -- Not enough on hand: can you make the rest (Copper Ore -> Copper Bar)?
-                        if have < m.qty * qty and not MA.MakeFrom(m.id, m.qty * qty - have, depth + 1) then enough = false break end
-                    end
-                    if enough then
-                        return name .. ((ch == ns.char) and "" or (" (" .. ns.CharLabel(ch, key) .. ")"))
+-- Learned recipes by the item they make (built once, redone when recipes change).
+local makers
+ns:Listen("PROFESSIONS_CHANGED", function() makers = nil end)
+local function makersOf(itemID)
+    if not makers then
+        makers = {}
+        for key, ch in pairs(ns.db.chars or {}) do
+            for _, rec in pairs(ch.recipes or {}) do
+                for name, r in pairs(rec.list or {}) do
+                    if r.item and r.learned ~= false then
+                        makers[r.item] = makers[r.item] or {}
+                        table.insert(makers[r.item], { name = name, r = r, ch = ch, key = key })
                     end
                 end
             end
+        end
+    end
+    return makers[itemID]
+end
+function MA.MakeFrom(itemID, qty, depth)
+    depth = depth or 0
+    if depth > 2 then return end
+    local list = makersOf(itemID)
+    if not list then return end
+    local hold = MA.Holdings()
+    for _, m0 in ipairs(list) do
+        local mats = ns.Professions.Mats(m0.r)
+        local enough = #mats > 0
+        for _, m in ipairs(mats) do
+            local h = hold[m.id]
+            local have = h and h.total or 0
+            -- Not enough on hand: can you make the rest (Copper Ore -> Copper Bar)?
+            if have < m.qty * qty and not MA.MakeFrom(m.id, m.qty * qty - have, depth + 1) then enough = false break end
+        end
+        if enough then
+            return m0.name .. ((m0.ch == ns.char) and "" or (" (" .. ns.CharLabel(m0.ch, m0.key) .. ")"))
         end
     end
 end

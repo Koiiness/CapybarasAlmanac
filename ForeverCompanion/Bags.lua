@@ -142,9 +142,13 @@ end
 function B.SellAdvised()
     if not merchantOpen then ns:Print("talk to a vendor first.") return end
     local queue, total = {}, 0
+    -- Sell exactly what the Bags page lists under Vendor (it judges whole
+    -- stacks together, so 5 + 2 of an item get one verdict).
+    local act = {}
+    for _, a in ipairs((ns.Disposition.EvaluateBags())) do act[a.link or a.id] = a.action end
     for _, item in ipairs(scan(C.BagIDs())) do
         local adv = ns.Disposition.Evaluate(item)
-        if adv and adv.action == "VENDOR" then
+        if adv and act[item.link or item.id] == "VENDOR" then
             queue[#queue + 1] = item
             total = total + adv.vendor
         end

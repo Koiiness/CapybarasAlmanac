@@ -171,7 +171,12 @@ function S.TalentAdvice(name)
     for main, alt in pairs(g.build.alts or {}) do
         if alt:lower() == key then return "The guide's alternative to " .. main .. ": either one is fine.", 0.85, 0.85, 0.85 end
     end
-    return "Not part of your build (" .. g.build.name .. ").", 0.6, 0.6, 0.6
+    -- Only for real talents (spellbook spells share this window on the modern client).
+    for _, tree in ipairs(r.trees or {}) do
+        for _, t in ipairs(tree.talents or {}) do
+            if t.name:lower() == key then return "Not part of your build (" .. g.build.name .. ").", 0.6, 0.6, 0.6 end
+        end
+    end
 end
 
 -- Add that line to talent tooltips in WoW's talent window.
@@ -196,10 +201,13 @@ end
 local function isTalentButton(f)
     if not f then return false end
     if f.GetNodeID or f.nodeID or f.GetNodeInfo or f.GetDefinitionID or f.GetEntryID then return true end
+    -- The talent tree only (not the spellbook beside it in PlayerSpellsFrame).
+    local talents = _G.PlayerSpellsFrame and _G.PlayerSpellsFrame.TalentsFrame
     for _ = 1, 8 do
         if not f then return false end
+        if talents and f == talents then return true end
         local n = f.GetName and f:GetName()
-        if n and (n:find("Talent") or n:find("PlayerSpells")) then return true end
+        if n and (n:find("ClassTalentFrame") or n:find("PlayerTalentFrame")) then return true end
         f = f.GetParent and f:GetParent()
     end
     return false
