@@ -1081,6 +1081,49 @@ local function go(page, tab) return function()
     ns.RenderUI()
 end end
 
+-- First run: a few visits that make the advice work. Each step ticks itself
+-- when you do it; the list goes away once everything's done (or you hide it).
+local CHECK_DONE, CHECK_TODO = "Interface\\RaidFrame\\ReadyCheck-Ready", "Interface\\RaidFrame\\ReadyCheck-Waiting"
+local NO_WINDOW = { Herbalism = true, Skinning = true, Fishing = true }   -- no recipe window to open
+function P.SetupChecklist()
+    local c = ns.char
+    if not c or c.setupHidden then return end
+    local missingProf = {}
+    for _, p in ipairs(ns.C.GetProfessions() or {}) do
+        if not NO_WINDOW[p.name] and not (c.recipes and c.recipes[p.name]) then missingProf[#missingProf + 1] = p.name end
+    end
+    local steps = {
+        { done = (ns.db.lastFullScan ~= nil) or next(ns.db.prices or {}) ~= nil,
+          title = "Open the auction house once",
+          sub = "It scans prices for you (all your characters share them)." },
+        { done = #missingProf == 0,
+          title = "Open each profession's window",
+          sub = #missingProf > 0 and ("So it knows your recipes. Still to open: " .. table.concat(missingProf, ", ") .. ".") or "So it knows your recipes.",
+          onClick = go("Professions") },
+        { done = c.learned ~= nil,
+          title = "Visit your class trainer",
+          sub = "So your safety net knows what you've bought and what's next." },
+        { done = c.bankTime ~= nil,
+          title = "Open your bank",
+          sub = "So upgrades and materials in your bank count too." },
+        { done = ns.db.settings.playStyleChosen == true,
+          title = "Tell it how you play",
+          sub = "Solo, groups or both: it shapes which dungeons and gear it suggests.",
+          onClick = go("Settings", "Play") },
+    }
+    local left = 0
+    for _, st in ipairs(steps) do if not st.done then left = left + 1 end end
+    if left == 0 then return end
+    if P.Fold("setup", "Get set up", string.format("%d of %d done", #steps - left, #steps), true) then
+        for i, st in ipairs(steps) do
+            P.Row({ key = "setup" .. i, icon = st.done and CHECK_DONE or CHECK_TODO,
+                    title = st.done and color(GRAY, st.title) or st.title,
+                    sub = (not st.done) and st.sub or nil, onClick = (not st.done) and st.onClick or nil })
+        end
+        P.Choices(nil, { { label = "Hide this list", kind = "plain", onClick = function() c.setupHidden = true ns.RenderUI() end } })
+    end
+end
+
 pages.Overview = function()
     local c = ns.char
     local s = ns.Quests.XPStats()
@@ -1088,6 +1131,7 @@ pages.Overview = function()
     local level = UnitLevel("player")
     local _, totals = ns.Disposition.EvaluateBags()
     P.CharacterHeader()
+    pcall(P.SetupChecklist)
     -- Next up: the single best thing to do right now (Not now skips it for this session).
     do
         local skipped = ns.skippedNext or {}
@@ -2268,11 +2312,11 @@ pages.Settings = function()
     P.Section("Play", "How you play", 1)
     local style = s.playStyle or "both"
     P.Choices("Leveling:", {
-        { label = "Mostly solo", active = style == "solo", onClick = set("playStyle", "solo") },
-        { label = "Mostly in groups", active = style == "group", onClick = set("playStyle", "group") },
-        { label = "Both", active = style == "both", onClick = set("playStyle", "both") },
+        { label = "Mostly solo", active = style == "solo", onClick = function() s.playStyleChosen = true set("playStyle", "solo")() end },
+        { label = "Mostly in groups", active = style == "group", onClick = function() s.playStyleChosen = true set("playStyle", "group")() end },
+        { label = "Both", active = style == "both", onClick = function() s.playStyleChosen = true set("playStyle", "both")() end },
     })
-    P.Note("Solo: your plan shows one dungeon and puts solo-friendly gear first. Groups: more dungeons in your plan. Group and dungeon quests are flagged either way.", GRAY)
+    P.Note("Solo: one dungeon in your plan, solo-friendly gear first. Groups: more dungeons. Both: a little of each (two dungeons). Group and dungeon quests are flagged either way.", GRAY)
     local spec, manual = ns:GetSpec()
     P.Row({ icon = ICONS.Talents, title = "Spec for gear: " .. ns:SpecLabel(), sub = manual and "Chosen by you" or "Detected from your talents",
             right = color(GRAY, "change"), onClick = go("Gear") })
