@@ -426,6 +426,31 @@ function R.BuildIndex()
 end
 function R.Ready() return index ~= nil end
 
+-- For a recipe you don't know yet: one short line saying how to get it,
+-- e.g. "Blacksmithing 125 (you're 92) · trainer" or "pattern: sold by X (Zone)".
+-- Also returns the skill gap, so callers can leave far-off recipes for later.
+function R.CraftHow(src, itemID)
+    local parts = {}
+    local function add(x) if x and x ~= "" then parts[#parts + 1] = x end end
+    local train = ns.Professions.TrainInfo(src.recipe, itemID, src.prof)
+    local who = src.mine and "" or ((src.who or "an alt") .. ": ")
+    if train then
+        add(who .. string.format("%s %d", src.prof or "skill", train.skill)
+            .. (train.gap > 0 and string.format(" (%s %d)", src.mine and "you're" or "at", train.have) or ""))
+    else
+        add(who .. (src.prof or "craft"))
+    end
+    local qd = ns.QuestDB and ns.QuestDB.PatternSourceText and ns.QuestDB.PatternSourceText(src.recipe)
+    local drop = R.PatternDrop(src.recipe)
+    local _, ahPrice = ns.Prices.PatternFor(src.recipe)
+    if train and train.fromTrainer then add("trainer")
+    elseif qd then add("pattern " .. (qd:match("^[^;]+")))
+    elseif drop then add("pattern drops in " .. drop.instance)
+    elseif ahPrice then add("pattern on AH ~" .. ns.Money(ahPrice))
+    elseif train then add("trainer") end
+    return table.concat(parts, " · "), train and src.mine and train.gap or 0
+end
+
 -- Where to get an item, in one short line ("City of Dalaran · Arcane Anomaly · 39%").
 function R.WhereFor(itemID)
     if not (index and itemID) then return end
@@ -449,7 +474,8 @@ function R.WhereFor(itemID)
             if s.kind == "dungeon" then add(s.instance) add(s.boss) add(s.rate and R.FormatRate(s.rate))
             elseif s.kind == "quest" then add("quest " .. (s.quest or "?")) add(s.zone)
             elseif s.kind == "ah" then add("the auction house")
-            else add((s.prof or "a profession") .. (s.learned and (s.mine and " (you know it)" or (" (" .. (s.who or "an alt") .. " knows it)")) or " (learn the recipe)")) end
+            elseif s.learned then add((s.prof or "a profession") .. (s.mine and " (you know it)" or (" (" .. (s.who or "an alt") .. " knows it)")))
+            else add((R.CraftHow(s, itemID))) end
             return table.concat(parts, " · ")
         end
     end

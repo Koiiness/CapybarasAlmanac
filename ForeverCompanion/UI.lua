@@ -1343,8 +1343,13 @@ pages.Gear = function()
             local price = ns.Prices.Market(f.id)
             add("Auction house") add(price and ("about " .. M(price)))
         else
-            add(src.prof or "Craft")
-            add(src.learned and (src.mine and "you know it" or ((src.who or "an alt") .. " knows it")) or "learn the recipe")
+            if src.learned then
+                add(src.prof or "Craft")
+                add(src.mine and "you know it" or ((src.who or "an alt") .. " knows it"))
+            else
+                local ok, how = pcall(R.CraftHow, src, f.id)
+                add(ok and how or (src.prof or "Craft"))
+            end
         end
         return table.concat(parts, "  ·  ")
     end
@@ -1414,6 +1419,11 @@ pages.Gear = function()
         if src.kind == "dungeon" and (src.raid or not src.lo) and level < 55 then return false end
         -- A quest you can't pick up yet, or well above you, belongs to later.
         if src.kind == "quest" and ((src.req and src.req > level) or (src.qlevel and src.qlevel > level + 3)) then return false end
+        -- A recipe you'd need a lot more skill for isn't a "now" upgrade.
+        if src.kind == "craft" and not src.learned then
+            local ok, _, gap = pcall(R.CraftHow, src, f.id)
+            if ok and (gap or 0) > 15 then return false end
+        end
         return true
     end
     local function bestNow(finds)
