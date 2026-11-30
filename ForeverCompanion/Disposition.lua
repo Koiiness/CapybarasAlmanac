@@ -242,10 +242,23 @@ end
 -- Advice is worked out once per item until something it depends on changes
 -- (bags, prices, keep list, gear, professions). The Bags page, bag badges,
 -- Money and tooltips all share it.
+-- Each item's advice is stored by its link and stack size, so new loot is
+-- worked out fresh without clearing the rest (a bag change used to redo all
+-- of it, up to 200 ms after each loot).
 local evalCache = {}
-for _, msg in ipairs({ "BAGS_CHANGED", "PRICES_CHANGED", "KEEP_CHANGED", "GEAR_CHANGED", "PROFESSIONS_CHANGED" }) do
+for _, msg in ipairs({ "PRICES_CHANGED", "KEEP_CHANGED", "GEAR_CHANGED" }) do
     ns:Listen(msg, function() wipe(evalCache) end)
 end
+-- Profession rescans follow every craft; materials to keep only change when
+-- you learn a recipe.
+local learnedCount
+ns:Listen("PROFESSIONS_CHANGED", function()
+    local n = 0
+    for _, rec in pairs(ns.char and ns.char.recipes or {}) do
+        for _, r in pairs(rec.list or {}) do if r.learned ~= false then n = n + 1 end end
+    end
+    if n ~= learnedCount then learnedCount = n wipe(evalCache) end
+end)
 local evaluate
 -- item: { id, link, count, quality, bound, noValue }
 function DS.Evaluate(item)
