@@ -548,6 +548,14 @@ function G.Compare(link)
         local breaks = string.format("breaks %s %d-piece bonus (-%.1f)", setName, setHave, loss)
         note = note and (note .. "; " .. breaks) or breaks
     end
+    -- Your equipped item still loading (no name yet): don't compare against nothing.
+    if curLink and (curLink:find("%[%]") or not C.GetItemInfo(curLink)) then
+        complete = false
+        C.RequestLoad(C.ItemID(curLink))
+    else
+        local _, curDone = G.Stats(curLink)
+        if curLink and not curDone then complete = false end
+    end
     return { delta = delta, pct = pct, slot = slot, current = curLink, note = note, partial = not complete,
              setLoss = loss, setName = setName, lostBonus = lostText }
 end

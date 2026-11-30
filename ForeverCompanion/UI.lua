@@ -1446,7 +1446,8 @@ pages.Gear = function()
         local act = sp and ns.Pins.Action(sp)
         P.Hero({ icon = itemIcon(top.link), title = plain(top.link) .. color(GRAY, "  for your " .. (D.SlotNames[entries[1].slot] or "gear"):lower()),
                  sub = where(top) .. "  ·  " .. upWord(top.cmp),
-                 button = act and act.label, action = act and act.onClick })
+                 -- Beside a window the card is narrow: no button (the full window has it).
+                 button = (act and not docked) and act.label or nil, action = (act and not docked) and act.onClick or nil })
         start = 2
     end
     -- Beside the Character window the page is as tall as it, so show more.
