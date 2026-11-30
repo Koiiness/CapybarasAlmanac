@@ -343,7 +343,12 @@ evaluate = function(item)
     if a.ah and not unlikely and a.ah >= bestVal + s.ahMinGain then best, bestVal = "AH", a.ah end
 
     if best == "VENDOR" and a.vendor == 0 and not a.ah and not a.de then
-        return decide("KEEP", "no known value")
+        -- Nothing will buy it: say what it's for, if anything.
+        local usable
+        for _, line in ipairs((C.TooltipLines(a.link))) do
+            if line:find("^Use:") then usable = true break end
+        end
+        return decide("KEEP", usable and "has a Use effect; vendors won't buy it" or "vendors won't buy it; keep it or destroy it")
     end
     local reason
     if best == "VENDOR" and not market and not item.bound then reason = "no AH price yet" end
