@@ -20,30 +20,53 @@ local ICON = {
 
 local advice = {}      -- "bag:slot" -> badge kind
 local function key(bag, slot) return bag .. ":" .. slot end
+local paint, eachButton   -- defined below; the badge worker uses them
 
 -- What each bag slot gets, from the same advice as the Bags page.
+-- Works out each slot's badge a few items at a time (about 3 ms a frame),
+-- painting as it goes, so opening a bag or the bank never freezes the game.
+local function kindFor(item, level)
+    local ok, a = pcall(ns.Disposition.Evaluate, item)
+    if not (ok and a) then return end
+    local cmp = a.cmp
+    if cmp and not cmp.unusable and not cmp.partial and cmp.note ~= "equipped" and cmp.delta > 0.5 then
+        local req = item.link and select(5, ns.C.GetItemInfo(item.link)) or 0
+        if req <= level then return "UPGRADE" end
+    end
+    if a.kept then return "KEPT" end
+    if a.action == "VENDOR" or a.action == "AH" or a.action == "DE" then return a.action end
+end
+
+local worker = CreateFrame("Frame")
+worker:Hide()
+local queue, qi, fresh = {}, 0, {}
+worker:SetScript("OnUpdate", function(self)
+    local stopAt = ns.Now() + 3
+    local level = UnitLevel("player")
+    while qi < #queue and ns.Now() < stopAt do
+        qi = qi + 1
+        local item = queue[qi]
+        fresh[key(item.bag, item.slot)] = kindFor(item, level)
+    end
+    if qi >= #queue then
+        advice = fresh
+        self:Hide()
+    end
+    -- Paint what's known so far (new results, old ones for the rest).
+    local show = setmetatable({}, { __index = advice })
+    for k, v in pairs(fresh) do show[k] = v end
+    local saved = advice
+    advice = show
+    eachButton(paint)
+    advice = (qi >= #queue) and fresh or saved
+end)
+
 local function compute()
-    wipe(advice)
-    local upgrades = {}
-    for _, u in ipairs(ns.Gear.BagUpgrades()) do
-        local req = select(5, ns.C.GetItemInfo(u.link)) or 0
-        if req <= UnitLevel("player") then upgrades[u.link] = true end
-    end
+    queue, qi, fresh = {}, 0, {}
     for _, item in ipairs(ns.char and ns.char.bags or {}) do
-        if item.bag and item.slot then
-            local kind
-            if item.link and upgrades[item.link] then
-                kind = "UPGRADE"
-            else
-                local ok, a = pcall(ns.Disposition.Evaluate, item)
-                if ok and a then
-                    if a.kept then kind = "KEPT"
-                    elseif a.action == "VENDOR" or a.action == "AH" or a.action == "DE" then kind = a.action end
-                end
-            end
-            if kind then advice[key(item.bag, item.slot)] = kind end
-        end
+        if item.bag and item.slot then queue[#queue + 1] = item end
     end
+    worker:Show()
 end
 
 local function badge(button)
@@ -55,7 +78,7 @@ local function badge(button)
     return t
 end
 
-local function paint(button, bag, slot)
+paint = function(button, bag, slot)
     if not (button and bag and slot) then return end
     local kind = ns.db.settings.bagBadges ~= false and advice[key(bag, slot)] or nil
     local t = button.fcBadge
@@ -70,7 +93,7 @@ end
 
 -- Every visible bag button: the modern combined bag and separate bags, or
 -- classic-style ContainerFrameN windows.
-local function eachButton(fn)
+eachButton = function(fn)
     local function fromFrame(cf)
         if not (cf and cf:IsShown()) then return end
         if cf.EnumerateValidItems then
@@ -102,9 +125,7 @@ end
 
 function BB.Refresh()
     if not ns.char or not bagsOpen() then return end
-    local ok = pcall(compute)
-    if not ok then return end
-    eachButton(paint)
+    pcall(compute)
 end
 
 local function soon() ns:Debounce("bagbadges", 0.3, BB.Refresh) end
