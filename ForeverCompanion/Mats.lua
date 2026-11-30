@@ -85,7 +85,9 @@ end
 -- { id, name, qty, have, missing, holders, how, effort, cost (gold to spend), value (market value of all qty), text }
 -- A recipe one of your characters knows that makes this item from
 -- materials you already have. Returns "Smelt Copper (Name)" or nil.
-function MA.MakeFrom(itemID, qty)
+function MA.MakeFrom(itemID, qty, depth)
+    depth = depth or 0
+    if depth > 2 then return end
     local hold = MA.Holdings()
     for key, ch in pairs(ns.db.chars or {}) do
         for prof, rec in pairs(ch.recipes or {}) do
@@ -95,7 +97,9 @@ function MA.MakeFrom(itemID, qty)
                     local enough = #mats > 0
                     for _, m in ipairs(mats) do
                         local h = hold[m.id]
-                        if not h or h.total < m.qty * qty then enough = false break end
+                        local have = h and h.total or 0
+                        -- Not enough on hand: can you make the rest (Copper Ore -> Copper Bar)?
+                        if have < m.qty * qty and not MA.MakeFrom(m.id, m.qty * qty - have, depth + 1) then enough = false break end
                     end
                     if enough then
                         return name .. ((ch == ns.char) and "" or (" (" .. ns.CharLabel(ch, key) .. ")"))

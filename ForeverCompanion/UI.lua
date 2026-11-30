@@ -2172,7 +2172,7 @@ pages.Settings = function()
         { label = "Mostly in groups", active = style == "group", onClick = set("playStyle", "group") },
         { label = "Both", active = style == "both", onClick = set("playStyle", "both") },
     })
-    P.Note("Solo: your plan shows one dungeon and flags group quests. Groups: more dungeons in your plan.", GRAY)
+    P.Note("Solo: your plan shows one dungeon and puts solo-friendly gear first. Groups: more dungeons in your plan. Group and dungeon quests are flagged either way.", GRAY)
     local spec, manual = ns:GetSpec()
     P.Row({ icon = ICONS.Talents, title = "Spec for gear: " .. ns:SpecLabel(), sub = manual and "Chosen by you" or "Detected from your talents",
             right = color(GRAY, "change"), onClick = go("Gear") })

@@ -745,10 +745,11 @@ function R.ComingSoon(levels)
                     (src.kind == "quest" and src.req) or 0, (src.kind == "quest" and src.qlevel and src.qlevel - 3) or 0)
                 e.when = when
                 -- A recipe you'd need much more skill (and the pattern) for isn't "level N brings".
+                -- Only a recipe your trainer teaches (one you've visited), within 15 skill.
                 local farCraft = false
                 if src.kind == "craft" and not src.learned then
-                    local ok, _, gap = pcall(R.CraftHow, src, e.id)
-                    farCraft = ok and (gap or 0) > 15
+                    local train = ns.Professions.TrainInfo(src.recipe, e.id, src.prof)
+                    farCraft = not (train and train.fromTrainer and (train.gap or 0) <= 15)
                 end
                 if when > level and when <= level + levels and not seen[e.id] and not raidLater and not farCraft then
                     seen[e.id] = true
