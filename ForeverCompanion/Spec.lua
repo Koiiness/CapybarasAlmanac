@@ -85,7 +85,14 @@ function applyGuide(r, class)
             local key = name:lower()
             target[key] = (target[key] or 0) + tonumber(pts)
             local t = have[key]
-            steps[#steps + 1] = { name = name, target = target[key], rank = t and t.rank or 0, max = t and t.max or target[key],
+            local rank = t and t.rank or 0
+            -- The guide's named alternative (e.g. Benediction for Deflection):
+            -- points there count as this step done.
+            local altName = build.alts and build.alts[name]
+            local alt = altName and have[altName:lower()]
+            local viaAlt = alt and alt.rank >= target[key] and rank < target[key]
+            if viaAlt then rank = target[key] end
+            steps[#steps + 1] = { name = name, target = target[key], rank = rank, max = t and t.max or target[key], viaAlt = viaAlt and altName or nil,
                                   found = t ~= nil, open = t == nil or t.available ~= false, tree = lookup[key],
                                   note = build.notes and build.notes[name] }
         end
@@ -160,6 +167,9 @@ function S.TalentAdvice(name)
     end
     for _, s in ipairs(g.steps) do
         if s.name:lower() == key then return "Done: your build has what it needs here.", 0.6, 0.6, 0.6 end
+    end
+    for main, alt in pairs(g.build.alts or {}) do
+        if alt:lower() == key then return "The guide's alternative to " .. main .. ": either one is fine.", 0.85, 0.85, 0.85 end
     end
     return "Not part of your build (" .. g.build.name .. ").", 0.6, 0.6, 0.6
 end

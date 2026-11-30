@@ -353,7 +353,8 @@ local function buildIndex()
             end
             add(bySlot, q.id, { kind = "quest", quest = q.title or q.quest, choice = q.choice, complete = q.complete,
                                  group = q.group, questID = q.questID, qlevel = q.level or (info and info.level),
-                                 dungeon = info and info.dungeon, raid = info and info.raid })
+                                 dungeon = (info and info.dungeon) or (q.zone and R.IsDungeon(q.zone) and q.zone) or nil,
+                                 raid = info and info.raid })
             counts.quest = counts.quest + 1
         end
     end
@@ -460,9 +461,8 @@ function R.PatternWay(recipe, train)
     local _, ahPrice = ns.Prices.PatternFor(recipe)
     if ahPrice then return "pattern on AH ~" .. ns.Money(ahPrice) end
     if s and s.vendors[1] then return "pattern sold only to the other faction" end
-    -- Still reading QuestieDB: say nothing rather than guess.
-    if QD and QD.Has and QD.Has() and not QD.nameIndexReady then return nil end
-    if train then return "trainer" end
+    -- Otherwise unknown: say nothing rather than guess "trainer" (only a
+    -- trainer you've visited counts).
 end
 
 -- For a recipe you don't know yet: one short line saying how to get it,
@@ -585,8 +585,12 @@ local function forSlot(idx, slot, perKind)
                     local prev = seenKind[s.kind]
                     if not prev or (s.kind == "craft" and s.mine and s.learned) then seenKind[s.kind] = s end
                 end
+                -- You can make it yourself: that's the way to get it (no AH or drop runs).
+                local own = seenKind.craft and seenKind.craft.mine and seenKind.craft.learned
                 for kind, s in pairs(seenKind) do
-                    table.insert(out[kind], { id = itemID, link = link, cmp = cmp, source = s, reqLevel = reqLevel or 0 })
+                    if not own or kind == "craft" then
+                        table.insert(out[kind], { id = itemID, link = link, cmp = cmp, source = s, reqLevel = reqLevel or 0 })
+                    end
                 end
             end
         end

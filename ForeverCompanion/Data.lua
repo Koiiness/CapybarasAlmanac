@@ -345,6 +345,8 @@ D.ForeverBuilds = {
                 ["Repentance"] = "Crowd control; also boosts Judgement with Seal of Command.",
                 ["Champion of the Light"] = "Gear toward Spell Power and Intellect once you take this.",
             },
+            -- The guide offers these swaps; points in the alternative count.
+            alts = { ["Deflection"] = "Benediction" },
         },
         Protection = {
             name = "Protection leveling (10-60)",

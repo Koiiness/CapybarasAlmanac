@@ -128,9 +128,9 @@ function GO.Goal()
         return { name = "Riding and a mount at level " .. level, amount = riding.cost + mount.cost, default = true,
                  forever = true, riding = riding.cost, mount = mount.cost }
     end
-    if UnitLevel("player") < 40 then
-        return { name = "Riding and a mount at level 40", amount = 90 * 10000, default = true }
-    end
+    -- Forever's prices aren't known yet: no made-up amount, just say how to learn them.
+    return { name = "Riding and a mount", unknown = true, default = true,
+             haveRiding = riding ~= nil, haveMount = mount ~= nil }
 end
 
 -- Would spending this much be comfortable? Returns ok, reason.
@@ -156,7 +156,7 @@ end
 ----------------------------------------------------------------------
 ns:On("PLAYER_MONEY", function()
     local g = GO.Goal()
-    if not (g and ns.char) then return end
+    if not (g and g.amount and ns.char) then return end
     local have = GetMoney()
     if have >= g.amount and not ns.char.goalCelebrated then
         ns.char.goalCelebrated = true

@@ -47,6 +47,21 @@ function P.Market(itemID)
     end
 end
 
+-- What you'd likely get selling one: the market value, but with only a few
+-- days or listings seen, the lowest day's price (one high listing on a quiet
+-- day shouldn't promise a profit).
+function P.SellPrice(itemID)
+    local value, src, age = P.Market(itemID)
+    if not value then return end
+    local rec = ns.db and ns.db.prices[itemID]
+    if rec and rec.h and (src == "scan" or src == "old scan") then
+        local days, low = 0, nil
+        for _, p in pairs(rec.h) do days = days + 1 if not low or p < low then low = p end end
+        if (days < 3 or (rec.n or 0) < 3) and low then value = math.min(value, low, rec.p or low) end
+    end
+    return value, src, age
+end
+
 -- How sure we are something sells on the auction house: auctions up in the
 -- last full scan and how many days we've seen it listed. Nil when prices
 -- come from TSM or Auctionator (they don't say).

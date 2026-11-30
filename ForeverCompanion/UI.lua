@@ -1762,7 +1762,7 @@ pages.Professions = function()
             local GATHER_VERB = { Mining = "Mine ore veins", Herbalism = "Pick herbs", Skinning = "Skin beasts", Fishing = "Fish" }
             if gathering and rank < max then
                 P.Hero({ icon = ICONS.Professions, title = (GATHER_VERB[p.name] or "Gather") .. " to level " .. p.name,
-                         sub = "Each one that isn't gray on your minimap gives a point." .. (#steps > 0 and " Crafting below is a bonus." or "") })
+                         sub = "Orange nodes always give a point, yellow usually, green sometimes, gray never." .. (#steps > 0 and " Crafting below is a bonus." or "") })
             elseif rank >= max and hint then
                 P.Hero({ icon = ICONS.Trainer, title = hint, sub = "You're at the cap for your current rank. Training raises it so you can keep leveling." })
             elseif steps[1] then
@@ -2025,7 +2025,13 @@ pages.Money = function()
             end
         end
         local goal = GO.Goal()
-        if goal then
+        if goal and goal.unknown then
+            local missing = {}
+            if not goal.haveRiding then missing[#missing + 1] = "a riding trainer" end
+            if not goal.haveMount then missing[#missing + 1] = "a mount vendor" end
+            P.Note(color(GRAY, "Saving for riding and a mount: visit " .. table.concat(missing, " and ")
+                .. " (any character) so I can show Forever's real price."))
+        elseif goal then
             local rate, eta = GO.Rate(), GO.TimeTo(goal.amount)
             local msg
             if money >= goal.amount then msg = "You can afford it now."
@@ -2033,8 +2039,6 @@ pages.Money = function()
             else msg = "Play a little longer this session for an estimate of how long it'll take." end
             if goal.default and goal.forever then
                 msg = msg .. string.format("  Forever prices you saw: riding %s, mount %s.", M(goal.riding), M(goal.mount))
-            elseif goal.default then
-                msg = msg .. "  An estimate until you visit a riding trainer and a mount vendor (on any character)."
             end
             y = y + 8
             P.Meter({ label = "Saving for: " .. goal.name, value = money, max = goal.amount, money = true, note = msg, doneText = "Ready" })
@@ -2101,7 +2105,7 @@ pages.Money = function()
                     g.nextUp.price and (" ~" .. M(g.nextUp.price) .. " each") or ""))
             end
             P.Row({ icon = ICONS.Zone, title = g.who .. color(GRAY, string.format("  ·  %s %d", g.prof, g.rank)),
-                    sub = #parts > 0 and ("Best to farm: " .. table.concat(parts, ", ") .. " each") or color(GRAY, "No prices yet for what they can gather"),
+                    sub = #parts > 0 and ("Sells best: " .. table.concat(parts, ", ") .. " each") or color(GRAY, "No prices yet for what they can gather"),
                     sub2 = nextLine })
         end
     end

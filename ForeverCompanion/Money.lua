@@ -99,10 +99,10 @@ function MO.Plan()
         for prof, rec in pairs(c.recipes or {}) do
             for name, r in pairs(rec.list or {}) do
                 if r.learned ~= false and r.item and #ns.Professions.Mats(r) > 0 then
-                    local market = ns.Prices.Market(r.item)
+                    local market = ns.Prices.SellPrice(r.item)
                     -- One price seen once may be a single odd listing: wait for more.
                     local listings, days = ns.Prices.Demand(r.item)
-                    local trusted = (listings and listings >= 3) or (days or 0) >= 2
+                    local trusted = days == nil or ((listings or 0) >= 3 and days >= 2)   -- days nil: TSM/Auctionator price
                     if market and trusted then
                         local cost, estimated = 0, false
                         for _, m in ipairs(ns.Professions.Mats(r)) do

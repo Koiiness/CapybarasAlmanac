@@ -285,7 +285,7 @@ evaluate = function(item)
     local a = { id = id, link = item.link or link, count = count, quality = quality }
     a.vendor = item.noValue and 0 or (sellPrice or 0) * count
 
-    local market, src, age = P.Market(id)
+    local market, src, age = P.SellPrice(id)
     if market then
         a.market, a.ahSource, a.ahAge = market * count, src, age
         if not item.bound then a.ah = market * count * (1 - s.ahCutPct / 100) end

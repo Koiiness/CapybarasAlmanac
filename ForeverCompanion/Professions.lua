@@ -444,8 +444,10 @@ function PR.Profitable(profName, limit) return cached("profit", profName, limit 
 
 -- One price seen once may be a single odd listing (as Money's craft ideas).
 local function trustedPrice(itemID)
+    -- Several auctions up and seen on two days or more (not one odd listing).
     local listings, days = ns.Prices.Demand(itemID)
-    return (listings and listings >= 3) or (days or 0) >= 2
+    if days == nil then return ns.Prices.Market(itemID) ~= nil end   -- TSM/Auctionator price
+    return (listings or 0) >= 3 and days >= 2
 end
 PR.TrustedPrice = trustedPrice
 

@@ -84,6 +84,10 @@ function Q.Triage()
                 local ok, info = pcall(ns.QuestDB.Info, q.questID)
                 if ok and info and (info.dungeon or info.raid) then q.group, q.dungeon = 5, info.dungeon end
             end
+            -- The quest log files it under a dungeon (its header names one).
+            if (q.group or 0) < 5 and q.zone and ns.Research and ns.Research.IsDungeon and ns.Research.IsDungeon(q.zone) then
+                q.group, q.dungeon = 5, q.zone
+            end
             if (q.group or 0) >= 5 then
                 q.advice = "dungeon or group quest: bring a group"
             elseif (q.group or 0) > 1 and ns.db.settings.playStyle == "solo" then
@@ -220,11 +224,11 @@ function Q.RewardItems()
                 end
                 for i = 1, nChoices or 0 do
                     local link = GetQuestLogItemLink("choice", i)
-                    if link then out[#out + 1] = { id = C.ItemID(link), link = link, quest = q.title, choice = true, complete = q.complete, group = q.group, questID = q.questID, level = q.level } end
+                    if link then out[#out + 1] = { id = C.ItemID(link), link = link, quest = q.title, choice = true, complete = q.complete, group = q.group, questID = q.questID, level = q.level, zone = q.zone } end
                 end
                 for i = 1, nRewards or 0 do
                     local link = GetQuestLogItemLink("reward", i)
-                    if link then out[#out + 1] = { id = C.ItemID(link), link = link, quest = q.title, complete = q.complete, group = q.group, questID = q.questID, level = q.level } end
+                    if link then out[#out + 1] = { id = C.ItemID(link), link = link, quest = q.title, complete = q.complete, group = q.group, questID = q.questID, level = q.level, zone = q.zone } end
                 end
             end)
             if not ok then break end
