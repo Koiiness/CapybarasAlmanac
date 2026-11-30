@@ -265,6 +265,29 @@ ns:Listen("PROFESSIONS_CHANGED", function()
     end
     if n ~= learnedCount then learnedCount = n wipe(evalCache) end
 end)
+-- How many slots a bag has ("16 Slot Bag" on its tooltip), or nil.
+function DS.BagSlots(link)
+    for _, line in ipairs((C.TooltipLines(link))) do
+        local n = line:match("^(%d+) Slot")
+        if n then return tonumber(n) end
+    end
+end
+-- The smallest bag you have equipped (bag slots 1-4), and whether a bag slot is empty.
+function DS.SmallestEquippedBag()
+    local num = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+    if not num then return end
+    local smallest, free
+    for bag = 1, 4 do
+        local n = num(bag) or 0
+        if n == 0 then free = true
+        elseif not smallest or n < smallest then smallest = n end
+    end
+    return smallest, free
+end
+-- Swapping a bag changes which bags count as upgrades.
+ns:On("BAG_CONTAINER_UPDATE", function() wipe(evalCache) end)
+ns:On("PLAYERBANKBAGSLOTS_CHANGED", function() wipe(evalCache) end)
+
 local evaluate
 -- item: { id, link, count, quality, bound, noValue }
 function DS.Evaluate(item)
@@ -326,6 +349,20 @@ evaluate = function(item)
         if crate then return decide("KEEP", "fills your " .. crate) end
     end
     if quality == 0 then return decide("VENDOR", "junk") end
+    -- Bags: bigger than one you're carrying (or a free bag slot)? Equip it.
+    -- Otherwise an unbound bag usually sells for more on the auction house.
+    if classID == 1 and (subclassID or 0) == 0 then
+        local slots = DS.BagSlots(a.link)
+        local smallest, free = DS.SmallestEquippedBag()
+        if slots and (free or (smallest and slots > smallest)) then
+            return decide("KEEP", free and ("a " .. slots .. "-slot bag: equip it in your empty bag slot")
+                or ("a " .. slots .. "-slot bag, bigger than your " .. smallest .. "-slot one: equip it"))
+        end
+        if not item.bound then
+            if a.ah and a.ah > a.vendor then return decide("AH", "bags sell well on the auction house") end
+            if not a.ah then return decide("AH", "no price yet, but bags usually sell for more on the auction house than at a vendor") end
+        end
+    end
     local keep = DS.KeepReason(name, classID, subclassID, reqLevel, id)
     if keep then return decide("KEEP", keep) end
 
