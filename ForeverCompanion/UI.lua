@@ -2882,7 +2882,8 @@ end
 -- windows have their tabs down the right side), with a book icon.
 local function sideTab(like)
     local b = CreateFrame("Button", nil, UIParent)
-    local w, h = like:GetWidth(), like:GetHeight()
+    -- A little smaller than the window's own tabs: it adds to them, it isn't one of them.
+    local w, h = like:GetWidth() * 0.72, like:GetHeight() * 0.72
     b:SetSize(w, h)
     b.tab = b:CreateTexture(nil, "BACKGROUND")
     b.tab:SetSize(w * 2, h * 2)
