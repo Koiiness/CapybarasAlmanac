@@ -642,6 +642,11 @@ function R.MissingData()
     local hints = {}
     local c = R.Counts
     if ns.QuestDB and not ns.QuestDB.rewards then
+        -- Questie turned up after the first look: start reading it now.
+        if ns.QuestDB.Has() and ns.QuestDB.status == "not installed" then
+            ns.QuestDB.status = "reading quests..."
+            C_Timer.After(0, ns.QuestDB.StartScan)
+        end
         hints[#hints + 1] = ns.QuestDB.Has() and ("Questie: " .. ns.QuestDB.status .. ".")
             or "Quests you haven't picked up: install Questie to see which quests reward upgrades."
     end

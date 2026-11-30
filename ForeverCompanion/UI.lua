@@ -25,7 +25,7 @@ end
 local function applySizeVars()
     local sz = SIZES[sizeMode()]
     WIDTH, HEIGHT, SIDEBAR = sz[1], sz[2], sz[3]
-    CONTENT_W = WIDTH - SIDEBAR - 46
+    CONTENT_W = WIDTH - SIDEBAR - 56
 end
 local TH = ns.Theme
 local ACCENT = { 0.5, 0.83, 1 }   -- the theme's light faction tint; refreshed every render
@@ -441,7 +441,7 @@ function P.Row(opts)
         fs:ClearAllPoints()
         if text and text ~= "" then
             fs:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -3)
-            fs:SetWidth(textW)
+            fs:SetWidth(titleW)   -- clear of the figure on the right
             fs:SetText(text)
             fs:Show()
             h = h + 3 + fs:GetStringHeight()
@@ -2273,6 +2273,15 @@ local function updateFooter()
     footerText:ClearAllPoints()
     if isBags then footerText:SetPoint("LEFT", footerButtons[2], "RIGHT", 12, 0)
     else footerText:SetPoint("BOTTOMLEFT", SIDEBAR + 14, 16) end
+    footerText:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
+    footerText:SetWordWrap(false)
+    -- Beside a WoW window there's no room for page hints; the Bags buttons
+    -- keep theirs, with the list ending above them.
+    local isDocked = sizeMode() == "docked"
+    footerText:SetShown(not isDocked or isBags)
+    if isDocked then
+        scroll:SetPoint("BOTTOMRIGHT", -34, isBags and 46 or 10)
+    end
 end
 
 -- The tab bar for the current page's sections.
@@ -2549,6 +2558,8 @@ local function build()
         noteBtn:SetShown(not isDocked)
         header:SetShown(not isDocked)
         title:ClearAllPoints()
+        -- On the window frame's title bar, drawn above its border.
+        if chrome then title:SetParent(isDocked and chrome or frame) title:SetDrawLayer("OVERLAY") end
         if isDocked and chrome then title:SetPoint("TOP", 0, -5)
         elseif isDocked then title:SetPoint("TOPLEFT", 14, -12)
         else title:SetPoint("TOP", header, "TOP", 0, -14) end
@@ -2635,26 +2646,40 @@ local DOCK = {
 local dockClosed = {}   -- WoW windows you closed Forever Companion beside (until they close)
 local savedPoint
 
--- How far things hang off a window's side (the Professions window's side
--- tabs), so the page sits just past them.
-local function sideExtent(host, right)
+-- The tabs hanging down a window's side (Forever's Character window and the
+-- Professions window have them on the right), top to bottom.
+local function sideTabs(host, right)
     local edge = right and host:GetRight() or host:GetLeft()
-    if not edge then return 0 end
-    local far = edge
+    local out = {}
+    if not edge then return out end
+    local seen = {}
     local function scan(f, depth)
         for _, c in ipairs({ f:GetChildren() }) do
-            if c ~= frame and c:IsShown() then
-                local l, r = c:GetLeft(), c:GetRight()
-                if l and r then
-                    if right and l >= edge - 4 and r > far and r - edge < 120 then far = r end
-                    if not right and r <= edge + 4 and l < far and edge - l < 120 then far = l end
+            if c ~= frame and c:IsShown() and not seen[c] then
+                local l, r, w, h = c:GetLeft(), c:GetRight(), c:GetWidth(), c:GetHeight()
+                if l and r and w > 18 and w < 90 and h > 18 and h < 90 then
+                    if (right and l >= edge - 8 and l <= edge + 12) or (not right and r <= edge + 8 and r >= edge - 12) then
+                        seen[c] = true
+                        out[#out + 1] = c
+                    end
                 end
                 if depth < 2 then scan(c, depth + 1) end
             end
         end
     end
     pcall(scan, host, 1)
-    return math.abs(far - edge)
+    table.sort(out, function(x, y) return (x:GetTop() or 0) > (y:GetTop() or 0) end)
+    return out
+end
+
+-- How far a window's side tabs reach past its edge.
+local function sideExtent(host, right)
+    local edge = right and host:GetRight() or host:GetLeft()
+    local far = edge or 0
+    for _, c in ipairs(sideTabs(host, right)) do
+        if right then far = math.max(far, c:GetRight() or far) else far = math.min(far, c:GetLeft() or far) end
+    end
+    return math.abs(far - (edge or far))
 end
 
 local function placeDocked(host)
@@ -2669,7 +2694,6 @@ local function placeDocked(host)
     local cx = host:GetCenter()
     local onRight = not cx or cx < (UIParent:GetWidth() / 2)
     local gap = sideExtent(host, onRight)
-    if gap > 0 then gap = gap + 2 end
     if onRight then frame:SetPoint("TOPLEFT", host, "TOPRIGHT", gap, 0)
     else frame:SetPoint("TOPRIGHT", host, "TOPLEFT", -gap, 0) end
 end
@@ -2720,7 +2744,34 @@ local function nativeTab()
     end
 end
 
+-- A side tab like the window's own (Forever's Character and Professions
+-- windows have their tabs down the right side), with a book icon.
+local function sideTab(like)
+    local b = CreateFrame("Button", nil, UIParent)
+    local w, h = like:GetWidth(), like:GetHeight()
+    b:SetSize(w, h)
+    b.tab = b:CreateTexture(nil, "BACKGROUND")
+    b.tab:SetSize(w * 2, h * 2)
+    b.tab:SetPoint("TOPLEFT", -3 * w / 32, 11 * h / 32)
+    if not GetFileIDFromPath or GetFileIDFromPath(SIDE_TAB) then b.tab:SetTexture(SIDE_TAB) end
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+    hl:SetBlendMode("ADD")
+    b.checked = b:CreateTexture(nil, "OVERLAY")
+    b.checked:SetAllPoints()
+    b.checked:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+    b.checked:SetBlendMode("ADD")
+    b.checked:Hide()
+    b.side = true
+    return b
+end
+
 local function setTabSelected(t, on)
+    if t.side then t.checked:SetShown(on and true or false) return end
     if not t.native then return end
     if on and PanelTemplates_SelectTab then pcall(PanelTemplates_SelectTab, t)
     elseif not on and PanelTemplates_DeselectTab then pcall(PanelTemplates_DeselectTab, t) end
@@ -2732,8 +2783,11 @@ local function dockTab(host, page, tab)
     if not t then
         -- Parented to the screen, not the window: some of WoW's windows clip
         -- anything drawn outside their edges.
-        t = nativeTab()
-        if t then
+        local side = sideTabs(host, true)
+        t = side[1] and sideTab(side[#side]) or nativeTab()
+        if t and t.side then
+            -- nothing more: the icon says it
+        elseif t then
             t.native = true
             t:SetText("Companion")
             if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, t, 0) end
@@ -2776,11 +2830,17 @@ local function dockTab(host, page, tab)
     t:SetFrameStrata(host:GetFrameStrata())
     t:SetFrameLevel(host:GetFrameLevel() + 30)
     t:ClearAllPoints()
-    -- Right after the window's last bottom tab; windows without bottom tabs
-    -- get it under their bottom-left corner, where WoW puts tabs.
-    local own = hostTabs(host)
+    -- Below the window's own side tabs, or right after its last bottom tab;
+    -- windows without either get it under their bottom-left corner.
+    local own = t.side and sideTabs(host, true) or hostTabs(host)
     local last = own[#own]
-    if last then
+    if t.side and last then
+        local prev = own[#own - 1]
+        local gap = (prev and prev:GetBottom() and last:GetTop()) and (prev:GetBottom() - last:GetTop()) or 4
+        t:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -gap)
+    elseif t.side then
+        t:SetPoint("TOPLEFT", host, "TOPRIGHT", 0, -60)
+    elseif last then
         local prev = own[#own - 1]
         local gap = (prev and last:GetLeft() and prev:GetRight()) and (last:GetLeft() - prev:GetRight()) or 0
         t:SetPoint("TOPLEFT", last, "TOPRIGHT", gap, 0)
@@ -2798,7 +2858,16 @@ local function dockTab(host, page, tab)
     ns.db.diag.dock.tabs = ns.db.diag.dock.tabs or {}
     local function n(v) return v and math.floor(v + 0.5) end
     ns.db.diag.dock.tabs[name] = {
-        t = date("%H:%M:%S"), native = t.native or false, hostTabs = #own, visible = t:IsVisible(),
+        t = date("%H:%M:%S"), native = t.native or false, side = t.side or false, hostTabs = #own, visible = t:IsVisible(),
+        sideTabs = (function()
+            local out = {}
+            for i, c in ipairs(sideTabs(host, true)) do
+                if i > 8 then break end
+                out[#out + 1] = string.format("%s L%d R%d T%d B%d", tostring(c:GetName() or c:GetObjectType()),
+                    n(c:GetLeft()) or -1, n(c:GetRight()) or -1, n(c:GetTop()) or -1, n(c:GetBottom()) or -1)
+            end
+            return out
+        end)(),
         left = n(t:GetLeft()), top = n(t:GetTop()), w = n(t:GetWidth()), h = n(t:GetHeight()),
         hostLeft = n(host:GetLeft()), hostRight = n(host:GetRight()), hostTop = n(host:GetTop()), hostBottom = n(host:GetBottom()),
     }

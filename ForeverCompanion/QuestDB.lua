@@ -82,7 +82,13 @@ end
 local scanning = false
 function QD.StartScan()
     if scanning or QD.rewards then return end
-    if not QD.Has() then QD.status = "not installed" return end
+    if not QD.Has() then
+        -- Questie can finish loading its database after us: look again a few times.
+        QD.status = "not installed"
+        QD.retries = (QD.retries or 0) + 1
+        if QD.retries <= 6 then C_Timer.After(10, QD.StartScan) end
+        return
+    end
     local L = _G.LibQuestieDB
     local ok, ids = pcall(L.Item.GetAllIds)
     if not ok or type(ids) ~= "table" then QD.status = "couldn't read QuestieDB" return end
