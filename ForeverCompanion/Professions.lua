@@ -365,7 +365,36 @@ function PR.Plan(r)
 end
 
 -- Known recipes that make money, most profitable first.
-function PR.Profitable(profName, limit)
+-- Recipes to get and profitable crafts look at hundreds of recipes, so the
+-- full answer is kept until something it depends on changes: your skill or
+-- level, recipes learned, prices, gear, training, or a minute passing (your
+-- bags). Crafting rescans the window after every craft; that alone doesn't
+-- redo the work.
+local listCache = {}
+local function cached(kind, profName, limit, build)
+    local rec = ns.char.recipes[profName]
+    local learned = 0
+    for _, r in pairs(rec and rec.list or {}) do if r.learned ~= false then learned = learned + 1 end end
+    local sig = table.concat({ tostring(PR.Rank(profName)), UnitLevel("player"), learned }, ":")
+    local k = kind .. "|" .. tostring(profName)
+    local hit = listCache[k]
+    if not (hit and hit.sig == sig and GetTime() - hit.t < 60) then
+        hit = { sig = sig, t = GetTime(), list = build(profName) }
+        listCache[k] = hit
+    end
+    local out = {}
+    for i = 1, math.min(limit, #hit.list) do out[i] = hit.list[i] end
+    return out
+end
+for _, msg in ipairs({ "PRICES_CHANGED", "GEAR_CHANGED", "TRAINING_CHANGED", "KEEP_CHANGED" }) do
+    ns:Listen(msg, function() wipe(listCache) end)
+end
+
+local toGet, profitable
+function PR.ToGet(profName, limit) return cached("toget", profName, limit or 6, toGet) end
+function PR.Profitable(profName, limit) return cached("profit", profName, limit or 5, profitable) end
+
+profitable = function(profName)
     local rec = ns.char.recipes[profName]
     local out = {}
     for name, r in pairs(rec and rec.list or {}) do
@@ -378,7 +407,6 @@ function PR.Profitable(profName, limit)
         if a.plan.profit ~= b.plan.profit then return a.plan.profit > b.plan.profit end
         return a.name < b.name
     end)
-    for i = #out, (limit or 5) + 1, -1 do out[i] = nil end
     return out
 end
 
@@ -429,7 +457,7 @@ end
 --   4. money makers that need more skill
 -- Recipes far beyond your skill, and gear for much higher levels, are left out.
 local NEAR_SKILL, FAR_SKILL = 25, 60
-function PR.ToGet(profName, limit)
+toGet = function(profName)
     local rec = ns.char.recipes[profName]
     local out = {}
     local level = UnitLevel("player")
@@ -488,7 +516,6 @@ function PR.ToGet(profName, limit)
         if x.gap ~= y.gap then return x.gap < y.gap end
         return x.name < y.name
     end)
-    for i = #out, (limit or 6) + 1, -1 do out[i] = nil end
     return out
 end
 

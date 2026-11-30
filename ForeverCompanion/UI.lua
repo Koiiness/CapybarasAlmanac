@@ -2823,6 +2823,9 @@ do
         wrap(ns.Gold, "Training", "Gold.Training")
         wrap(ns.Professions, "ToGet", "Professions.ToGet")
         wrap(ns.Professions, "Profitable", "Professions.Profitable")
+        wrap(ns.Professions, "Path", "Professions.Path")
+        wrap(ns.Professions, "TrainableNow", "Professions.TrainableNow")
+        wrap(ns.Mats, "Plan", "Mats.Plan")
     end)
     local render = ns.RenderUI
     ns.RenderUI = function(...)
