@@ -66,13 +66,39 @@ function PR.CleanText(s)
     return s
 end
 
+-- The skill you had when each recipe's color was read from the window, so
+-- the game's own color can be trusted at that skill (see PR.Chance).
+local seenAt = setmetatable({}, { __mode = "k" })
+local function markSeen(rec)
+    if rec and rec.rank then for _, r in pairs(rec.list or {}) do seenAt[r] = rec.rank end end
+end
+
 local announced = {}
 local function store(profName, recipes)
     if not profName or profName == "" or not next(recipes) then
         ns:Debug("recipe scan found nothing yet for", profName)
         return
     end
-    ns.char.recipes[profName] = { list = recipes, t = time() }
+    local live = liveSkill[profName]
+    local rank = live and live.rank or PR.Rank(profName)
+    ns.char.recipes[profName] = { list = recipes, t = time(), rank = rank }
+    markSeen(ns.char.recipes[profName])
+    -- How often the recipe database's colors disagree with the game's.
+    ns.db.diag = ns.db.diag or {}
+    ns.db.diag.colorCheck = ns.db.diag.colorCheck or {}
+    local agree, disagree, examples = 0, 0, {}
+    for name, r in pairs(recipes) do
+        local t = r.diff and rank and PR.Thresholds(r)
+        if t then
+            local c = (rank < t.learn and "locked") or (rank < t.yellow and "optimal") or (rank >= t.gray and "trivial")
+                or (rank < t.green and "medium" or "easy")
+            if c == r.diff then agree = agree + 1 else
+                disagree = disagree + 1
+                if #examples < 8 then examples[#examples + 1] = string.format("%s: game %s, database %s (%d/%d/%d)", name, r.diff, c, t.yellow, t.green, t.gray) end
+            end
+        end
+    end
+    ns.db.diag.colorCheck[profName] = { t = date("%H:%M:%S"), rank = rank, agree = agree, disagree = disagree, examples = examples }
     local known, total = 0, 0
     for _, r in pairs(recipes) do
         total = total + 1
@@ -223,7 +249,10 @@ local function scanTrade()
     if not scanModern() then scanLegacyTrade() end
 end
 
-ns:Listen("READY", function() ns:Debounce("skills", 3, PR.SnapshotSkills) end)
+ns:Listen("READY", function()
+    for _, rec in pairs(ns.char and ns.char.recipes or {}) do markSeen(rec) end
+    ns:Debounce("skills", 3, PR.SnapshotSkills)
+end)
 ns:On("SKILL_LINES_CHANGED", function() ns:Debounce("skills", 1, PR.SnapshotSkills) end)
 -- "Your skill in Blacksmithing has increased to 125": refresh right away.
 ns:On("CHAT_MSG_SKILL", function()
@@ -628,9 +657,22 @@ end
 
 local STALE_CHANCE = { optimal = 1, medium = 0.75, easy = 0.25, trivial = 0 }
 
+local function colorAt(t, rank)
+    if rank < t.learn then return "locked" end
+    if rank < t.yellow then return "optimal" end
+    if rank >= t.gray then return "trivial" end
+    return rank < t.green and "medium" or "easy"
+end
+
 -- Chance of a skill point at `rank` (0 to 1), and the color name.
+-- The game's own color wins: at the skill it was read, it's exact, and if
+-- the recipe database disagrees with it, the database is wrong for Forever.
 function PR.Chance(r, rank)
     local t = PR.Thresholds(r)
+    local at = seenAt[r]
+    local known = r.diff and STALE_CHANCE[r.diff] ~= nil
+    if known and at and t and colorAt(t, at) ~= r.diff then t = nil end
+    if known and at == rank and not t then return STALE_CHANCE[r.diff], r.diff end
     if t then
         if rank < t.learn then return 0, "locked" end
         if rank < t.yellow then return 1, "optimal" end
