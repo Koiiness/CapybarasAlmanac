@@ -62,6 +62,12 @@ try {
         exit 1
     }
     Set-Content -Path $configFile -Value $forever
+    # WoW writes your settings when it quits: install with the game closed,
+    # so nothing from this session is lost.
+    while (Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path -like ($forever + '\*') }) {
+        Write-Host 'WoW: Forever is running. Please quit the game fully, then press Enter here.'
+        Read-Host | Out-Null
+    }
     $addons = Join-Path $forever 'Interface\AddOns'
     New-Item -ItemType Directory -Force -Path $addons | Out-Null
 
@@ -109,8 +115,10 @@ try {
 
     # Renamed from Forever Companion: remove the old addon folder (so it
     # doesn't load twice) and copy its saved settings across, once.
+    # Only ours: another, unrelated addon is also called "Forever Companion".
     $old = Join-Path $addons 'ForeverCompanion'
-    $renamed = Test-Path (Join-Path $old 'ForeverCompanion.toc')
+    $oldToc = Join-Path $old 'ForeverCompanion.toc'
+    $renamed = (Test-Path $oldToc) -and (Select-String -Path $oldToc -Pattern '^## Author: Koiiness' -Quiet)
     if ($renamed) { Remove-Item -Path $old -Recurse -Force }
     $wtf = Join-Path $forever 'WTF\Account'
     if (Test-Path $wtf) {
@@ -119,12 +127,19 @@ try {
             $from = Join-Path $sv 'ForeverCompanion.lua'
             $to = Join-Path $sv 'CapybarasAlmanac.lua'
             # Same data under the new name (the file has a line "ForeverCompanionDB = {").
-            if ((Test-Path $from) -and -not (Test-Path $to)) {
+            # Copy when there's no new file yet, or the new one was only just
+            # started (marked fresh) before the old data came across.
+            $utf8 = New-Object System.Text.UTF8Encoding($false)
+            $fresh = (Test-Path $to) -and ([System.IO.File]::ReadAllText($to, $utf8) -match '\["fresh"\] = true')
+            if ((Test-Path $from) -and ((-not (Test-Path $to)) -or $fresh)) {
                 # UTF-8 without a byte-order mark, exactly as WoW wrote it.
-                $utf8 = New-Object System.Text.UTF8Encoding($false)
                 $text = [System.IO.File]::ReadAllText($from, $utf8)
-                $text = $text -replace '(?m)^ForeverCompanionDB = ', 'CapybarasAlmanacDB = '
-                [System.IO.File]::WriteAllText($to, $text, $utf8)
+                # Only our own old data (another addon shares the old name).
+                if ($text -match '\["dbVersion"\]' -or $text -match '\["trainingDB"\]') {
+                    if (Test-Path $to) { Copy-Item -Path $to -Destination ($to + '.bak') -Force }
+                    $text = $text -replace '(?m)^ForeverCompanionDB = ', 'CapybarasAlmanacDB = '
+                    [System.IO.File]::WriteAllText($to, $text, $utf8)
+                }
             }
         }
     }

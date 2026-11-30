@@ -1,6 +1,6 @@
 # Capybaras' Almanac
 
-*Formerly **Forever Companion**. If you had it installed, the Windows installer moves your settings over by itself; `/fc` still works too.*
+*Formerly **Forever Companion**. If you had it installed, the Windows installer and the Mac line below move your settings over by themselves (quit the game first). `/fc` still works too, unless another addon uses it.*
 
 A World of Warcraft: **Forever** addon that helps you enjoy the game without grinding past the fun. It tells you the next good thing to do, which gear is worth chasing and why, what to do with every item in your bags, and how to make gold without going broke. It also teaches newer players as they go.
 
@@ -9,7 +9,7 @@ A World of Warcraft: **Forever** addon that helps you enjoy the game without gri
 - **Windows (easiest):** download **[the Windows installer](https://github.com/Koiiness/CapybarasAlmanac/releases/latest/download/Capybaras-Almanac-Windows-Installer.zip)**. Right-click it → **Extract All** → **Extract**, then double-click **`Update Capybaras Almanac.bat`** in the folder that opens. It finds WoW: Forever and installs the addon. Run it again any time to update.
 - **Mac:** open **Terminal** (press Cmd+Space, type Terminal, press Enter), paste this line and press Enter:
   ```
-  cd "/Applications/World of Warcraft/_forever_" && mkdir -p Interface/AddOns && cd Interface/AddOns && curl -fsSL -o /tmp/fc.zip https://github.com/Koiiness/CapybarasAlmanac/releases/latest/download/CapybarasAlmanac.zip && rm -rf CapybarasAlmanac ForeverCompanion && ditto -x -k /tmp/fc.zip . && for d in ../../WTF/Account/*/SavedVariables; do [ -f "$d/ForeverCompanion.lua" ] && [ ! -f "$d/CapybarasAlmanac.lua" ] && sed 's/^ForeverCompanionDB = /CapybarasAlmanacDB = /' "$d/ForeverCompanion.lua" > "$d/CapybarasAlmanac.lua"; done; echo "Installed. If the game is running, quit and restart it (the first time after the rename; /reload after that)."
+  pgrep -qf "_forever_" && echo "Quit WoW first, then run this again." || sh -c 'cd "/Applications/World of Warcraft/_forever_" && mkdir -p Interface/AddOns && cd Interface/AddOns && curl -fsSL -o /tmp/fc.zip https://github.com/Koiiness/CapybarasAlmanac/releases/latest/download/CapybarasAlmanac.zip && rm -rf CapybarasAlmanac && { grep -qs "^## Author: Koiiness" ForeverCompanion/ForeverCompanion.toc && rm -rf ForeverCompanion; ditto -x -k /tmp/fc.zip .; } && for d in ../../WTF/Account/*/SavedVariables; do [ -f "$d/ForeverCompanion.lua" ] && [ ! -f "$d/CapybarasAlmanac.lua" ] && grep -q "dbVersion" "$d/ForeverCompanion.lua" && sed "s/^ForeverCompanionDB = /CapybarasAlmanacDB = /" "$d/ForeverCompanion.lua" > "$d/CapybarasAlmanac.lua"; done; echo "Installed. Start WoW: Forever."'
   ```
   Run the same line again any time to update.
 - **By hand (any computer):** see [Install by hand](#install-by-hand) below.
@@ -30,11 +30,11 @@ Log in on each of your characters once, and the Money page can plan across all o
 
 ## Updating
 
-Your settings, notes and saved data are always kept; they live in WoW's settings folder (`WTF`), which updating never touches.
+Your settings, notes and saved data are always kept; they live in WoW's settings folder (`WTF`). Updating only copies them across once, from the old Forever Companion name.
 
 - **Windows:** double-click **`Update Capybaras Almanac.bat`** again before you play when the guild says there's an update.
 - **Mac:** run the Terminal line from Quick install again.
-- **By hand:** download the zip again and replace the `CapybarasAlmanac` folder in your AddOns folder.
+- **By hand:** download the zip again and replace the `CapybarasAlmanac` folder in your AddOns folder. Coming from Forever Companion? Also delete the old `ForeverCompanion` folder; the first time you log in, Capybaras' Almanac brings your data across if the old folder is still there, then asks you to delete it and restart.
 
 Then type `/reload` in chat and press Enter (or restart the game).
 
