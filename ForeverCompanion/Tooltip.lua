@@ -69,7 +69,11 @@ local function addLines(tooltip)
     -- The one thing to do with it, and what it gets you.
     local first = not (cmp and cmp.slot and cmp.note ~= "equipped" and not cmp.unusable)
     local action
-    if isUpgrade then
+    local have = bagItemFor(link) ~= nil or (ns.Research.Owned and ns.Research.Owned(C.ItemID(link)))
+    if isUpgrade and not have then
+        local where = ns.Research.WhereFor and ns.Research.WhereFor(C.ItemID(link))
+        action = "Get it" .. (where and (" from " .. where) or "")
+    elseif isUpgrade then
         action = req > level and ("Keep it for level " .. req) or "Equip it"
     elseif a.action == "VENDOR" then action = "Sell to a vendor" .. (a.vendor > 0 and (" " .. ns.Money(a.vendor)) or "")
     elseif a.action == "AH" then action = "Sell on the auction house" .. (a.ah and (" ~" .. ns.Money(a.ah)) or "")

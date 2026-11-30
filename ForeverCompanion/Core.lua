@@ -153,6 +153,13 @@ end
 ----------------------------------------------------------------------
 -- Formatting helpers
 ----------------------------------------------------------------------
+-- 41906 -> "41,906", as WoW writes numbers.
+function ns.Num(n)
+    local s = tostring(math.floor((n or 0) + 0.5))
+    local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+    return (out:gsub("^,", ""):gsub("^%-,", "-"))
+end
+
 function ns.Money(copper)
     if not copper then return "?" end
     copper = math.floor(copper + 0.5)

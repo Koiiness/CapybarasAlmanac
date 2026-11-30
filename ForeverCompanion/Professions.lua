@@ -439,6 +439,13 @@ local toGet, profitable
 function PR.ToGet(profName, limit) return cached("toget", profName, limit or 6, toGet) end
 function PR.Profitable(profName, limit) return cached("profit", profName, limit or 5, profitable) end
 
+-- One price seen once may be a single odd listing (as Money's craft ideas).
+local function trustedPrice(itemID)
+    local listings, days = ns.Prices.Demand(itemID)
+    return (listings and listings >= 3) or (days or 0) >= 2
+end
+PR.TrustedPrice = trustedPrice
+
 profitable = function(profName)
     local rec = ns.char.recipes[profName]
     local out = {}
@@ -447,7 +454,7 @@ profitable = function(profName)
         n = n + 1 breathe(n)
         if r.learned ~= false and r.item then
             local plan = PR.Plan(r)
-            if plan.profit and plan.profit > 0 then out[#out + 1] = { name = name, r = r, plan = plan } end
+            if plan.profit and plan.profit > 0 and trustedPrice(r.item) then out[#out + 1] = { name = name, r = r, plan = plan } end
         end
     end
     table.sort(out, function(a, b)

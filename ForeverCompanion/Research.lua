@@ -423,6 +423,24 @@ function R.BuildIndex()
 end
 function R.Ready() return index ~= nil end
 
+-- Where to get an item, in one short line ("City of Dalaran · Arcane Anomaly · 39%").
+function R.WhereFor(itemID)
+    if not (index and itemID) then return end
+    for _, slots in pairs(index) do
+        local e = slots[itemID]
+        if e and e.sources and e.sources[1] then
+            local s = e.sources[1]
+            local parts = {}
+            local function add(x) if x and x ~= "" then parts[#parts + 1] = x end end
+            if s.kind == "dungeon" then add(s.instance) add(s.boss) add(s.rate and R.FormatRate(s.rate))
+            elseif s.kind == "quest" then add("quest " .. (s.quest or "?")) add(s.zone)
+            elseif s.kind == "ah" then add("the auction house")
+            else add((s.prof or "a profession") .. (s.learned and (s.mine and " (you know it)" or (" (" .. (s.who or "an alt") .. ")")) or "")) end
+            return table.concat(parts, " · ")
+        end
+    end
+end
+
 local PAIRED = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
 
 -- Upgrades for one slot. Returns { dungeon = {...}, ah = {...}, craft = {...} },

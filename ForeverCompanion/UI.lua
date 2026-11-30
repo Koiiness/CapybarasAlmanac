@@ -1254,7 +1254,7 @@ pages.Overview = function()
         for i = 1, math.min(2, #nl.items) do bits[#bits + 1] = nl.items[i] end
         if #bits > 0 then
             table.insert(soon, 1, { icon = "Interface\\Icons\\Spell_Holy_SurgeOfLight", title = "Level " .. nl.level .. " brings",
-                                    sub = table.concat(bits, ", "), right = color(PURPLE, xpLeft .. " XP to go"), onClick = go("Gear", "Soon") })
+                                    sub = table.concat(bits, ", "), right = color(PURPLE, ns.Num(xpLeft) .. " XP to go"), onClick = go("Gear", "Soon") })
         end
     end
 
@@ -1359,8 +1359,8 @@ pages.Gear = function()
     -- Beside the Character window, upgrades already show as green arrows on
     -- your gear slots, so they don't get a tab: any you have sit at the top
     -- of What to chase.
-    if not docked then
-        P.Section("Upgrades", #ups > 0 and ("Upgrades (" .. #ups .. ")") or "Upgrades", 1)
+    if not docked and #ups > 0 then
+        P.Section("Upgrades", "Upgrades (" .. #ups .. ")", 1)
         P.Tip("upgrades", "The green arrow says how big an upgrade is for your spec: Big, Good or Small. Tap a row for the exact stats; the Spec and stats tab shows which stats help you most.")
         if #ups == 0 then P.Note("None right now. Gear you pick up is checked automatically, and you'll get a card when it's an upgrade.", GRAY) end
         upgradeRows()
@@ -1500,7 +1500,8 @@ pages.Gear = function()
                 onClick = function() gearShowAll = not gearShowAll ns.RenderUI() end })
     end
     for _, hint in ipairs(ready and R.MissingData() or {}) do
-        P.Tip("gear-" .. hint:sub(1, 24), hint)
+        -- Items still loading is a passing state, not advice to dismiss.
+        if hint:find("^Still loading") then P.Note(hint, GRAY) else P.Tip("gear-" .. hint:sub(1, 24), hint) end
     end
 
     -- Coming soon -------------------------------------------------------
@@ -2225,17 +2226,27 @@ pages.Talents = function()
         for _, s in ipairs(D.Specs[ns.char.class] or {}) do treeName[s.tree] = treeName[s.tree] or s.name end
         local function why(s)
             local parts = {}
-            if s.tree and s.tree ~= spec.tree then parts[#parts + 1] = treeName[s.tree] .. " talent" end
+            local tn = s.tree and s.tree ~= spec.tree and treeName[s.tree]
+            if tn and not (s.note and s.note:find("^" .. tn)) then parts[#parts + 1] = tn .. " talent" end
             if s.note then parts[#parts + 1] = s.note end
             return #parts > 0 and table.concat(parts, ". ") or nil
         end
         P.Section("Next", "Best next", 1)
         P.Tip("talents", "You get a talent point every level from 10. This shows the next pick in a proven leveling build; your class trainer can reset talents for a small fee if you change your mind.")
         if g.best then
-            local b = g.best
-            P.Hero({ icon = ICONS.Talents, title = "Take " .. b.name .. string.format(", rank %d of %d", b.rank + 1, b.max),
+            local b, other = g.best, nil
+            -- You picked your spec yourself: lead with that tree's pick.
+            local _, chosen = ns:GetSpec()
+            if chosen and b.tree and b.tree ~= spec.tree and g.bestInTree then b, other = g.bestInTree, g.best end
+            local free = (UnitCharacterPoints and UnitCharacterPoints("player")) or 0
+            local lead = free > 0 and "Take " or ("At level " .. (UnitLevel("player") + 1) .. ": take ")
+            P.Hero({ icon = ICONS.Talents, title = lead .. b.name .. string.format(", rank %d of %d", b.rank + 1, b.max),
                      sub = why(b) or ("Next step in the " .. g.build.name .. " build") })
-            if b.tree and b.tree ~= spec.tree and g.bestInTree then
+            if other then
+                local s = other
+                P.Row({ title = "The leveling guide's pick: " .. s.name .. string.format("   rank %d of %d", s.rank + 1, s.max),
+                        sub = why(s) or "The guide's next pick", right = string.format("%d / %d", s.rank, s.max) })
+            elseif b.tree and b.tree ~= spec.tree and g.bestInTree then
                 local s = g.bestInTree
                 P.Row({ title = "Rather stay in " .. spec.name .. "?  " .. s.name .. string.format("   rank %d of %d", s.rank + 1, s.max),
                         sub = s.note or "The next " .. spec.name .. " pick in the same build", right = string.format("%d / %d", s.rank, s.max) })
@@ -2295,7 +2306,7 @@ pages.Quests = function()
     local s = ns.Quests.XPStats()
     local t = ns.Quests.Triage()
     -- One line instead of tiles.
-    P.Note(color(PURPLE, s.toGo .. " XP") .. color(GRAY, " to the next level")
+    P.Note(color(PURPLE, ns.Num(s.toGo) .. " XP") .. color(GRAY, " to the next level")
         .. ((s.perHour and s.perHour > 0 and s.eta) and color(GRAY, "  ·  " .. math.floor(s.perHour) .. " XP an hour  ·  about " .. ns.Duration(s.eta)) or color(GRAY, "  ·  your XP rate shows after a few minutes of play")))
     y = y + 4
     if #t.complete > 0 then
