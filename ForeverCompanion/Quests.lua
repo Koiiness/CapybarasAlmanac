@@ -116,8 +116,8 @@ function Q.Triage()
             if (q.group or 0) >= 5 then
                 q.advice = "dungeon quest: bring a group"
             elseif (q.group or 0) > 1 or kind == "group" then
-                local n = math.max(q.group or 0, size or 2)
-                q.advice = "elite or group quest (" .. n .. " players): bring a group"
+                -- The player count only when the game says it.
+                q.advice = ((q.group or 0) > 1 and ("group quest (" .. q.group .. " players)") or "elite or group quest") .. ": bring a group"
                 if ns.db.settings.playStyle == "solo" and (q.diff == "yellow" or q.diff == "green") then q.diff = "orange" end
             end
             if q.complete then

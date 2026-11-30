@@ -8,7 +8,15 @@ local _, ns = ...
 local GO = {}
 ns.Gold = GO
 
-local function lookahead() return ns.db and ns.db.settings.reserveLevels or 4 end  -- levels of training to keep aside
+local function lookahead() return ns.db and ns.db.settings.reserveLevels or 2 end  -- levels of training to keep aside
+-- The old default (4 levels) set aside more than a new character has; 2 is
+-- the next training visit or two. Move anyone still on the old default.
+ns:Listen("READY", function()
+    if not ns.db.reserveDefault2 then
+        if ns.db.settings.reserveLevels == 4 then ns.db.settings.reserveLevels = 2 end
+        ns.db.reserveDefault2 = true
+    end
+end)
 local REPAIR_FACTOR = 1.5
 
 ----------------------------------------------------------------------
@@ -100,7 +108,15 @@ function GO.Reserve()
               or "(visit your class trainer once to see Forever's real costs)" },
         { label = "Repairs", amount = repair, known = repairKnown },
     }
+    -- Remembered per character, so advice to mail gold from an alt leaves
+    -- that alt its own safety net.
+    if ns.char then ns.char.reserveNeed = train + repair end
     return train + repair, parts
+end
+
+-- What an alt can spare: its gold minus its own safety net (as of its last login).
+function GO.AltSpare(ch)
+    return math.max(0, (ch.money or 0) - (ch.reserveNeed or 0))
 end
 
 function GO.Spendable()

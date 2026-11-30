@@ -99,9 +99,18 @@ local function store(profName, recipes)
         total = total + 1
         if r.learned ~= false then known = known + 1 end
     end
-    if not announced[profName] then
+    -- Say so only when something's new: the first time, or after you learn recipes
+    -- (not every time you open the window).
+    ns.char.recipesAnnounced = ns.char.recipesAnnounced or {}
+    local before = ns.char.recipesAnnounced[profName]
+    if not announced[profName] and before ~= known then
         announced[profName] = true
-        ns:Recorded("recipes:" .. profName, string.format("your %s recipes (%d known, %d more in the game). The Professions page uses them for your path and shopping list.", profName, known, total - known))
+        ns.char.recipesAnnounced[profName] = known
+        if not before then
+            ns:Recorded("recipes:" .. profName, string.format("your %s recipes (%d known, %d more in the game). The Professions page uses them for your path and shopping list.", profName, known, total - known))
+        elseif known > before then
+            ns:Recorded("recipes:" .. profName, string.format("%d new %s recipe%s.", known - before, profName, known - before > 1 and "s" or ""))
+        end
     end
     PR.SnapshotSkills()
 end

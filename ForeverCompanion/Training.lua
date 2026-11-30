@@ -227,6 +227,17 @@ ns:On("TRAINER_UPDATE", function()
     if GetTime() - lastRecord < 2 or GetTime() - (ns.trainerReadAt or 0) < 2 then return end
     ns:Debounce("trainer-update", 1, recordSafely)
 end)
+-- Learning a spell (buying it at the trainer) always re-reads the trainer, so
+-- what you bought leaves the safety net even if you buy several quickly.
+local trainerOpen = false
+ns:On("TRAINER_SHOW", function() trainerOpen = true end)
+ns:On("TRAINER_CLOSED", function() trainerOpen = false end)
+local function onLearned()
+    if not trainerOpen then return end
+    ns:Debounce("trainer-learned", 1.2, function() if trainerOpen then lastRecord = 0 recordSafely() end end)
+end
+ns:On("LEARNED_SPELL_IN_TAB", onLearned)
+ns:On("LEARNED_SPELL_IN_SKILL_LINE", onLearned)
 
 ----------------------------------------------------------------------
 -- What's coming
@@ -265,8 +276,18 @@ function T.Upcoming(upTo, fromLevel)
             return knownNames[name]
         end
         local total, items, skipped = 0, {}, {}
+        -- A spell you have a higher rank of is done too (you can't need rank 2 after buying rank 3).
+        local bestRank = {}
+        for k in pairs(learned or {}) do
+            local nm, r = k:match("^(.-)~Rank (%d+)$")
+            if nm then bestRank[nm] = math.max(bestRank[nm] or 0, tonumber(r)) end
+        end
+        local function haveHigher(s)
+            local r = s.rank and tonumber(tostring(s.rank):match("(%d+)"))
+            return r and bestRank[s.name] and bestRank[s.name] >= r
+        end
         for k, s in pairs(book) do
-            if s.level >= from and s.level <= upTo and (s.cost or 0) > 0 and not (learned and learned[k]) then
+            if s.level >= from and s.level <= upTo and (s.cost or 0) > 0 and not (learned and learned[k]) and not haveHigher(s) then
                 local skip
                 if locked then skip = locked[s.name]
                 else skip = s.talent and not knows(s.name) end

@@ -66,6 +66,7 @@ local function color(hex, s) return "|cff" .. hex .. tostring(s) .. "|r" end
 -- Text colors by meaning. GOLD is the "highlight" color for names in text:
 -- plain bright white, since gold is kept for money (ns.Money colors it).
 local GREEN, RED, GOLD, GRAY, PURPLE, BLUE = "7fd35a", "ff8a7a", "ffffff", "9a9ca3", "b9a3ff", "c9d6ee"
+local WARN = "f0a040"   -- one muted orange for "bring a group", "can't afford" and other cautions
 
 local function rgb(t) return t[1], t[2], t[3], t[4] or 1 end
 local function fontOf(kind) return TH.Font(kind) end
@@ -127,6 +128,9 @@ local ICONS = {
     Coin = "Interface\\Icons\\INV_Misc_Coin_02",
     Quest = "Interface\\Icons\\INV_Misc_Note_06",  -- a full-size icon (the gossip "?" blurs when scaled)
     Zone = "Interface\\Icons\\INV_Misc_Map_01",
+    Dungeon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+    Mining = "Interface\\Icons\\Trade_Mining", Herbalism = "Interface\\Icons\\Trade_Herbalism",
+    Skinning = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01", Fishing = "Interface\\Icons\\Trade_Fishing",
     Clock = "Interface\\Icons\\INV_Misc_PocketWatch_01",
     Trainer = "Interface\\Icons\\INV_Misc_Book_11",
 }
@@ -143,7 +147,27 @@ local PAGE_HINTS = {
     -- Sub-tabs whose rows work differently from the page's.
     ["Gear/Spec"] = "Your spec's stat weights decide what counts as an upgrade.",
     ["Professions/Alts"] = "Your other characters' professions, as of their last login.",
+    ["Professions/Mining"] = "Mine veins that show orange or yellow for skill points.",
+    ["Professions/Herbalism"] = "Pick herbs that show orange or yellow for skill points.",
+    ["Professions/Skinning"] = "Skin beasts at or above your level for skill points.",
 }
+
+-- Row tooltips sit beside the window, level with the row, so they never
+-- cover the window's close button or the rows you're reading.
+local function tipBeside(row)
+    local owner = frame or row
+    GameTooltip:SetOwner(row, "ANCHOR_NONE")
+    GameTooltip:ClearAllPoints()
+    local right = owner:GetRight() or 0
+    local screen = UIParent:GetRight() or 1920
+    -- Level with the row (row and window share a scale).
+    local dy = math.min(0, ((row:GetTop() or 0) - (owner:GetTop() or 0)))
+    if right * owner:GetEffectiveScale() + 320 * UIParent:GetEffectiveScale() < screen * UIParent:GetEffectiveScale() then
+        GameTooltip:SetPoint("TOPLEFT", owner, "TOPRIGHT", 6, dy)
+    else
+        GameTooltip:SetPoint("TOPRIGHT", owner, "TOPLEFT", -6, dy)
+    end
+end
 
 ----------------------------------------------------------------------
 -- Widget pools
@@ -381,7 +405,7 @@ function P.Row(opts)
         f:RegisterForClicks("LeftButtonUp")
         f:SetScript("OnEnter", function(self)
             if self.link then
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                tipBeside(self)
                 GameTooltip:SetHyperlink(self.link)
                 if self.tip then
                     GameTooltip:AddLine(" ")
@@ -389,7 +413,7 @@ function P.Row(opts)
                 end
                 GameTooltip:Show()
             elseif self.tip then
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                tipBeside(self)
                 GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
                 GameTooltip:Show()
             end
@@ -398,6 +422,7 @@ function P.Row(opts)
         f:SetScript("OnMouseDown", dragStart)
         f:SetScript("OnClick", function(self)
             if wasDrag() then return end
+            GameTooltip:Hide()   -- on a touch screen there's no "mouse left" to hide it
             if self.link and IsModifiedClick() and HandleModifiedItemClick then
                 HandleModifiedItemClick(self.link)
             elseif self.onClick then
@@ -846,10 +871,22 @@ function P.Fold(key, title, right, defaultOpen)
         f:SetScript("OnClick", function(self)
             if wasDrag() then return end
             ns.db.ui.fold[self.id] = not self.open
+            ns.foldOpening = (not self.open) and self.id or nil
             ns.RenderUI()
+            -- Opened a section below the fold: scroll so its first rows show.
+            C_Timer.After(0, function()
+                local fy = ns.foldY
+                ns.foldY, ns.foldOpening = nil, nil
+                if not (fy and scroll) then return end
+                local top, h = scroll:GetVerticalScroll() or 0, scroll:GetHeight() or 0
+                if fy + 160 > top + h then
+                    scroll:SetVerticalScroll(math.min(scroll:GetVerticalScrollRange() or 0, math.max(0, fy - 8)))
+                end
+            end)
         end)
         return f
     end)
+    if ns.foldOpening == id then ns.foldY = y end
     w.id, w.open = id, open
     w.sign:SetText(open and "-" or "+")
     w.text:SetText(title)
@@ -1143,10 +1180,9 @@ pages.Overview = function()
         local bits = {}
         if d.lo then bits[#bits + 1] = ns.LevelRange(d.lo, d.hi) end
         if d.below then bits[#bits + 1] = "quick run, below your level" end
-        bits[#bits + 1] = "bring a group"
-        return { key = "d:" .. d.name, icon = ICONS.Zone, title = "Run " .. d.name,
+        return { key = "d:" .. d.name, icon = ICONS.Dungeon, title = "Run " .. d.name,
                  sub = sub or (string.format("%d upgrade%s: ", #d.items, #d.items > 1 and "s" or "") .. upgradeList(d.items, 3)
-                     .. (#bits > 0 and color(GRAY, "  ·  " .. table.concat(bits, " · ")) or "")),
+                     .. (#bits > 0 and color(GRAY, "  ·  " .. table.concat(bits, " · ")) or "") .. color(WARN, "  ·  bring a group")),
                  right = d.when == "soon" and color(GRAY, "in " .. d.inLevels .. " level" .. (d.inLevels > 1 and "s" or "")) or nil,
                  more = function() local sp = ns.Pins.ForDungeon(d.name) return sp and ns.Pins.Directions(sp) or "Entrance location not known yet." end,
                  actions = function()
@@ -1205,15 +1241,18 @@ pages.Overview = function()
     -- Dungeons for your level even without known upgrades (most of Forever's
     -- new dungeons have no loot list yet).
     local faction = UnitFactionGroup("player")
+    -- One more slot for these: a dungeon right for your level beats a quick
+    -- run far below it.
+    local extra = 0
     for _, d in ipairs(ns.Research.Dungeons()) do
-        if shownD >= maxD then break end
+        if shownD >= maxD and extra >= 1 then break end
         if not d.raid and not shownNames[d.name] and (not d.faction or d.faction == faction)
             and level >= (d.lo or 0) - 1 and level <= (d.hi or 0) then
             local bits = { ns.LevelRange(d.lo, d.hi) }
             if d.source == "forever" then table.insert(bits, 1, "New in Forever") end
-            bits[#bits + 1] = "bring a group"
-            adv[#adv + 1] = dungeonRow(d, table.concat(bits, "  ·  "))
-            shownD = shownD + 1
+            bits[#bits + 1] = "loot not recorded yet"
+            adv[#adv + 1] = dungeonRow(d, table.concat(bits, "  ·  ") .. color(WARN, "  ·  bring a group"))
+            if shownD >= maxD then extra = extra + 1 else shownD = shownD + 1 end
         end
     end
 
@@ -1375,9 +1414,10 @@ pages.Gear = function()
             elseif src.dungeon or (src.group or 0) >= 5 then add(color("f0a040", "bring a group")) end
         elseif src.kind == "ah" then
             local price = ns.Prices.Market(f.id)
-            add("Auction house") add(price and ("about " .. M(price)))
+            local _, days = ns.Prices.Demand(f.id)
+            add("Auction house") add(price and ("about " .. M(price) .. ((days and days < 2) and color(GRAY, " (seen once)") or "")))
             if price and price > GetMoney() then add(color("f0a040", "can't afford yet (you have " .. M(GetMoney()) .. ")"))
-            elseif price and not ns.Gold.Affordable(price) then add(color(GOLD, "dips into your safety net")) end
+            elseif price and not ns.Gold.Affordable(price) then add(color(WARN, "dips into your safety net")) end
         else
             if src.learned then
                 add(src.prof or "Craft")
@@ -1527,7 +1567,8 @@ pages.Gear = function()
         local sp = (src.kind == "dungeon" and ns.Pins.ForDungeon(src.instance)) or (src.kind == "quest" and src.questID and ns.Pins.ForQuest(src.questID)) or nil
         local act = sp and ns.Pins.Action(sp)
         P.Hero({ icon = itemIcon(top.link), title = plain(top.link) .. color(GRAY, "  for your " .. (D.SlotNames[entries[1].slot] or "gear"):lower()),
-                 sub = where(top) .. "  ·  " .. upWord(top.cmp),
+                 -- Size word first so a narrow (docked) card never cuts it off.
+                 sub = upWord(top.cmp) .. "  ·  " .. where(top),
                  -- Beside a window the card is narrow: no button (the full window has it).
                  button = (act and not docked) and act.label or nil, action = (act and not docked) and act.onClick or nil })
         start = 2
@@ -1663,12 +1704,25 @@ pages.Bags = function()
             local atVendor = ns.Bags.MerchantOpen()
             local covers = totals.VENDOR >= gap
             local n = counts.VENDOR
+            -- Selling won't cover it but an alt can spare the gold: say that first.
+            local alt
+            if not covers then
+                for key, ch in pairs(ns.db.chars or {}) do
+                    local spare = ns.Gold.AltSpare(ch)
+                    if ch ~= ns.char and spare >= gap and (not alt or spare > alt.spare) then alt = { label = ns.CharLabel(ch, key), spare = spare } end
+                end
+            end
+            if alt then
+                P.Hero({ icon = ICONS.Money, title = "Mail " .. M(gap) .. " from " .. alt.label,
+                         sub = "That fills your safety net today (it can spare " .. M(alt.spare) .. "). Selling the items below adds ~" .. M(totals.VENDOR) .. "." })
+            else
             P.Hero({ icon = ICONS.Coin,
                      title = covers and ("Selling your vendor items (~" .. M(totals.VENDOR) .. ") fills your safety net")
                          or ("Sell " .. n .. (n == 1 and " item" or " items") .. " for ~" .. M(totals.VENDOR)),
                      -- No button here: "Sell vendor items" sits at the bottom of the page.
                      sub = (atVendor and "Tap Sell vendor items below." or "Talk to any vendor, then sell from here.")
                          .. (covers and "" or ("  Your safety net still needs " .. M(gap) .. " more.")) })
+            end
         end
     end
 
@@ -1877,7 +1931,7 @@ pages.Professions = function()
                 local gatherText = #bits > 0 and table.concat(bits, "; ") or nil
                 P.Row({ key = "shop:" .. p.name, icon = ICONS.Coin, title = "Shopping list for the path",
                         sub = spend > 0 and (#list .. (#list == 1 and " material" or " materials")
-                            .. ((spend > GetMoney() and color(GOLD, "  ·  more than you have now")) or (ok and "") or color(GOLD, "  ·  dips into your safety net")))
+                            .. ((spend > GetMoney() and color(WARN, "  ·  can't afford yet (you have " .. M(GetMoney()) .. ")")) or (ok and "") or color(WARN, "  ·  dips into your safety net")))
                             or (gatherText and color(GRAY, gatherText)) or color(GREEN, "You have everything for this path"),
                         right = spend > 0 and M(spend) or nil, more = lines })
             elseif rank < max then
@@ -1934,7 +1988,7 @@ pages.Professions = function()
                         end
                     end
                     P.Row({ key = "toget:" .. g.name, link = link, title = g.name, sub = why,
-                            right = g.cost and (ns.Gold.Affordable(g.costCopper) and g.cost or color(GRAY, g.cost .. " · uses safety net")) or nil,
+                            right = g.cost and (ns.Gold.Affordable(g.costCopper) and g.cost or color(WARN, g.cost .. " · dips into your safety net")) or nil,
                             more = function()
                                 local lines = #wayLines > 0 and { unpack(wayLines) } or { color(GRAY, "Where to get it isn't known yet.") }
                                 local sp = vendorSpot()
@@ -2039,9 +2093,10 @@ pages.Money = function()
                 -- Another of your characters with gold to spare: the quickest fix.
                 local rich
                 for key, ch in pairs(ns.db.chars or {}) do
-                    if ch ~= ns.char and (ch.money or 0) >= gap and (not rich or ch.money > rich.money) then rich = { label = ns.CharLabel(ch, key), money = ch.money } end
+                    local spare = ns.Gold.AltSpare(ch)
+                    if ch ~= ns.char and spare >= gap and (not rich or spare > rich.spare) then rich = { label = ns.CharLabel(ch, key), money = ch.money, spare = spare } end
                 end
-                note = M(gap) .. " to go. " .. (rich and ("Your alt " .. rich.label .. " has " .. M(rich.money) .. ": mail " .. M(gap) .. " to close it today. ") or "") .. (cash >= gap and ("Selling your bag items (~" .. M(cash) .. ") would cover it; the Bags page shows what to sell where.")
+                note = M(gap) .. " to go. " .. (rich and ("Your alt " .. rich.label .. " can spare " .. M(rich.spare) .. " (after its own safety net): mail " .. M(gap) .. " to close it today. ") or "") .. (cash >= gap and ("Selling your bag items (~" .. M(cash) .. ") would cover it; the Bags page shows what to sell where.")
                     or (cash > 0 and ("Selling your bag items (~" .. M(cash) .. ") gets you closer; quest rewards and loot cover the rest.")
                     or "Quest rewards and vendoring loot will close the gap as you play."))
             end
@@ -2122,7 +2177,9 @@ pages.Money = function()
         end
     end
 
-    P.Section("Craft", "Craft and sell", 3)
+    -- Crafting and gathering ideas share one tab (each alone was often a line or two).
+    P.Section("Craft", "Make money", 3)
+    P.SubHeader("Craft and sell")
     if (plan.hiddenGrind or 0) > 0 then
         P.Note(color(GRAY, string.format("%d recipe%s hidden because the materials mean slow farming far below your level (Settings changes this).",
             plan.hiddenGrind, plan.hiddenGrind > 1 and "s" or "")))
@@ -2140,7 +2197,7 @@ pages.Money = function()
     end
 
     if #plan.gather > 0 then
-        P.Section("Gather", "Gather and sell", 4)
+        P.SubHeader("Gather and sell")
         for _, g in ipairs(plan.gather) do
             local parts = {}
             for i = 1, math.min(3, #g.best) do parts[#parts + 1] = g.best[i].name .. " ~" .. M(g.best[i].price) end
@@ -2149,7 +2206,7 @@ pages.Money = function()
                 nextLine = color(GRAY, string.format("At %d skill: %s%s", g.nextUp.skill, g.nextUp.name,
                     g.nextUp.price and (" ~" .. M(g.nextUp.price) .. " each") or ""))
             end
-            P.Row({ icon = ICONS.Zone, title = g.who .. color(GRAY, string.format("  ·  %s %d", g.prof, g.rank)),
+            P.Row({ icon = ICONS[g.prof] or ICONS.Zone, title = g.who .. color(GRAY, string.format("  ·  %s %d", g.prof, g.rank)),
                     sub = #parts > 0 and ("Sells best: " .. table.concat(parts, ", ") .. " each") or color(GRAY, "No prices yet for what they can gather"),
                     sub2 = nextLine })
         end
@@ -2191,7 +2248,7 @@ pages.Settings = function()
     end
 
     P.Section("Gold", "Gold", 2)
-    local levels = s.reserveLevels or 4
+    local levels = s.reserveLevels or 2
     P.Choices("Keep gold for training:", {
         { label = "Next 2 levels", active = levels == 2, onClick = set("reserveLevels", 2) },
         { label = "Next 4", active = levels == 4, onClick = set("reserveLevels", 4) },
@@ -2476,6 +2533,7 @@ pages.Quests = function()
     for _, q in ipairs(t.active) do
         local hex = ns.Quests.DiffHex[q.diff]
         local sub = q.advice
+        if (q.group or 0) >= 2 and sub then sub = color(WARN, sub) end
         -- Yellow quests show where they are, unless a group warning matters more.
         if q.diff == "yellow" and q.zone and (q.group or 0) < 2 then sub = q.zone end
         P.Row({ key = "aq:" .. tostring(q.questID or q.title), title = color(hex, q.title) .. color(GRAY, "  ·  Lvl " .. (q.level or 0)), sub = sub,
@@ -2772,17 +2830,24 @@ local function build()
     -- or the mouse wheel scrolls, and a fade says when there's more below.
     local bar = scroll.ScrollBar or (scroll:GetName() and _G[scroll:GetName() .. "ScrollBar"])
     if bar then bar:SetAlpha(0) bar:EnableMouse(false) end
-    local fadeHost = CreateFrame("Frame", nil, frame)
+    -- "More below": a small tappable line just under the list (never over its
+    -- text). Tapping it scrolls down most of a page.
+    local fadeHost = CreateFrame("Button", nil, frame)
     fadeHost:SetFrameLevel(scroll:GetFrameLevel() + 5)
-    -- Just under the list, never over its text.
     fadeHost:SetPoint("TOPLEFT", scroll, "BOTTOMLEFT", 0, 0)
     fadeHost:SetPoint("TOPRIGHT", scroll, "BOTTOMRIGHT", 0, 0)
-    fadeHost:SetHeight(12)
+    fadeHost:SetHeight(16)
     local more = fadeHost:CreateTexture(nil, "OVERLAY")
     more:SetSize(14, 14)
-    more:SetPoint("TOPRIGHT", 0, 2)
+    more:SetPoint("TOPRIGHT", 0, 1)
     more:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
-    more:SetAlpha(0.8)
+    local moreText = fadeHost:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    moreText:SetPoint("RIGHT", more, "LEFT", -2, 0)
+    moreText:SetText("More below")
+    fadeHost:SetScript("OnClick", function()
+        local range = scroll:GetVerticalScrollRange() or 0
+        scroll:SetVerticalScroll(math.min(range, (scroll:GetVerticalScroll() or 0) + scroll:GetHeight() * 0.8))
+    end)
     fadeHost:Hide()
     local function updateFade()
         local range = scroll:GetVerticalScrollRange() or 0
