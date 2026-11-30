@@ -1304,7 +1304,8 @@ pages.Gear = function()
     -- Item names as in WoW's own lists: no chat-link brackets.
     local function plain(link) return ((link or ""):gsub("%[(.-)%]", "%1")) end
     -- How big an upgrade is, in a word (the exact stats are in the row's details).
-    local UP_ICON = "|TInterface\\Buttons\\UI-MicroStream-Green:12:12|t"
+    -- WoW's up arrow, tinted green.
+    local UP_ICON = "|TInterface\\Buttons\\Arrow-Up-Up:14:14:0:-2:32:32:0:32:0:32:90:230:90|t"
     local function upWord(cmp)
         if not cmp then return "" end
         local p = cmp.pct
@@ -1318,7 +1319,7 @@ pages.Gear = function()
         local function add(x) if x and x ~= "" then parts[#parts + 1] = x end end
         if src.kind == "dungeon" then
             add(src.instance or "Dungeon") add(src.boss) add(src.rate and R.FormatRate(src.rate))
-            add((src.lo and src.hi) and ("Lvl " .. src.lo .. "-" .. src.hi) or nil)
+            add((src.lo and src.hi) and ("Lvl\194\160" .. src.lo .. "-" .. src.hi) or nil)
         elseif src.kind == "quest" then
             if src.pickup then add("Quest: " .. (src.quest or "?")) add(src.zone)
             else add((src.quest or "Quest") .. (src.complete and " (ready to turn in)" or " (in your log)")) end
@@ -1417,9 +1418,10 @@ pages.Gear = function()
             if f then entries[#entries + 1] = { slot = slot, best = f, finds = finds } end
         end
     end
+    -- Biggest upgrade first, by the same measure as the Big / Good / Small word.
+    local function size(e) return e.best and (e.best.cmp.pct or 1000) or -1 end
     table.sort(entries, function(a, b)
-        if (a.best ~= nil) ~= (b.best ~= nil) then return a.best ~= nil end
-        if a.best and b.best and a.best.cmp.delta ~= b.best.cmp.delta then return a.best.cmp.delta > b.best.cmp.delta end
+        if size(a) ~= size(b) then return size(a) > size(b) end
         return a.slot < b.slot
     end)
     -- The same find for both rings or both trinkets: list it once.
@@ -2776,8 +2778,33 @@ local function placeDocked(host)
     if low then frame:SetHeight(math.max(h or 0, 520))
     elseif h and h > 300 then frame:SetHeight(h) end
     frame:ClearAllPoints()
-    local cx = host:GetCenter()
-    local onRight = not cx or cx < (UIParent:GetWidth() / 2)
+    -- Separate bag windows stack beside the backpack: dock past all of them.
+    local name = host:GetName() or ""
+    if name:find("^ContainerFrame") then
+        for i = 1, (NUM_CONTAINER_FRAMES or 13) do
+            local b = _G["ContainerFrame" .. i]
+            if b and b ~= host and b:IsShown() and b:GetLeft() and host:GetLeft() and b:GetLeft() < host:GetLeft() then host = b end
+        end
+    end
+    -- Right side (where its tab is) when there's room and no other window
+    -- there; otherwise the left; WoW's other open windows count as taken.
+    local function freeSide(right)
+        local hl, hr = host:GetLeft(), host:GetRight()
+        if not (hl and hr) then return right end
+        local sc = host:GetEffectiveScale() / UIParent:GetEffectiveScale()
+        local w = frame:GetWidth() * frame:GetScale() / (host:GetEffectiveScale() / UIParent:GetEffectiveScale()) + sideExtent(host, right)
+        local l, r = right and hr or (hl - w), right and (hr + w) or hl
+        if l * sc < 0 or r * sc > UIParent:GetWidth() then return false end
+        for _, key in ipairs({ "left", "center", "right", "doublewide" }) do
+            local other = GetUIPanel and GetUIPanel(key)
+            if other and other ~= host and other:IsShown() and other:GetLeft() then
+                local os = other:GetEffectiveScale() / host:GetEffectiveScale()
+                if other:GetRight() * os > l and other:GetLeft() * os < r then return false end
+            end
+        end
+        return true
+    end
+    local onRight = freeSide(true) or not freeSide(false)
     local gap = sideExtent(host, onRight)
     -- The window frame's border is drawn a few units inside its edge.
     if gap > 10 then gap = gap - 5 end

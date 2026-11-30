@@ -298,6 +298,20 @@ evaluate = function(item)
     local function decide(action, reason) a.action, a.reason = action, reason return a end
 
     if DS.IsKept(id) then a.kept = true return decide("KEEP", "on your keep list") end
+    -- A pattern for one of your professions that you haven't learned: keep it.
+    if classID == 9 and name then
+        local RECIPE_PROF = { [1] = "Leatherworking", [2] = "Tailoring", [3] = "Engineering", [4] = "Blacksmithing",
+                              [5] = "Cooking", [6] = "Alchemy", [7] = "First Aid", [8] = "Enchanting", [9] = "Fishing", [10] = "Jewelcrafting" }
+        local prof = RECIPE_PROF[subclassID]
+        local rank = prof and ns.Professions.Rank(prof)
+        if rank then
+            local recipeName = name:match("^[^:]+:%s*(.+)$") or name
+            local r = ns.Professions.Recipe(prof, recipeName)
+            if not (r and r.learned ~= false) then
+                return decide("KEEP", "a " .. prof .. " pattern you haven't learned")
+            end
+        end
+    end
     if classID == 12 then return decide("KEEP", "quest item") end
     if ns.Crates then
         local action, why = ns.Crates.Advice(name, quality, a)

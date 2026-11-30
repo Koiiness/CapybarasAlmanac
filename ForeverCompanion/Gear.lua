@@ -264,6 +264,9 @@ local function spellBonus(line, into)
     end
 end
 
+-- Main stats as the tooltip words them ("+6 Spirit").
+local PRIMARY = { Strength = "str", Agility = "agi", Stamina = "sta", Intellect = "int", Spirit = "spi" }
+
 -- Ratings converted to percent with a rough level-60 conversion.
 local RATING_PER_PCT = { critRating = { "crit", 14 }, hitRating = { "hit", 10 },
                          dodgeRating = { "dodge", 12 }, parryRating = { "parry", 20 }, blockRating = { "block", 5 } }
@@ -294,11 +297,14 @@ function G.Stats(link)
         out.sp = (out.sp or 0) + out.both
         out.both = nil
     end
-    local fromText, spellText = {}, {}
+    local fromText, spellText, primaryText = {}, {}, {}
     local lines, tipComplete = C.TooltipLines(link)
     for _, line in ipairs(lines) do
         -- Only lines with a number can hold a stat; set bonuses aren't the item's own.
-        if line:find("%d") and not line:find("^%(%d") and not line:find("^Set:") and not spellBonus(line, spellText) then
+        local pn, pw = line:match("^%+(%d+) (%a+)$")
+        if pn and PRIMARY[pw] then
+            primaryText[PRIMARY[pw]] = (primaryText[PRIMARY[pw]] or 0) + tonumber(pn)
+        elseif line:find("%d") and not line:find("^%(%d") and not line:find("^Set:") and not spellBonus(line, spellText) then
             for _, pat in ipairs(TEXT_PATTERNS) do
                 local n = line:match(pat[1])
                 if n then fromText[pat[2]] = (fromText[pat[2]] or 0) + tonumber(n); break end
@@ -308,8 +314,10 @@ function G.Stats(link)
     for k, v in pairs(fromText) do
         if not out[k] then out[k] = v end
     end
-    -- The tooltip's wording is exact; it wins over the item's stat list.
+    -- The tooltip's wording is exact; it wins over the item's stat list
+    -- (which reads bonus-stat items like "of Spirit" a point high on Forever).
     if next(spellText) then out.heal, out.sp = spellText.heal, spellText.sp end
+    for k, v in pairs(primaryText) do out[k] = v end
     local complete = tipComplete and C.GetItemInfo(link) ~= nil
     if complete then statCache[link] = out partialCache[link] = nil
     else partialCache[link] = { out = out, t = GetTime() } end
@@ -633,8 +641,10 @@ function G.Why(link, cmp, limit)
             end
         end
         local function flat(t) local o = {} for k, v in pairs(t) do o[#o + 1] = k .. "=" .. v end table.sort(o) return table.concat(o, " ") end
-        ns.db.diag.why = { t = date("%H:%M:%S"), item = link, current = cmp.current, newStats = flat(new), oldStats = flat(old),
-                           oldFromLink = lines, oldFromSlot = tipLines }
+        if type(ns.db.diag.why) ~= "table" or ns.db.diag.why.t then ns.db.diag.why = {} end
+        table.insert(ns.db.diag.why, 1, { t = date("%H:%M:%S"), item = link, current = cmp.current, newStats = flat(new), oldStats = flat(old),
+                                          oldFromLink = lines, oldFromSlot = tipLines })
+        for i = #ns.db.diag.why, 9, -1 do ns.db.diag.why[i] = nil end
     end
     local diffs, keys = {}, {}
     for k in pairs(new) do keys[k] = true end
