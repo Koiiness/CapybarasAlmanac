@@ -307,10 +307,13 @@ end)
 local commands = {}
 function ns:Command(name, help, fn) commands[name] = { help = help, fn = fn } end
 
+-- Commands for checking the addon itself: listed under /fc dev, not /fc help.
+local DEV = { talentdebug = true, testcard = true, tour = true, shots = true, perf = true }
+
 local function printHelp()
     ns:Print("commands:")
     local names = {}
-    for k in pairs(commands) do names[#names + 1] = k end
+    for k in pairs(commands) do if not DEV[k] then names[#names + 1] = k end end
     table.sort(names)
     for _, k in ipairs(names) do
         print("  |cffffff00/fc " .. k .. "|r  " .. commands[k].help)
@@ -328,6 +331,11 @@ SlashCmdList.FOREVERCOMPANION = function(msg)
         return
     end
     if cmd == "help" then printHelp() return end
+    if cmd == "dev" then
+        ns:Print("commands for checking the addon:")
+        for k in pairs(DEV) do if commands[k] then print("  |cffffff00/fc " .. k .. "|r  " .. commands[k].help) end end
+        return
+    end
     local c = commands[cmd]
     if c then c.fn(rest) else
         ns:Print("unknown command '" .. cmd .. "'.")

@@ -1588,10 +1588,12 @@ pages.Bags = function()
             local gap = reserve - money
             local atVendor = ns.Bags.MerchantOpen()
             local covers = totals.VENDOR >= gap
+            local n = counts.VENDOR
             P.Hero({ icon = ICONS.Coin,
                      title = covers and ("Selling your vendor items (~" .. M(totals.VENDOR) .. ") fills your safety net")
-                         or ("Your safety net is " .. M(gap) .. " short"),
-                     sub = atVendor and "You're at a vendor now." or "Talk to any vendor, then sell from here.",
+                         or ("Sell " .. n .. (n == 1 and " item" or " items") .. " for ~" .. M(totals.VENDOR)),
+                     sub = (covers and "" or ("Your safety net still needs " .. M(gap - totals.VENDOR) .. "; Money has bigger ways to earn it.  "))
+                         .. (atVendor and "You're at a vendor now." or "Talk to any vendor, then sell from here."),
                      button = "Sell vendor items",
                      action = atVendor and function() StaticPopup_Show("FOREVERCOMPANION_SELL") end or nil })
         end
@@ -1733,10 +1735,11 @@ pages.Professions = function()
                          sub = "None of your recipes give skill points at " .. rank .. ". See Recipes to get and Trainer below." })
             end
 
-            if #steps > 0 then
-                P.SubHeader(string.format("Path to %d", path.reached))
+            -- Step 1 is the Next up card; the path lists what comes after it.
+            if #steps > 1 then
+                P.SubHeader(string.format("Then, to %d", path.reached))
                 local CHANCE_WORD = { optimal = "orange", medium = "yellow", easy = "green" }
-                for i = 1, math.min(3, #steps) do
+                for i = 2, math.min(4, #steps) do
                     local s = steps[i]
                     local link = s.r.item and select(2, ns.C.GetItemInfo(s.r.item))
                     P.Row({ link = link, icon = (not link) and ICONS.Professions or nil,
@@ -1744,15 +1747,17 @@ pages.Professions = function()
                             sub = string.format("Skill %d to %d  ·  %s", s.from, s.to, CHANCE_WORD[s.color] or s.color),
                             right = color(GRAY, "+" .. (s.to - s.from)) })
                 end
-                if #steps > 3 then
+                if #steps > 4 then
                     local rest = {}
-                    for i = 4, #steps do
+                    for i = 5, #steps do
                         local st = steps[i]
                         rest[#rest + 1] = string.format("%d.  Make %d x %s", i, st.crafts, color(PR.DiffColor[st.color] or "ffffff", st.name))
                             .. color(GRAY, string.format("  ·  skill %d to %d", st.from, st.to))
                     end
-                    P.Row({ key = "path-rest:" .. p.name, title = color(GRAY, string.format("%d more step%s", #steps - 3, #steps > 4 and "s" or "")), more = rest })
+                    P.Row({ key = "path-rest:" .. p.name, title = color(GRAY, string.format("%d more step%s", #steps - 4, #steps > 5 and "s" or "")), more = rest })
                 end
+            end
+            if #steps > 0 then
                 if path.stuck then
                     P.Note(string.format("After %d none of your recipes give points: learn new ones (see Trainer and Recipes to get).", path.reached), GRAY)
                 end
@@ -1774,7 +1779,9 @@ pages.Professions = function()
                 end
                 local ok = ns.Gold.Affordable(spend)
                 P.Row({ key = "shop:" .. p.name, icon = ICONS.Coin, title = "Shopping list for the path",
-                        sub = spend > 0 and (#list .. " materials" .. (ok and "" or color(GOLD, "  ·  uses some of your safety net"))) or color(GREEN, "You have everything for this path"),
+                        sub = spend > 0 and (#list .. (#list == 1 and " material" or " materials")
+                            .. ((spend > GetMoney() and color(GOLD, "  ·  more than you have now")) or (ok and "") or color(GOLD, "  ·  dips into your safety net")))
+                            or color(GREEN, "You have everything for this path"),
                         right = spend > 0 and M(spend) or nil, more = lines })
             elseif rank < max then
                 P.Note("Nothing you know gives skill points right now.", GRAY)
@@ -2289,7 +2296,7 @@ pages.Quests = function()
     local t = ns.Quests.Triage()
     -- One line instead of tiles.
     P.Note(color(PURPLE, s.toGo .. " XP") .. color(GRAY, " to the next level")
-        .. (s.perHour and color(GRAY, "  ·  " .. math.floor(s.perHour) .. " XP an hour  ·  about " .. ns.Duration(s.eta)) or color(GRAY, "  ·  play a few minutes for a time estimate")))
+        .. ((s.perHour and s.perHour > 0 and s.eta) and color(GRAY, "  ·  " .. math.floor(s.perHour) .. " XP an hour  ·  about " .. ns.Duration(s.eta)) or color(GRAY, "  ·  your XP rate shows after a few minutes of play")))
     y = y + 4
     if #t.complete > 0 then
         P.Section("Turn in", "Turn in (" .. #t.complete .. ")", 1)
@@ -2655,24 +2662,23 @@ local function build()
         frame:SetSize(WIDTH, HEIGHT)
         for _, nb in pairs(navButtons) do nb:SetShown(not isDocked) end
         noteBtn:SetShown(not isDocked)
-        header:SetShown(not isDocked)
+        -- WoW's own window frame (metal border, solid stone background) in
+        -- both sizes; the old dialog look only if this client lacks it.
+        header:SetShown(not chrome and not isDocked)
         title:ClearAllPoints()
-        -- On the window frame's title bar, drawn above its border.
-        if chrome then title:SetParent(isDocked and chrome or frame) title:SetDrawLayer("OVERLAY") end
-        if isDocked and chrome then title:SetPoint("TOP", 0, -5)
+        if chrome then title:SetParent(chrome) title:SetDrawLayer("OVERLAY") end
+        if chrome then title:SetPoint("TOP", 0, -5)
         elseif isDocked then title:SetPoint("TOPLEFT", 14, -12)
         else title:SetPoint("TOP", header, "TOP", 0, -14) end
         close:ClearAllPoints()
-        if isDocked and chrome then close:SetPoint("TOPRIGHT", 1, 0) else close:SetPoint("TOPRIGHT", -5, -5) end
+        if chrome then close:SetPoint("TOPRIGHT", 1, 0) else close:SetPoint("TOPRIGHT", -5, -5) end
         sizeBtn:SetShown(not isDocked)
         scroll:ClearAllPoints()
-        scroll:SetPoint("TOPLEFT", 16, isDocked and -30 or -36)
+        scroll:SetPoint("TOPLEFT", 16, (isDocked or chrome) and -30 or -36)
         scroll:SetPoint("BOTTOMRIGHT", -34, isDocked and 14 or 46)
         content:SetWidth(CONTENT_W)
         for i, fb in ipairs(footerButtons) do fb:SetWidth(compact and 118 or 140) end
-        -- Beside a WoW window: a tooltip-style panel, a little smaller.
-        if chrome then chrome:SetShown(isDocked) chrome.bg:SetShown(isDocked) end
-        if isDocked and chrome then frame:SetBackdrop(nil)
+        if chrome then chrome:Show() chrome.bg:Show() frame:SetBackdrop(nil)
         else frame:SetBackdrop(TH.DIALOG) frame:SetBackdropColor(1, 1, 1, 1) frame:SetBackdropBorderColor(1, 1, 1, 1) end
         -- Docked: scale, layer and height follow the WoW window (placeDocked).
         if not isDocked then
