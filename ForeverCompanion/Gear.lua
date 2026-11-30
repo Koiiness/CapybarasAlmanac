@@ -610,6 +610,13 @@ end
 
 -- How much better, for display: "+8%" when there's something to compare
 -- against, "Upgrade" (empty slot) otherwise. The raw score stays in tooltips.
+-- How big an upgrade is, in a word, as on the Gear page.
+function G.SizeWord(cmp)
+    local p = cmp and cmp.pct
+    if not p or p <= 0 then return nil end
+    return (p >= 60 and "Big") or (p >= 20 and "Good") or "Small"
+end
+
 function G.UpText(cmp)
     if not cmp then return "" end
     if cmp.pct and cmp.pct > 0 then return string.format("+%d%%", math.max(1, math.floor(cmp.pct + 0.5))) end
@@ -684,10 +691,7 @@ function G.Why(link, cmp, limit)
         parts[#parts + 1] = "|cffff6060" .. s .. "|r"
         plain[#plain + 1] = s
     end
-    local newIlvl, oldIlvl = C.EffectiveILvl(link), cmp.current and C.EffectiveILvl(cmp.current)
-    if newIlvl and oldIlvl and newIlvl ~= oldIlvl then
-        parts[#parts + 1] = string.format("|cff9a9a9a%+d item levels|r", newIlvl - oldIlvl)
-    end
+    -- (Item level isn't shown: it's not a stat you see on this client.)
     if #parts == 0 then return end
     return table.concat(parts, ", "), plain
 end

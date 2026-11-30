@@ -37,34 +37,44 @@ local function addLines(tooltip)
     end
     if not a then return end
     local DS = ns.Disposition
+    local detail = IsShiftKeyDown()
+    local NAME = "|cff7fd4ffCompanion:|r "
 
+    -- Three lines: what it is for you, the best thing to do with it, and
+    -- how to see more. Prices and disenchant odds while you hold Shift.
     tooltip:AddLine(" ")
-    tooltip:AddLine("Forever Companion", ACCENT[1], ACCENT[2], ACCENT[3])
-    if a.kept then tooltip:AddLine("On your keep list: never suggested for selling", 0.25, 0.75, 1) end
-
-    -- Upgrade line
     local cmp = a.cmp
     if cmp and cmp.unusable then
-        tooltip:AddLine("Can't use: " .. (cmp.note or "?"), 1, 0.4, 0.4)
+        tooltip:AddLine(NAME .. "you can't use it (" .. (cmp.note or "?") .. ")", 1, 0.45, 0.45, true)
     elseif cmp and cmp.slot and cmp.note ~= "equipped" then
         local d = cmp.delta
-        local r, g, b = 0.75, 0.75, 0.75
-        local word = "Same as equipped"
-        if d > 0.5 then r, g, b, word = 0.3, 1, 0.3, "Upgrade"
-        elseif d < -0.5 then r, g, b, word = 1, 0.45, 0.45, "Downgrade" end
-        tooltip:AddDoubleLine(string.format("%s for %s (%s)", word, ns.Data.SlotNames[cmp.slot] or "gear", ns:SpecLabel()),
-            cmp.pct and string.format("%+.0f%%", cmp.pct) or (d > 0.5 and "Upgrade" or string.format("%+.1f", d)), r, g, b, r, g, b)
-        local why = ns.Gear.Why(link, cmp, 5)
-        if why then tooltip:AddLine("Why: " .. why, 0.85, 0.85, 0.85, true) end
-        if cmp.note then tooltip:AddLine(cmp.note, GRAY[1], GRAY[2], GRAY[3]) end
+        local slot = (ns.Data.SlotNames[cmp.slot] or "gear"):lower()
+        local text, r, g, b
+        if d > 0.5 then
+            local size = ns.Gear.SizeWord(cmp)
+            text, r, g, b = (size and (size .. " upgrade") or "Upgrade") .. " for your " .. slot, 0.3, 1, 0.3
+        elseif d < -0.5 then
+            text, r, g, b = "Worse than your " .. slot, 1, 0.45, 0.45
+        else
+            text, r, g, b = "About the same as your " .. slot, 0.75, 0.75, 0.75
+        end
+        local why = ns.Gear.Why(link, cmp, 3)
+        tooltip:AddLine(NAME .. text .. (why and (": " .. why) or ""), r, g, b, true)
+        if cmp.note then tooltip:AddLine(cmp.note, GRAY[1], GRAY[2], GRAY[3], true) end
     end
 
-    -- Verdict
+    -- Best use, with what it gets you and why.
+    local value = (a.action == "VENDOR" and a.vendor > 0 and ns.Money(a.vendor))
+        or (a.action == "AH" and a.ah and ("~" .. ns.Money(a.ah)))
+        or (a.action == "DE" and a.de and ("~" .. ns.Money(a.de) .. " in materials")) or nil
     local count = a.count > 1 and (" (stack of " .. a.count .. ")") or ""
-    tooltip:AddDoubleLine("Best: " .. DS.Labels[a.action] .. count, a.reason or "", 1, 1, 1, GRAY[1], GRAY[2], GRAY[3])
+    local reason = a.kept and "on your keep list" or a.reason
+    local line = (cmp and cmp.slot and cmp.note ~= "equipped" and "" or NAME) .. "Best use: " .. DS.Labels[a.action]
+        .. (value and (" " .. value) or "") .. count .. (reason and reason ~= "" and ("  |cff9a9a9a" .. reason .. "|r") or "")
+    tooltip:AddLine(line, 1, 1, 1, true)
 
-    -- Values side by side
-    if a.action ~= "KEEP" or a.vendor > 0 or a.market or a.de then
+    local hasMore = a.vendor > 0 or a.market or a.de
+    if detail and hasMore then
         tooltip:AddDoubleLine("  Sell to vendor", money(a.vendor), 0.85, 0.85, 0.85, 1, 1, 1)
         local ahText = a.ah and ("~" .. ns.Money(a.ah) .. " after AH fee") or (a.market and "soulbound" or "no price yet")
         tooltip:AddDoubleLine("  Auction house" .. (a.ahSource and (" (" .. a.ahSource .. ")") or ""), ahText, 0.85, 0.85, 0.85, 1, 1, 1)
@@ -73,16 +83,24 @@ local function addLines(tooltip)
             tooltip:AddDoubleLine("  Disenchant" .. who, "~" .. ns.Money(a.de) .. (a.dePartial and " (partial)" or ""),
                 0.85, 0.85, 0.85, 1, 1, 1)
         end
-    end
-
-    -- Disenchant odds
-    local odds = DS.OddsLines(a)
-    if #odds > 0 then
-        tooltip:AddLine("Disenchants into:", 0.7, 0.45, 1)
-        for _, line in ipairs(odds) do tooltip:AddLine("  " .. line, 0.85, 0.85, 0.85) end
+        local odds = DS.OddsLines(a)
+        if #odds > 0 then
+            tooltip:AddLine("  Disenchants into:", 0.7, 0.45, 1)
+            for _, l in ipairs(odds) do tooltip:AddLine("    " .. l, 0.85, 0.85, 0.85) end
+        end
+    elseif hasMore then
+        tooltip:AddLine("Hold Shift for prices and disenchant odds", GRAY[1], GRAY[2], GRAY[3])
     end
     tooltip:Show()
 end
+
+-- Shift pressed or released over an item: redraw so the details appear.
+ns:On("MODIFIER_STATE_CHANGED", function(_, key)
+    if not (key == "LSHIFT" or key == "RSHIFT") then return end
+    for _, tip in ipairs({ GameTooltip, ItemRefTooltip }) do
+        if tip and tip:IsShown() and tip.GetItem and tip:GetItem() and tip.RefreshData then pcall(tip.RefreshData, tip) end
+    end
+end)
 
 ns:Listen("READY", function()
     if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum.TooltipDataType then
