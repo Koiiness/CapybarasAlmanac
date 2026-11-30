@@ -2911,7 +2911,22 @@ local function sideTab(like)
                 math.floor((r:GetWidth() or 0) + 0.5), math.floor((r:GetHeight() or 0) + 0.5), r:IsShown() and "shown" or "hidden")
             -- Not the "selected" frame: WoW's own tab stays the selected one.
             local selected = type(atlas) == "string" and atlas:find("selected")
-            if not selected and (r:IsShown() or layer == "HIGHLIGHT") then
+            -- The icon's rounding mask: used to clip our icon, not drawn.
+            local isMask = (r.IsObjectType and r:IsObjectType("MaskTexture")) or (type(atlas) == "string" and atlas:find("mask"))
+            if isMask then
+                local l, top = r:GetLeft(), r:GetTop()
+                if b.CreateMaskTexture then
+                    local m = b:CreateMaskTexture()
+                    if atlas then m:SetAtlas(atlas) else m:SetTexture(r:GetTexture(), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
+                    if l and bl then
+                        m:SetSize(r:GetWidth(), r:GetHeight())
+                        m:SetPoint("TOPLEFT", b, "TOPLEFT", l - bl, top - bt)
+                    else
+                        m:SetAllPoints()
+                    end
+                    b.iconMask = m
+                end
+            elseif not selected and (r:IsShown() or layer == "HIGHLIGHT") then
                 local t = b:CreateTexture(nil, layer, nil, sub)
                 if isIcon then
                     t:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
@@ -2954,6 +2969,7 @@ local function sideTab(like)
         hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
         hl:SetBlendMode("ADD")
     end
+    if b.icon and b.iconMask and b.icon.AddMaskTexture then b.icon:AddMaskTexture(b.iconMask) end
     if not b.icon then
         -- Copied the frame but found no icon: put the book inside it.
         b.icon = b:CreateTexture(nil, "ARTWORK")
