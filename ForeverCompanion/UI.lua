@@ -2930,7 +2930,9 @@ local function sideTab(like)
                 local t = b:CreateTexture(nil, layer, nil, sub)
                 if isIcon then
                     t:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
-                    t:SetTexCoord(r:GetTexCoord())
+                    -- Item icons carry a dark border; trim it so the book fills
+                    -- the tab edge to edge like WoW's own tab art.
+                    t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
                     b.icon = t
                 elseif atlas then
                     t:SetAtlas(atlas)
