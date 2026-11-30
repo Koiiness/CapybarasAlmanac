@@ -193,7 +193,15 @@ local function resetSections() sec = { list = {}, skipping = false, found = fals
 resetSections()
 
 -- name: section key; label: tab text (defaults to name); order: tab position (lower first).
+-- Sections left out of a page opened from a WoW window, because that window
+-- already shows them (the Character window shows your gear and stats).
+local DOCK_HIDE = { Gear = { Equipped = true, Spec = true } }
+
 function P.Section(name, label, order)
+    if docked and DOCK_HIDE[current] and DOCK_HIDE[current][name] then
+        sec.skipping = true
+        return
+    end
     if not sec.tabsY then
         sec.tabsY = y
         -- Room for the tab bar: one row, or as many as this page needed last time.
@@ -1294,9 +1302,7 @@ pages.Gear = function()
     local slotName = function(slot) return color(GRAY, (D.SlotNames[slot] or "?") .. "  ·  ") end
 
     -- Upgrades in your bags -------------------------------------------
-    P.Section("Upgrades", #ups > 0 and ("Upgrades (" .. #ups .. ")") or "Upgrades", 1)
-    P.Tip("upgrades", "Green percentages show how much better an item is for your spec. Stats matter more than item level; the Spec and stats tab shows which stats help you most.")
-    if #ups == 0 then P.Note("None right now. Gear you pick up is checked automatically, and you'll get a card when it's an upgrade.", GRAY) end
+    local function upgradeRows()
     for _, u in ipairs(ups) do
         local req = select(5, ns.C.GetItemInfo(u.link)) or 0
         local canNow = req <= UnitLevel("player")
@@ -1314,9 +1320,24 @@ pages.Gear = function()
                 right = color(GREEN, ns.Gear.UpText(u.cmp)),
                 more = { ns.Gear.Why(u.link, u.cmp, 5), u.cmp.note and color(GRAY, u.cmp.note) or nil }, actions = actions })
     end
+    end
+    -- Beside the Character window, upgrades already show as green arrows on
+    -- your gear slots, so they don't get a tab: any you have sit at the top
+    -- of What to chase.
+    if not docked then
+        P.Section("Upgrades", #ups > 0 and ("Upgrades (" .. #ups .. ")") or "Upgrades", 1)
+        P.Tip("upgrades", "Green percentages show how much better an item is for your spec. Stats matter more than item level; the Spec and stats tab shows which stats help you most.")
+        if #ups == 0 then P.Note("None right now. Gear you pick up is checked automatically, and you'll get a card when it's an upgrade.", GRAY) end
+        upgradeRows()
+    end
 
     -- What to chase: every slot's best find, biggest upgrade first --------
     P.Section("Chase", "What to chase", 1.2)
+    if docked and #ups > 0 then
+        P.Header("In your bags now")
+        upgradeRows()
+        P.Header("Worth chasing")
+    end
     local KIND_SHORT = { quest = "quest", dungeon = "dungeon", ah = "auction house", craft = "craft" }
     local function alsoLine(finds, best)
         local parts = {}
