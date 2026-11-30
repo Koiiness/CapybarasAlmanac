@@ -1096,7 +1096,12 @@ pages.Overview = function()
         end
         local where = q.pickup and ((q.starter and ("from " .. q.starter) or "") .. (q.zone and (" in " .. q.zone) or "")) or nil
         local spot = function() return q.questID and ns.Pins.ForQuest(q.questID) end
-        return { key = "q:" .. q.name, icon = ICONS.Quest, title = verb .. q.name .. (q.needs and color("ff8040", "  (do " .. q.needs .. " first)") or ""),
+        -- Same wording as the Quests page.
+        local group = (q.raid and "raid quest") or ((q.dungeon or (q.group or 0) >= 5) and "dungeon quest: bring a group")
+            or ((q.group or 0) > 1 and ("group quest (" .. q.group .. " players)")) or nil
+        if q.dungeon and q.pickup then where = (where and (where .. ", ") or "") .. "done in " .. q.dungeon end
+        return { key = "q:" .. q.name, icon = ICONS.Quest, title = verb .. q.name .. (q.needs and color("ff8040", "  (do " .. q.needs .. " first)") or "")
+                     .. (group and color("ff8040", "  (" .. group .. ")") or ""),
                  sub = "Reward: " .. table.concat(parts, ", ") .. (where and color(GRAY, "  ·  " .. where) or ""),
                  more = function() local sp = spot() return sp and ns.Pins.Directions(sp) or nil end,
                  actions = function()
@@ -1853,8 +1858,12 @@ pages.Professions = function()
                         why = color(GREEN, "Profit ~" .. M(g.profit) .. " each") .. color(GRAY, " (sells for more than its materials)")
                     end
                     if g.upgrade and (g.levelsAway or 0) > 0 then why = why .. color("ff8040", "  ·  wear it at level " .. g.reqLevel) end
-                    -- The skill gap is in the "Get it" line when it comes from a trainer; say it here otherwise.
-                    if (g.gap or 0) > 0 and not (g.where or ""):find("to go") then
+                    -- The skill it needs, and how far you are from it.
+                    if g.skill and g.skill > 0 then
+                        why = why .. ((g.gap or 0) > 0
+                            and color("ff8040", string.format("  ·  needs %s %d (you're %d)", p.name, g.skill, g.skill - g.gap))
+                            or color(GRAY, string.format("  ·  needs %s %d", p.name, g.skill)))
+                    elseif (g.gap or 0) > 0 and not (g.where or ""):find("to go") then
                         why = why .. color("ff8040", string.format("  ·  %d skill points away", g.gap))
                     end
                     -- First way to get it, plus how many others (all of them in the tooltip).
@@ -2013,7 +2022,11 @@ pages.Money = function()
             if money >= goal.amount then msg = "You can afford it now."
             elseif eta then msg = string.format("At this session's pace (%s per hour), about %s of play.", M(rate), ns.Duration(eta))
             else msg = "Play a little longer this session for an estimate of how long it'll take." end
-            if goal.default then msg = msg .. "  Classic price; type /fc goal 120 Mount to change it." end
+            if goal.default and goal.forever then
+                msg = msg .. string.format("  Forever prices you saw: riding %s, mount %s.", M(goal.riding), M(goal.mount))
+            elseif goal.default then
+                msg = msg .. "  Classic price until you visit a riding trainer and a mount vendor (any character)."
+            end
             y = y + 8
             P.Meter({ label = "Saving for: " .. goal.name, value = money, max = goal.amount, money = true, note = msg, doneText = "Ready" })
         end
@@ -2138,7 +2151,7 @@ pages.Settings = function()
     end
     local goal = ns.Gold.Goal()
     P.Choices("Savings goal:", {
-        { label = "Mount at 40", active = goal ~= nil and goal.default == true, onClick = function() ns.char.goal = nil ns.RenderUI() end },
+        { label = "Riding and mount", active = goal ~= nil and goal.default == true, onClick = function() ns.char.goal = nil ns.RenderUI() end },
         { label = "None", active = goal == nil, onClick = function() ns.char.goal = false ns.RenderUI() end },
     })
     P.Note(((goal and not goal.default) and ("Custom goal: " .. goal.name .. ", " .. M(goal.amount) .. ".  ") or "")

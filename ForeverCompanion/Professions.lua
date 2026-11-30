@@ -525,9 +525,11 @@ toGet = function(profName)
         if r.learned == false and r.item then
             local train = PR.TrainInfo(name, r.item, profName)
             local gap = train and train.gap
+            local needSkill = train and train.skill
             if not gap then
                 local th = PR.Thresholds(r)
-                gap = th and math.max(0, (th.learn or 0) + PR.ShiftFor(r) - have) or NEAR_SKILL
+                needSkill = th and th.learn and (th.learn + PR.ShiftFor(r)) or nil
+                gap = needSkill and math.max(0, needSkill - have) or NEAR_SKILL
             end
             -- Too far above your skill to matter yet: skip the costly part.
             if gap <= FAR_SKILL then
@@ -566,7 +568,7 @@ toGet = function(profName)
                 end
                 out[#out + 1] = { name = name, r = r, plan = plan, upgrade = upgrade and true or false, delta = upgrade and a.cmp.delta or 0,
                                   profit = profit, where = #where > 0 and table.concat(where, "; ") or "source unknown", wayList = where, cost = cost, costCopper = costCopper,
-                                  gap = train and train.gap or gap, tier = tier, reqLevel = reqLevel, levelsAway = levelsAway }
+                                  gap = train and train.gap or gap, skill = needSkill, tier = tier, reqLevel = reqLevel, levelsAway = levelsAway }
             end
             end
         end
@@ -663,6 +665,11 @@ local function recordTrainer()
     local count, prof = 0, nil
     for i = 1, GetNumTrainerServices() do
         local name, _, category = GetTrainerServiceInfo(i)
+        if name and category ~= "header" and name:find("Riding") and ns.Gold and ns.Gold.RecordRiding then
+            -- Riding skill (a riding trainer): its real Forever price, for the savings goal.
+            pcall(ns.Gold.RecordRiding, name, GetTrainerServiceCost and GetTrainerServiceCost(i),
+                  GetTrainerServiceLevelReq and GetTrainerServiceLevelReq(i), npc, zone)
+        end
         if name and category ~= "header" then
             local skillName, skillRank
             if GetTrainerServiceSkillReq then skillName, skillRank = GetTrainerServiceSkillReq(i) end
@@ -979,13 +986,15 @@ function PR.Path(profName, target)
             end
         end
         if not best then break end
-        local chance = PR.Chance(best.r, cur)
+        local chance, colorNow = PR.Chance(best.r, cur)
         local crafts = 1 / chance
-        if last and last.c == best then
+        -- A new step when the recipe changes color (orange -> yellow -> green),
+        -- so each step's color and craft count are honest.
+        if last and last.c == best and last.color == colorNow then
             last.crafts, last.to = last.crafts + crafts, cur + 1
         else
             last = { c = best, name = best.name, r = best.r, from = cur, to = cur + 1, crafts = crafts,
-                     color = select(2, PR.Chance(best.r, cur)) }
+                     color = colorNow }
             steps[#steps + 1] = last
         end
         best.uses = best.uses + 1

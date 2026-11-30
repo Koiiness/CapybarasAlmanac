@@ -198,11 +198,11 @@ function Q.RewardItems()
                 end
                 for i = 1, nChoices or 0 do
                     local link = GetQuestLogItemLink("choice", i)
-                    if link then out[#out + 1] = { id = C.ItemID(link), link = link, quest = q.title, choice = true, complete = q.complete } end
+                    if link then out[#out + 1] = { id = C.ItemID(link), link = link, quest = q.title, choice = true, complete = q.complete, group = q.group, questID = q.questID } end
                 end
                 for i = 1, nRewards or 0 do
                     local link = GetQuestLogItemLink("reward", i)
-                    if link then out[#out + 1] = { id = C.ItemID(link), link = link, quest = q.title, complete = q.complete } end
+                    if link then out[#out + 1] = { id = C.ItemID(link), link = link, quest = q.title, complete = q.complete, group = q.group, questID = q.questID } end
                 end
             end)
             if not ok then break end

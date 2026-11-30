@@ -67,7 +67,12 @@ function QD.Info(qid)
     elseif starters and starters[3] and starters[3][1] then
         info.starter = "an item"
     end
-    info.zone = info.zone or areaName(Q.zoneOrSort(qid))
+    local area = areaName(Q.zoneOrSort(qid))
+    info.zone = info.zone or area
+    -- Quests filed under a dungeon are done inside it (bring a group).
+    if area and ns.Research and ns.Research.IsDungeon and ns.Research.IsDungeon(area) then info.dungeon = area end
+    local flags = Q.questFlags and Q.questFlags(qid)
+    if flags and bit.band(flags, 64) ~= 0 then info.raid = true end
     local pre = Q.preQuestSingle(qid) or Q.preQuestGroup(qid)
     if pre then
         for _, p in ipairs(pre) do

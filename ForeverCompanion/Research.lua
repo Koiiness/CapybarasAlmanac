@@ -76,6 +76,9 @@ local function dungeonLevels(name)
     end
 end
 
+-- Is this the name of a dungeon or raid we know?
+function R.IsDungeon(name) return dungeonLevels(name) ~= nil end
+
 function R.HasJournal()
     return EJ_GetNumTiers and EJ_SelectTier and EJ_GetInstanceByIndex and EJ_SelectInstance and EJ_GetNumLoot
         and C_EncounterJournal and C_EncounterJournal.GetLootInfoByIndex and true or false
@@ -342,7 +345,8 @@ local function buildIndex()
     local bySlot = {}
     for _, q in ipairs(ns.Quests and ns.Quests.RewardItems() or {}) do
         if q.id then
-            add(bySlot, q.id, { kind = "quest", quest = q.title or q.quest, choice = q.choice, complete = q.complete })
+            add(bySlot, q.id, { kind = "quest", quest = q.title or q.quest, choice = q.choice, complete = q.complete,
+                                 group = q.group, questID = q.questID })
             counts.quest = counts.quest + 1
         end
     end
@@ -351,7 +355,8 @@ local function buildIndex()
         local ok, info = pcall(ns.QuestDB.Info, rw.quest)
         if ok and info and not info.inLog then
             add(bySlot, rw.item, { kind = "quest", quest = info.name, questID = rw.quest, pickup = true, starter = info.starter,
-                                   zone = info.zone, needs = info.needs, qlevel = info.level, req = info.req })
+                                   zone = info.zone, needs = info.needs, qlevel = info.level, req = info.req,
+                                   dungeon = info.dungeon, raid = info.raid })
             counts.quest = counts.quest + 1
         end
     end
@@ -923,6 +928,7 @@ function R.Plan()
                 local req = f.source.req
                 q = { name = key, items = {}, score = 0, complete = f.source.complete, pickup = f.source.pickup, questID = f.source.questID,
                       starter = f.source.starter, zone = f.source.zone, needs = f.source.needs, req = req,
+                      group = f.source.group, dungeon = f.source.dungeon, raid = f.source.raid,
                       when = (req and req > level) and "soon" or "now", inLevels = (req and req > level) and (req - level) or nil }
                 quests[key] = q
             end

@@ -23,6 +23,38 @@ ns:On("MERCHANT_SHOW", function()
     end
 end)
 
+-- Riding and mount prices, as Forever charges them (account-wide, kept).
+-- The first riding skill a riding trainer teaches, and the cheapest mount a
+-- mount vendor sells.
+function GO.RecordRiding(name, cost, level, npc, zone)
+    if not cost or cost <= 0 then return end
+    local cur = ns.db.ridingPrice
+    -- Keep the first (cheapest) riding skill.
+    if cur and cur.cost and cur.cost < cost and cur.name ~= name then return end
+    ns.db.ridingPrice = { name = name, cost = cost, level = level, npc = npc, zone = zone, t = time() }
+end
+ns:On("MERCHANT_SHOW", function()
+    if not (GetMerchantNumItems and GetMerchantItemInfo and GetMerchantItemLink) then return end
+    C_Timer.After(0.3, function()
+        local ok, err = pcall(function()
+            local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+            for i = 1, GetMerchantNumItems() do
+                local link = GetMerchantItemLink(i)
+                local classID, subID = link and instant and select(6, instant(link)), link and instant and select(7, instant(link))
+                if classID == 15 and subID == 5 then
+                    local name, _, price = GetMerchantItemInfo(i)
+                    local cur = ns.db.mountPrice
+                    if price and price > 0 and (not cur or price <= cur.cost) then
+                        ns.db.mountPrice = { name = name, cost = price, npc = UnitName("npc"),
+                                             zone = GetZoneText and GetZoneText(), t = time() }
+                    end
+                end
+            end
+        end)
+        if not ok then ns:LogError("mount vendor", err) end
+    end)
+end)
+
 ----------------------------------------------------------------------
 -- Session gold rate
 ----------------------------------------------------------------------
@@ -75,11 +107,27 @@ function GO.Spendable()
     return math.max(0, GetMoney() - (GO.Reserve()))
 end
 
--- The savings goal: yours if set, else riding and a mount at 40 (Classic price).
+-- The savings goal: yours if set, else riding and a mount. Uses the prices
+-- Forever charged when you visited a riding trainer and a mount vendor;
+-- the Classic price (90g at level 40) until both are known.
 function GO.Goal()
     local g = ns.char and ns.char.goal
     if g == false then return end
     if g then return g end
+    local riding, mount = ns.db.ridingPrice, ns.db.mountPrice
+    local level = (riding and riding.level and riding.level > 0) and riding.level or 40
+    -- Already riding: nothing to save for by default.
+    if GetNumSkillLines and GetSkillLineInfo then
+        for i = 1, GetNumSkillLines() do
+            local skill = GetSkillLineInfo(i)
+            if skill and skill:find("Riding") then return end
+        end
+    end
+    if UnitLevel("player") >= level + 10 then return end
+    if riding and mount then
+        return { name = "Riding and a mount at level " .. level, amount = riding.cost + mount.cost, default = true,
+                 forever = true, riding = riding.cost, mount = mount.cost }
+    end
     if UnitLevel("player") < 40 then
         return { name = "Riding and a mount at level 40", amount = 90 * 10000, default = true }
     end
