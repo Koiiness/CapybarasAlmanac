@@ -3397,3 +3397,45 @@ blockedLog:SetScript("OnEvent", function(_, event, addon, fn)
         tostring(InCombatLockdown()), (debugstack and debugstack(3, 6, 0) or ""):gsub("\n", " | ")))
     for i = #ns.db.diag.blocked, 11, -1 do ns.db.diag.blocked[i] = nil end
 end)
+
+-- For UX reviews: opens every page and tab of the full window in turn and
+-- takes a screenshot of each (/fc tour).
+ns:Command("tour", "screenshot every page and tab of the full window, for a UX review", function()
+    if InCombatLockdown() then ns:Print("after combat.") return end
+    if not frame then build() end
+    if docked then ns.Undock() end
+    local steps, i, shots = {}, 0, 0
+    for _, page in ipairs(PAGE_ORDER) do steps[#steps + 1] = { page = page } end
+    local function nextStep()
+        i = i + 1
+        local st = steps[i]
+        if not st then ns:Print("tour done: " .. shots .. " screenshots.") return end
+        current = st.page
+        if st.tab then sectionState[st.page] = st.tab end
+        frame:Show()
+        scroll:SetVerticalScroll(0)
+        ns.RenderUI()
+        -- First visit to a page with tabs: visit each tab instead.
+        if not st.tab and sec.list and #sec.list > 1 then
+            local list = {}
+            for _, s in ipairs(sec.list) do list[#list + 1] = s end
+            table.sort(list, function(a, b) return a.order < b.order end)
+            for j = #list, 1, -1 do table.insert(steps, i + 1, { page = st.page, tab = list[j].name }) end
+            C_Timer.After(0.1, nextStep)
+            return
+        end
+        C_Timer.After(1.5, function()
+            if InCombatLockdown() then ns:Print("tour stopped for combat.") return end
+            Screenshot()
+            shots = shots + 1
+            ns.db.diag = ns.db.diag or {}
+            ns.db.diag.tour = ns.db.diag.tour or {}
+            ns.db.diag.tour[shots] = date("%H:%M:%S") .. " " .. st.page .. (st.tab and ("/" .. st.tab) or "")
+            C_Timer.After(1.0, nextStep)
+        end)
+    end
+    ns.db.diag = ns.db.diag or {}
+    ns.db.diag.tour = {}
+    ns:Print("tour: a screenshot of each page and tab, about 2.5 s each. Don't press anything until it's done.")
+    nextStep()
+end)
