@@ -2602,12 +2602,17 @@ local function dockTab(host, page, tab)
         -- Parented to the screen, not the window: some of WoW's windows clip
         -- anything drawn outside their edges, which hid the tab.
         t = CreateFrame("Button", nil, UIParent, "BackdropTemplate")
-        t:SetSize(30, 30)
+        t:SetSize(112, 26)
         t:SetClampedToScreen(true)
         t:SetBackdrop(ROUNDED)
         t.icon = t:CreateTexture(nil, "ARTWORK")
-        t.icon:SetSize(18, 18)
-        t.icon:SetPoint("CENTER")
+        t.icon:SetSize(16, 16)
+        t.icon:SetPoint("LEFT", 7, 0)
+        t.label = t:CreateFontString(nil, "OVERLAY")
+        t.label:SetFontObject(GameFontNormalSmall)
+        t.label:SetPoint("LEFT", t.icon, "RIGHT", 5, 0)
+        t.label:SetText("Companion")
+        t:SetWidth(math.ceil(t.label:GetStringWidth()) + 40)
         t.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
         t.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
         local hl = t:CreateTexture(nil, "HIGHLIGHT")
@@ -2635,14 +2640,19 @@ local function dockTab(host, page, tab)
         tabs[host] = t
     end
     TH.SkinTooltip(t, 0.9)
-    t:SetFrameStrata(host:GetFrameStrata())
-    t:SetFrameLevel(host:GetFrameLevel() + 20)
+    -- Above the window and anything else at its level: the window's own
+    -- side tabs (Professions) were covering it.
+    t:SetFrameStrata("HIGH")
+    t:SetFrameLevel(10)
     t:ClearAllPoints()
-    -- On the outer edge, near the top, like WoW's own side tabs.
-    local cx = host:GetCenter()
-    if not cx or cx < (UIParent:GetWidth() / 2) then t:SetPoint("TOPLEFT", host, "TOPRIGHT", 0, -70)
-    else t:SetPoint("TOPRIGHT", host, "TOPLEFT", 0, -70) end
+    -- Hanging below the window's bottom-right corner, like WoW's own bottom
+    -- tabs; nothing else of WoW's sits there.
+    t:SetPoint("TOPRIGHT", host, "BOTTOMRIGHT", -14, 3)
     t:SetShown(ns.db.settings.dock ~= false)
+    C_Timer.After(2, function()
+        local d = ns.db.diag and ns.db.diag.dock and ns.db.diag.dock.tabs and ns.db.diag.dock.tabs[name]
+        if d then d.visibleLater = t:IsVisible() d.hostShownLater = host:IsShown() end
+    end)
     -- Where it ended up, for checking from the saved file.
     ns.db.diag = ns.db.diag or {}
     ns.db.diag.dock = ns.db.diag.dock or {}
