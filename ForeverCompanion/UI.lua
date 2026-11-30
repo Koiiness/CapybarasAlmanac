@@ -2327,7 +2327,10 @@ pages.Quests = function()
         P.Section("Turn in", "Turn in (" .. #t.complete .. ")", 1)
         P.Note(color(GREEN, t.completeXP .. " XP") .. color(GRAY, string.format(" waiting, %.0f%% of a level", s.max > 0 and t.completeXP / s.max * 100 or 0)))
         for _, q in ipairs(t.complete) do
-            P.Row({ key = "ti:" .. tostring(q.questID or q.title), icon = ICONS.Quest, title = q.title, right = q.xp > 0 and (q.xp .. " XP") or nil,
+            -- Where to turn it in, right on the row.
+            local spot = q.questID and ns.Pins.ForQuest(q.questID, true)
+            P.Row({ key = "ti:" .. tostring(q.questID or q.title), icon = ICONS.Quest, title = q.title, right = q.xp > 0 and (ns.Num(q.xp) .. " XP") or nil,
+                    sub = spot and color(GRAY, "Turn in to " .. ns.Pins.WhoWhere(spot)) or nil,
                     more = function() local sp = q.questID and ns.Pins.ForQuest(q.questID, true) return sp and ("Turn in to " .. (sp.label or "?") .. ". " .. ns.Pins.Directions(sp)) or nil end,
                     actions = function()
                         local sp = q.questID and ns.Pins.ForQuest(q.questID, true)
@@ -2340,7 +2343,9 @@ pages.Quests = function()
     if #t.active == 0 then P.Note("Your quest log is empty. The Zones tab shows good places to pick some up.", GRAY) end
     for _, q in ipairs(t.active) do
         local hex = ns.Quests.DiffHex[q.diff]
-        P.Row({ key = "aq:" .. tostring(q.questID or q.title), title = color(hex, q.title) .. color(GRAY, "  ·  Lvl " .. (q.level or 0)), sub = q.advice,
+        local sub = q.advice
+        if q.diff == "yellow" and q.zone then sub = q.zone end
+        P.Row({ key = "aq:" .. tostring(q.questID or q.title), title = color(hex, q.title) .. color(GRAY, "  ·  Lvl " .. (q.level or 0)), sub = sub,
                 right = q.xp > 0 and (q.xp .. " XP") or nil,
                 more = q.questID and function()
                     local sp = ns.Pins.ForQuestObjective(q.questID)

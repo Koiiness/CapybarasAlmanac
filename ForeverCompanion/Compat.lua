@@ -398,6 +398,7 @@ function C.GetQuests()
     local out = {}
     if C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetInfo then
         local n = C_QuestLog.GetNumQuestLogEntries()
+        local zone   -- the quest log's heading above each quest (its zone)
         for i = 1, n do
             local q = C_QuestLog.GetInfo(i)
             if q and not q.isHidden then
@@ -405,17 +406,20 @@ function C.GetQuests()
                 if not q.isHeader and q.questID and C_QuestLog.IsComplete then
                     complete = C_QuestLog.IsComplete(q.questID)
                 end
-                out[#out + 1] = { title = q.title, level = q.level, questID = q.questID,
+                if q.isHeader then zone = q.title end
+                out[#out + 1] = { title = q.title, level = q.level, questID = q.questID, zone = not q.isHeader and zone or nil,
                                   header = q.isHeader, complete = complete, group = q.suggestedGroup }
             end
         end
         return out
     end
     if GetNumQuestLogEntries and GetQuestLogTitle then
+        local zone
         for i = 1, GetNumQuestLogEntries() do
             local title, level, group, isHeader, _, isComplete, _, questID = GetQuestLogTitle(i)
             if title then
-                out[#out + 1] = { title = title, level = level, questID = questID, header = isHeader,
+                if isHeader then zone = title end
+                out[#out + 1] = { title = title, level = level, questID = questID, header = isHeader, zone = not isHeader and zone or nil,
                                   complete = (isComplete == 1 or isComplete == true), group = group }
             end
         end

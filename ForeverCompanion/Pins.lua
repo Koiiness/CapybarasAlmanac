@@ -12,6 +12,12 @@ ns.Pins = PN
 
 local function DB() return _G.LibQuestieDB end
 local function areaName(areaId) return areaId and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(areaId) or nil end
+-- "Wharfmaster Dizzywig, Ratchet" style: who and where, for a list row.
+function PN.WhoWhere(spot)
+    if not spot then return end
+    local zone = areaName(spot.area)
+    return (spot.label or "?") .. (zone and (", " .. zone) or "")
+end
 
 -- Questie's zone lookup (area ID <-> map ID, dungeon entrances), when Questie is loaded.
 local function zoneDB()
