@@ -84,7 +84,7 @@ try {
         } catch { }
         Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
     } else {
-        Write-Host 'Downloading the latest Capybaras' Almanac release from GitHub...'
+        Write-Host "Downloading the latest Capybaras' Almanac release from GitHub..."
         try {
             Invoke-WebRequest -Uri $releaseZip -OutFile $zip -UseBasicParsing
         } catch {
@@ -110,7 +110,8 @@ try {
     # Renamed from Forever Companion: remove the old addon folder (so it
     # doesn't load twice) and copy its saved settings across, once.
     $old = Join-Path $addons 'ForeverCompanion'
-    if (Test-Path (Join-Path $old 'ForeverCompanion.toc')) { Remove-Item -Path $old -Recurse -Force }
+    $renamed = Test-Path (Join-Path $old 'ForeverCompanion.toc')
+    if ($renamed) { Remove-Item -Path $old -Recurse -Force }
     $wtf = Join-Path $forever 'WTF\Account'
     if (Test-Path $wtf) {
         Get-ChildItem -Path $wtf -Directory | ForEach-Object {
@@ -125,7 +126,12 @@ try {
     Write-Host ''
     Write-Host "Capybaras Almanac $version is installed in:"
     Write-Host "  $dest"
-    Write-Host 'If the game is running, type /reload in chat and press Enter.'
+    if ($renamed) {
+        # WoW only finds a new addon folder when the game starts.
+        Write-Host 'Forever Companion is now Capybaras Almanac. If the game is running, quit it fully and start it again (a /reload is not enough this time).'
+    } else {
+        Write-Host 'If the game is running, type /reload in chat and press Enter.'
+    }
     Write-Host '(Installed into the wrong place? Delete wow-forever-path.txt next to this file and run it again.)'
 }
 catch {
