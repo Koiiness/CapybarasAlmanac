@@ -2642,8 +2642,14 @@ local function dockTab(host, page, tab)
 end
 
 local function dockTo(host, page, tab)
+    ns.db.diag = ns.db.diag or {}
+    ns.db.diag.dock = ns.db.diag.dock or {}
+    ns.db.diag.dock.last = { host = host:GetName(), page = page, t = date("%H:%M:%S"), setting = tostring(ns.db.settings.dock) }
     if ns.db.settings.dock == false then return end
     local name = dockTab(host, page, tab)
+    local tb = tabs[host]
+    ns.db.diag.dock.last.tabShown = tb and tb:IsShown() or false
+    ns.db.diag.dock.last.tabVisible = tb and tb:IsVisible() or false
     -- Only opens by itself if you left it open beside this window last time.
     local remembered = ns.db.ui and ns.db.ui.dockOpen and ns.db.ui.dockOpen[name]
     if remembered then openDock(host, page, tab) end
@@ -2686,6 +2692,10 @@ local function hookHosts()
         local f = _G[d[1]]
         if f and not hooked[f] then
             hooked[f] = true
+            ns.db.diag = ns.db.diag or {}
+            ns.db.diag.dock = ns.db.diag.dock or {}
+            ns.db.diag.dock.hooked = ns.db.diag.dock.hooked or {}
+            ns.db.diag.dock.hooked[d[1]] = date("%H:%M:%S")
             f:HookScript("OnShow", function(self) C_Timer.After(0.05, function() if self:IsShown() then dockTo(self, d[2], d[3]) end end) end)
             f:HookScript("OnHide", function(self) onHostHide(self) end)
             if f:IsShown() then dockTo(f, d[2], d[3]) end
