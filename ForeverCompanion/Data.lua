@@ -236,17 +236,144 @@ D.DungeonFaction = { ["Ragefire Chasm"] = "Horde", ["The Stockade"] = "Alliance"
 ----------------------------------------------------------------------
 -- WoW Forever talent builds: the order to spend points, one entry per
 -- pick ("Talent:points"). Used to say which talent is best to take next.
--- Add more specs in the same format.
+-- From Icy Veins' WoW Forever leveling guides (their talent calculators'
+-- point order), checked 2026-11-29. Add more specs in the same format.
 ----------------------------------------------------------------------
 D.ForeverBuilds = {
+    DRUID = {
+        Balance = {
+            name = "Balance leveling (10-60)",
+            source = "Icy Veins' WoW Forever Balance Druid leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/balance-druid-leveling",
+            order = "Starlight Wrath:5,Nature's Reach:2,Moonglow:1,Nature's Majesty:2,Nature's Splendor:1,Moonglow:2,"
+                .. "Genesis:2,Insect Swarm:1,Nature's Focus:5,Reflection:3,Genesis:3,Moon and Stars:1,Nature's Grace:1,"
+                .. "Eclipse:3,Moon and Stars:1,Improved Starfire:2,Vengeance:3,Moonkin Form:1,Vengeance:2,Naturalist:2,"
+                .. "Bloom:1,Naturalist:3,Heart of the Wild:4",
+        },
+        ["Feral (Cat)"] = {
+            name = "Feral leveling (10-60)",
+            source = "Icy Veins' WoW Forever Feral Druid leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/feral-druid-leveling",
+            order = "Ferocity:5,Feral Instinct:3,Feral Swiftness:2,Feral Charge:1,Savage Fury:2,Sharpened Claws:2,"
+                .. "Lacerate:1,Blood Frenzy:2,Predatory Discipline:1,Predatory Strikes:1,Leader of the Pack:1,"
+                .. "Natural Instinct:2,Predatory Strikes:2,Rend and Tear:5,Primal Bite:1,Shifting Power:1,"
+                .. "Heart of the Wild:5,Naturalist:5,Genesis:5,Nature's Reach:2,Nature's Majesty:2",
+        },
+        Restoration = {
+            name = "Restoration leveling (10-60)",
+            source = "Icy Veins' WoW Forever Restoration Druid leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/restoration-druid-leveling",
+            order = "Starlight Wrath:5,Nature's Focus:5,Reflection:3,Nature's Reach:2,Nature's Majesty:2,Moonglow:1,"
+                .. "Nature's Splendor:1,Moonglow:2,Genesis:2,Insect Swarm:1,Naturalist:2,Bloom:1,Naturalist:3,"
+                .. "Gift of Nature:1,Swiftmend:1,Gift of Nature:4,Nature's Swiftness:1,Living Spirit:3,"
+                .. "Improved Rejuvenation:3,Improved Regrowth:5,Wild Growth:1,Genesis:2",
+        },
+    },
+    HUNTER = {
+        ["Beast Mastery"] = {
+            name = "Beast Mastery leveling (10-60)",
+            source = "Icy Veins' WoW Forever Beast Mastery Hunter leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/beast-mastery-hunter-leveling",
+            order = "Deadly Aspects:5,Focused Fire:2,Improved Revive Pet:2,Endurance Training:1,Pathfinding:2,"
+                .. "Bestial Swiftness:1,Unleashed Fury:2,Summon Hawk:1,Unleashed Fury:3,Ferocity:1,Bestial Discipline:2,"
+                .. "Ferocity:4,Intimidation:1,Frenzy:3,Bestial Wrath:1,Frenzy:1,Lethal Attacks:5,Careful Aim:5,"
+                .. "Rapid Killing:2,Improved Tracking:5,Improved Stings:2",
+        },
+        Marksmanship = {
+            name = "Marksmanship leveling (10-60)",
+            source = "Icy Veins' WoW Forever Marksmanship Hunter leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/marksmanship-hunter-leveling",
+            order = "Lethal Attacks:5,Careful Aim:5,Rapid Killing:2,Improved Stings:3,Trueshot Aura:1,Mortal Shots:4,"
+                .. "Rapid Recuperation:2,Mortal Shots:1,Barrage:2,Ranged Weapon Specialization:5,Sniper Shot:1,"
+                .. "Deadly Aspects:5,Focused Fire:2,Improved Revive Pet:2,Endurance Training:1,Pathfinding:2,"
+                .. "Bestial Swiftness:1,Barrage:1,Unleashed Fury:2,Summon Hawk:1,Unleashed Fury:3",
+        },
+        Survival = {
+            name = "Survival leveling (10-60)",
+            source = "Icy Veins' WoW Forever Survival Hunter leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/survival-hunter-leveling",
+            order = "Improved Tracking:5,Savage Strikes:2,Survivalist:3,Surefooted:3,Clever Traps:2,Predator's Edge:5,"
+                .. "Strider Kick:1,Resourcefulness:2,Expose Prey:2,Deadly Aspects:5,Focused Fire:2,Lethal Attacks:5,"
+                .. "Careful Aim:5,Lightning Reflexes:5,Lacerating Strikes:1,Survival Tactics:2,"
+                .. "Survivalist's Discipline:1",
+        },
+    },
+    MAGE = {
+        Arcane = {
+            name = "Arcane leveling (10-60)",
+            source = "Icy Veins' WoW Forever Arcane Mage leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/arcane-mage-leveling",
+            order = "Wand Specialization:2,Improved Channeling:3,Missile Barrage:2,Arcane Concentration:3,Arcane Blast:1,"
+                .. "Precision:2,Improved Channeling:2,Arcane Concentration:2,Arcane Wrath:1,Arcane Meditation:3,"
+                .. "Arcane Subtlety:1,Presence of Mind:1,Arcane Mind:5,Arcane Instability:3,Arcane Subtlety:1,"
+                .. "Arcane Power:1,Incineration:5,Accelerant:5,Improved Fire Blast:2,Ignite:2,Pyroblast:1,Heating Up:1,"
+                .. "Ignite:1,Precision:1",
+        },
+        Fire = {
+            name = "Fire leveling (10-60)",
+            source = "Icy Veins' WoW Forever Fire Mage leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/fire-mage-leveling",
+            order = "Wand Specialization:2,Improved Channeling:3,Missile Barrage:2,Arcane Concentration:3,Arcane Blast:1,"
+                .. "Precision:2,Improved Channeling:2,Arcane Concentration:2,Arcane Meditation:3,Incineration:5,"
+                .. "Accelerant:5,Improved Fire Blast:2,Ignite:2,Pyroblast:1,Heating Up:1,Ignite:3,Improved Scorch:1,"
+                .. "Blast Wave:1,Critical Mass:3,Improved Scorch:1,Fire Power:3,Improved Scorch:1,Master of Elements:1,"
+                .. "Combustion:1",
+        },
+        Frost = {
+            name = "Frost leveling (10-60)",
+            source = "Icy Veins' WoW Forever Frost Mage leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/frost-mage-leveling",
+            order = "Precision:2,Improved Frostbolt:3,Frostbite:3,Improved Frostbolt:2,Ice Lance:1,Ice Shards:4,Shatter:3,"
+                .. "Ice Shards:1,Ice Block:1,Fingers of Frost:2,Cold Snap:1,Improved Cone of Cold:3,Frost Channeling:3,"
+                .. "Improved Blizzard:1,Ice Barrier:1,Precision:1,Winter's Chill:5,Arctic Reach:2,Permafrost:2,"
+                .. "Improved Blizzard:2,Frost Warding:1,Arcane Resilience:3,Wand Specialization:2,Arcane Subtlety:2",
+        },
+    },
+    PALADIN = {
+        Retribution = {
+            name = "Retribution leveling (10-60)",
+            source = "Icy Veins' WoW Forever Retribution Paladin leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/retribution-paladin-leveling",
+            order = "Deflection:5,Improved Judgement:2,Conviction:3,Pursuit of Justice:2,Seal of Command:1,"
+                .. "Sanctified Judgement:2,Sacred Arbiter:1,Two-Handed Weapon Specialization:3,Sanctified Judgement:1,"
+                .. "Vengeance:3,Repentance:1,Vindication:1,Champion of the Light:5,Unsealed Wrath:1,Divine Strength:5,"
+                .. "Reverence:2,Improved Seals:3,Holy Conduit:2,Improved Seals:2,Purifying Power:2,Divine Precision:2,"
+                .. "Vindication:2",
+            notes = {
+                ["Deflection"] = "The guide's choice for soloing; Benediction (less mana) is its alternative.",
+                ["Pursuit of Justice"] = "Faster running: saves a lot of travel time all the way to 60.",
+                ["Repentance"] = "Crowd control; also boosts Judgement with Seal of Command.",
+                ["Champion of the Light"] = "Gear toward Spell Power and Intellect once you take this.",
+            },
+        },
+        Protection = {
+            name = "Protection leveling (10-60)",
+            source = "Icy Veins' WoW Forever Protection Paladin leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/protection-paladin-leveling",
+            order = "Benediction:5,Conviction:3,Improved Judgement:2,Pursuit of Justice:2,Redoubt:5,Precision:3,"
+                .. "Sacred Duty:2,Shield Specialization:2,Templar's Bulwark:1,Toughness:2,Swift Judgement:1,"
+                .. "Improved Righteous Fury:3,Anticipation:1,Holy Shield:1,Reckoning:5,Iron Creed:3,Anticipation:1,"
+                .. "Shieldsworn:1,Anticipation:3,Sanctified Judgement:3,Sacred Arbiter:1,Toughness:1",
+        },
+        Holy = {
+            name = "Holy leveling (10-60)",
+            source = "Icy Veins' WoW Forever Holy Paladin leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/holy-paladin-leveling",
+            order = "Benediction:5,Conviction:3,Improved Judgement:2,Pursuit of Justice:2,Spiritual Focus:5,Reverence:2,"
+                .. "Healing Light:3,Illumination:5,Oath of Light:1,Infusion of Light:2,Holy Conduit:2,Holy Shock:1,"
+                .. "Boundless Light:2,Divine Favor:1,Consecrated Ground:1,Holy Power:5,Light's Vigil:1,"
+                .. "Divine Intellect:5,Consecrated Ground:1,Improved Seals:2",
+        },
+    },
     PRIEST = {
         Discipline = {
             name = "Discipline leveling (10-60)",
-            source = "kami-labs.fr, based on Icy Veins' Forever leveling guide",
+            source = "Icy Veins' WoW Forever Discipline Priest leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/discipline-priest-leveling",
             order = "Wand Specialization:2,Spirit Tap:5,Twilight Focus:3,Power in Light:5,Mental Strength:3,Meditation:3,"
-                .. "Mental Strength:2,Improved Power Word: Shield:3,Soul Warding:1,Mental Agility:1,Penance:1,Renewed Hope:4,"
-                .. "Divine Aegis:1,Renewed Hope:1,Divine Aegis:2,Mental Agility:1,Power Infusion:1,Holy Specialization:5,"
-                .. "Divine Fury:5,Mental Agility:1,Inner Focus:1",
+                .. "Mental Strength:2,Improved Power Word: Shield:3,Soul Warding:1,Mental Agility:1,Penance:1,"
+                .. "Renewed Hope:4,Divine Aegis:1,Renewed Hope:1,Divine Aegis:2,Mental Agility:1,Power Infusion:1,"
+                .. "Holy Specialization:5,Divine Fury:5,Mental Agility:1,Inner Focus:1",
             notes = {
                 ["Spirit Tap"] = "Shadow talent the guide takes early: big mana and health regen after kills while leveling.",
                 ["Twilight Focus"] = "Worth more when leveling solo than in groups.",
@@ -256,8 +383,147 @@ D.ForeverBuilds = {
                 ["Power Infusion"] = "Guides rate it a weak capstone; take it after the core talents.",
             },
         },
+        Holy = {
+            name = "Holy leveling (10-60)",
+            source = "Icy Veins' WoW Forever Holy Priest leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/holy-priest-leveling",
+            order = "Wand Specialization:2,Spirit Tap:5,Twilight Focus:3,Improved Renew:3,Twin Disciplines:3,"
+                .. "Mental Strength:5,Meditation:3,Divine Fury:4,Holy Nova:1,Inspiration:1,Divine Fury:1,"
+                .. "Holy Specialization:2,Searing Light:2,Improved Healing:3,Spirit of Redemption:1,Litany of Light:2,"
+                .. "Spiritual Guidance:2,Spiritual Healing:3,Spiritual Guidance:2,Prayer of Mending:1,"
+                .. "Spiritual Guidance:1,Inner Focus:1",
+        },
+        Shadow = {
+            name = "Shadow leveling (10-60)",
+            source = "Icy Veins' WoW Forever Shadow Priest leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/shadow-priest-leveling",
+            order = "Wand Specialization:2,Spirit Tap:5,Improved Shadow Word: Pain:2,Improved Mind Blast:3,Mind Flay:1,"
+                .. "Improved Mind Flay:2,Improved Mind Blast:1,Shadow Focus:1,Vampiric Embrace:1,Dark Inspiration:5,"
+                .. "Devouring Contagion:2,Shadow Weaving:2,Darkness:5,Shadowform:1,Twin Disciplines:5,Mental Strength:3,"
+                .. "Meditation:3,Twilight Focus:3,Shadow Weaving:1,Silence:1,Shadow Focus:2",
+        },
+    },
+    ROGUE = {
+        Assassination = {
+            name = "Assassination leveling (10-60)",
+            source = "Icy Veins' WoW Forever Assassination Rogue leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/assassination-rogue-leveling",
+            order = "Remorseless Attacks:2,Malice:3,Ruthlessness:3,Malice:2,Blood Splatter:1,Lethality:2,"
+                .. "Improved Slice and Dice:2,Cold Blood:1,Vile Poisons:4,Venom:1,Relentless Strikes:4,Seal Fate:3,"
+                .. "Relentless Strikes:1,Vile Poisons:1,Mutilate:1,Opportunity:5,Coup de Grace:3,Lightning Reflexes:2,"
+                .. "Precision:3,Puncturing Wounds:3,Composure:2,Endurance:2",
+        },
+        Combat = {
+            name = "Combat leveling (10-60)",
+            source = "Icy Veins' WoW Forever Combat Rogue leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/combat-rogue-leveling",
+            order = "Efficient Strikes:2,Coup de Grace:3,Precision:2,Deflection:3,Riposte:1,Precision:1,Composure:2,"
+                .. "Endurance:1,Flawless Execution:1,Weapon Expertise:2,Aggression:2,Blade Flurry:1,Hack and Slash:4,"
+                .. "Flash of Steel:5,Adrenaline Rush:1,Hack and Slash:1,Aggression:1,Dual Wield Specialization:2,"
+                .. "Remorseless Attacks:2,Malice:3,Ruthlessness:3,Malice:2,Blood Splatter:1,Lethality:2,"
+                .. "Improved Slice and Dice:2,Cold Blood:1",
+        },
+        Subtlety = {
+            name = "Subtlety leveling (10-60)",
+            source = "Icy Veins' WoW Forever Subtlety Rogue leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/subtlety-rogue-leveling",
+            order = "Opportunity:5,Camouflage:3,Dirty Deeds:2,Premeditation:1,Initiative:3,Serrated Blades:1,"
+                .. "Ghostly Strike:1,Serrated Blades:2,Master of Deception:2,Hemorrhage:1,Preparation:1,Setup:3,"
+                .. "Boot Knife:5,Death Mark:1,Efficient Strikes:2,Malice:5,Ruthlessness:3,Improved Slice and Dice:2,"
+                .. "Blood Splatter:1,Coup de Grace:3,Precision:3,Improved Slice and Dice:1",
+        },
+    },
+    SHAMAN = {
+        Elemental = {
+            name = "Elemental leveling (10-60)",
+            source = "Icy Veins' WoW Forever Elemental Shaman leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/elemental-shaman-leveling",
+            order = "Concussion:5,Elemental Alacrity:3,Call of Flame:2,Elemental Focus:1,Call of Flame:1,Convection:3,"
+                .. "Earthbound:1,Trial by Fire:2,Eye of the Storm:2,Call of Thunder:1,Lightning Overload:3,"
+                .. "Eye of the Storm:1,Elemental Fury:5,Lightning Mastery:1,Tidal Focus:5,Mindfulness:3,"
+                .. "Improved Reincarnation:2,Water Shield:1,Thundering Strikes:5,Convection:2,Ancestral Knowledge:2",
+        },
+        Enhancement = {
+            name = "Enhancement leveling (10-60)",
+            source = "Icy Veins' WoW Forever Enhancement Shaman leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/enhancement-shaman-leveling",
+            order = "Thundering Strikes:5,Mental Dexterity:3,Ancestral Knowledge:2,Shamanistic Focus:1,"
+                .. "Elemental Weapons:3,Ancestral Knowledge:1,Stormstrike:1,Improved Ghost Wolf:2,Flurry:2,"
+                .. "Improved Stormstrike:2,Spirit Weapons:1,Tidal Focus:5,Mindfulness:3,Mental Quickness:2,"
+                .. "Maelstrom Weapon:1,Totemic Focus:2,Water Shield:1,Concussion:5,Elemental Devastation:3,"
+                .. "Call of Flame:2,Elemental Focus:1,Flurry:3",
+        },
+        Restoration = {
+            name = "Restoration leveling (10-60)",
+            source = "Icy Veins' WoW Forever Restoration Shaman leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/restoration-shaman-leveling",
+            order = "Tidal Focus:5,Mindfulness:3,Improved Healing Wave:2,Water Shield:1,Improved Healing Wave:3,"
+                .. "Healing Focus:1,Mana Tide Totem:1,Tidal Mastery:4,Nature's Swiftness:1,Healing Way:3,Tidal Mastery:1,"
+                .. "Purification:5,Riptide:1,Healing Focus:2,Ancestral Healing:3,Thundering Strikes:5,"
+                .. "Restorative Totems:5,Ancestral Knowledge:5",
+        },
+    },
+    WARLOCK = {
+        Affliction = {
+            name = "Affliction leveling (10-60)",
+            source = "Icy Veins' WoW Forever Affliction Warlock leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/affliction-warlock-leveling",
+            order = "Suppression:4,Improved Corruption:5,Grim Reach:1,Improved Bane of Agony:2,Pandemic:3,Nightfall:2,"
+                .. "Malevolence:3,Siphon Life:1,Demonic Embrace:5,Demonic Aegis:2,Fel Vitality:3,Demonic Sacrifice:1,"
+                .. "Malevolence:2,Grim Reach:1,Improved Life Tap:1,Shadow Mastery:5,Wrack:1,Improved Life Tap:1,"
+                .. "Soul Siphon:3,Improved Drains:3,Fel Concentration:2",
+        },
+        Demonology = {
+            name = "Demonology leveling (10-60)",
+            source = "Icy Veins' WoW Forever Demonology Warlock leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/demonology-warlock-leveling",
+            order = "Unholy Power:5,Demonic Energies:2,Fel Vitality:3,Master Summoner:2,Improved Voidwalker:3,"
+                .. "Demonic Brand:3,Fel Domination:1,Demonic Sacrifice:1,Soul Link:1,Demonic Knowledge:3,Demonic Aegis:1,"
+                .. "Master Demonologist:5,Demonic Pact:1,Suppression:4,Improved Corruption:5,Improved Life Tap:1,"
+                .. "Improved Bane of Agony:2,Pandemic:3,Malevolence:5",
+        },
+        Destruction = {
+            name = "Destruction leveling (10-60)",
+            source = "Icy Veins' WoW Forever Destruction Warlock leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/destruction-warlock-leveling",
+            order = "Bane:5,Aftermath:5,Shadowburn:1,Destructive Reach:2,Ruin:2,Conflagrate:1,Intensity:3,"
+                .. "Agonizing Flames:1,Fire and Brimstone:3,Bane of Havoc:1,Agonizing Flames:1,Shadow and Flame:5,"
+                .. "Incinerate:1,Agonizing Flames:1,Suppression:4,Demonic Embrace:5,Demonic Aegis:2,Fel Vitality:3,"
+                .. "Demonic Sacrifice:1,Improved Life Tap:2,Ruin:2",
+        },
+    },
+    WARRIOR = {
+        Arms = {
+            name = "Arms leveling (10-60)",
+            source = "Icy Veins' WoW Forever Arms Warrior leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/arms-warrior-leveling",
+            order = "Improved Rend:3,Deflection:2,Improved Overpower:2,Improved Charge:2,Improved Tactical Mastery:3,"
+                .. "Anger Management:1,Deep Wounds:2,Spearing Strike:1,Two-Handed Weapon Specialization:3,Deep Wounds:1,"
+                .. "Sweeping Strikes:1,Bloodthrill:2,Weaponmaster:2,Improved Slam:2,Weaponmaster:3,Mortal Strike:1,"
+                .. "Cruelty:5,Lingering Rage:5,Enrage:5,Reckless Swings:1,Improved Bloodrage:2,Impale:2",
+        },
+        Fury = {
+            name = "Fury leveling (10-60)",
+            source = "Icy Veins' WoW Forever Fury Warrior leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/fury-warrior-leveling",
+            order = "Cruelty:5,Unbridled Wrath:5,Furious Precision:3,Blood Craze:2,Dual Wield Specialization:5,"
+                .. "Death Wish:1,Blood Craze:1,Gore Drinker:2,Reckless Swings:1,Improved Whirlwind:2,Flurry:3,"
+                .. "Bloodthirst:1,Improved Berserker Rage:2,Deflection:5,Improved Charge:2,Improved Tactical Mastery:3,"
+                .. "Anger Management:1,Improved Bloodrage:2,Enrage:5",
+        },
+        Protection = {
+            name = "Protection leveling (10-60)",
+            source = "Icy Veins' WoW Forever Protection Warrior leveling guide",
+            url = "https://www.icy-veins.com/wow-forever/protection-warrior-leveling",
+            order = "Shield Specialization:5,Improved Revenge:3,Improved Thunder Clap:2,Master of Defense:2,"
+                .. "Improved Thunder Clap:1,Last Stand:1,Defiance:1,Vanguard:1,Improved Sunder Armor:3,Defiance:1,"
+                .. "Focused Rage:3,Concussion Blow:1,Defiance:1,Bastion:5,Shield Slam:1,Improved Rend:3,Cruelty:5,"
+                .. "Unbridled Wrath:5,Enrage:5,Reckless Swings:1,Deflection:1",
+        },
     },
 }
+-- Bear and Cat share the guide's Feral build.
+D.ForeverBuilds.DRUID["Feral (Bear)"] = D.ForeverBuilds.DRUID["Feral (Cat)"]
 
 -- Forever talents and the tree they sit in (1, 2, 3). Only a fallback: the
 -- addon reads Forever's talent trees from the game (ns:TalentTreeMap), and
