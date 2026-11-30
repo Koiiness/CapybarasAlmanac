@@ -302,7 +302,9 @@ function G.Stats(link)
     for _, line in ipairs(lines) do
         -- Only lines with a number can hold a stat; set bonuses aren't the item's own.
         local pn, pw = line:match("^%+(%d+) (%a+)$")
-        if pn and PRIMARY[pw] then
+        if line:find("^Use:") then
+            -- On-use effects (a 30-second buff) aren't stats you have all the time.
+        elseif pn and PRIMARY[pw] then
             primaryText[PRIMARY[pw]] = (primaryText[PRIMARY[pw]] or 0) + tonumber(pn)
         elseif line:find("%d") and not line:find("^%(%d") and not line:find("^Set:") and not spellBonus(line, spellText) then
             for _, pat in ipairs(TEXT_PATTERNS) do

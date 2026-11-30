@@ -1307,7 +1307,7 @@ pages.Gear = function()
     local function plain(link) return ((link or ""):gsub("%[(.-)%]", "%1")) end
     -- How big an upgrade is, in a word (the exact stats are in the row's details).
     -- WoW's up arrow, tinted green (the earlier green stream icon pointed down).
-    local UP_ICON = "|TInterface\\Buttons\\Arrow-Up-Up:14:14:0:0:32:32:0:32:0:32:90:230:90|t"
+    local UP_ICON = "|TInterface\\Buttons\\Arrow-Up-Up:14:14:0:2:32:32:0:32:0:32:90:230:90|t"
     local function upWord(cmp)
         if not cmp then return "" end
         local p = cmp.pct
@@ -2805,8 +2805,12 @@ local function placeDocked(host)
         local w = frame:GetWidth() * frame:GetScale() / (host:GetEffectiveScale() / UIParent:GetEffectiveScale()) + sideExtent(host, right)
         local l, r = right and hr or (hl - w), right and (hr + w) or hl
         if l * sc < 0 or r * sc > UIParent:GetWidth() then return false end
-        for _, key in ipairs({ "left", "center", "right", "doublewide" }) do
-            local other = GetUIPanel and GetUIPanel(key)
+        local others = {}
+        for _, key in ipairs({ "left", "center", "right", "doublewide" }) do others[#others + 1] = GetUIPanel and GetUIPanel(key) end
+        -- Your bag windows count too.
+        others[#others + 1] = _G.ContainerFrameCombinedBags
+        for i = 1, (NUM_CONTAINER_FRAMES or 13) do others[#others + 1] = _G["ContainerFrame" .. i] end
+        for _, other in pairs(others) do
             if other and other ~= host and other:IsShown() and other:GetLeft() then
                 local os = other:GetEffectiveScale() / host:GetEffectiveScale()
                 if other:GetRight() * os > l and other:GetLeft() * os < r then return false end

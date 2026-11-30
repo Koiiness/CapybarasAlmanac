@@ -330,7 +330,7 @@ evaluate = function(item)
         if cmp and cmp.note == "equipped" then return decide("KEEP", "equipped") end
         if cmp and not cmp.unusable and cmp.delta > 0.5 then
             local when = cmp.note and (" (" .. cmp.note .. ")") or ""
-            return decide("KEEP", "upgrade " .. ns.Gear.UpText(cmp) .. when)
+            return decide("KEEP", (cmp.pct and ("upgrade " .. ns.Gear.UpText(cmp)) or "an upgrade") .. when)
         end
     end
     if ns.Professions.IsReagent(id) then return decide("KEEP", "used by your recipes") end
