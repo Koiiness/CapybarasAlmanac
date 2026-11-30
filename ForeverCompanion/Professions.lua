@@ -183,7 +183,7 @@ local function scanModern()
     end
     namelessTries = 0
     readLiveSkill(T, profName)
-    local recipes = {}
+    local recipes, dupes = {}, {}
     for _, id in ipairs(T.GetAllRecipeIDs() or {}) do
         local info = T.GetRecipeInfo(id)
         if info and info.name then
@@ -191,6 +191,10 @@ local function scanModern()
             -- Forever lists some recipes twice under one name (an old and a new
             -- version); the one you know wins.
             local have = recipes[info.name]
+            if have then
+                dupes[#dupes + 1] = string.format("%s: %s %d, %s %d", info.name,
+                    have.learned ~= false and "known" or "unknown", have.spell or 0, info.learned and "known" or "unknown", id)
+            end
             if not info.learned and have and have.learned ~= false then
                 -- already known under this name
             elseif not info.learned then
@@ -202,6 +206,12 @@ local function scanModern()
             end
         end
     end
+    -- Recipes sharing a name, for checking from the saved file.
+    ns.db.diag = ns.db.diag or {}
+    ns.db.diag.recipeDupes = ns.db.diag.recipeDupes or {}
+    local ex = {}
+    for i = 1, math.min(10, #dupes) do ex[i] = dupes[i] end
+    ns.db.diag.recipeDupes[profName] = { n = #dupes, examples = ex }
     store(profName, recipes)
     return true
 end
