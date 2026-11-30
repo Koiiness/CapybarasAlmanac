@@ -2648,7 +2648,9 @@ do
             local hit = memo[key]
             if not hit then
                 hit = { n = 0 }
+                local started = ns.Now()
                 local res = { orig(...) }
+                ns.Measure("calc " .. label, started)   -- what a page's render is made of
                 hit.res, hit.n = res, table.maxn(res)
                 memo[key] = hit
             end
