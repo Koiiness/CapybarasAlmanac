@@ -169,7 +169,7 @@ function DG.Refresh(announce)
 end
 
 -- Where you left it, unless an open bag window would cover it: then just
--- left of the bags, back again when they close.
+-- above the bags, back again when they close.
 local BAGS = { "ContainerFrameCombinedBags", "ContainerFrame1" }
 function DG.Place()
     local f = panel
@@ -177,8 +177,8 @@ function DG.Place()
     f:ClearAllPoints()
     local pos = ns.db.ui and ns.db.ui.wantedPos
     if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("RIGHT", UIParent, "RIGHT", -60, 120) end
-    -- Bags, and the Companion page when it's open beside them: step left of
-    -- whichever is leftmost of what would cover it.
+    -- Bags, and the Companion page when it's open beside them: step above
+    -- whatever would cover it.
     local covers = {}
     for _, n in ipairs(BAGS) do covers[#covers + 1] = _G[n] end
     covers[#covers + 1] = _G.ForeverCompanionFrame
@@ -193,7 +193,8 @@ function DG.Place()
         for _, b in ipairs(covers) do if overlaps(b) then hit = b break end end
         if not hit then return end
         f:ClearAllPoints()
-        f:SetPoint("BOTTOMRIGHT", hit, "BOTTOMLEFT", -8, 0)
+        -- Above it: beside it, low bags would push it behind the action bars.
+        f:SetPoint("BOTTOMRIGHT", hit, "TOPRIGHT", 0, 8)
     end
 end
 ns:Listen("READY", function()

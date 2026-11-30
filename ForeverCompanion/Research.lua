@@ -689,10 +689,15 @@ end
 
 -- Rebuild only when an item we're waiting for arrives (not for every item
 -- any addon loads).
+-- Items keep arriving for a while (Questie asks for thousands), so this is
+-- at most every 20 seconds: each rebuild redoes every slot's research.
+local lastArrivalRebuild = 0
 ns:On("GET_ITEM_INFO_RECEIVED", function(_, itemID)
     if itemID and pending[itemID] then
         pending[itemID] = nil
-        ns:Debounce("research", 2, function()
+        local wait = math.max(2, 20 - (GetTime() - lastArrivalRebuild))
+        ns:Debounce("research", wait, function()
+            lastArrivalRebuild = GetTime()
             index = nil
             if ns.RefreshUI then ns.RefreshUI() end
         end)
