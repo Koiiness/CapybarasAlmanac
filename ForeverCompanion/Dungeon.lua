@@ -194,7 +194,7 @@ function DG.Place()
         if not hit then return end
         f:ClearAllPoints()
         -- Above it: beside it, low bags would push it behind the action bars.
-        f:SetPoint("BOTTOMRIGHT", hit, "TOPRIGHT", 0, 8)
+        f:SetPoint("BOTTOMRIGHT", hit, "TOPRIGHT", 0, 36)   -- clear of the Companion tab on top
     end
 end
 ns:Listen("READY", function()
