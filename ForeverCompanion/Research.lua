@@ -417,6 +417,17 @@ local function owned(itemID)
     return false
 end
 R.Owned = owned
+-- Looting doesn't rebuild the research, so when something it lists is now in
+-- your bags (you won the roll), redo the lists.
+ns:Listen("BAGS_CHANGED", function()
+    for _, out in pairs(R.memo) do
+        for _, list in pairs(out) do
+            for _, f in ipairs(list) do
+                if owned(f.id) then R.memo = {} return end
+            end
+        end
+    end
+end)
 function R.Worth(itemID, link, reqLevel, cmp)
     if not (link and cmp) then return false end
     if (reqLevel or 0) > UnitLevel("player") + 5 then return false end
