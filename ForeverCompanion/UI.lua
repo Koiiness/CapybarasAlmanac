@@ -1691,13 +1691,16 @@ pages.Professions = function()
                 return PR.ListPending and PR.ListPending(kind, p.name) and "checking..." or "none yet"
             end
             if P.Fold(p.name .. "-money", "Make money", count(#money, " recipes", "profit")) then
-                if #money == 0 then P.Note("No recipe you know sells for more than its materials yet (with the prices known so far).", GRAY) end
+                if #money == 0 and PR.ListPending and PR.ListPending("profit", p.name) then P.Note("Working it out...", GRAY)
+                elseif #money == 0 then P.Note("No recipe you know sells for more than its materials yet (with the prices known so far).", GRAY) end
                 for _, m in ipairs(money) do recipeRow(m.name, m.r) end
             end
             local toGet = PR.ToGet(p.name, 5)
             if P.Fold(p.name .. "-toget", "Recipes to get", count(#toGet, " worth learning", "toget")) then
                 P.Note(color(GRAY, "Upgrades you can wear soon first, then money makers. Tap one to see where to get it."))
-                if #toGet == 0 then
+                if #toGet == 0 and PR.ListPending and PR.ListPending("toget", p.name) then
+                    P.Note("Working it out...", GRAY)
+                elseif #toGet == 0 then
                     P.Note("No recipe within reach of your skill makes an upgrade for you or a profit right now (with the prices known so far).", GRAY)
                 end
                 for _, g in ipairs(toGet) do
@@ -2694,8 +2697,8 @@ local function placeDocked(host)
     local cx = host:GetCenter()
     local onRight = not cx or cx < (UIParent:GetWidth() / 2)
     local gap = sideExtent(host, onRight)
-    -- Side tab buttons reach a few units past their art.
-    if gap > 10 then gap = gap - 7 end
+    -- The window frame's border is drawn a few units inside its edge.
+    if gap > 10 then gap = gap - 5 end
     if onRight then frame:SetPoint("TOPLEFT", host, "TOPRIGHT", gap, 0)
     else frame:SetPoint("TOPRIGHT", host, "TOPLEFT", -gap, 0) end
 end
