@@ -2888,6 +2888,7 @@ local function dockTo(host, page, tab)
     if remembered then openDock(host, page, tab) end
 end
 
+local lastShot
 openDock = function(host, page, tab)
     if InCombatLockdown() or ns.db.settings.dock == false or dockClosed[host] then return end
     if not frame then build() end
@@ -2906,6 +2907,24 @@ openDock = function(host, page, tab)
     frame:Show()
     for h, tb in pairs(tabs) do setTabSelected(tb, h == host) end
     ns.RenderUI()
+    -- For the author: a screenshot each time a page opens beside a window
+    -- (/fc shots), so layout can be checked without pressing a key.
+    if ns.db.settings.autoShots and Screenshot then
+        local name = host:GetName() or "?"
+        lastShot = lastShot or {}
+        if not lastShot[name] or GetTime() - lastShot[name] > 10 then
+            lastShot[name] = GetTime()
+            C_Timer.After(0.8, function()
+                if frame and frame:IsShown() and docked == host then
+                    Screenshot()
+                    ns.db.diag = ns.db.diag or {}
+                    ns.db.diag.shots = ns.db.diag.shots or {}
+                    table.insert(ns.db.diag.shots, 1, date("%H:%M:%S") .. " " .. name .. " " .. tostring(current) .. "/" .. tostring(sectionState[current]))
+                    for i = #ns.db.diag.shots, 21, -1 do ns.db.diag.shots[i] = nil end
+                end
+            end)
+        end
+    end
 end
 
 local function onHostHide(host)
@@ -3086,3 +3105,9 @@ function ns:SetTouch(on)
     ns:Print("touch mode " .. (on and "on" or "off") .. ".")
 end
 ns:Command("touch", "toggle touch mode (bigger window, easier to tap)", function() ns:SetTouch(not ns.db.settings.touch) end)
+
+ns:Command("shots", "take a screenshot whenever a page opens beside a WoW window (for checking layout)", function()
+    ns.db.settings.autoShots = not ns.db.settings.autoShots
+    ns:Print(ns.db.settings.autoShots and "screenshots on: one each time a page opens beside a window. /fc shots again to stop."
+        or "screenshots off.")
+end)
