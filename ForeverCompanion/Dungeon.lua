@@ -177,23 +177,30 @@ function DG.Place()
     f:ClearAllPoints()
     local pos = ns.db.ui and ns.db.ui.wantedPos
     if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("RIGHT", UIParent, "RIGHT", -60, 120) end
-    for _, n in ipairs(BAGS) do
-        local b = _G[n]
-        if b and b:IsShown() and b:GetLeft() and f:GetLeft() then
-            local s = f:GetEffectiveScale() / b:GetEffectiveScale()
-            local fl, fr, ft, fb = f:GetLeft() * s, f:GetRight() * s, f:GetTop() * s, f:GetBottom() * s
-            if fr > b:GetLeft() and fl < b:GetRight() and ft > b:GetBottom() and fb < b:GetTop() then
-                f:ClearAllPoints()
-                f:SetPoint("BOTTOMRIGHT", b, "BOTTOMLEFT", -8, 0)
-                return
-            end
-        end
+    -- Bags, and the Companion page when it's open beside them: step left of
+    -- whichever is leftmost of what would cover it.
+    local covers = {}
+    for _, n in ipairs(BAGS) do covers[#covers + 1] = _G[n] end
+    covers[#covers + 1] = _G.ForeverCompanionFrame
+    local function overlaps(b)
+        if not (b and b:IsShown() and b:GetLeft() and f:GetLeft()) then return false end
+        local s = f:GetEffectiveScale() / b:GetEffectiveScale()
+        local fl, fr, ft, fb = f:GetLeft() * s, f:GetRight() * s, f:GetTop() * s, f:GetBottom() * s
+        return fr > b:GetLeft() and fl < b:GetRight() and ft > b:GetBottom() and fb < b:GetTop()
+    end
+    for _ = 1, 3 do
+        local hit
+        for _, b in ipairs(covers) do if overlaps(b) then hit = b break end end
+        if not hit then return end
+        f:ClearAllPoints()
+        f:SetPoint("BOTTOMRIGHT", hit, "BOTTOMLEFT", -8, 0)
     end
 end
 ns:Listen("READY", function()
     C_Timer.After(1.5, function()
-        for _, n in ipairs(BAGS) do
-            local b = _G[n]
+        local watch = { _G.ForeverCompanionFrame }
+        for _, n in ipairs(BAGS) do watch[#watch + 1] = _G[n] end
+        for _, b in ipairs(watch) do
             if b and b.HookScript then
                 b:HookScript("OnShow", function() C_Timer.After(0, DG.Place) end)
                 b:HookScript("OnHide", function() C_Timer.After(0, DG.Place) end)

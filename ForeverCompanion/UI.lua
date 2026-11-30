@@ -2281,7 +2281,7 @@ local function updateFooter()
     -- Beside a WoW window there's no room for page hints; the Bags buttons
     -- keep theirs, with the list ending above them.
     local isDocked = sizeMode() == "docked"
-    footerText:SetShown(not isDocked or isBags)
+    footerText:SetShown(not isDocked)   -- beside a window the disabled buttons say it on hover
     if isDocked then
         scroll:SetPoint("BOTTOMRIGHT", -34, isBags and 46 or 10)
     end
@@ -2699,8 +2699,9 @@ local function placeDocked(host)
     local gap = sideExtent(host, onRight)
     -- The window frame's border is drawn a few units inside its edge.
     if gap > 10 then gap = gap - 5 end
+    -- On the left, clear of the window's corner portrait.
     if onRight then frame:SetPoint("TOPLEFT", host, "TOPRIGHT", gap, 0)
-    else frame:SetPoint("TOPRIGHT", host, "TOPLEFT", -gap, 0) end
+    else frame:SetPoint("TOPRIGHT", host, "TOPLEFT", -(gap + 10), 0) end
 end
 
 function ns.Undock()
