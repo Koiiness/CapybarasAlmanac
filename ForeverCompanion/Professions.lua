@@ -68,9 +68,16 @@ end
 
 -- The skill you had when each recipe's color was read from the window, so
 -- the game's own color can be trusted at that skill (see PR.Chance).
-local seenAt = setmetatable({}, { __mode = "k" })
-local function markSeen(rec)
-    if rec and rec.rank then for _, r in pairs(rec.list or {}) do seenAt[r] = rec.rank end end
+local profOf = setmetatable({}, { __mode = "k" })   -- recipe -> its profession
+local function markSeen(rec, profName)
+    for _, r in pairs(rec and rec.list or {}) do profOf[r] = profName end
+end
+-- How far Forever moved this recipe's profession's skill levels from the
+-- recipe database's (see PR.LearnColors).
+function PR.ShiftFor(r)
+    local p = profOf[r]
+    local d = p and ns.db.profShift and ns.db.profShift[p]
+    return d and d.s or 0
 end
 
 local announced = {}
@@ -82,23 +89,8 @@ local function store(profName, recipes)
     local live = liveSkill[profName]
     local rank = live and live.rank or PR.Rank(profName)
     ns.char.recipes[profName] = { list = recipes, t = time(), rank = rank }
-    markSeen(ns.char.recipes[profName])
-    -- How often the recipe database's colors disagree with the game's.
-    ns.db.diag = ns.db.diag or {}
-    ns.db.diag.colorCheck = ns.db.diag.colorCheck or {}
-    local agree, disagree, examples = 0, 0, {}
-    for name, r in pairs(recipes) do
-        local t = r.diff and rank and PR.Thresholds(r)
-        if t then
-            local c = (rank < t.learn and "locked") or (rank < t.yellow and "optimal") or (rank >= t.gray and "trivial")
-                or (rank < t.green and "medium" or "easy")
-            if c == r.diff then agree = agree + 1 else
-                disagree = disagree + 1
-                if #examples < 8 then examples[#examples + 1] = string.format("%s: game %s, database %s (%d/%d/%d)", name, r.diff, c, t.yellow, t.green, t.gray) end
-            end
-        end
-    end
-    ns.db.diag.colorCheck[profName] = { t = date("%H:%M:%S"), rank = rank, agree = agree, disagree = disagree, examples = examples }
+    markSeen(ns.char.recipes[profName], profName)
+    ns:Debounce("learncolors:" .. profName, 1, function() PR.LearnColors(profName, recipes, rank) end)
     local known, total = 0, 0
     for _, r in pairs(recipes) do
         total = total + 1
@@ -261,7 +253,7 @@ end
 function PR.Rescan() scanTrade() end
 
 ns:Listen("READY", function()
-    for _, rec in pairs(ns.char and ns.char.recipes or {}) do markSeen(rec) end
+    for prof, rec in pairs(ns.char and ns.char.recipes or {}) do markSeen(rec, prof) end
     ns:Debounce("skills", 3, PR.SnapshotSkills)
 end)
 ns:On("SKILL_LINES_CHANGED", function() ns:Debounce("skills", 1, PR.SnapshotSkills) end)
@@ -468,8 +460,10 @@ toGet = function(profName)
             local gap = train and train.gap
             if not gap then
                 local th = PR.Thresholds(r)
-                gap = th and math.max(0, (th.learn or 0) - have) or NEAR_SKILL
+                gap = th and math.max(0, (th.learn or 0) + PR.ShiftFor(r) - have) or NEAR_SKILL
             end
+            -- Too far above your skill to matter yet: skip the costly part.
+            if gap <= FAR_SKILL then
             local plan = PR.Plan(r)
             local a = plan.result
             local reqLevel = select(5, C.GetItemInfo(r.item)) or 0
@@ -506,6 +500,7 @@ toGet = function(profName)
                 out[#out + 1] = { name = name, r = r, plan = plan, upgrade = upgrade and true or false, delta = upgrade and a.cmp.delta or 0,
                                   profit = profit, where = #where > 0 and table.concat(where, "; ") or "source unknown", wayList = where, cost = cost, costCopper = costCopper,
                                   gap = train and train.gap or gap, tier = tier, reqLevel = reqLevel, levelsAway = levelsAway }
+            end
             end
         end
     end
@@ -695,30 +690,94 @@ end
 
 local STALE_CHANCE = { optimal = 1, medium = 0.75, easy = 0.25, trivial = 0 }
 
-local function colorAt(t, rank)
-    if rank < t.learn then return "locked" end
-    if rank < t.yellow then return "optimal" end
-    if rank >= t.gray then return "trivial" end
-    return rank < t.green and "medium" or "easy"
+-- Forever changed some professions' recipe skill levels (Tailoring's sit
+-- about 25 points below the recipe database's). The colors the game shows
+-- are the truth: each is recorded once per recipe and skill, account-wide
+-- and kept for good, and the shift that best fits them corrects the
+-- database for that profession.
+local CODE = { optimal = "o", medium = "m", easy = "e", trivial = "t" }
+local NAME = { o = "optimal", m = "medium", e = "easy", t = "trivial" }
+local function colorAt(t, rank, s, learned)
+    s = s or 0
+    if not learned and rank < t.learn + s then return "locked" end
+    if rank < t.yellow + s then return "optimal" end
+    if rank >= t.gray + s then return "trivial" end
+    return rank < t.green + s and "medium" or "easy"
+end
+
+function PR.LearnColors(profName, recipes, rank)
+    if not (profName and rank and recipes) then return end
+    ns.db.recipeSeen = ns.db.recipeSeen or {}
+    ns.db.profShift = ns.db.profShift or {}
+    local seen = ns.db.recipeSeen
+    local added = false
+    for _, r in pairs(recipes) do
+        local code = r.learned ~= false and r.spell and CODE[r.diff]
+        if code then
+            local o = seen[r.spell] or {}
+            if o[rank] ~= code then
+                added = true
+                o[rank] = code
+                -- A handful of skills per recipe is plenty.
+                local n, low = 0, nil
+                for k in pairs(o) do n = n + 1 if not low or k < low then low = k end end
+                if n > 8 then o[low] = nil end
+                seen[r.spell] = o
+            end
+        end
+    end
+    if not added and ns.db.profShift[profName] then return end
+    -- Every recorded color with the database's thresholds, then the shift
+    -- that matches the most of them (the smallest, on a tie).
+    local obs = {}
+    for _, r in pairs(recipes) do
+        local t = r.spell and seen[r.spell] and PR.Thresholds(r)
+        if t then for k, code in pairs(seen[r.spell]) do obs[#obs + 1] = { t, k, NAME[code] } end end
+    end
+    if #obs == 0 then return end
+    local best, bestAgree = 0, -1
+    for sh = -60, 60 do
+        local agree = 0
+        for i = 1, #obs do
+            local o = obs[i]
+            if colorAt(o[1], o[2], sh, true) == o[3] then agree = agree + 1 end
+        end
+        if agree > bestAgree or (agree == bestAgree and math.abs(sh) < math.abs(best)) then best, bestAgree = sh, agree end
+    end
+    local before = ns.db.profShift[profName]
+    ns.db.profShift[profName] = { s = best, agree = bestAgree, n = #obs }
+    ns.db.diag = ns.db.diag or {}
+    ns.db.diag.colorCheck = ns.db.diag.colorCheck or {}
+    ns.db.diag.colorCheck[profName] = { t = date("%H:%M:%S"), rank = rank, shift = best, agree = bestAgree, n = #obs,
+                                        unshifted = (function()
+                                            local a = 0
+                                            for i = 1, #obs do if colorAt(obs[i][1], obs[i][2], 0, true) == obs[i][3] then a = a + 1 end end
+                                            return a
+                                        end)() }
+    if not before or before.s ~= best then ns:Fire("PROFESSIONS_CHANGED") end
 end
 
 -- Chance of a skill point at `rank` (0 to 1), and the color name.
--- The game's own color wins: at the skill it was read, it's exact, and if
--- the recipe database disagrees with it, the database is wrong for Forever.
 function PR.Chance(r, rank)
+    local learned = r.learned ~= false
+    -- Seen in the game at this very skill: exact.
+    local o = r.spell and ns.db.recipeSeen and ns.db.recipeSeen[r.spell]
+    if o and o[rank] then local c = NAME[o[rank]] return STALE_CHANCE[c], c end
     local t = PR.Thresholds(r)
-    local at = seenAt[r]
-    local known = r.diff and STALE_CHANCE[r.diff] ~= nil
-    if known and at and t and colorAt(t, at) ~= r.diff then t = nil end
-    if known and at == rank and not t then return STALE_CHANCE[r.diff], r.diff end
-    if t then
-        if rank < t.learn then return 0, "locked" end
-        if rank < t.yellow then return 1, "optimal" end
-        if rank >= t.gray then return 0, "trivial" end
-        local chance = (t.gray - rank) / (t.gray - t.yellow)
-        return chance, rank < t.green and "medium" or "easy"
+    local sh = t and PR.ShiftFor(r) or 0
+    -- A recipe whose colors the corrected database still gets wrong: don't use it.
+    if t and o then
+        for k, code in pairs(o) do
+            if colorAt(t, k, sh, true) ~= NAME[code] then t = nil break end
+        end
     end
-    -- No AtlasLoot data: use the color seen in the profession window.
+    if t then
+        local c = colorAt(t, rank, sh, learned)
+        if c == "locked" or c == "trivial" then return 0, c end
+        if c == "optimal" then return 1, c end
+        return (t.gray + sh - rank) / (t.gray - t.yellow), c
+    end
+    -- No database data: the color last seen in the profession window.
     return STALE_CHANCE[r.diff] or 0, r.diff or "trivial"
 end
 
