@@ -617,10 +617,16 @@ function G.SizeWord(cmp)
     return (p >= 60 and "Big") or (p >= 20 and "Good") or "Small"
 end
 
+-- "a big upgrade" style phrase: "big upgrade", or just "upgrade" when unmeasured.
+function G.UpPhrase(cmp)
+    local w = G.SizeWord(cmp)
+    return w and (w:lower() .. " upgrade") or "upgrade"
+end
+
 function G.UpText(cmp)
+    -- One scale everywhere: Big, Good or Small (exact stats on hover).
     if not cmp then return "" end
-    if cmp.pct and cmp.pct > 0 then return string.format("+%d%%", math.max(1, math.floor(cmp.pct + 0.5))) end
-    return "Upgrade"
+    return G.SizeWord(cmp) or "Upgrade"
 end
 
 -- Returns a colored, comma-separated explanation (or nil), and a plain list.

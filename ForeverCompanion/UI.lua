@@ -1010,7 +1010,7 @@ pages.Overview = function()
             local req = select(5, ns.C.GetItemInfo(u.link)) or 0
             if req <= level and not skipped["up:" .. u.link] then
                 hero = { key = "up:" .. u.link, icon = itemIcon(u.link), title = "Upgrade in your bags: " .. u.link,
-                         sub = (D.SlotNames[u.cmp.slot] or "") .. ", " .. ns.Gear.UpText(u.cmp) .. " for " .. ns:SpecLabel()
+                         sub = (D.SlotNames[u.cmp.slot] or "") .. ", " .. ns.Gear.UpPhrase(u.cmp) .. " for " .. ns:SpecLabel()
                              .. (ns.Gear.Why(u.link, u.cmp, 3) and ("\n" .. ns.Gear.Why(u.link, u.cmp, 3)) or ""),
                          button = "Equip", onSkip = skip("up:" .. u.link),
                          action = function()
@@ -1799,7 +1799,7 @@ pages.Professions = function()
                     local why
                     if g.upgrade then
                         local w = ns.Gear.Why(select(2, ns.C.GetItemInfo(g.r.item)) or "", g.plan.result.cmp)
-                        why = color(GREEN, "Upgrade " .. ns.Gear.UpText(g.plan.result and g.plan.result.cmp)) .. (w and (": " .. w) or "")
+                        why = color(GREEN, (ns.Gear.UpPhrase(g.plan.result and g.plan.result.cmp):gsub("^%l", string.upper))) .. (w and (": " .. w) or "")
                     else
                         why = color(GREEN, "Profit ~" .. M(g.profit) .. " each") .. color(GRAY, " (sells for more than its materials)")
                     end
@@ -1882,7 +1882,7 @@ pages.Professions = function()
         for i = 1, math.min(5, #wanted) do
             local w = wanted[i]
             P.Row({ link = w.link, icon = (not w.link) and ICONS.Trainer or nil, title = w.name .. color(GRAY, "  ·  " .. w.prof),
-                    sub = w.upgrade and color(GREEN, "Makes an upgrade for you (" .. ns.Gear.UpText(w.cmp) .. ")") or color(GRAY, "Doesn't make an upgrade for you right now"),
+                    sub = w.upgrade and color(GREEN, "Makes " .. (ns.Gear.SizeWord(w.cmp) and ("a " .. ns.Gear.UpPhrase(w.cmp)) or "an upgrade") .. " for you") or color(GRAY, "Doesn't make an upgrade for you right now"),
                     right = w.cost and (w.cost .. " Favor") or nil })
         end
     end

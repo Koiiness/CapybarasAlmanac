@@ -194,7 +194,7 @@ local function judge(link)
                   duration = 8 })
     else
         CE.Push({ icon = icon, title = "Upgrade!", line1 = link,
-                  line2 = string.format("|cff4cff4c%s|r for %s, %s%s", pct, ns:SpecLabel(), slotName, why and ("\n" .. why) or ""),
+                  line2 = string.format("|cff4cff4c%s|r for %s, %s%s", (ns.Gear.UpPhrase(cmp):gsub("^%l", string.upper)), ns:SpecLabel(), slotName, why and ("\n" .. why) or ""),
                   sound = "upgrade", action = equipAction(link, cmp.slot), buttonText = "Equip", needsOutOfCombat = true,
                   chatHint = "equip it from /fc, Gear" })
     end

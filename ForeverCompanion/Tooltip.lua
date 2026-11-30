@@ -18,6 +18,7 @@ for _, msg in ipairs({ "BAGS_CHANGED", "GEAR_CHANGED", "PRICES_CHANGED", "KEEP_C
 end
 
 local function money(v) return v and ns.Money(v) or "|cff808080-|r" end
+local UP = "|TInterface\\Buttons\\Arrow-Up-Up:14:14:0:2:32:32:0:32:0:32:90:230:90|t"
 
 local function addLines(tooltip)
     if not (ns.db and ns.db.settings.tooltip and ns.char) then return end
@@ -40,41 +41,50 @@ local function addLines(tooltip)
     local detail = IsShiftKeyDown()
     local NAME = "|cff7fd4ffCompanion:|r "
 
-    -- Three lines: what it is for you, the best thing to do with it, and
-    -- how to see more. Prices and disenchant odds while you hold Shift.
+    -- Three short lines: what it is for you, the one thing to do with it,
+    -- and how to see more. WoW's own comparison already lists the stat
+    -- changes, so they're only shown (with prices and odds) while you hold Shift.
     tooltip:AddLine(" ")
     local cmp = a.cmp
+    local level = UnitLevel("player")
+    local req = select(5, C.GetItemInfo(link)) or 0
+    local isUpgrade = cmp and cmp.slot and not cmp.unusable and cmp.note ~= "equipped" and cmp.delta > 0.5
     if cmp and cmp.unusable then
         tooltip:AddLine(NAME .. "you can't use it (" .. (cmp.note or "?") .. ")", 1, 0.45, 0.45, true)
     elseif cmp and cmp.slot and cmp.note ~= "equipped" then
         local d = cmp.delta
         local slot = (ns.Data.SlotNames[cmp.slot] or "gear"):lower()
-        local text, r, g, b
         if d > 0.5 then
             local size = ns.Gear.SizeWord(cmp)
-            text, r, g, b = (size and (size .. " upgrade") or "Upgrade") .. " for your " .. slot, 0.3, 1, 0.3
+            tooltip:AddDoubleLine(NAME .. UP .. " " .. (size and (size .. " upgrade") or "Upgrade") .. " for your " .. slot,
+                req > level and ("Usable at " .. req) or "", 0.3, 1, 0.3, 1, 0.5, 0.25)
         elseif d < -0.5 then
-            text, r, g, b = "Worse than your " .. slot, 1, 0.45, 0.45
+            tooltip:AddLine(NAME .. "Worse than your " .. slot, 1, 0.45, 0.45)
         else
-            text, r, g, b = "About the same as your " .. slot, 0.75, 0.75, 0.75
+            tooltip:AddLine(NAME .. "About the same as your " .. slot, 0.75, 0.75, 0.75)
         end
-        local why = ns.Gear.Why(link, cmp, 3)
-        tooltip:AddLine(NAME .. text .. (why and (": " .. why) or ""), r, g, b, true)
         if cmp.note then tooltip:AddLine(cmp.note, GRAY[1], GRAY[2], GRAY[3], true) end
     end
 
-    -- Best use, with what it gets you and why.
-    local value = (a.action == "VENDOR" and a.vendor > 0 and ns.Money(a.vendor))
-        or (a.action == "AH" and a.ah and ("~" .. ns.Money(a.ah)))
-        or (a.action == "DE" and a.de and ("~" .. ns.Money(a.de) .. " in materials")) or nil
-    local count = a.count > 1 and (" (stack of " .. a.count .. ")") or ""
-    local reason = a.kept and "on your keep list" or a.reason
-    local line = (cmp and cmp.slot and cmp.note ~= "equipped" and "" or NAME) .. "Best use: " .. DS.Labels[a.action]
-        .. (value and (" " .. value) or "") .. count .. (reason and reason ~= "" and ("  |cff9a9a9a" .. reason .. "|r") or "")
-    tooltip:AddLine(line, 1, 1, 1, true)
+    -- The one thing to do with it, and what it gets you.
+    local first = not (cmp and cmp.slot and cmp.note ~= "equipped" and not cmp.unusable)
+    local action
+    if isUpgrade then
+        action = req > level and ("Keep it for level " .. req) or "Equip it"
+    elseif a.action == "VENDOR" then action = "Sell to a vendor" .. (a.vendor > 0 and (" " .. ns.Money(a.vendor)) or "")
+    elseif a.action == "AH" then action = "Sell on the auction house" .. (a.ah and (" ~" .. ns.Money(a.ah)) or "")
+    elseif a.action == "DE" then action = "Disenchant" .. (a.de and (" (~" .. ns.Money(a.de) .. " in materials)") or "")
+    else action = a.kept and "Keep it (on your keep list)" or ("Keep it" .. ((a.reason and a.reason ~= "") and (": " .. a.reason) or "")) end
+    if a.count > 1 and not isUpgrade then action = action .. " for the stack of " .. a.count end
+    tooltip:AddLine((first and NAME or "") .. "Best: " .. action, 1, 1, 1, true)
 
-    local hasMore = a.vendor > 0 or a.market or a.de
+    local hasMore = a.vendor > 0 or a.market or a.de or isUpgrade
     if detail and hasMore then
+        if cmp and cmp.slot and cmp.note ~= "equipped" and not cmp.unusable then
+            local why = ns.Gear.Why(link, cmp, 5)
+            if why then tooltip:AddLine("  Stat changes for your spec: " .. why, 0.85, 0.85, 0.85, true) end
+        end
+        if a.reason and a.reason ~= "" and a.action ~= "KEEP" then tooltip:AddLine("  Why: " .. a.reason, 0.85, 0.85, 0.85, true) end
         tooltip:AddDoubleLine("  Sell to vendor", money(a.vendor), 0.85, 0.85, 0.85, 1, 1, 1)
         local ahText = a.ah and ("~" .. ns.Money(a.ah) .. " after AH fee") or (a.market and "soulbound" or "no price yet")
         tooltip:AddDoubleLine("  Auction house" .. (a.ahSource and (" (" .. a.ahSource .. ")") or ""), ahText, 0.85, 0.85, 0.85, 1, 1, 1)
@@ -85,11 +95,11 @@ local function addLines(tooltip)
         end
         local odds = DS.OddsLines(a)
         if #odds > 0 then
-            tooltip:AddLine("  Disenchants into:", 0.7, 0.45, 1)
+            tooltip:AddLine("  Disenchants into:", 0.85, 0.85, 0.85)
             for _, l in ipairs(odds) do tooltip:AddLine("    " .. l, 0.85, 0.85, 0.85) end
         end
     elseif hasMore then
-        tooltip:AddLine("Hold Shift for prices and disenchant odds", GRAY[1], GRAY[2], GRAY[3])
+        tooltip:AddLine("Hold Shift for the details", GRAY[1], GRAY[2], GRAY[3])
     end
     tooltip:Show()
 end
