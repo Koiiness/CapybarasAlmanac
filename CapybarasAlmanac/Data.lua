@@ -1921,6 +1921,10 @@ D.Gathering = {
         { 2770, "Copper Ore", 1 }, { 2771, "Tin Ore", 65 }, { 2775, "Silver Ore", 75 }, { 2772, "Iron Ore", 125 },
         { 2776, "Gold Ore", 155 }, { 3858, "Mithril Ore", 175 }, { 7911, "Truesilver Ore", 230 },
         { 11370, "Dark Iron Ore", 230 }, { 10620, "Thorium Ore", 245 },
+        -- Stones come with the ore (Rough with Copper, Coarse with Tin...).
+        -- (4th field: a by-product, not a node to look for.)
+        { 2835, "Rough Stone", 1, true }, { 2836, "Coarse Stone", 65, true }, { 2838, "Heavy Stone", 125, true },
+        { 7912, "Solid Stone", 175, true }, { 12365, "Dense Stone", 245, true },
     },
     Skinning = {
         { 2318, "Light Leather", 1 }, { 2319, "Medium Leather", 100 }, { 4234, "Heavy Leather", 150 },

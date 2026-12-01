@@ -27,7 +27,7 @@ local ICON = {
 local function setIcon(t, kind)
     t:SetVertexColor(1, 1, 1)
     if kind == "UPGRADE" then
-        if t.SetAtlas and pcall(t.SetAtlas, t, "bags-greenarrow") and t:GetAtlas() then return end
+        if t.SetAtlas and pcall(t.SetAtlas, t, "bags-greenarrow") and t.GetAtlas and t:GetAtlas() then return end
         t:SetTexture(ICON.UPGRADE)
         t:SetTexCoord(0, 1, 0, 1)
         t:SetVertexColor(0.35, 0.9, 0.35)

@@ -144,7 +144,9 @@ function MO.Plan()
                 local can, nextUp = {}, nil
                 for _, g in ipairs(items) do
                     local price = ns.Prices.Market(g[1])
-                    if g[3] <= r then
+                    if g[4] then
+                        -- a by-product (stone from ore): not something to gather for
+                    elseif g[3] <= r then
                         if price then can[#can + 1] = { id = g[1], name = g[2], price = price } end
                     elseif not nextUp then
                         nextUp = { id = g[1], name = g[2], skill = g[3], price = price }

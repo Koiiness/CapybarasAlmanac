@@ -507,6 +507,7 @@ function PR.Verdict(plan)
         return "|cff4cff4cEquip " .. ns.Gear.UpText(a.cmp) .. "|r", "Upgrade for you" .. (why and (": " .. why) or "")
     end
     local label = ({ AH = "|cffffd700Auction|r", DE = "|cffb070ffDisenchant|r", VENDOR = "|cffc0c0c0Vendor|r", KEEP = "|cff40c0ffKeep|r" })[a.action] or a.action
+    if a.mailTo then label = "|cffb070ffMail to enchanter|r" end
     local short = label .. (plan.value and (" " .. ns.Money(plan.value)) or "")
     local long = (a.reason and (a.reason:sub(1, 1):upper() .. a.reason:sub(2)) or "")
     if plan.profit then

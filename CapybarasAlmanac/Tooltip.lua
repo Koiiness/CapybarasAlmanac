@@ -81,6 +81,7 @@ local function addLines(tooltip)
     elseif a.action == "VENDOR" then action = "Sell to a vendor" .. (a.vendor > 0 and (" " .. ns.Money(a.vendor)) or "")
     elseif a.action == "AH" then action = "Sell on the auction house" .. (a.ah and (" ~" .. ns.Money(a.ah)) or "")
     elseif a.action == "DE" then action = "Disenchant" .. (a.de and (" (~" .. ns.Money(a.de) .. " in materials)") or "")
+    elseif a.mailTo then action = (a.reason:gsub("^%l", string.upper))
     elseif a.reason and a.reason:find("bag") and a.reason:find("equip it") then
         action = "Equip it: " .. a.reason:gsub(": equip it.*$", "")   -- a bigger bag
     else action = a.kept and "Keep it (on your keep list)" or ("Keep it" .. ((a.reason and a.reason ~= "") and (", " .. a.reason) or "")) end

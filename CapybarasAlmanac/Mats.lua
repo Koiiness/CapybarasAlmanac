@@ -73,8 +73,12 @@ local function questieSources(itemID)
             end
         end
         for _, npc in ipairs(I.npcDrops(itemID) or {}) do
-            out.drops[#out.drops + 1] = { name = N.name(npc), lo = N.minLevel(npc), hi = N.maxLevel(npc),
-                                          zone = C_Map and C_Map.GetAreaInfo and N.zoneID(npc) and C_Map.GetAreaInfo(N.zoneID(npc)) }
+            -- Rare spawns aren't something to farm (rank 2 rare elite, 4 rare).
+            local rank = type(N.rank) == "function" and N.rank(npc) or nil
+            if rank ~= 2 and rank ~= 4 then
+                out.drops[#out.drops + 1] = { name = N.name(npc), lo = N.minLevel(npc), hi = N.maxLevel(npc),
+                                              zone = C_Map and C_Map.GetAreaInfo and N.zoneID(npc) and C_Map.GetAreaInfo(N.zoneID(npc)) }
+            end
         end
     end)
     qdCache[itemID] = out
@@ -144,9 +148,16 @@ function MA.Source(itemID, qty)
     local g = gatherer(itemID)
     -- 1. A vendor sells it.
     if q and #q.vendors > 0 then
-        local v = q.vendors[1]
+        -- One in the zone you're in, else in a capital, else the first.
+        local here = GetRealZoneText and GetRealZoneText()
+        local CAPITAL = { Orgrimmar = true, ["Thunder Bluff"] = true, Undercity = true, Stormwind = true,
+                          ["Stormwind City"] = true, Ironforge = true, Darnassus = true }
+        local v
+        for _, x in ipairs(q.vendors) do if x.zone and x.zone == here then v = x break end end
+        if not v then for _, x in ipairs(q.vendors) do if x.zone and CAPITAL[x.zone] then v = x break end end end
+        v = v or q.vendors[1]
         s.how, s.effort, s.cost = "vendor", EFFORT.vendor, (sell and sell * 4 or market or 0) * s.missing
-        s.where = v.name .. (v.zone and (" (" .. v.zone .. ")") or "")
+        s.where = v.name .. (v.zone and (" (" .. v.zone .. ")") or "") .. (#q.vendors > 2 and " or other vendors" or "")
         return s
     end
     -- 1b. You can make it from what you have (Smelt Copper with your ore).

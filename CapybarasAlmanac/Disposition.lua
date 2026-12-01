@@ -20,14 +20,19 @@ end
 ----------------------------------------------------------------------
 -- WoW: Forever disenchant results, recorded as you disenchant and kept
 -- (gathered once, like trainer prices). Grouped by weapon or armor, quality
--- and item level in steps of 5:
---   ns.db.deLog["armor:2:25"] = { n = disenchants, mats = { [id] = { times, qty, min, max } } }
+-- and the disenchant table's item-level band:
+--   ns.db.deLog["armor:2:b26"] = { n = disenchants, mats = { [id] = { times, qty, min, max } } }
 -- Once a group has 5 or more disenchants, its odds replace the estimate.
 ----------------------------------------------------------------------
 local DE_SPELL = 13262
 local DE_MIN = 5
+-- Grouped by the table's own item-level bands ("armor:2:b26" = 26-30), so
+-- one group never mixes two bands' materials. (Groups recorded before this,
+-- "armor:2:25", stay in the log but aren't used for odds.)
 local function deBucket(classID, quality, ilvl)
-    return (classID == 2 and "weapon" or "armor") .. ":" .. quality .. ":" .. (math.floor((ilvl or 0) / 5) * 5)
+    local row = deRow(ilvl or 0)
+    local band = row and row[1] or (math.floor((ilvl or 0) / 5) * 5)
+    return (classID == 2 and "weapon" or "armor") .. ":" .. quality .. ":b" .. band
 end
 -- Which item: the name the cast reports when there is one, else the piece
 -- of gear that left your bags (this client often reports no target).
@@ -424,8 +429,10 @@ end
 evaluate = function(item)
     local id = item.id or C.ItemID(item.link)
     if not id then return end
-    local name, link, quality, _, reqLevel, _, _, _, equipLoc, _, sellPrice, classID, subclassID = C.GetItemInfo(item.link or id)
+    local name, link, quality, _, reqLevel, _, _, _, equipLoc, _, sellPrice, classID, subclassID, bindType = C.GetItemInfo(item.link or id)
     if not name then C.RequestLoad(id) return end
+    -- Not from your bags (a crafted result, loot): binds-on-pickup is bound.
+    if item.bound == nil and bindType == 1 then item.bound = true end
     local s = ns.db.settings
     local count = item.count or 1
     local a = { id = id, link = item.link or link, count = count, quality = quality }

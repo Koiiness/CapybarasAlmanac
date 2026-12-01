@@ -706,6 +706,20 @@ function G.AverageSlotScore()
     return avgCache
 end
 
+-- Does this item have a "Chance on hit:" effect? Returns has, tooltipComplete.
+local procCache = {}
+local function hasProc(link)
+    if not link then return false, true end
+    if procCache[link] ~= nil then return procCache[link], true end
+    local lines, complete = C.TooltipLines(link)
+    local has = false
+    for _, line in ipairs(lines) do
+        if line:find("^Chance on hit:") then has = true break end
+    end
+    if complete then procCache[link] = has end
+    return has, complete
+end
+
 function G.Compare(link)
     if not link then return end
     local usable, reason = G.CanUse(link)
@@ -808,16 +822,23 @@ function G.Compare(link)
         note = note and (note .. "; " .. t) or t
     end
     -- Your weapon's chance-on-hit effect is worth more than its stats show:
-    -- a new one without one only counts when it hits harder.
+    -- for a spec that hits with its weapon, a new one without one only
+    -- counts when it hits harder. (A two-hander also replaces your off-hand.)
+    -- A two-hander replacing a main hand plus off-hand is a judgement call;
+    -- against your two-hander it's a straight damage comparison.
+    local pairOut = equipLoc == "INVTYPE_2HWEAPON" and equippedLink(17) ~= nil
+    if pairOut and not curProc then curProc = hasProc(equippedLink(17)) end
     if curProc and isWeapon and delta > 0 then
-        local newProc
-        for _, line in ipairs((C.TooltipLines(link))) do
-            if line:find("^Chance on hit:") then newProc = true break end
-        end
+        local newProc, done = hasProc(link)
+        if not done then complete = false end
         if not newProc then
-            local nd, od = (G.Stats(link).dps or 0), (G.Stats(curLink).dps or 0)
+            local function dps(l) local s = G.Stats(l) return s.dps or s.wand or 0 end
             local t = "yours has a chance-on-hit effect; compare it yourself"
-            if nd <= od then delta, pct, size = -1, nil, nil else pct, size = nil, nil end
+            if (weights.dps or 0) > 0 and not pairOut and dps(link) <= dps(curLink) then
+                delta, pct, size = -1, nil, nil
+            else
+                pct, size = nil, nil
+            end
             note = note and (note .. "; " .. t) or t
         end
     end
