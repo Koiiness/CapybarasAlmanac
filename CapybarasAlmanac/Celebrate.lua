@@ -184,7 +184,7 @@ local function judge(link)
     local pct = ns.Gear.UpText(cmp)
     local level = UnitLevel("player")
     -- Celebrate at the size of the moment: small upgrades get one chat line.
-    if (reqLevel or 0) <= level and cmp.pct and cmp.pct < 3 and cmp.delta < 2 then
+    if (reqLevel or 0) <= level and (cmp.offType or (cmp.pct and cmp.pct < 3 and cmp.delta < 2)) then
         ns:Print("small upgrade in your bags: " .. link .. " (" .. pct .. ", " .. slotName .. ")")
         return true
     end

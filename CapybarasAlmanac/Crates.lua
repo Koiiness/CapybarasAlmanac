@@ -155,7 +155,7 @@ function CR.WantedRecipes()
                 local cost = r.source and (tonumber(r.source:match("Cost:%s*(%d+)")) or tonumber(r.source:match("(%d+)%s*Merchant's Favor")))
                 local link = r.item and select(2, C.GetItemInfo(r.item))
                 local cmp = link and ns.Gear.Compare(link)
-                local upgrade = cmp and not cmp.unusable and not cmp.partial and cmp.delta > 0.5
+                local upgrade = cmp and not cmp.unusable and not cmp.partial and not cmp.offType and cmp.delta > 0.5
                 out[#out + 1] = { prof = prof, name = name, cost = cost, link = link, upgrade = upgrade, cmp = cmp,
                                   delta = upgrade and cmp.delta or 0 }
             end

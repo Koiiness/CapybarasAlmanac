@@ -625,7 +625,9 @@ function G.OffArmorType(link)
     local _, _, _, _, _, _, _, _, equipLoc, _, _, classID, subclassID = C.GetItemInfo(link)
     if classID ~= 4 or not subclassID or subclassID < 1 or subclassID > 4 or equipLoc == "INVTYPE_CLOAK" then return end
     local class = ns.char and ns.char.class or select(2, UnitClass("player"))
-    local best, floor = armorNow(class, UnitLevel("player"))
+    local level = UnitLevel("player")
+    if level < 10 then return end   -- early on, anything that fits is fine
+    local best, floor = armorNow(class, level)
     if subclassID < floor then return armorName(subclassID), armorName(best) end
 end
 

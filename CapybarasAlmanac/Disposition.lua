@@ -110,7 +110,11 @@ local function onLoot()
     -- Only loot that came out of an item (not a mob you looted meanwhile).
     if GetLootSourceInfo then
         local guid = GetLootSourceInfo(1)
-        if guid and not guid:find("^Item") then return end
+        if type(guid) == "string" then
+            ns.db.diag = ns.db.diag or {}
+            ns.db.diag.deSource = guid:match("^(%a+)")
+            if guid:find("^Creature") or guid:find("^Vehicle") or guid:find("^GameObject") or guid:find("^Player") then return end
+        end
     end
     local loot = {}
     for i = 1, GetNumLootItems() do
@@ -125,9 +129,17 @@ local function onLoot()
     -- Wait for the item to leave your bags.
     C_Timer.After(0.5, function() finishDE(p) end)
     C_Timer.After(2, function() finishDE(p) end)
+    -- Loot window left open: the item may only go when it closes.
+    C_Timer.After(8, function() finishDE(p) end)
 end
 ns:On("LOOT_READY", onLoot)
 ns:On("LOOT_OPENED", onLoot)
+-- A cast that didn't finish disenchants nothing.
+local function cancelDE(_, unit, _, spellID)
+    if unit == "player" and pendingDE and not pendingDE.loot and (spellID == nil or isDisenchant(spellID)) then pendingDE = nil end
+end
+ns:On("UNIT_SPELLCAST_FAILED", cancelDE)
+ns:On("UNIT_SPELLCAST_INTERRUPTED", cancelDE)
 
 -- Recorded odds for an item, when there are enough disenchants of its kind.
 local function recordedOutcomes(classID, quality, ilvl)
@@ -358,6 +370,22 @@ function DS.Evaluate(item)
     return a
 end
 
+-- Your best enchanter among your other characters: { label, rank } or nil.
+-- (Same pick as the Money page's "Mail to enchanter", so the two agree.)
+function DS.AltEnchanter()
+    local best
+    for key, ch in pairs(ns.db.chars or {}) do
+        if type(ch) == "table" and ch ~= ns.char then
+            for _, p in ipairs(ch.professions or {}) do
+                if p.name == "Enchanting" and (not best or (p.rank or 0) > best.rank) then
+                    best = { label = ns.CharLabel(ch, key), rank = p.rank or 0 }
+                end
+            end
+        end
+    end
+    return best
+end
+
 evaluate = function(item)
     local id = item.id or C.ItemID(item.link)
     if not id then return end
@@ -485,6 +513,15 @@ evaluate = function(item)
         end
         return decide("KEEP", usable and "has a Use effect; vendors won't buy it" or "vendors won't buy it; keep it or destroy it")
     end
+    -- You don't enchant but another of your characters does: mail it to them
+    -- when the materials pay clearly more (the Money page's rule).
+    if a.de and not a.canDE and not item.bound then
+        local alt = DS.AltEnchanter()
+        if alt and alt.rank >= (a.deSkill or 999) and a.de > math.max(a.ah or 0, a.vendor) + (s.ahMinGain or 1000) / 2 then
+            a.mailTo = alt.label
+            return decide("KEEP", "mail it to " .. alt.label .. " to disenchant (~" .. ns.Money(a.de) .. ")")
+        end
+    end
     local reason
     if best == "VENDOR" and not market and not item.bound then reason = "no AH price yet" end
     if unlikely and best ~= "AH" then reason = (reason and reason .. "; " or "") .. unlikely end
@@ -492,8 +529,17 @@ evaluate = function(item)
     if best == "VENDOR" and a.ah and not unlikely and a.ah > a.vendor then
         reason = (reason and reason .. "; " or "") .. "the auction house only adds ~" .. ns.Money(a.ah - a.vendor) .. " after fees"
     end
-    if a.de and not a.canDE and a.de > bestVal then
-        reason = (reason and reason .. "; " or "") .. "you don't enchant (an enchanter could get ~" .. ns.Money(a.de) .. ")"
+    if a.de and not a.canDE and a.de > bestVal and not item.bound then
+        local alt = DS.AltEnchanter()
+        local t
+        if not alt then
+            t = "you don't enchant (an enchanter could get ~" .. ns.Money(a.de) .. ")"
+        elseif alt.rank < (a.deSkill or 0) then
+            t = "disenchanting gets ~" .. ns.Money(a.de) .. " but " .. alt.label .. " needs " .. a.deSkill .. " Enchanting"
+        else
+            t = "disenchanting by " .. alt.label .. " gets only a little more (~" .. ns.Money(a.de) .. ")"
+        end
+        reason = (reason and reason .. "; " or "") .. t
     end
     -- Say why the vendor wins when nothing else explains it (a blue going to
     -- the vendor looks wrong without a reason).

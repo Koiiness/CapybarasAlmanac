@@ -212,6 +212,9 @@ local function hookComparisons()
     if comparisonHooked then return end
     comparisonHooked = true
     GameTooltip:HookScript("OnHide", function() besideSide = nil end)
+    -- Our lines (and Shift details) widen the tooltip after WoW placed the
+    -- comparisons: check the fit again, or the screen edge pushes them over it.
+    GameTooltip:HookScript("OnSizeChanged", function() if besideSide then placeComparisons() end end)
     if TooltipComparisonManager and TooltipComparisonManager.AnchorShoppingTooltips then
         hooksecurefunc(TooltipComparisonManager, "AnchorShoppingTooltips", placeComparisons)
     end
@@ -2012,7 +2015,7 @@ pages.Bags = function()
             if action == "AH" and not TSM_API and not (Auctionator and Auctionator.API) and not ns.db.lastFullScan then
                 line = line .. color(GRAY, "  Open the auction house once for prices.")
             end
-            if action == "VENDOR" and not ench and counts.DE == 0 then
+            if action == "VENDOR" and not ench and counts.DE == 0 and not ns.Disposition.AltEnchanter() then
                 line = line .. color(GRAY, "  (Without Enchanting, gear goes to the vendor or auction house.)")
             end
             P.Note(line)
@@ -2690,9 +2693,11 @@ pages.Talents = function()
             -- One point per level: name the rank you take now; the rest of
             -- this step follows over the next levels.
             local more = b.target - (b.rank + 1)
-            local after = more > 0 and string.format(" Then %d more over the next %d levels.", more, more) or ""
+            local after = (more == 1 and string.format("Rank %d comes with your next point.", b.target))
+                or (more > 1 and string.format("Ranks %d-%d come with your next %d points.", b.rank + 2, b.target, more)) or nil
+            local w = why(b)
             P.Hero({ icon = ICONS.Talents, title = lead .. b.name .. string.format(", rank %d of %d", b.rank + 1, b.max),
-                     sub = (why(b) or "") .. after })
+                     sub = (w and after) and (w .. ". " .. after) or w or after })
             if other then
                 local s = other
                 P.Row({ title = "The build's own pick: " .. s.name .. ranks(s),
@@ -2716,21 +2721,47 @@ pages.Talents = function()
                 if s == g.best then beforeBest = false end
                 if beforeBest and s.note and s.note:find("^Filler") then skipped[s.name] = true end
             end
-            local ordered, fillers = {}, {}
+            local plain, fillers = {}, {}
             for _, s in ipairs(g.remaining) do
-                if skipped[s.name] then fillers[#fillers + 1] = s else ordered[#ordered + 1] = s end
+                if skipped[s.name] then fillers[#fillers + 1] = s else plain[#plain + 1] = s end
             end
-            for _, s in ipairs(fillers) do ordered[#ordered + 1] = s end
             -- Points the picks above add to each tree: a row they open isn't
             -- "locked" for you (you'll get there by following the list).
             local added = {}
             local function add(s, pts) if s.treeName then added[s.treeName] = (added[s.treeName] or 0) + pts end end
+            local function pts(s) return s.target - ((s.from or (s.rank + 1)) - 1) end
+            -- A skipped filler comes back just before the pick that needs its
+            -- points to open; the ones never needed go last.
+            local ordered = {}
+            do
+                local sim = {}
+                local function simAdd(s, n) if s.treeName then sim[s.treeName] = (sim[s.treeName] or 0) + n end end
+                if g.best then simAdd(g.best, g.best.target - g.best.rank) end
+                for _, s in ipairs(plain) do
+                    if s ~= g.best and not s.open and s.needPts and s.treeName then
+                        local i = 1
+                        while (sim[s.treeName] or 0) < s.needPts and i <= #fillers do
+                            local f = fillers[i]
+                            if f.treeName == s.treeName then
+                                ordered[#ordered + 1] = f
+                                simAdd(f, pts(f))
+                                table.remove(fillers, i)
+                            else
+                                i = i + 1
+                            end
+                        end
+                    end
+                    ordered[#ordered + 1] = s
+                    if s ~= g.best then simAdd(s, pts(s)) end
+                end
+                for _, f in ipairs(fillers) do ordered[#ordered + 1] = f end
+            end
             if g.best then add(g.best, g.best.target - g.best.rank) end
             for _, s in ipairs(ordered) do
                 if s ~= g.best then
                     local onTheWay = not s.open and s.needPts and (added[s.treeName or ""] or 0) >= s.needPts
                     local locked = not s.open and not onTheWay
-                    add(s, s.target - ((s.from or (s.rank + 1)) - 1))
+                    add(s, pts(s))
                     if shown < 4 then
                         shown = shown + 1
                         P.Row({ title = s.name .. color(GRAY, ranks(s)), sub = why(s), sub2 = locked and lockedWhy(s) or nil,

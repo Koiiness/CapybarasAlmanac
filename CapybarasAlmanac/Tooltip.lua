@@ -70,6 +70,8 @@ local function addLines(tooltip)
     local first = not (cmp and cmp.slot and cmp.note ~= "equipped" and not cmp.unusable)
     local action
     local have = bagItemFor(link) ~= nil or (ns.Research.Owned and ns.Research.Owned(C.ItemID(link)))
+    -- Not your armor type: never worth going out to get.
+    if isUpgrade and cmp.offType and not have then isUpgrade = false end
     if isUpgrade and not have then
         local where = ns.Research.WhereFor and ns.Research.WhereFor(C.ItemID(link))
         action = "Get it" .. (where and (" from " .. where) or "")

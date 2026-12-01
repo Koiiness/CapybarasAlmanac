@@ -548,7 +548,7 @@ toGet = function(profName)
             local a = plan.result
             local reqLevel = select(5, C.GetItemInfo(r.item)) or 0
             local levelsAway = math.max(0, reqLevel - level)
-            local upgrade = a and a.cmp and not a.cmp.unusable and not a.cmp.partial and a.cmp.delta > 0.5 and levelsAway <= 5
+            local upgrade = a and a.cmp and not a.cmp.unusable and not a.cmp.partial and not a.cmp.offType and a.cmp.delta > 0.5 and levelsAway <= 5
             local profit = plan.profit and plan.profit > 0 and plan.profit or nil
             local tier
             if upgrade and levelsAway <= 2 and gap <= NEAR_SKILL then tier = 1
