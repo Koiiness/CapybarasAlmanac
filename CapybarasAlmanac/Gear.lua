@@ -309,6 +309,23 @@ local function spellBonus(line, into)
     end
 end
 
+-- Damage effects with a stated chance ("Equip: Has a 15% chance when landing
+-- a harmful spell or attack to Smite the target for 101 to 123 Holy damage"),
+-- as damage per second: chance x average damage, about one attack or spell
+-- every 3 seconds while leveling. Weapon "Chance on hit:" lines give no
+-- chance, so they're left to the comparison's own check.
+local PROC_INTERVAL = 3
+local function procDamage(line)
+    if not line:find("chance", 1, true) or not line:find("damage", 1, true) then return end
+    local pc, lo, hi = line:match("(%d+)%% chance.-(%d+) to (%d+) %a+ damage")
+    if not pc then
+        pc, lo = line:match("(%d+)%% chance.- for (%d+) %a+ damage")
+        hi = lo
+    end
+    if not pc then return end
+    return tonumber(pc) / 100 * (tonumber(lo) + tonumber(hi)) / 2 / PROC_INTERVAL
+end
+
 -- Main stats as the tooltip words them ("+6 Spirit").
 local PRIMARY = { Strength = "str", Agility = "agi", Stamina = "sta", Intellect = "int", Spirit = "spi" }
 
@@ -350,7 +367,12 @@ function G.Stats(link)
     for _, line in ipairs(lines) do
         -- Only lines with a number can hold a stat; set bonuses aren't the item's own.
         local pn, pw = line:match("^%+(%d+) (%a+)$")
-        if line:find("^Use:") then
+        local procDps = procDamage(line)
+        if procDps then
+            -- "Has a 15% chance ... to Smite the target for 101 to 123 Holy
+            -- damage": worth about this much damage per second.
+            out.procdps = (out.procdps or 0) + procDps
+        elseif line:find("^Use:") then
             -- On-use effects (a 30-second buff) aren't stats you have all the time.
         elseif pn and PRIMARY[pw] then
             primaryText[PRIMARY[pw]] = (primaryText[PRIMARY[pw]] or 0) + tonumber(pn)
@@ -381,7 +403,10 @@ function G.Score(link, weights)
     local stats, complete = G.Stats(link)
     local total = 0
     for stat, value in pairs(stats) do
-        total = total + value * (weights[stat] or (stat == "wand" and WAND[myClass()]) or 0)
+        local w = weights[stat] or (stat == "wand" and WAND[myClass()])
+        -- A damage effect counts like weapon damage for those who hit things.
+        if stat == "procdps" and not w then w = weights.dps or 0 end
+        total = total + value * (w or 0)
     end
     return total, complete
 end
@@ -806,6 +831,8 @@ function G.Compare(link)
     -- Cloth or leather for a class that wears mail: fine to fill an empty
     -- slot, but never more than a small upgrade, and not worth hunting for.
     local offType, yourType = G.OffArmorType(link)
+    -- Unless its effect is the point (a damage proc worth wearing it for).
+    if offType and (G.Stats(link).procdps or 0) > 0 then offType = nil end
     if offType and delta > 0 then
         local t = offType .. ": look for " .. yourType .. " instead"
         note = note and (note .. "; " .. t) or t
@@ -906,6 +933,7 @@ local function fmtStat(key, d)
     local name = D.StatNames[key] or key
     if D.PercentStats[key] then return string.format("%+.1f%% %s", d, name):gsub("%.0%%", "%%") end
     if key == "dps" then return string.format("%+.1f %s", d, name) end
+    if key == "procdps" then return string.format("%+.1f %s", d, name) end
     return string.format("%+d %s", math.floor(d + (d >= 0 and 0.5 or -0.5)), name)
 end
 

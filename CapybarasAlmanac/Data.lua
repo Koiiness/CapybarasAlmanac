@@ -1897,7 +1897,7 @@ D.StatNames = {
     ap = "Attack Power", rap = "Ranged Attack Power", sp = "Spell Power", heal = "Spell Healing",
     crit = "Crit", hit = "Hit", haste = "Haste", mastery = "Mastery", vers = "Versatility",
     armor = "Armor", def = "Defense", dodge = "Dodge", parry = "Parry", block = "Block",
-    mp5 = "Mana per 5", dps = "Weapon DPS", wand = "Wand DPS", expertise = "Expertise",
+    mp5 = "Mana per 5", dps = "Weapon DPS", wand = "Wand DPS", procdps = "damage per second from its effect", expertise = "Expertise",
 }
 D.PercentStats = { crit = true, hit = true, dodge = true, parry = true, block = true, expertise = true }
 
