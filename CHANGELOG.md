@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0-beta.2
+
+Fixes from the first beta.
+
+**Gear**
+- "What to chase" and "Coming soon" no longer flicker. Before, they could briefly drop every dungeon drop and quest reward and show only auction-house items, then put them back.
+- Lighter while the window is open: items that don't exist in WoW: Forever are no longer asked for again and again. The research used to start over every 5 seconds because of them.
+
 ## 0.6.0-beta.1
 
 The first public beta of Capybaras' Almanac (`/ca`). Everything is built on WoW: Forever's own data.
