@@ -326,6 +326,35 @@ local function procDamage(line)
     return tonumber(pc) / 100 * (tonumber(lo) + tonumber(hi)) / 2 / PROC_INTERVAL
 end
 
+-- Special effects the score can't value yet (a proc that isn't damage, an
+-- on-use, a bonus against Undead, a weapon skill...). The item is flagged
+-- "compare it yourself" instead of its effect silently counting as zero.
+-- Plain stat lines ("Improves critical strike rating by 14") are already in
+-- the item's stats, so only these words mark a special effect.
+local EFFECT_WORDS = { "chance", "when fighting", "attack speed", "extra attack", "health every",
+    "Skill", "Swords", "Axes", "Maces", "Daggers", "Staves", "Polearms", "Bows", "Guns",
+    "[Rr]esistance", "speed by", "Holy", "Fire", "Frost", "Shadow", "Nature", "Arcane", "Undead",
+    "Demons", "Beasts", "Dragonkin", "[Ss]ummon", "[Ss]tun", "[Ss]low" }
+local effectCache = {}
+local function specialEffect(line)
+    if line:find("^Use:") then return true end
+    if not (line:find("^Equip:") or line:find("^Chance on hit:")) then return false end
+    -- Lines the score already reads ("chance to get a critical strike by 1%").
+    for _, pat in ipairs(TEXT_PATTERNS) do
+        if line:match(pat[1]) then return false end
+    end
+    for _, w in ipairs(EFFECT_WORDS) do
+        if line:find(w) then return true end
+    end
+    return false
+end
+-- The first effect on this item the score doesn't count, shortened, or nil.
+function G.EffectText(link)
+    if not link then return end
+    if effectCache[link] == nil then G.Stats(link) end
+    return effectCache[link] or nil
+end
+
 -- Main stats as the tooltip words them ("+6 Spirit").
 local PRIMARY = { Strength = "str", Agility = "agi", Stamina = "sta", Intellect = "int", Spirit = "spi" }
 
@@ -364,7 +393,12 @@ function G.Stats(link)
     end
     local fromText, spellText, primaryText = {}, {}, {}
     local lines, tipComplete = C.TooltipLines(link)
+    local effect
     for _, line in ipairs(lines) do
+        if not effect and not procDamage(line) and specialEffect(line) then
+            effect = line:gsub("^Equip: ", ""):gsub("^Use: ", "Use: ")
+            if #effect > 70 then effect = effect:sub(1, 67):gsub("%s+%S*$", "") .. "..." end
+        end
         -- Only lines with a number can hold a stat; set bonuses aren't the item's own.
         local pn, pw = line:match("^%+(%d+) (%a+)$")
         local procDps = procDamage(line)
@@ -391,7 +425,7 @@ function G.Stats(link)
     if next(spellText) then out.heal, out.sp = spellText.heal, spellText.sp end
     for k, v in pairs(primaryText) do out[k] = v end
     local complete = tipComplete and C.GetItemInfo(link) ~= nil
-    if complete then statCache[link] = out partialCache[link] = nil
+    if complete then statCache[link] = out partialCache[link] = nil effectCache[link] = effect or false
     else partialCache[link] = { out = out, t = GetTime() } end
     return out, complete
 end
@@ -833,6 +867,16 @@ function G.Compare(link)
     local offType, yourType = G.OffArmorType(link)
     -- Unless its effect is the point (a damage proc worth wearing it for).
     if offType and (G.Stats(link).procdps or 0) > 0 then offType = nil end
+    -- An effect the score can't value, on either item: say so, and don't
+    -- claim a size (it could be worth much more, or less).
+    local effect, curEffect = G.EffectText(link), curLink and G.EffectText(curLink)
+    if curUse and not effect then curEffect = nil end   -- (its Use note below says it)
+    if effect or curEffect then
+        local t = effect and ("its effect isn't counted (" .. effect .. "); compare it yourself")
+            or "yours has an effect that isn't counted; compare it yourself"
+        note = note and (note .. "; " .. t) or t
+        pct, size = nil, nil
+    end
     if offType and delta > 0 then
         local t = offType .. ": look for " .. yourType .. " instead"
         note = note and (note .. "; " .. t) or t
@@ -887,7 +931,7 @@ function G.Compare(link)
     end
     -- An empty slot is sized against your average slot too.
     return { delta = delta, pct = pct, size = (base > 0) and size or nil, slot = slot, current = curLink, note = note, partial = not complete,
-             setLoss = loss, setName = setName, lostBonus = lostText, offType = offType }
+             setLoss = loss, setName = setName, lostBonus = lostText, offType = offType, effect = effect }
 end
 
 ----------------------------------------------------------------------

@@ -590,6 +590,10 @@ evaluate = function(item)
         end
         reason = (reason and reason .. "; " or "") .. t
     end
+    -- An effect the score can't value: say so before anyone sells it.
+    if a.cmp and a.cmp.effect and best ~= "KEEP" then
+        reason = (reason and reason .. "; " or "") .. "it has an effect the Almanac can't value (" .. a.cmp.effect .. "): check it first"
+    end
     -- Say why the vendor wins when nothing else explains it (a blue going to
     -- the vendor looks wrong without a reason).
     if best == "VENDOR" and not reason then
