@@ -3548,11 +3548,19 @@ local function dockTab(host, page, tab)
         t:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText("Capybaras' Almanac", 1, 1, 1)
-            GameTooltip:AddLine(docked == host and "Click to close" or ("Advice for this window: " .. page), 0.7, 0.7, 0.7)
+            GameTooltip:AddLine(self.bagButton and "Open the Bags page: what to sell, auction, disenchant or keep"
+                or (docked == host and "Click to close" or ("Advice for this window: " .. page)), 0.7, 0.7, 0.7, true)
             GameTooltip:Show()
         end)
         t:SetScript("OnLeave", GameTooltip_Hide)
         t:SetScript("OnClick", function(self)
+            -- The capybara on your bags opens the main window on the Bags page
+            -- (or closes it if that's what's showing).
+            if self.bagButton then
+                if frame and frame:IsShown() and not docked and current == "Bags" then frame:Hide()
+                else ns.OpenFull("Bags") end
+                return
+            end
             ns.db.ui = ns.db.ui or {}
             ns.db.ui.dockOpen = ns.db.ui.dockOpen or {}
             if docked == host and frame and frame:IsShown() then
