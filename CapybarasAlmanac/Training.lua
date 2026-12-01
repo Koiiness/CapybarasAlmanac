@@ -28,7 +28,8 @@ local function staticBook(class)
     -- What you paid, by name and level (recordings number ranks differently).
     local paid = {}
     for _, r in pairs(rec) do
-        if r.name and (r.level or 0) > 0 and (r.cost or 0) > 0 then paid[r.name .. "@" .. r.level] = r.cost end
+        -- Only what you paid yourself sets prices (not guildmates' shares).
+        if r.src ~= "guild" and r.name and (r.level or 0) > 0 and (r.cost or 0) > 0 then paid[r.name .. "@" .. r.level] = r.cost end
     end
     local book, n, ratios, names = {}, 0, {}, {}
     for _, sp in ipairs(list) do
@@ -109,13 +110,33 @@ function T.Book(class)
     return book, n
 end
 
+-- How many prices we know for a class. Remembered for 30 s, because guild
+-- messages can ask this often and building the book isn't free.
+local counted = {}
 local function count(class)
+    local c = counted[class]
+    if c and GetTime() - c.t < 30 then return c.n end
     local _, n = T.Book(class)
-    return n
+    counted[class] = { t = GetTime(), n = n or 0 }
+    return n or 0
 end
 
--- Adds spells to the book. Never removes or overwrites a known price.
--- Returns how many were new.
+-- The real playable races (race tokens), for checking shared data.
+local RACES = { Human = true, Dwarf = true, NightElf = true, Gnome = true, Orc = true, Scourge = true,
+                Tauren = true, Troll = true, BloodElf = true, Draenei = true, Goblin = true, Worgen = true }
+-- Is a shared price believable? Within Forever's base price for that level
+-- (75-100%, reputation discounts), when the built-in table has one.
+local function plausible(class, level, cost)
+    local base = ns.Data.TrainingCost and ns.Data.TrainingCost[class] and ns.Data.TrainingCost[class][level]
+    if base then return cost >= base * 0.75 and cost <= base + 1 end
+    return cost > 0 and cost <= 60000
+end
+local MAX_SPELLS = 400
+
+-- Your own trainer visits (by == "you") always win: they add or correct
+-- entries. Guildmates' shares only fill gaps: they never change an entry you
+-- have, and anything odd (made-up races, formatting codes, prices that don't
+-- fit Forever's) is ignored.
 local function merge(class, spells, by)
     ns.db.trainingDB = ns.db.trainingDB or {}
     local db = ns.db.trainingDB[class]
@@ -124,16 +145,32 @@ local function merge(class, spells, by)
         ns.db.trainingDB[class] = db
     end
     db.spells = db.spells or {}
+    local own = by == "you"
+    local count = 0
+    for _ in pairs(db.spells) do count = count + 1 end
     local added = 0
     for _, s in ipairs(spells) do
         local k = key(s.name, s.rank)
         local have = db.spells[k]
-        if not have and s.level and s.cost then
-            db.spells[k] = { name = s.name, rank = s.rank ~= "" and s.rank or nil, level = s.level, cost = s.cost, talent = s.talent,
-                             races = s.races, racial = s.racial }
-            added = added + 1
-        elseif have then
-            -- Learned spells show level 0 at the trainer; fill it in when someone sees it.
+        if not own then
+            local ok = s.name and not s.name:find("[|%c]") and not (s.rank or ""):find("[|%c]")
+                and s.level and s.cost and plausible(class, s.level, s.cost)
+            for r in pairs(s.races or {}) do if not RACES[r] then ok = false end end
+            if ok and not have and count < MAX_SPELLS then
+                db.spells[k] = { name = s.name, rank = s.rank ~= "" and s.rank or nil, level = s.level, cost = s.cost,
+                                 talent = s.talent, races = s.races, racial = s.racial, src = "guild" }
+                added, count = added + 1, count + 1
+            end
+        elseif not have or have.src == "guild" then
+            -- Yours: new, or replacing a guildmate's.
+            if s.level and s.cost then
+                db.spells[k] = { name = s.name, rank = s.rank ~= "" and s.rank or nil, level = s.level, cost = s.cost, talent = s.talent,
+                                 races = s.races, racial = s.racial }
+                added = added + 1
+            end
+        else
+            -- Your own visit: correct the price, and fill in a level once seen.
+            if s.cost and s.cost > 0 and have.cost ~= s.cost then have.cost = s.cost added = added + 1 end
             if (have.level or 0) == 0 and (s.level or 0) > 0 then have.level = s.level added = added + 1 end
             if s.talent and not have.talent then have.talent = true added = added + 1 end
             if s.racial and not have.racial then have.racial = true added = added + 1 end
@@ -143,7 +180,7 @@ local function merge(class, spells, by)
             end
         end
     end
-    if added > 0 then db.t, db.by = time(), by end
+    if added > 0 then db.t, db.by = time(), by counted[class] = nil end
     return added
 end
 
@@ -463,15 +500,35 @@ end
 local PREFIX = "FCTrain"
 local nonce = tostring(math.random(100000, 999999))
 local asked = {}        -- class -> time someone (us or a guildmate) last asked
-local sending = {}      -- class -> true while sending
 
 local function enabled()
     return ns.db and ns.db.settings.guildShare ~= false and IsInGuild and IsInGuild()
         and C_ChatInfo and C_ChatInfo.SendAddonMessage
 end
 
+-- Everything goes out through one queue, at most one message a second, so
+-- this addon never floods the guild channel (or WoW's addon-message limit).
+local queue, queueTicker = {}, nil
 local function send(msg)
-    C_ChatInfo.SendAddonMessage(PREFIX, msg, "GUILD")
+    if #queue > 150 then return end   -- something's wrong: don't pile up
+    queue[#queue + 1] = msg
+    if queueTicker then return end
+    queueTicker = C_Timer.NewTicker(1.0, function()
+        local m = table.remove(queue, 1)
+        if m and enabled() then C_ChatInfo.SendAddonMessage(PREFIX, m, "GUILD") end
+        if #queue == 0 and queueTicker then queueTicker:Cancel() queueTicker = nil end
+    end)
+end
+local lastSent = {}      -- class -> when we last sent its book (once per 5 minutes)
+local heard = {}         -- sender -> { t = window start, n = messages in it }
+-- At most 75 messages a minute from any one guildmate (a real sender manages
+-- 60 at most); the rest are ignored.
+local function tooChatty(sender)
+    local h = heard[sender or "?"]
+    local now = GetTime()
+    if not h or now - h.t > 60 then h = { t = now, n = 0 } heard[sender or "?"] = h end
+    h.n = h.n + 1
+    return h.n > 75
 end
 
 function T.Announce()
@@ -481,9 +538,11 @@ function T.Announce()
     send("H " .. nonce .. " " .. table.concat(parts, ","))
 end
 
--- Sends a class's book in chunks that fit an addon message, a few per second.
+-- Sends a class's book in chunks that fit an addon message, through the queue,
+-- at most once every 5 minutes per class.
 local function sendBook(class)
-    if sending[class] then return end
+    if lastSent[class] and GetTime() - lastSent[class] < 300 then return end
+    lastSent[class] = GetTime()
     local book = T.Book(class)
     local entries = {}
     for _, s in pairs(book) do
@@ -506,14 +565,7 @@ local function sendBook(class)
         cur = (cur == "" and e) or (cur .. ";" .. e)
     end
     if cur ~= "" then chunks[#chunks + 1] = cur end
-    sending[class] = true
-    for i, c in ipairs(chunks) do
-        C_Timer.After(i * 0.4, function()
-            if enabled() then send(head .. c) end
-            if i == #chunks then sending[class] = nil end
-        end)
-    end
-    if #chunks == 0 then sending[class] = nil end
+    for _, c in ipairs(chunks) do send(head .. c) end
 end
 
 local function shortName(sender)
@@ -522,13 +574,19 @@ end
 
 local function onMessage(_, prefix, msg, channel, sender)
     if prefix ~= PREFIX or channel ~= "GUILD" or not enabled() then return end
+    if tooChatty(sender) then return end
     local kind, rest = msg:match("^(%a) (.*)$")
     if kind == "H" then
         local from, list = rest:match("^(%d+) ?(.*)$")
         if not from or from == nonce then return end
+        local tokens = 0
         for c, n in list:gmatch("(%u+)=(%d+)") do
-            n = tonumber(n)
-            if n > count(c) and (not asked[c] or GetTime() - asked[c] > 120) then
+            tokens = tokens + 1
+            if tokens > 12 then break end
+            -- Only real classes (made-up ones would make us ask for nothing).
+            if not (RAID_CLASS_COLORS and RAID_CLASS_COLORS[c]) then n = nil end
+            n = n and tonumber(n)
+            if n and n > count(c) and n <= MAX_SPELLS and (not asked[c] or GetTime() - asked[c] > 120) then
                 asked[c] = GetTime()
                 -- Wait a moment so one guildmate asks and everyone else just listens.
                 local mine = asked[c]
