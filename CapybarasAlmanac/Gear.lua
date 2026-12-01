@@ -438,6 +438,54 @@ local function knows(spell)
     return false
 end
 G.KnowsProficiency = knows
+-- Weapon skill names as the game shows them ("Two-Handed Axes"), by item subclass.
+local weaponNames
+function G.WeaponTypes()
+    if not weaponNames then
+        weaponNames = {}
+        for sub in pairs(PROF_WEAPON) do
+            local n = (C_Item and C_Item.GetItemSubClassInfo and C_Item.GetItemSubClassInfo(2, sub))
+                or (GetItemSubClassInfo and GetItemSubClassInfo(2, sub))
+            if n then weaponNames[sub] = n end
+        end
+    end
+    return weaponNames
+end
+function G.KnowsWeapon(sub) return knows(PROF_WEAPON[sub]) end
+
+-- Weapon masters: who teaches which weapon skill, where, from what level and
+-- for how much. Recorded once at any weapon master (account-wide; the same
+-- for everyone, so it never needs refreshing).
+--   ns.db.weaponMasters[npc] = { zone, faction, x, y, skills = { [sub] = { cost, level } } }
+function G.RecordWeaponSkill(npc, zone, name, cost, level)
+    if not (npc and name) then return end
+    local sub
+    for s, n in pairs(G.WeaponTypes()) do if n == name then sub = s break end end
+    if not sub then return end
+    ns.db.weaponMasters = ns.db.weaponMasters or {}
+    local m = ns.db.weaponMasters[npc]
+    if not m then
+        m = { zone = zone, faction = UnitFactionGroup("player"), skills = {} }
+        local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+        local pos = map and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(map, "player")
+        if pos then m.map, m.x, m.y = map, math.floor(pos.x * 1000 + 0.5) / 10, math.floor(pos.y * 1000 + 0.5) / 10 end
+        ns.db.weaponMasters[npc] = m
+    end
+    m.skills[sub] = { cost = cost or 0, level = level or 0 }
+end
+-- Where your faction can learn a weapon skill: { { npc, zone, x, y, cost, level } }.
+function G.WeaponMastersFor(sub)
+    local out, faction = {}, UnitFactionGroup("player")
+    for npc, m in pairs(ns.db.weaponMasters or {}) do
+        local sk = m.skills and m.skills[sub]
+        if sk and (not m.faction or m.faction == faction) then
+            out[#out + 1] = { npc = npc, zone = m.zone, x = m.x, y = m.y, cost = sk.cost, level = sk.level }
+        end
+    end
+    table.sort(out, function(a, b) return (a.cost or 0) < (b.cost or 0) end)
+    return out
+end
+
 -- A weapon your class can use but you haven't trained yet: its type name
 -- ("Two-Handed Axes"), or nil. Weapon masters in capital cities teach them.
 function G.NeedsWeaponTraining(link)

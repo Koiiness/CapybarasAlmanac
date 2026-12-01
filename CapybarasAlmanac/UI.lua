@@ -1412,7 +1412,11 @@ pages.Overview = function()
             for _, kind in ipairs({ "quest", "dungeon", "ah", "craft" }) do
                 for _, f in ipairs(finds[kind] or {}) do
                     local skill = f.link and ns.Gear.NeedsWeaponTraining and ns.Gear.NeedsWeaponTraining(f.link)
-                    if skill and not need[skill] then need[skill] = true why[#why + 1] = { skill = skill, link = f.link } end
+                    if skill and not need[skill] then
+                        need[skill] = true
+                        local sub = select(13, ns.C.GetItemInfo(f.link))
+                        why[#why + 1] = { skill = skill, link = f.link, master = sub and ns.Gear.WeaponMastersFor(sub)[1] }
+                    end
                 end
             end
         end
@@ -1420,8 +1424,11 @@ pages.Overview = function()
             local names = {}
             for _, w in ipairs(why) do names[#names + 1] = w.skill end
             town[#town + 1] = { icon = ICONS.Trainer, title = "Learn " .. table.concat(names, " and ") .. " at a weapon master",
-                                sub = "So you can use " .. ((why[1].link or ""):gsub("%[(.-)%]", "%1")) .. (#why > 1 and " and other upgrades" or "") .. ". Weapon masters are in capital cities.",
-                                onClick = go("Gear", "Chase") }
+                                sub = "So you can use " .. ((why[1].link or ""):gsub("%[(.-)%]", "%1")) .. (#why > 1 and " and other upgrades" or "") .. ". "
+                                    .. (why[1].master and ("Learn it from " .. why[1].master.npc .. (why[1].master.zone and (" in " .. why[1].master.zone) or "") .. ".")
+                                        or "Weapon masters are in capital cities."),
+                                right = why[1].master and why[1].master.cost and why[1].master.cost > 0 and M(why[1].master.cost) or nil,
+                                onClick = go("Gear", "Spec") }
         end
     end
     -- (Skipped when the safety-net row above already says to sell them.)
@@ -1783,6 +1790,32 @@ pages.Gear = function()
     local ws = {}
     for i = 1, math.min(5, #wl) do ws[#ws + 1] = D.StatNames[wl[i][1]] or wl[i][1] end
     P.Row({ icon = ICONS.Talents, title = "What matters most for " .. spec.name, sub = table.concat(ws, "  >  ") })
+
+    -- Weapon skills your class can learn: trained or where to learn them.
+    P.SubHeader("Weapon skills")
+    local usable = D.WeaponSkills[c.class] or {}
+    local names = ns.Gear.WeaponTypes()
+    local list = {}
+    for sub in pairs(usable) do if names[sub] then list[#list + 1] = sub end end
+    table.sort(list, function(a, b)
+        local ka, kb = ns.Gear.KnowsWeapon(a), ns.Gear.KnowsWeapon(b)
+        if ka ~= kb then return not ka end
+        return names[a] < names[b]
+    end)
+    local anyRecorded = next(ns.db.weaponMasters or {}) ~= nil
+    for _, sub in ipairs(list) do
+        if ns.Gear.KnowsWeapon(sub) then
+            P.Row({ title = color(GRAY, names[sub]), right = color(GRAY, "trained") })
+        else
+            local m = ns.Gear.WeaponMastersFor(sub)[1]
+            local where = m and (m.npc .. (m.zone and (", " .. m.zone) or "") .. (m.x and string.format(" (%.0f, %.0f)", m.x, m.y) or ""))
+            P.Row({ icon = ICONS.Trainer, title = names[sub],
+                    sub = m and ("Learn from " .. where .. ((m.level or 0) > 1 and (", from level " .. m.level) or ""))
+                        or (anyRecorded and "Not taught by the weapon masters you've visited; try another capital city's."
+                        or "Visit any weapon master once (in capital cities) to see who teaches it and the cost."),
+                    right = m and (m.cost and m.cost > 0 and M(m.cost) or "free") or nil })
+        end
+    end
 end
 
 -- Bags: tapping an item opens it in place (other options, disenchant odds)
