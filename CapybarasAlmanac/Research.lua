@@ -307,7 +307,8 @@ end)
 -- Candidate index: slot -> itemID -> { sources }
 ----------------------------------------------------------------------
 local index
-local refresh   -- redoes the research in the background (defined below)
+local refresh   -- marks the research out of date (defined below)
+local kick      -- starts the background rebuild if it's out of date (below)
 local waiting = 0
 -- How many items' details are still loading (the gear lists settle once this is 0).
 function R.Waiting() return waiting end
@@ -446,8 +447,9 @@ end
 -- answer "nothing yet" meanwhile, so the first page open doesn't freeze.
 local EMPTY = {}
 function R.BuildIndex()
+    -- Something asked for research: bring it up to date in the background.
+    if kick then kick() end
     if index then return index end
-    if refresh then refresh() end
     return EMPTY
 end
 function R.Ready() return index ~= nil end
@@ -670,11 +672,18 @@ worker:SetScript("OnUpdate", function(self)
         if ns.RefreshUI then ns.RefreshUI() end
     end
 end)
--- Something changed: redo it in the background (nothing built yet: the
--- next use builds it).
+-- Something changed: mark it out of date. It's redone in the background
+-- only while the window is open, or the next time something asks for it
+-- (a page, a tooltip), so nothing runs while you just play.
 refresh = function()
     dirty = true
-    worker:Show()
+    if ns.UIShown and ns.UIShown() then worker:Show() end
+end
+kick = function()
+    if (dirty or not index) and not worker:IsShown() then
+        dirty = true
+        worker:Show()
+    end
 end
 
 function R.Best(slot)

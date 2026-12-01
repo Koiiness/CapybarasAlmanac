@@ -13,6 +13,7 @@ ns.Prices = P
 local DAY = 86400
 local KEEP_DAYS = 14
 local SCAN_COOLDOWN = 15 * 60 + 5
+local AUTO_SCAN_EVERY = 12 * 3600
 local STALE = 3 * DAY
 
 local function today() return math.floor(time() / DAY) end
@@ -138,10 +139,12 @@ local function record(itemID, unitPrice, replace, listings)
     end
 end
 
+-- Browsing shows many items at once: keep only the ones that matter to you
+-- (the same rule as full scans). Searching one item keeps it: you asked.
 ns:On("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function()
     if not (C_AuctionHouse and C_AuctionHouse.GetBrowseResults) then return end
     for _, r in ipairs(C_AuctionHouse.GetBrowseResults() or {}) do
-        if r.itemKey and r.minPrice then record(r.itemKey.itemID, r.minPrice) end
+        if r.itemKey and r.minPrice and P.WorthKeeping(r.itemKey.itemID) then record(r.itemKey.itemID, r.minPrice) end
     end
 end)
 
@@ -295,24 +298,22 @@ local function scanContext()
     return { set = set, names = names, fills = fills, profs = profs, level = UnitLevel("player") }
 end
 
-ns:On("REPLICATE_ITEM_LIST_UPDATE", function()
-    if not scanning then return end
-    scanning = false
-    local ctx = scanContext()
-    -- Per item, take a low-but-not-lowest price: the price at the cheapest
-    -- 15% of listed units. This ignores a single underpriced auction.
-    local byItem = {}
-    local n = C_AuctionHouse.GetNumReplicateItems()
-    for i = 0, n - 1 do
-        local name, _, count, quality, usable, level, _, _, _, buyout, _, _, _, _, _, _, itemID = C_AuctionHouse.GetReplicateItemInfo(i)
-        local keep = itemID and (byItem[itemID] or relevant(ctx, itemID, name, usable, level, quality))
-        if keep and name then P.NoteRecipeItem(name, itemID) end
-        if keep and buyout and buyout > 0 and count and count > 0 then
-            local list = byItem[itemID]
-            if not list then list = {} byItem[itemID] = list end
-            list[#list + 1] = { buyout / count, count }
-        end
-    end
+-- For browsing: worth keeping a price for? (Built once per AH visit.)
+local browseCtx
+ns:On("AUCTION_HOUSE_SHOW", function() browseCtx = nil end)
+function P.WorthKeeping(itemID)
+    if not itemID then return false end
+    if ns.db.prices[itemID] then return true end   -- already tracked
+    browseCtx = browseCtx or scanContext()
+    local name, _, quality, _, reqLevel = C.GetItemInfo(itemID)
+    if not name then return browseCtx.set[itemID] == true end
+    return relevant(browseCtx, itemID, name, true, reqLevel, quality)
+end
+
+-- The scan's results are read a slice at a time (a few thousand auctions
+-- per frame), so the game doesn't freeze.
+local SLICE = 2000
+local function finishScan(byItem, n)
     local items = 0
     for itemID, list in pairs(byItem) do
         table.sort(list, function(a, b) return a[1] < b[1] end)
@@ -330,6 +331,32 @@ ns:On("REPLICATE_ITEM_LIST_UPDATE", function()
     ns:Print(string.format("price scan done: read %d auctions, kept prices for %d items that matter to you.", n, items))
     updateButton()
     ns:Fire("PRICES_CHANGED")
+end
+ns:On("REPLICATE_ITEM_LIST_UPDATE", function()
+    if not scanning then return end
+    scanning = false
+    local ctx = scanContext()
+    -- Per item, take a low-but-not-lowest price: the price at the cheapest
+    -- 15% of listed units. This ignores a single underpriced auction.
+    local byItem = {}
+    local n = C_AuctionHouse.GetNumReplicateItems()
+    local i = 0
+    local function slice()
+        local stop = math.min(n, i + SLICE)
+        while i < stop do
+            local name, _, count, quality, usable, level, _, _, _, buyout, _, _, _, _, _, _, itemID = C_AuctionHouse.GetReplicateItemInfo(i)
+            local keep = itemID and (byItem[itemID] or relevant(ctx, itemID, name, usable, level, quality))
+            if keep and name then P.NoteRecipeItem(name, itemID) end
+            if keep and buyout and buyout > 0 and count and count > 0 then
+                local list = byItem[itemID]
+                if not list then list = {} byItem[itemID] = list end
+                list[#list + 1] = { buyout / count, count }
+            end
+            i = i + 1
+        end
+        if i < n then C_Timer.After(0, slice) else finishScan(byItem, n) end
+    end
+    slice()
 end)
 
 local function ensureButton()
@@ -369,7 +396,10 @@ ns:On("AUCTION_HOUSE_SHOW", function()
         updateButton()
         -- TSM and Auctionator keep their own prices; one scan per 15 min is all the server allows.
         local auctionator = Auctionator and Auctionator.API and Auctionator.API.v1
-        if ns.db.settings.autoScan and not TSM_API and not auctionator then P.StartScan(true) end
+        -- Automatic scans at most twice a day: prices are for patterns, and
+        -- a day-old price is fine.
+        local recent = (time() - (ns.db.lastFullScan or 0)) < AUTO_SCAN_EVERY
+        if ns.db.settings.autoScan and not TSM_API and not auctionator and not recent then P.StartScan(true) end
     end)
 end)
 ns:On("AUCTION_HOUSE_CLOSED", function() scanning = false ns:Fire("PRICES_CHANGED") end)

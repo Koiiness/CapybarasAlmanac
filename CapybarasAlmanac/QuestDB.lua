@@ -340,7 +340,8 @@ end
 local sourceCache = {}
 -- Returns { itemID, vendors = {..}, drops = {..}, quests = {..}, objects = {..}, favor = bool } or nil.
 function QD.PatternSources(recipeName)
-    if not (recipeName and QD.Has() and QD.nameIndexReady) then return end
+    if not (recipeName and QD.Has()) then return end
+    if not QD.nameIndexReady then QD.BuildNameIndex() return end
     local cached = sourceCache[recipeName]
     if cached ~= nil then return cached or nil end
     local L = _G.LibQuestieDB
@@ -430,7 +431,8 @@ end
 ns:Listen("READY", function()
     C_Timer.After(10, QD.StartScan)
     C_Timer.After(20, QD.StartZoneScan)
-    C_Timer.After(30, QD.BuildNameIndex)
+    -- The item name index (for pattern sources) is built the first time
+    -- something asks for a pattern's source, not at every login.
 end)
 ns:On("PLAYER_LEVEL_UP", function()
     QD.rewards = nil

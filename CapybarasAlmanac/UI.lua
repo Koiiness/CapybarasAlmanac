@@ -3324,6 +3324,9 @@ function ns.SetPageSection(page, tab)
     if sectionState[page] ~= tab then sectionState[page] = tab end
 end
 
+-- Is the Almanac window (or its docked panel) showing?
+function ns.UIShown() return frame ~= nil and frame:IsShown() end
+
 function ns:ToggleUI()
     if not frame then build() end
     if docked then ns.Undock() return end

@@ -1,6 +1,6 @@
 -- Professions: skill levels, known recipes (recorded when you open a
 -- profession window), the reagents those recipes use, and skill-up tips.
-local _, ns = ...
+local ADDON, ns = ...
 local C, D = ns.C, ns.Data
 local PR = {}
 ns.Professions = PR
@@ -966,6 +966,102 @@ ns:Listen("READY", function()
         for _, char in pairs(ns.db.chars or {}) do PR.Compact(char) end
         ns.db.dbVersion = 2
     end
+end)
+
+----------------------------------------------------------------------
+-- Saved compactly: a recipe's facts (item, spell, materials, source) never
+-- change, so they're saved once for the account in ns.db.recipeBook; each
+-- character saves only what's theirs:
+--   char.recipes[prof] = { t, rank, k = { [name] = "diff:num" }  -- known
+--                                   x = { [name] = true } }       -- not in their window
+-- At load the full per-character lists are rebuilt in memory, exactly as
+-- before, so nothing else changes. (Most of the saved data was recipes.)
+----------------------------------------------------------------------
+local function facts(r)
+    return { item = r.item, spell = r.spell, mats = r.mats, source = r.source }
+end
+
+function PR.UnpackAll()
+    local book = ns.db.recipeBook or {}
+    for _, char in pairs(ns.db.chars or {}) do
+        for prof, rec in pairs(type(char) == "table" and char.recipes or {}) do
+            if type(rec) == "table" and rec.k and not rec.list then
+                local list = {}
+                for name, f in pairs(book[prof] or {}) do
+                    local known = rec.k[name]
+                    if known then
+                        local diff, num = known:match("^([^:]*):(%d*)$")
+                        list[name] = { diff = (diff ~= "" and diff) or "?", num = tonumber(num) or 0,
+                                       item = f.item, spell = f.spell, mats = f.mats }
+                    elseif not (rec.x and rec.x[name]) then
+                        list[name] = { learned = false, item = f.item, spell = f.spell, mats = f.mats, source = f.source }
+                    end
+                end
+                -- Known recipes the book has no facts for (shouldn't happen).
+                for name, known in pairs(rec.k) do
+                    if not list[name] then
+                        local diff, num = known:match("^([^:]*):(%d*)$")
+                        list[name] = { diff = (diff ~= "" and diff) or "?", num = tonumber(num) or 0 }
+                    end
+                end
+                rec.list, rec.k, rec.x = list, nil, nil
+            end
+        end
+    end
+end
+
+function PR.PackAll()
+    local book = {}
+    -- 1. Every character's recipe facts into one book (newest scan wins).
+    local order = {}
+    for _, char in pairs(ns.db.chars or {}) do
+        for prof, rec in pairs(type(char) == "table" and char.recipes or {}) do
+            if type(rec) == "table" and rec.list then order[#order + 1] = { prof = prof, rec = rec } end
+        end
+    end
+    table.sort(order, function(a, b) return (a.rec.t or 0) < (b.rec.t or 0) end)
+    for _, o in ipairs(order) do
+        book[o.prof] = book[o.prof] or {}
+        for name, r in pairs(o.rec.list) do
+            local had = book[o.prof][name]
+            local f = facts(r)
+            -- Keep a source or materials an older scan knew and this one didn't.
+            if had then f.source = f.source or had.source; f.mats = f.mats or had.mats; f.item = f.item or had.item end
+            book[o.prof][name] = f
+        end
+    end
+    -- Recipes from earlier sessions that no character lists any more stay.
+    for prof, names in pairs(ns.db.recipeBook or {}) do
+        book[prof] = book[prof] or {}
+        for name, f in pairs(names) do if not book[prof][name] then book[prof][name] = f end end
+    end
+    -- (Saved first, so the book is there even if a step below fails.)
+    ns.db.recipeBook = book
+    -- 2. Each character keeps only what's theirs.
+    for _, o in ipairs(order) do
+        local k, x = {}, {}
+        for name, r in pairs(o.rec.list) do
+            if r.learned ~= false then k[name] = (r.diff or "?") .. ":" .. (r.num or 0) end
+        end
+        for name in pairs(book[o.prof]) do
+            if not o.rec.list[name] then x[name] = true end
+        end
+        o.rec.list, o.rec.k, o.rec.x = nil, k, next(x) and x or nil
+    end
+end
+
+-- Unpack as soon as the saved data loads (before anything reads it), pack
+-- as the game saves. If packing ever fails, the full lists are saved as
+-- before and still load.
+ns:On("ADDON_LOADED", function(_, name)
+    if name ~= ADDON or not ns.db then return end
+    local ok, err = pcall(PR.UnpackAll)
+    if not ok then ns.unpackError = err end
+end)
+ns:On("PLAYER_LOGOUT", function()
+    if not ns.db then return end
+    local ok, err = pcall(PR.PackAll)
+    if not ok then ns.db.diag = ns.db.diag or {}; ns.db.diag.packError = tostring(err) end
 end)
 
 ----------------------------------------------------------------------
