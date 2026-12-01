@@ -526,6 +526,11 @@ function R.WhereFor(itemID)
                 if x.kind == "craft" and x.learned and x.mine then return 1 end
                 if x.kind == "quest" then return 2 end
                 if x.kind == "dungeon" then return 3 end
+                -- A recipe for your own profession, within reach: make it.
+                if x.kind == "craft" and x.mine and not x.learned then
+                    local ok, _, gap = pcall(R.CraftHow, x, itemID)
+                    if ok and (gap or 0) <= 15 then return 3.5 end
+                end
                 if x.kind == "ah" then return 4 end
                 if x.kind == "craft" and x.learned then return 5 end
                 return 6
@@ -708,13 +713,47 @@ kick = function()
     end
 end
 
-function R.Best(slot)
+-- Can you go and get this now? (Level, dungeon range, a quest you can pick
+-- up, a recipe within reach of your skill.)
+function R.Reachable(f)
+    local level = UnitLevel("player")
+    if not f or (f.reqLevel or 0) > level then return false end
+    local src = f.source or {}
+    -- Same rule as Coming soon: a dungeon is "now" from 2 levels below its minimum.
+    if src.kind == "dungeon" and src.lo and src.lo > level + 2 then return false end
+    -- Raids aren't somewhere you can go until the level cap.
+    if src.kind == "dungeon" and (src.raid or not src.lo) and level < 55 then return false end
+    -- A quest you can't pick up yet, or well above you, belongs to later.
+    if src.kind == "quest" and ((src.req and src.req > level) or (src.qlevel and src.qlevel > level + 3)) then return false end
+    -- A recipe you'd need a lot more skill for isn't a "now" upgrade.
+    if src.kind == "craft" and not src.learned then
+        local ok, _, gap = pcall(R.CraftHow, src, f.id)
+        if ok and (gap or 0) > 15 then return false end
+    end
+    return true
+end
+
+-- The one best thing to chase for a slot, the same everywhere (the Gear
+-- page, the slot's hover in the Character window): the biggest upgrade you
+-- can get now. When one of your professions can make it (or an alt already
+-- knows how), making it beats buying it.
+function R.BestNow(slotOrFinds)
+    local finds = type(slotOrFinds) == "table" and slotOrFinds or R.ForSlot(slotOrFinds, 3)
     local best
-    for _, list in pairs(R.ForSlot(slot, 1)) do
-        if list[1] and (not best or list[1].cmp.delta > best.cmp.delta) then best = list[1] end
+    for _, kind in ipairs({ "quest", "dungeon", "ah", "craft" }) do
+        for _, f in ipairs(finds[kind] or {}) do
+            if R.Reachable(f) and (not best or f.cmp.delta > best.cmp.delta) then best = f end
+        end
+    end
+    if best and (best.source or {}).kind ~= "craft" then
+        for _, f in ipairs(finds.craft or {}) do
+            local s = f.source or {}
+            if f.id == best.id and (s.mine or s.learned) and R.Reachable(f) then return f end
+        end
     end
     return best
 end
+R.Best = R.BestNow
 
 -- Coming soon: upgrades you can't wear yet but will within `levels` levels,
 -- soonest first. Each entry is a ForSlot entry plus .slot.

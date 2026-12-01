@@ -1686,31 +1686,8 @@ pages.Gear = function()
     end
     -- What to chase is what you can wear now, from somewhere you can go now;
     -- later gear is under Coming soon.
-    local function reachable(f)
-        if not f or (f.reqLevel or 0) > level then return false end
-        local src = f.source or {}
-        -- Same rule as Coming soon: a dungeon is "now" from 2 levels below its minimum.
-        if src.kind == "dungeon" and src.lo and src.lo > level + 2 then return false end
-        -- Raids aren't somewhere you can go until the level cap.
-        if src.kind == "dungeon" and (src.raid or not src.lo) and level < 55 then return false end
-        -- A quest you can't pick up yet, or well above you, belongs to later.
-        if src.kind == "quest" and ((src.req and src.req > level) or (src.qlevel and src.qlevel > level + 3)) then return false end
-        -- A recipe you'd need a lot more skill for isn't a "now" upgrade.
-        if src.kind == "craft" and not src.learned then
-            local ok, _, gap = pcall(R.CraftHow, src, f.id)
-            if ok and (gap or 0) > 15 then return false end
-        end
-        return true
-    end
-    local function bestNow(finds)
-        local best
-        for _, kind in ipairs({ "quest", "dungeon", "ah", "craft" }) do
-            for _, f in ipairs(finds[kind] or {}) do
-                if reachable(f) and (not best or f.cmp.delta > best.cmp.delta) then best = f end
-            end
-        end
-        return best
-    end
+    -- The same pick as the slot hover in the Character window (Research.BestNow).
+    local function bestNow(finds) return R.BestNow(finds) end
     local entries, seen = {}, {}
     -- Still working out the first research after login: say so, rather than
     -- "nothing found".
@@ -1742,7 +1719,12 @@ pages.Gear = function()
             end
         end
         -- A recipe you'd still have to find the pattern for comes after gear you can get now.
-        if src.kind == "craft" and not src.learned then return -0.25 + (e.best.cmp.size or 0) / 10000 end
+        -- (Your own profession's recipe, within reach, is a real plan: it ranks
+        -- almost like the gear itself.)
+        if src.kind == "craft" and not src.learned then
+            if src.mine then return (e.best.cmp.size or 0) * 0.9 end
+            return -0.25 + (e.best.cmp.size or 0) / 10000
+        end
         -- Playing mostly solo: dungeon drops after things you can do alone.
         if src.kind == "dungeon" and (ns:PlayStyle() == "solo") then return (e.best.cmp.size or 0) * 0.4 end
         return e.best.cmp.size or 0
