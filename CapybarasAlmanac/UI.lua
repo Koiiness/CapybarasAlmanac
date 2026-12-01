@@ -3321,10 +3321,17 @@ end
 -- Is the Almanac window (or its docked panel) showing?
 function ns.UIShown() return frame ~= nil and frame:IsShown() end
 
+-- /ca, the minimap button and the key binding open on the Overview page
+-- (pages beside WoW's windows still open on their own page).
 function ns:ToggleUI()
     if not frame then build() end
-    if docked then ns.Undock() return end
-    frame:SetShown(not frame:IsShown())
+    if docked then current = "Overview" ns.Undock() return end
+    if not frame:IsShown() then
+        current = "Overview"
+        frame:Show()   -- (its OnShow draws the page)
+    else
+        frame:Hide()
+    end
 end
 
 ----------------------------------------------------------------------
