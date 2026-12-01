@@ -509,7 +509,7 @@ ns:Command("perf", "show what the addon spends its time on (to track down lag)",
     for _, l in ipairs(lines) do print("  " .. l) end
 end)
 -- Saved at logout too, so it can be read outside the game.
-ns:On("PLAYER_LOGOUT", function() pcall(ns.PerfReport, 20) end)
+ns:On("PLAYER_LOGOUT", function() if ns.dev then pcall(ns.PerfReport, 20) end end)   -- (developer builds only)
 
 ns:Command("errors", "show errors the addon has caught", function()
     local list = ns.db.errors or {}
