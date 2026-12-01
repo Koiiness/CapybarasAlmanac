@@ -453,6 +453,12 @@ function R.BuildIndex()
     return EMPTY
 end
 function R.Ready() return index ~= nil end
+-- Settled: built, and not still waiting on lots of item details (which would
+-- reshuffle the lists as they arrive). Gives up waiting after 15 seconds:
+-- some items never load.
+local provisional, loadSince = false, nil
+local LOADING = 20
+function R.Settled() return index ~= nil and not provisional end
 
 -- The easiest way to get a recipe, in a few words ("trainer",
 -- "pattern sold by Gor'mak (The Barrens)", "pattern: world drop"), or nil.
@@ -667,7 +673,19 @@ worker:SetScript("OnUpdate", function(self)
     end
     if coroutine.status(rebuild) == "dead" then
         rebuild = nil
-        index, R.Counts, R.memo = idx, counts, memo
+        -- Still loading lots of items: keep showing the last settled answer
+        -- (no reshuffling); with none yet, the pages say "Checking...".
+        if waiting > LOADING then loadSince = loadSince or GetTime() else loadSince = nil end
+        local loading = loadSince ~= nil and (GetTime() - loadSince) < 15
+        if not (loading and index and not provisional) then
+            index, R.Counts, R.memo = idx, counts, memo
+            provisional = loading
+        end
+        if loading then
+            -- Look again soon (items keep arriving), rather than waiting
+            -- for the 20-second arrival rebuild.
+            ns:Debounce("research-settle", 3, function() refresh() end)
+        end
         if not dirty then self:Hide() end
         if ns.RefreshUI then ns.RefreshUI() end
     end

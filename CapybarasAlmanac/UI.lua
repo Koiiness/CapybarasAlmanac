@@ -1285,7 +1285,9 @@ pages.Overview = function()
     --   Adventure  things to do out in the world (quests, zones, dungeons)
     --   In town    errands (sell, train, repair, crates, crafting gold); its tab shows a count
     --   Coming up  what the next level brings, and what opens up soon
-    local plan = ns.Research.Plan()
+    -- Upgrade-based ideas wait until the gear check has settled (no flicker).
+    local settled = not ns.Research.Settled or ns.Research.Settled()
+    local plan = settled and ns.Research.Plan() or { dungeons = {}, quests = {} }
     local tri = ns.Quests.Triage()
     local QD = ns.QuestDB
     local xpLeft = level < maxLevel and (s.max - s.xp) or nil
@@ -1490,7 +1492,7 @@ pages.Overview = function()
     -- haven't trained yet (e.g. Two-Handed Axes).
     do
         local need, why = {}, {}
-        for _, slot in ipairs({ 16, 17, 18 }) do
+        for _, slot in ipairs(settled and { 16, 17, 18 } or {}) do
             local finds = ns.Research.ForSlot(slot, 3)
             for _, kind in ipairs({ "quest", "dungeon", "ah", "craft" }) do
                 for _, f in ipairs(finds[kind] or {}) do
@@ -1532,7 +1534,7 @@ pages.Overview = function()
         if nl.talent then bits[#bits + 1] = "a talent point" end
         if nl.spells then bits[#bits + 1] = #nl.spells == 1 and nl.spells[1] or (#nl.spells .. " new spells at your trainer")
         elseif nl.trainingLevel == nl.level then bits[#bits + 1] = "new spells at your class trainer" end
-        for i = 1, math.min(2, #nl.items) do bits[#bits + 1] = nl.items[i] end
+        for i = 1, (settled and math.min(2, #nl.items) or 0) do bits[#bits + 1] = nl.items[i] end
         if #bits > 0 then
             table.insert(soon, 1, { icon = "Interface\\Icons\\Spell_Holy_SurgeOfLight", title = "Level " .. nl.level .. " brings",
                                     sub = table.concat(bits, ", "), right = color(PURPLE, ns.Num(xpLeft) .. " XP to go"), onClick = go("Gear", "Soon") })
@@ -1712,7 +1714,7 @@ pages.Gear = function()
     local entries, seen = {}, {}
     -- Still working out the first research after login: say so, rather than
     -- "nothing found".
-    local ready = not R.Ready or R.Ready()
+    local ready = not R.Settled or R.Settled()
     for _, w in ipairs(ready and ns.Gear.WeakSlots() or {}) do
         local finds = R.ForSlot(w.slot, 3)
         entries[#entries + 1] = { slot = w.slot, best = bestNow(finds), finds = finds, w = w }
@@ -1759,7 +1761,12 @@ pages.Gear = function()
         end
         entries = kept
     end
-    if #entries == 0 and R.Ready and not R.Ready() then P.Note("Working it out...", GRAY)
+    if not ready then
+        -- Item details still loading: one calm card, no half-finished list.
+        local n = R.Waiting and R.Waiting() or 0
+        P.Hero({ icon = ICONS.Gear, title = "Checking your options...",
+                 sub = n > 0 and string.format("Looking through %d items; your upgrades show here in a moment.", n)
+                     or "Your upgrades show here in a moment." })
     elseif #entries == 0 then P.Note("Every slot is in good shape for your level.", GRAY) end
     -- Next up: the single best thing to chase, with a map pin when there's a place.
     local start = 1
@@ -1767,19 +1774,6 @@ pages.Gear = function()
     -- Still loading item details: the best pick can change, so don't name one
     -- yet. But only for a short while: some items never finish loading, and
     -- after ~12 seconds the best pick so far is shown.
-    local waitingNow = R.Waiting and R.Waiting() or 0
-    if waitingNow > 20 then ns.gearWaitSince = ns.gearWaitSince or GetTime() else ns.gearWaitSince = nil end
-    local stillEarly = ns.gearWaitSince and (GetTime() - ns.gearWaitSince) < 12
-    if stillEarly and not ns.gearWaitTimer then
-        ns.gearWaitTimer = true
-        C_Timer.After(12.5, function() ns.gearWaitTimer = nil if ns.RefreshUI then ns.RefreshUI() end end)
-    end
-    if top and stillEarly then
-        P.Hero({ icon = ICONS.Gear, title = "Still checking your options...",
-                 sub = string.format("Looking through %d more items; the best pick shows here in a moment.", R.Waiting()) })
-        top = nil
-        start = 1
-    end
     if top then
         local src = top.source or {}
         local sp = (src.kind == "dungeon" and ns.Pins.ForDungeon(src.instance)) or (src.kind == "quest" and src.questID and ns.Pins.ForQuest(src.questID)) or nil
@@ -1838,7 +1832,7 @@ pages.Gear = function()
 
     -- Coming soon -------------------------------------------------------
     P.Section("Soon", "Coming soon", 1.5)
-    local soon = R.ComingSoon(4)
+    local soon = ready and R.ComingSoon(4) or {}
     if #soon == 0 and not ready then
         P.Note("Working it out...", GRAY)
     elseif #soon == 0 then
