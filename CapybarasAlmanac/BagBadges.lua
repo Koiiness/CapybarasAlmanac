@@ -15,12 +15,27 @@ local slotHookByData = TooltipDataProcessor and TooltipDataProcessor.AddTooltipP
 ns.BagBadges = BB
 
 local ICON = {
-    UPGRADE = "Interface\\Buttons\\UI-MicroStream-Green",
+    UPGRADE = "Interface\\Buttons\\Arrow-Up-Up",   -- fallback; WoW's own green bag arrow first
     VENDOR = "Interface\\Icons\\INV_Misc_Coin_01",
     AH = "Interface\\Minimap\\Tracking\\Auctioneer",
     DE = "Interface\\Icons\\INV_Enchant_Disenchant",
     KEPT = "Interface\\LFGFrame\\UI-LFG-ICON-LOCK",
 }
+
+-- The badge icon: WoW's green upgrade arrow (as its own bags show) for
+-- upgrades, else a trimmed item icon.
+local function setIcon(t, kind)
+    t:SetVertexColor(1, 1, 1)
+    if kind == "UPGRADE" then
+        if t.SetAtlas and pcall(t.SetAtlas, t, "bags-greenarrow") and t:GetAtlas() then return end
+        t:SetTexture(ICON.UPGRADE)
+        t:SetTexCoord(0, 1, 0, 1)
+        t:SetVertexColor(0.35, 0.9, 0.35)
+        return
+    end
+    t:SetTexture(ICON[kind])
+    t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+end
 
 local advice = {}      -- "bag:slot" -> badge kind
 local function key(bag, slot) return bag .. ":" .. slot end
@@ -133,7 +148,7 @@ paint = function(button, bag, slot)
     local t = button.fcBadge
     if not kind then if t then t:Hide() end return end
     t = badge(button)
-    t.icon:SetTexture(ICON[kind])
+    setIcon(t.icon, kind)
     local TIP = { UPGRADE = "An upgrade for you: equip it.", VENDOR = "Sell this to a vendor.",
                   AH = "Sell this on the auction house.", DE = "Worth more disenchanted.", KEPT = "On your keep list." }
     local TAB = { VENDOR = "VENDOR", AH = "AH", DE = "DE", KEPT = "KeepList" }
@@ -230,7 +245,7 @@ local function paintSlots()
             local u = ns.db.settings.bagBadges ~= false and slotUpgrade[b:GetID()]
             if u then
                 local t = badge(b)
-                t.icon:SetTexture(ICON.UPGRADE)
+                setIcon(t.icon, "UPGRADE")
                 t.tip, t.page, t.tab = "An upgrade for this slot is in your bags.", "Gear", nil
                 t:Show()
             elseif b.fcBadge then
