@@ -189,7 +189,7 @@ end
 local specHow, specGuess
 function ns:GetSpec()
     local specs = D.Specs[myClass()] or {}
-    local override = ns.db and ns.db.settings.specOverride
+    local override = ns.char and ns.char.specOverride
     if override then
         for _, s in ipairs(specs) do if s.name == override then return s, true, "chosen by you", false end end
     end
@@ -215,11 +215,11 @@ end
 function ns:SetSpec(arg)
     arg = (arg or ""):lower()
     local specs = D.Specs[myClass()] or {}
-    if arg == "" or arg == "auto" then ns.db.settings.specOverride = nil return true end
+    if arg == "" or arg == "auto" then ns.char.specOverride = nil return true end
     local want = ({ tank = "Tank", healer = "Healer", heal = "Healer", dps = "DPS" })[arg]
     local pick
     if want then
-        ns.db.settings.specOverride = nil
+        ns.char.specOverride = nil
         local auto = ns:GetSpec()
         if auto.role == want then pick = auto end
         if not pick then
@@ -234,7 +234,7 @@ function ns:SetSpec(arg)
         end
     end
     if not pick then return false end
-    ns.db.settings.specOverride = pick.name
+    ns.char.specOverride = pick.name
     return true
 end
 

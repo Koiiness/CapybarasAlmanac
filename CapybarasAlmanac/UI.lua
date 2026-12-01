@@ -1841,7 +1841,7 @@ pages.Gear = function()
     local choices = { { label = "Auto", active = not manual, onClick = function() ns:SetSpec("auto") ns.Gear.Snapshot() end } }
     for _, sp in ipairs(D.Specs[c.class] or {}) do
         choices[#choices + 1] = { label = sp.name .. "  " .. color(GRAY, sp.role), active = manual and sp.name == spec.name,
-            onClick = function() ns.db.settings.specOverride = sp.name ns.Gear.Snapshot() end }
+            onClick = function() ns.char.specOverride = sp.name ns.Gear.Snapshot() end }
     end
     P.Choices("Score gear for", choices)
     if guess then
@@ -2474,11 +2474,12 @@ pages.Settings = function()
     end
 
     P.Section("Gold", "Gold", 2)
-    local levels = s.reserveLevels or 2
+    local levels = ns:ReserveLevels()   -- per character
+    local function reserve(n) return function() ns.char.reserveLevels = n ns.RenderUI() end end
     P.Choices("Keep gold for training:", {
-        { label = "Next 2 levels", active = levels == 2, onClick = set("reserveLevels", 2) },
-        { label = "Next 4", active = levels == 4, onClick = set("reserveLevels", 4) },
-        { label = "Next 6", active = levels == 6, onClick = set("reserveLevels", 6) },
+        { label = "Next 2 levels", active = levels == 2, onClick = reserve(2) },
+        { label = "Next 4", active = levels == 4, onClick = reserve(4) },
+        { label = "Next 6", active = levels == 6, onClick = reserve(6) },
     })
     P.Choices("Share training prices with my guild:", {
         { label = "Share", active = onOff("guildShare", true), onClick = set("guildShare", true) },
@@ -2500,6 +2501,7 @@ pages.Settings = function()
           active = goal ~= nil and not goal.default, onClick = function() StaticPopup_Show("CAPYBARASALMANAC_GOAL") end },
         { label = "None", active = goal == nil, onClick = function() ns.char.goal = false ns.RenderUI() end },
     })
+    P.Note("Training gold and the savings goal are just for " .. (ns.char.name or "this character") .. "; guild sharing is for all your characters.", GRAY)
     P.Section("Selling", "Selling", 2.5)
     P.Choices("Sell gray items at vendors:", {
         { label = "Automatically", active = onOff("autoSellJunk", false), onClick = set("autoSellJunk", true) },

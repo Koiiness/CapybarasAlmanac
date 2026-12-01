@@ -10,14 +10,14 @@ local DEFAULTS = {
         touch = false,         -- bigger window for touch screens
         noGrind = true,        -- hide money ideas that need grinding far below your level
         playStyle = "both",    -- old account-wide play style; now per character (char.playStyle)
-        reserveLevels = 2,     -- levels of class training to keep gold for
+        reserveLevels = 2,     -- old account-wide value; now per character (char.reserveLevels)
         guildShare = true,     -- swap class training prices with guildmates who have the addon
         theme = "auto",        -- "auto" (your faction), "Horde" or "Alliance"
         tellRecords = true,    -- a chat line when the addon records something new
         celebrateStyle = "chat", -- upgrades and level-ups: "chat" line or "card"
         ahCutPct = 5,          -- auction house cut, percent
         ahMinGain = 1000,      -- copper: AH must beat the next option by this much to be worth listing
-        specOverride = nil,    -- spec name from Data.Specs, e.g. "Shadow"; nil = detect from talents
+        -- specOverride moved to the character (char.specOverride): a spec picked by hand
         debug = false,
     },
     prices = {},   -- [itemID] = { p = copper per unit, t = time() }
@@ -244,6 +244,11 @@ function ns:SetPlayStyle(style)
     ns.char.playStyle, ns.char.playStyleChosen = style, true
 end
 
+-- Levels of class training to keep gold for (this character).
+function ns:ReserveLevels()
+    return (ns.char and ns.char.reserveLevels) or 2
+end
+
 function ns:CharKey()
     return UnitGUID("player") or (realmName() .. " - " .. (UnitName("player") or "?"))
 end
@@ -318,6 +323,16 @@ ns:On("PLAYER_LOGIN", function()
     local existed = chars[key] ~= nil
     chars[key] = chars[key] or {}
     local char = chars[key]
+    -- How much gold to keep for training, and a spec picked by hand, are per
+    -- character too (they used to be account-wide).
+    if char.reserveLevels == nil then char.reserveLevels = ns.db.settings.reserveLevels or 2 end
+    local oldSpec = ns.db.settings.specOverride
+    if oldSpec then
+        for _, s in ipairs(ns.Data.Specs[char.class] or {}) do
+            if s.name == oldSpec and char.specOverride == nil then char.specOverride = oldSpec end
+        end
+        ns.db.settings.specOverride = nil
+    end
     -- Play style is per character. Characters from before keep the one
     -- chosen for the account; new characters start at "both" and get asked.
     if not char.playStyle then

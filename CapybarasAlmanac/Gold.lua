@@ -8,12 +8,13 @@ local _, ns = ...
 local GO = {}
 ns.Gold = GO
 
-local function lookahead() return ns.db and ns.db.settings.reserveLevels or 2 end  -- levels of training to keep aside
+local function lookahead() return ns:ReserveLevels() end  -- levels of training to keep aside (per character)
 -- The old default (4 levels) set aside more than a new character has; 2 is
 -- the next training visit or two. Move anyone still on the old default.
 ns:Listen("READY", function()
     if not ns.db.reserveDefault2 then
         if ns.db.settings.reserveLevels == 4 then ns.db.settings.reserveLevels = 2 end
+        if ns.char and ns.char.reserveLevels == 4 then ns.char.reserveLevels = 2 end
         ns.db.reserveDefault2 = true
     end
 end)
