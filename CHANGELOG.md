@@ -2,9 +2,7 @@
 
 ## 0.6.0-beta.1
 
-The first public beta of Capybaras' Almanac (formerly Forever Companion). Everything is built on WoW: Forever's own data.
-
-**New name.** Forever Companion is now Capybaras' Almanac (`/ca`). Your saved data moves over by itself.
+The first public beta of Capybaras' Almanac (`/ca`). Everything is built on WoW: Forever's own data.
 
 **Talents**
 - Our own leveling builds for every spec, for playing mostly solo, mostly in groups or both, chosen for fun.
@@ -57,7 +55,3 @@ The first public beta of Capybaras' Almanac (formerly Forever Companion). Everyt
 - After updating, don't go back to an older version: it can't read the new recipe format until you reopen each profession window.
 
 **Guild sharing** (class training prices only) is safer: your own data always wins, shared prices must look like real Forever prices, and requests are rate-limited.
-
-## 0.4.2
-
-Forever Companion's last guild release.

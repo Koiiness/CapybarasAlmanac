@@ -16,8 +16,6 @@
 
 Made by the Capybara Gang guild. Free, and it never plays for you: it reads game information and shows advice.
 
-*Formerly **Forever Companion**. If you used it before, `/fc` still works.*
-
 ## What it does
 
 - **Next up and your plan.** One clear suggestion at the top. Below it: turn-ins, the best zone to quest in at your level, quests and dungeons with upgrades for you, and what your next level brings.
@@ -70,5 +68,3 @@ Found something odd, or have an idea? Type `/ca note something looks off here` i
 - Drop and pattern information comes from **AtlasLoot Classic Forever**, read at runtime when you have it installed.
 - Quest, zone and vendor information comes from **Questie**, read at runtime when you have it installed.
 - Made with love (and a peach) by the Capybara Gang.
-
-*Formerly Forever Companion.*

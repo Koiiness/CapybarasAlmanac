@@ -1,8 +1,8 @@
-# Installs or updates Capybaras' Almanac (formerly Forever Companion) in WoW: Forever's AddOns folder (Windows).
+# Installs or updates Capybaras' Almanac in WoW: Forever's AddOns folder (Windows).
 # Run it with "Update Capybaras Almanac.bat" (double-click). Safe to run any time:
 # it only replaces the CapybarasAlmanac addon folder. Your settings and notes
-# live in WTF; the first time, they're copied over from Forever Companion
-# (nothing is deleted). If anything goes wrong, your current version stays installed.
+# live in WTF and are never touched. If anything goes wrong, your current
+# version stays installed.
 #
 #   -Dev   install the latest work in progress (the main branch) instead of
 #          the latest release. For testing; guildmates don't need it.
@@ -113,47 +113,12 @@ try {
     if (Test-Path $dest) { Remove-Item -Path $dest -Recurse -Force }
     Rename-Item -Path $staging -NewName 'CapybarasAlmanac'
 
-    # Renamed from Forever Companion: remove the old addon folder (so it
-    # doesn't load twice) and copy its saved settings across, once.
-    # Only ours: another, unrelated addon is also called "Forever Companion".
-    $old = Join-Path $addons 'ForeverCompanion'
-    $oldToc = Join-Path $old 'ForeverCompanion.toc'
-    $renamed = (Test-Path $oldToc) -and (Select-String -Path $oldToc -Pattern '^## Author: Koiiness' -Quiet)
-    if ($renamed) { Remove-Item -Path $old -Recurse -Force }
-    $wtf = Join-Path $forever 'WTF\Account'
-    if (Test-Path $wtf) {
-        Get-ChildItem -Path $wtf -Directory | ForEach-Object {
-            $sv = Join-Path $_.FullName 'SavedVariables'
-            $from = Join-Path $sv 'ForeverCompanion.lua'
-            $to = Join-Path $sv 'CapybarasAlmanac.lua'
-            # Same data under the new name (the file has a line "ForeverCompanionDB = {").
-            # Copy when there's no new file yet, or the new one was only just
-            # started (marked fresh) before the old data came across.
-            $utf8 = New-Object System.Text.UTF8Encoding($false)
-            $fresh = (Test-Path $to) -and ([System.IO.File]::ReadAllText($to, $utf8) -match '\["fresh"\] = true')
-            if ((Test-Path $from) -and ((-not (Test-Path $to)) -or $fresh)) {
-                # UTF-8 without a byte-order mark, exactly as WoW wrote it.
-                $text = [System.IO.File]::ReadAllText($from, $utf8)
-                # Only our own old data (another addon shares the old name).
-                if ($text -match '\["dbVersion"\]' -or $text -match '\["trainingDB"\]') {
-                    if (Test-Path $to) { Copy-Item -Path $to -Destination ($to + '.bak') -Force }
-                    $text = $text -replace '(?m)^ForeverCompanionDB = ', 'CapybarasAlmanacDB = '
-                    [System.IO.File]::WriteAllText($to, $text, $utf8)
-                }
-            }
-        }
-    }
-
     $version = (Select-String -Path (Join-Path $dest 'CapybarasAlmanac.toc') -Pattern '^## Version:\s*(.+)$').Matches[0].Groups[1].Value
     Write-Host ''
     Write-Host "Capybaras Almanac $version is installed in:"
     Write-Host "  $dest"
-    if ($renamed) {
-        # WoW only finds a new addon folder when the game starts.
-        Write-Host 'Forever Companion is now Capybaras Almanac. If the game is running, quit it fully and start it again (a /reload is not enough this time).'
-    } else {
-        Write-Host 'If the game is running, type /reload in chat and press Enter.'
-    }
+    Write-Host 'If the game is running, type /reload in chat and press Enter.'
+    Write-Host '(First install? Quit the game fully and start it again; a /reload is not enough for a new addon.)'
     Write-Host '(Installed into the wrong place? Delete wow-forever-path.txt next to this file and run it again.)'
 }
 catch {

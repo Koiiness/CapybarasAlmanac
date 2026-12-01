@@ -386,47 +386,20 @@ end
 
 ns:On("ADDON_LOADED", function(_, name)
     if name ~= ADDON then return end
-    -- Renamed from Forever Companion: the installer copies the old saved
-    -- file across under the new name (CapybarasAlmanacDB). We never touch a
-    -- global called ForeverCompanionDB: another addon named "Forever
-    -- Companion" exists and may use it.
-    -- A brand-new table is marked fresh for its first session, so the
-    -- installer can still bring old data across if it runs afterwards.
-    if not CapybarasAlmanacDB then CapybarasAlmanacDB = { fresh = true } end
+    if not CapybarasAlmanacDB then CapybarasAlmanacDB = {} end
     applyDefaults(CapybarasAlmanacDB, DEFAULTS)
     ns.db = CapybarasAlmanacDB
     ns.db.diag = ns.db.diag or {}   -- (emptied at logout outside developer builds)
 end)
 ns:On("PLAYER_LOGOUT", function()
     if not ns.db then return end
-    ns.db.fresh = nil
+    ns.db.fresh = nil   -- (a flag older versions set; no longer used)
     -- Diagnostics are for checking the addon: players' saves keep only a
     -- failed recipe load or save, if any (it helps with a bug report).
     if not ns.dev and type(ns.db.diag) == "table" then
         local d = ns.db.diag
         ns.db.diag = (d.unpackError or d.packError) and { unpackError = d.unpackError, packError = d.packError } or nil
     end
-end)
-
--- Both installed (copied by hand without removing the old folder): bring our
--- own old data across once, and turn the old addon off. Only when the old
--- "ForeverCompanion" is ours (another addon shares that name).
-ns:On("PLAYER_LOGIN", function()
-    local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-    local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
-    if not (meta and loaded) then return end
-    local ok, author = pcall(meta, "ForeverCompanion", "Author")
-    if not (ok and author == "Koiiness" and loaded("ForeverCompanion")) then return end
-    local old = _G.ForeverCompanionDB
-    if ns.db.fresh and type(old) == "table" and old.chars then
-        for k in pairs(CapybarasAlmanacDB) do CapybarasAlmanacDB[k] = nil end
-        for k, v in pairs(old) do CapybarasAlmanacDB[k] = v end
-        ns.db.fresh = nil
-    end
-    local disable = (C_AddOns and C_AddOns.DisableAddOn) or DisableAddOn
-    if disable then pcall(disable, "ForeverCompanion") end
-    ns:Print("Forever Companion is now Capybaras' Almanac. Your data has moved over; the old addon is turned off. "
-        .. "Please delete the ForeverCompanion folder from your AddOns folder and restart the game.")
 end)
 
 ns:On("PLAYER_LOGIN", function()
@@ -523,18 +496,6 @@ end
 
 SLASH_CAPYBARASALMANAC1 = "/ca"
 SLASH_CAPYBARASALMANAC2 = "/almanac"
--- The old /fc still works, unless another addon already uses it (another,
--- unrelated addon is also called "Forever Companion"). Checked at login, once
--- every addon has registered its commands.
-ns:On("PLAYER_LOGIN", function()
-    for name in pairs(SlashCmdList) do
-        for i = 1, 9 do
-            if name ~= "CAPYBARASALMANAC" and _G["SLASH_" .. name .. i] == "/fc" then return end
-        end
-    end
-    SLASH_CAPYBARASALMANAC3 = "/fc"
-    if hash_SlashCmdList then hash_SlashCmdList["/FC"] = SlashCmdList.CAPYBARASALMANAC end
-end)
 SlashCmdList.CAPYBARASALMANAC = function(msg)
     msg = strtrim(msg or "")
     local cmd, rest = msg:match("^(%S*)%s*(.-)$")
