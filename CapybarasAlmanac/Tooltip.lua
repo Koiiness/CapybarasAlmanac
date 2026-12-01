@@ -27,7 +27,8 @@ local function addLines(tooltip)
     local _, link = tooltip:GetItem()
     if not link or type(link) ~= "string" then return end
 
-    local item = bagItemFor(link) or { id = C.ItemID(link), link = link, count = 1 }
+    -- (Not in your bags: loot, vendor or auction. It may bind when you get it.)
+    local item = bagItemFor(link) or { id = C.ItemID(link), link = link, count = 1, notOwned = true }
     -- Tooltips redraw many times a second while shown: reuse the advice
     -- until something it depends on changes.
     local key = link .. "#" .. (item.count or 1)

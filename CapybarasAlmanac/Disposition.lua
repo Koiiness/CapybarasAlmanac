@@ -96,7 +96,7 @@ ns:On("UNIT_SPELLCAST_SENT", function(_, unit, ...)
     local modern = type(c) == "number"
     if not isDisenchant(modern and c or nil, not modern and a or nil) then return end
     local target = modern and a or c
-    local p = { t = GetTime(), before = gearInBags() }
+    local p = { t = GetTime(), before = gearInBags(), castGUID = modern and b or nil }
     if type(target) == "string" and target ~= "" then
         for l in pairs(p.before) do
             if C.GetItemInfo(l) == target then p.link = l break end
@@ -135,8 +135,15 @@ end
 ns:On("LOOT_READY", onLoot)
 ns:On("LOOT_OPENED", onLoot)
 -- A cast that didn't finish disenchants nothing.
-local function cancelDE(_, unit, _, spellID)
-    if unit == "player" and pendingDE and not pendingDE.loot and (spellID == nil or isDisenchant(spellID)) then pendingDE = nil end
+-- (Only that cast: tapping Disenchant again mid-cast fails a second one.)
+local function cancelDE(_, unit, castGUID, spellID)
+    local p = pendingDE
+    if unit ~= "player" or not p or p.loot then return end
+    if p.castGUID then
+        if castGUID == p.castGUID then pendingDE = nil end
+    elseif spellID == nil or isDisenchant(spellID) then
+        pendingDE = nil
+    end
 end
 ns:On("UNIT_SPELLCAST_FAILED", cancelDE)
 ns:On("UNIT_SPELLCAST_INTERRUPTED", cancelDE)
@@ -383,8 +390,9 @@ function DS.PatternFor(name, subclassID, othersOnly)
             for _, p in ipairs(ch.professions or {}) do
                 if p.name == prof then
                     local rec = ch.recipes and ch.recipes[prof] and ch.recipes[prof].list
+                    -- (Only once their recipe list was read: unread isn't "unlearned".)
                     local r = rec and rec[recipeName]
-                    if not (r and r.learned ~= false) then return ns.CharLabel(ch, key) end
+                    if rec and not (r and r.learned ~= false) then return ns.CharLabel(ch, key) end
                 end
             end
         end
@@ -544,7 +552,7 @@ evaluate = function(item)
     end
     -- You don't enchant but another of your characters does: mail it to them
     -- when the materials pay clearly more (the Money page's rule).
-    if a.de and not a.canDE and not item.bound then
+    if a.de and not a.canDE and not item.bound and not item.notOwned then
         local alt = DS.AltEnchanter()
         if alt and alt.rank >= (a.deSkill or 999) and a.de > math.max(a.ah or 0, a.vendor) + (s.ahMinGain or 1000) / 2 then
             a.mailTo = alt.label

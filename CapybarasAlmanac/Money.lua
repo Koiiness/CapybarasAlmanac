@@ -37,7 +37,8 @@ function MO.ItemValue(item)
     for _, ch in pairs(ns.db.chars or {}) do
         if ch.reagents and ch.reagents[id] then v.keep = true break end
     end
-    local market = ns.Prices.Market(id)
+    -- The same auction price the Bags page uses, so the two pages agree.
+    local market = ns.Prices.SellPrice(id)
     if market and not item.bound then v.ah = market * count * cut() end
     local de, skill = ns.Disposition.DEValue(item.link or id)
     if de then v.de, v.deSkill = de, skill end
@@ -82,6 +83,7 @@ function MO.Plan()
                     if v.quality == 0 then
                         row.junk = row.junk + v.vendor
                     elseif v.de and not v.bound and ench and ench.rank >= (v.deSkill or 999) and not isEnchanter
+                        and not ((rank(c, "Enchanting") or -1) >= (v.deSkill or 999))
                         and v.de > math.max(v.ah or 0, v.vendor) + minGain / 2 then
                         row.mailDE = row.mailDE + v.de
                         row.mailItems[#row.mailItems + 1] = v

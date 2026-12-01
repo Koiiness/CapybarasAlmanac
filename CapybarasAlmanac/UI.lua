@@ -2417,7 +2417,7 @@ pages.Money = function()
             any = true
             local parts = {}
             if row.ah > 0 then parts[#parts + 1] = string.format("auction %d item%s ~%s", row.ahItems, row.ahItems > 1 and "s" or "", M(row.ah)) end
-            if row.mailDE > 0 then parts[#parts + 1] = "disenchant ~" .. M(row.mailDE) end
+            if row.mailDE > 0 then parts[#parts + 1] = "mail to enchanter ~" .. M(row.mailDE) end
             if row.junk > 0 then parts[#parts + 1] = "gray junk " .. M(row.junk) end
             local me = row.char == ns.char
             P.Row({ icon = ICONS.Coin, title = row.label .. (me and color(GRAY, "  (you)") or ""),
