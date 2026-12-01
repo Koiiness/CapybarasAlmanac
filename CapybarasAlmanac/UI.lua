@@ -2200,28 +2200,42 @@ pages.Professions = function()
                     P.Note("No recipe within reach of your skill makes an upgrade for you or a profit right now (with the prices known so far).", GRAY)
                 end
                 for _, g in ipairs(toGet) do
-                    local why
+                    -- One short line: what it's for, the skill (green when you
+                    -- have it, red when you need more), and where to get the
+                    -- pattern. Stat details are in the row's details.
+                    local head, statLine
                     if g.upgrade then
-                        local w = ns.Gear.Why(select(2, ns.C.GetItemInfo(g.r.item)) or "", g.plan.result.cmp)
-                        why = color(GREEN, (ns.Gear.UpPhrase(g.plan.result and g.plan.result.cmp):gsub("^%l", string.upper))) .. (w and (": " .. w) or "")
+                        head = color(GREEN, (ns.Gear.UpPhrase(g.plan.result and g.plan.result.cmp):gsub("^%l", string.upper)))
+                        statLine = ns.Gear.Why(select(2, ns.C.GetItemInfo(g.r.item)) or "", g.plan.result.cmp)
                     else
-                        why = color(GREEN, "Profit ~" .. M(g.profit) .. " each") .. color(GRAY, " (sells for more than its materials)")
+                        head = color(GREEN, "Profit ~" .. M(g.profit) .. " each")
+                        statLine = color(GRAY, "Sells for more than its materials.")
                     end
-                    if g.upgrade and (g.levelsAway or 0) > 0 then why = why .. color("f0a040", "  ·  wear it at level " .. g.reqLevel) end
-                    -- The skill it needs, and how far you are from it.
+                    local bits = { head }
+                    if g.upgrade and (g.levelsAway or 0) > 0 then bits[#bits + 1] = color(WARN, "level " .. g.reqLevel) end
                     if g.skill and g.skill > 0 then
-                        why = why .. ((g.gap or 0) > 0
-                            and color("f0a040", string.format("  ·  needs %s %d (you're %d)", p.name, g.skill, g.skill - g.gap))
-                            or color(GRAY, string.format("  ·  needs %s %d", p.name, g.skill)))
-                    elseif (g.gap or 0) > 0 and not (g.where or ""):find("to go") then
-                        why = why .. color("f0a040", string.format("  ·  %d skill points away", g.gap))
+                        bits[#bits + 1] = color((g.gap or 0) > 0 and RED or GREEN, p.name .. " " .. g.skill)
                     end
-                    -- First way to get it, plus how many others (all of them in the tooltip).
+                    -- Where to get it: the first way, kept short (all of them in the details).
                     local ways = g.wayList or {}
-                    local getIt = ways[1] or "source unknown"
-                    if #ways > 1 then getIt = getIt .. color(GRAY, string.format("  +%d more way%s", #ways - 1, #ways > 2 and "s" or "")) end
+                    -- (The skill is shown already: skip a "Needs: ..." line, and keep
+                    -- only the trainer's name and place from a trainer line.)
+                    local first
+                    for _, wy in ipairs(ways) do
+                        if not wy:find("^Needs:") then
+                            first = wy:match("^(Trainer[^:]*):") or wy:match("^([^;]+)") or wy
+                            break
+                        end
+                    end
+                    if first and #first > 48 then first = first:sub(1, 45):gsub("%s+%S*$", "") .. "..." end
+                    bits[#bits + 1] = first and color(GRAY, first) or color(GRAY, "finding where to get it...")
+                    local why = table.concat(bits, color(GRAY, "  ·  "))
                     local link = select(2, ns.C.GetItemInfo(g.r.item))
                     local wayLines = {}
+                    if statLine then wayLines[#wayLines + 1] = statLine end
+                    if g.skill and (g.gap or 0) > 0 then
+                        wayLines[#wayLines + 1] = color(GRAY, string.format("Needs %s %d; you're %d.", p.name, g.skill, g.skill - g.gap))
+                    end
                     for _, wy in ipairs(ways) do wayLines[#wayLines + 1] = color(GRAY, "Get it: ") .. wy end
                     local function vendorSpot()
                         local srcs = ns.QuestDB and ns.QuestDB.PatternSources(g.name)
@@ -2232,7 +2246,8 @@ pages.Professions = function()
                     P.Row({ key = "toget:" .. g.name, link = link, title = g.name, sub = why,
                             right = g.cost and (ns.Gold.Affordable(g.costCopper) and g.cost or color(WARN, g.cost .. " · dips into your safety net")) or nil,
                             more = function()
-                                local lines = #wayLines > 0 and { unpack(wayLines) } or { color(GRAY, "Where to get it isn't known yet.") }
+                                local lines = { unpack(wayLines) }
+                                if #ways == 0 then lines[#lines + 1] = color(GRAY, "Where to get it isn't known yet.") end
                                 local sp = vendorSpot()
                                 if sp then lines[#lines + 1] = (sp.label or "Seller") .. ": " .. ns.Pins.Directions(sp) end
                                 return lines

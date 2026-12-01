@@ -334,6 +334,10 @@ function QD.BuildNameIndex()
             QD.nameIndexBuilding = false
             QD.nameIndexReady = ok
             if not ok then QD.nameIndexFailedAt = GetTime() end
+            if ok then
+                if QD.ClearSourceCache then QD.ClearSourceCache() end
+                ns:Fire("PATTERN_SOURCES_READY")
+            end
             if ns.Research then ns.Research.Invalidate() end
             if ns.RefreshUI then ns.RefreshUI() end
         end
@@ -341,6 +345,7 @@ function QD.BuildNameIndex()
 end
 
 local sourceCache = {}
+function QD.ClearSourceCache() wipe(sourceCache) end
 -- Returns { itemID, vendors = {..}, drops = {..}, quests = {..}, objects = {..}, favor = bool } or nil.
 function QD.PatternSources(recipeName)
     if not (recipeName and QD.Has()) then return end

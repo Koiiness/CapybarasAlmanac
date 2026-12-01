@@ -391,6 +391,9 @@ end
 -- redo the work.
 local listCache = {}
 local building = {}   -- key -> { sig, co }
+-- Where patterns come from just became known (Questie's index finished):
+-- the lists that say "where to get it" are redone.
+ns:Listen("PATTERN_SOURCES_READY", function() wipe(listCache) end)
 local runner = CreateFrame("Frame")
 runner:Hide()
 runner:SetScript("OnUpdate", function(self)

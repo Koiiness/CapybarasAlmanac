@@ -477,7 +477,10 @@ function R.PatternWay(recipe, train)
     local QD = ns.QuestDB
     -- Still reading QuestieDB's item names: say nothing yet rather than a
     -- second-best answer that changes a minute later.
-    if QD and QD.Has and QD.Has() and not QD.nameIndexReady then return nil end
+    if QD and QD.Has and QD.Has() and not QD.nameIndexReady then
+        if QD.BuildNameIndex then QD.BuildNameIndex() end   -- (starts it; the page redraws when it's ready)
+        return nil
+    end
     local s = QD and QD.PatternSources and QD.PatternSources(recipe)
     if s then
         local v = s.vendors[1]
