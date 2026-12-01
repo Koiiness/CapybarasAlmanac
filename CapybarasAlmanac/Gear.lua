@@ -883,6 +883,9 @@ end
 -- the main hand and off hand), else the slot's own name.
 function G.SlotLabel(slot, link)
     if slot == 16 and link and select(9, C.GetItemInfo(link)) == "INVTYPE_2HWEAPON" then return "Two-hand" end
+    -- An item fits either ring or trinket slot: just "Ring" / "Trinket".
+    if slot == 11 or slot == 12 then return "Ring" end
+    if slot == 13 or slot == 14 then return "Trinket" end
     return D.SlotNames[slot]
 end
 
