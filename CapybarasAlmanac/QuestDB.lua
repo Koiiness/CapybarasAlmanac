@@ -365,7 +365,8 @@ function QD.PatternSources(recipeName)
         if not name or seen[name] then return end
         seen[name] = true
         local f = N.friendlyToFaction and N.friendlyToFaction(npc)
-        return { name = name, npc = npc, zone = areaName(N.zoneID(npc)), friendly = (f == nil) or f:find(myFaction, 1, true) ~= nil }
+        return { name = name, npc = npc, zone = areaName(N.zoneID(npc)), friendly = (f == nil) or f:find(myFaction, 1, true) ~= nil,
+                 lo = N.minLevel and N.minLevel(npc), hi = N.maxLevel and N.maxLevel(npc) }
     end
     for _, id in ipairs(ids) do
         pcall(function()
@@ -395,6 +396,34 @@ function QD.PatternSources(recipeName)
     return out
 end
 
+-- A world drop (many kinds of enemies): where to look. The zone with the
+-- most of them near your level, and their levels:
+-- "level 30-35 enemies in Arathi Highlands". nil when there's no zone.
+function QD.WorldDropWhere(s)
+    if not (s and #s.drops > 3) then return end
+    local level = UnitLevel("player")
+    local zones = {}
+    for _, d in ipairs(s.drops) do
+        if d.zone then
+            local z = zones[d.zone] or { name = d.zone, n = 0, near = 0 }
+            zones[d.zone] = z
+            z.n = z.n + 1
+            local lo, hi = d.lo or d.hi, d.hi or d.lo
+            if lo then
+                z.lo, z.hi = math.min(z.lo or lo, lo), math.max(z.hi or hi, hi)
+                if hi >= level - 5 and lo <= level + 3 then z.near = z.near + 1 end
+            end
+        end
+    end
+    local best
+    for _, z in pairs(zones) do
+        if not best or z.near > best.near or (z.near == best.near and z.n > best.n) then best = z end
+    end
+    if not best then return end
+    local levels = best.lo and (best.lo == best.hi and ("level " .. best.lo) or ("level " .. best.lo .. "-" .. best.hi)) or nil
+    return (levels and (levels .. " enemies in ") or "enemies in ") .. best.name
+end
+
 -- One line: "sold by X (Zone); drops from Y (Zone) and 4 more; quest reward: Z".
 function QD.PatternSourceText(recipeName)
     local s = QD.PatternSources(recipeName)
@@ -415,7 +444,9 @@ function QD.PatternSourceText(recipeName)
     for _, v in ipairs(s.vendors) do if v.friendly then mine[#mine + 1] = v end end
     if #mine > 0 then list(mine, "sold by", 2)
     elseif #s.vendors > 0 then parts[#parts + 1] = "sold only to the other faction" end
-    if #s.drops > 3 then parts[#parts + 1] = "world drop (" .. #s.drops .. " kinds of enemies)"
+    if #s.drops > 3 then
+        local where = QD.WorldDropWhere(s)
+        parts[#parts + 1] = "world drop" .. (where and (": try " .. where) or "") .. " (" .. #s.drops .. " kinds of enemies drop it)"
     else list(s.drops, "drops from", 2) end
     if #s.quests > 0 then parts[#parts + 1] = "quest reward: " .. table.concat(s.quests, ", ", 1, math.min(2, #s.quests)) end
     if #s.objects > 0 then parts[#parts + 1] = "found in " .. s.objects[1] end

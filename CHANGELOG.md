@@ -19,6 +19,11 @@ The first public beta of Capybaras' Almanac (formerly Forever Companion). Everyt
 - The "Equipped" comparison never covers the item's tooltip.
 - The bag upgrade badge is WoW's green up arrow.
 
+- Special effects count: weapon procs, Holy or Fire spell damage, attack power against Beasts or Undead, buffs on hit, extra attacks and more are turned into the same stats the score uses. The few it can't value say "compare it yourself".
+- One "best to chase" everywhere (the Gear page and the slot's hover agree), and making it with your own profession beats buying it.
+- Two-handed weapons say "Two-hand"; rare-spawn bosses say "(rare spawn)".
+- World-drop patterns say where to try: the zone with the most droppers near your level, and the auction house price.
+
 **Bags and money**
 - Gear one of your other characters can disenchant for clearly more says "mail it to them". Bags and Money now agree, counting the 5% auction cut.
 - Disenchanting needs no skill level in Forever. The disenchant table is checked against Forever loot, and your own disenchants replace the guess after 5 of a kind.
@@ -29,6 +34,12 @@ The first public beta of Capybaras' Almanac (formerly Forever Companion). Everyt
 - Stones are a mining by-product: a miner is told to mine.
 - Rare spawns are never suggested for farming.
 - Vendors in your zone or a capital come first.
+
+**Look and feel**
+- /ca and the minimap button open on the Overview page.
+- Bag badges are a touch smaller and centered; the vendor badge is WoW's gold coin.
+- Lists fade at the bottom when there's more below. Sell buttons are dimmed when there's nothing to sell. Touch taps don't leave a second choice lit.
+- One wording for group quests everywhere.
 
 **Lighter and calmer**
 - Recipes are saved once for your account, so each new crafter adds a few KB instead of about 100.

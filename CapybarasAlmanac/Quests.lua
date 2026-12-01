@@ -5,6 +5,15 @@ local C, D = ns.C, ns.Data
 local Q = {}
 ns.Quests = Q
 
+-- One wording for group quests, used by the Quests page and the Overview.
+function Q.GroupLabel(q)
+    if q.raid then return "raid quest" end
+    local n = q.group or 0
+    if q.dungeon or n >= 5 then return "dungeon quest: bring a group" end
+    if n > 1 then return "group quest for " .. n .. " players: bring help" end
+    return "elite or group quest: bring help"
+end
+
 ----------------------------------------------------------------------
 -- XP tracking (this session)
 ----------------------------------------------------------------------
@@ -122,10 +131,10 @@ function Q.Triage()
                 if area and ns.Research.IsDungeon(area) then q.turnInDungeon = area end
             end
             if (q.group or 0) >= 5 then
-                q.advice = "dungeon quest: bring a group"
+                q.advice = Q.GroupLabel(q)
             elseif (q.group or 0) > 1 or kind == "group" then
                 -- The player count only when the game says it.
-                q.advice = ((q.group or 0) > 1 and ("group quest (" .. q.group .. " players)") or "elite or group quest") .. ": bring a group"
+                q.advice = Q.GroupLabel(q)
                 if ns:PlayStyle() == "solo" and (q.diff == "yellow" or q.diff == "green") then q.diff = "orange" end
             end
             if q.complete then
@@ -159,7 +168,20 @@ function Q.ZoneList()
     for _, z in ipairs(QD and QD.zones or {}) do
         if z.count >= 3 then
             local b = band[z.name]
-            out[#out + 1] = { name = z.name, lo = b and b.lo, hi = b and b.hi, count = z.count, qz = z }
+            local lo, hi = b and b.lo, b and b.hi
+            -- No band for this zone (e.g. Mulgore): the levels of the quests
+            -- it has for you now.
+            if not lo then
+                local L = _G.LibQuestieDB
+                local ql = L and L.Quest and L.Quest.questLevel
+                for _, qid in ipairs(type(ql) == "function" and z.quests or {}) do
+                    local ok, lv = pcall(ql, qid)
+                    if ok and type(lv) == "number" and lv > 0 then
+                        lo, hi = math.min(lo or lv, lv), math.max(hi or lv, lv)
+                    end
+                end
+            end
+            out[#out + 1] = { name = z.name, lo = lo, hi = hi, count = z.count, qz = z }
             seen[z.name] = true
         end
     end

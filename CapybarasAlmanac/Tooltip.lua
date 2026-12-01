@@ -54,7 +54,7 @@ local function addLines(tooltip)
         tooltip:AddLine(NAME .. "you can't use it (" .. (cmp.note or "?") .. ")", 1, 0.45, 0.45, true)
     elseif cmp and cmp.slot and cmp.note ~= "equipped" then
         local d = cmp.delta
-        local slot = (ns.Data.SlotNames[cmp.slot] or "gear"):lower()
+        local slot = (ns.Gear.SlotLabel(cmp.slot, link) or "gear"):lower()
         if d > 0.5 then
             local size = ns.Gear.SizeWord(cmp)
             -- (WoW's own red "Requires Level" line already says when.)

@@ -180,7 +180,7 @@ local function judge(link)
     if not cmp or cmp.partial then return false end
     if cmp.unusable or cmp.delta <= 0.5 or cmp.note == "equipped" then return true end
     local why = ns.Gear.Why(link, cmp, 3)
-    local slotName = D.SlotNames[cmp.slot] or "gear"
+    local slotName = ns.Gear.SlotLabel(cmp.slot, link) or "gear"
     local pct = ns.Gear.UpText(cmp)
     local level = UnitLevel("player")
     -- Celebrate at the size of the moment: small upgrades get one chat line.

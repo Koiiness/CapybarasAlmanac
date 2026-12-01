@@ -179,6 +179,8 @@ function R.ScanAtlasLoot()
                     local npc = boss.npcID
                     if type(npc) == "table" then npc = npc[1] end
                     local bossName = cleanName(boss.name)
+                    -- A rare spawn may not be there when you go: say so.
+                    if bossName and boss.specialType == "rare" then bossName = bossName .. " (rare spawn)" end
                     local seen = {}
                     for dk, entries in pairs(boss) do
                         if type(dk) == "number" and type(entries) == "table" then
@@ -481,7 +483,13 @@ function R.PatternWay(recipe, train)
     local home = drop and D.DungeonFaction[drop.instance]
     if drop and not (home and home ~= UnitFactionGroup("player")) then return "pattern drops in " .. drop.instance end
     if s and #s.drops > 0 then
-        if #s.drops > 3 then return "pattern: world drop" end
+        if #s.drops > 3 then
+            -- A world drop is luck: where to try, and the auction house price.
+            local where = QD.WorldDropWhere and QD.WorldDropWhere(s)
+            local _, ahPrice = ns.Prices.PatternFor(recipe)
+            return "pattern: world drop" .. (where and (", try " .. where) or "")
+                .. (ahPrice and (", or AH ~" .. ns.Money(ahPrice)) or "")
+        end
         local d = s.drops[1]
         return "pattern drops from " .. d.name .. (d.zone and (" (" .. d.zone .. ")") or "")
     end

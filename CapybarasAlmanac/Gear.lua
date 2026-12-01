@@ -822,6 +822,13 @@ local function hasProc(link)
     return openProcCache[link] == true, complete
 end
 
+-- A slot's name for an item: "Two-hand" for a two-handed weapon (it takes
+-- the main hand and off hand), else the slot's own name.
+function G.SlotLabel(slot, link)
+    if slot == 16 and link and select(9, C.GetItemInfo(link)) == "INVTYPE_2HWEAPON" then return "Two-hand" end
+    return D.SlotNames[slot]
+end
+
 function G.Compare(link)
     if not link then return end
     local usable, reason = G.CanUse(link)

@@ -722,6 +722,7 @@ function P.Choices(label, choices, indent, compact)
                 local hl = f:CreateTexture(nil, "HIGHLIGHT")
                 hl:SetAllPoints()
                 hl:SetColorTexture(1, 1, 1, 0.05)
+                f.hl = hl
                 -- The chosen option gets a soft gold backing, so it reads as "on" at a glance.
                 f.sel = f:CreateTexture(nil, "BACKGROUND")
                 f.sel:SetAllPoints()
@@ -731,6 +732,9 @@ function P.Choices(label, choices, indent, compact)
                 return f
             end)
             r.sel:SetShown(ch.active and true or false)
+            -- On a touch screen the pointer stays where you tapped, so a hover
+            -- glow would look like a second choice: no hover glow there.
+            r.hl:SetShown(not ns.db.settings.touch)
             r.text:SetText(ch.label)
             -- UI-RadioButton holds four 16px states: off, on, highlight, disabled.
             if ch.active then r.ring:SetTexCoord(0.25, 0.5, 0, 1) else r.ring:SetTexCoord(0, 0.25, 0, 1) end
@@ -1227,7 +1231,7 @@ pages.Overview = function()
             local req = select(5, ns.C.GetItemInfo(u.link)) or 0
             if req <= level and not skipped["up:" .. u.link] then
                 hero = { key = "up:" .. u.link, icon = itemIcon(u.link), title = "Upgrade in your bags: " .. u.link,
-                         sub = (D.SlotNames[u.cmp.slot] or "") .. ", " .. ns.Gear.UpPhrase(u.cmp) .. " for " .. ns:SpecLabel()
+                         sub = (ns.Gear.SlotLabel(u.cmp.slot, u.link) or "") .. ", " .. ns.Gear.UpPhrase(u.cmp) .. " for " .. ns:SpecLabel()
                              .. (ns.Gear.Why(u.link, u.cmp, 3) and ("\n" .. ns.Gear.Why(u.link, u.cmp, 3)) or ""),
                          button = "Equip", onSkip = skip("up:" .. u.link),
                          action = function()
@@ -1305,7 +1309,7 @@ pages.Overview = function()
         end
         for j = 1, math.min(n, #order) do
             local it, count = order[j].it, order[j].n
-            parts[#parts + 1] = (D.SlotNames[it.slot] or "?") .. color(GREEN, " " .. ns.Gear.UpText(it.f.cmp))
+            parts[#parts + 1] = (ns.Gear.SlotLabel(it.slot, it.f and it.f.link) or "?") .. color(GREEN, " " .. ns.Gear.UpText(it.f.cmp))
                 .. (count > 1 and color(GRAY, " (" .. count .. " choices)") or "")
                 .. (((it.f.reqLevel or 0) > UnitLevel("player")) and color(GRAY, " (at " .. it.f.reqLevel .. ")") or "")
                 .. ((it.f.source.rate and it.f.source.kind == "dungeon") and color(GRAY, ", " .. ns.Research.FormatRate(it.f.source.rate) .. " drop") or "")
@@ -1322,11 +1326,10 @@ pages.Overview = function()
         local where = q.pickup and ((q.starter and ("from " .. q.starter) or "") .. (q.zone and (" in " .. q.zone) or "")) or nil
         local spot = function() return q.questID and ns.Pins.ForQuest(q.questID) end
         -- Same wording as the Quests page.
-        local group = (q.raid and "raid quest") or ((q.dungeon or (q.group or 0) >= 5) and "dungeon quest: bring a group")
-            or ((q.group or 0) > 1 and ("group quest (" .. q.group .. " players)")) or nil
+        local group = (q.raid or q.dungeon or (q.group or 0) > 1) and ns.Quests.GroupLabel(q) or nil
         if q.dungeon and q.pickup then where = (where and (where .. ", ") or "") .. "done in " .. q.dungeon end
         return { key = "q:" .. q.name, icon = ICONS.Quest, title = verb .. q.name .. (q.needs and color("f0a040", "  (do " .. q.needs .. " first)") or "")
-                     .. (group and color("f0a040", "  (" .. group .. ")") or ""),
+                     .. (group and color("f0a040", "  ·  " .. group) or ""),
                  sub = "Reward: " .. table.concat(parts, ", ") .. (where and color(GRAY, "  ·  " .. where) or ""),
                  more = function() local sp = spot() return sp and ns.Pins.Directions(sp) or nil end,
                  actions = function()
@@ -1449,7 +1452,7 @@ pages.Overview = function()
         local req = select(5, ns.C.GetItemInfo(u.link)) or 0
         if shownUps < 2 and req <= level and ns.heroKey ~= "up:" .. u.link then
             shownUps = shownUps + 1
-            town[#town + 1] = { link = u.link, title = "Equip " .. u.link, sub = (D.SlotNames[u.cmp.slot] or "") .. ": " .. (ns.Gear.Why(u.link, u.cmp, 3) or "better for your spec"),
+            town[#town + 1] = { link = u.link, title = "Equip " .. u.link, sub = (ns.Gear.SlotLabel(u.cmp.slot, u.link) or "") .. ": " .. (ns.Gear.Why(u.link, u.cmp, 3) or "better for your spec"),
                                 right = color(GREEN, ns.Gear.UpText(u.cmp)), onClick = go("Gear", "Upgrades") }
         end
     end
@@ -1644,7 +1647,7 @@ pages.Gear = function()
         end
         actions[#actions + 1] = { label = "Item details", kind = "secondary", onClick = function() showItem(u.link) end }
         P.Row({ key = "up:" .. u.link, link = u.link, title = plain(u.link),
-                sub = color(GRAY, (D.SlotNames[u.cmp.slot] or "") .. "  ·  ") .. (canNow and color(GRAY, "replaces " .. (u.cmp.current and plain(u.cmp.current) or "an empty slot"))
+                sub = color(GRAY, (ns.Gear.SlotLabel(u.cmp.slot, u.link) or "") .. "  ·  ") .. (canNow and color(GRAY, "replaces " .. (u.cmp.current and plain(u.cmp.current) or "an empty slot"))
                     or color("f0a040", "wear it at level " .. req)),
                 right = upWord(u.cmp),
                 more = { ns.Gear.Why(u.link, u.cmp, 5), u.cmp.note and color(GRAY, u.cmp.note) or nil }, actions = actions })
@@ -1760,7 +1763,7 @@ pages.Gear = function()
         local src = top.source or {}
         local sp = (src.kind == "dungeon" and ns.Pins.ForDungeon(src.instance)) or (src.kind == "quest" and src.questID and ns.Pins.ForQuest(src.questID)) or nil
         local act = sp and ns.Pins.Action(sp)
-        P.Hero({ icon = itemIcon(top.link), title = plain(top.link) .. color(GRAY, "  for your " .. (D.SlotNames[entries[1].slot] or "gear"):lower()),
+        P.Hero({ icon = itemIcon(top.link), title = plain(top.link) .. color(GRAY, "  for your " .. (ns.Gear.SlotLabel(entries[1].slot, top.link) or "gear"):lower()),
                  -- Size word first so a narrow (docked) card never cuts it off.
                  sub = upWord(top.cmp) .. "  ·  " .. where(top),
                  -- Beside a window the card is narrow: no button (the full window has it).
@@ -1783,7 +1786,7 @@ pages.Gear = function()
                 if src.kind == "quest" and src.questID then return ns.Pins.ForQuest(src.questID) end
             end
             P.Row({ key = "chase:" .. e.slot, link = link, title = plain(link),
-                    sub = color(GRAY, (D.SlotNames[e.slot] or "") .. "  ·  " .. where(e.best)),
+                    sub = color(GRAY, (ns.Gear.SlotLabel(e.slot, e.best and e.best.link) or "") .. "  ·  " .. where(e.best)),
                     right = upWord(e.best.cmp),
                     more = function()
                         local sp = spot()
@@ -1832,7 +1835,7 @@ pages.Gear = function()
         end
         local main, detail = R.Describe(f)
         P.Row({ key = "soon:" .. tostring(f.id or f.link), link = f.link, title = plain(f.link),
-                sub = color(GRAY, (D.SlotNames[f.slot] or "") .. "  ·  " .. where(f)), right = upWord(f.cmp),
+                sub = color(GRAY, (ns.Gear.SlotLabel(f.slot, f.link) or "") .. "  ·  " .. where(f)), right = upWord(f.cmp),
                 more = { ns.Gear.Why(f.link, f.cmp), detail },
                 actions = { { label = "Item details", kind = "secondary", onClick = function() showItem(f.link) end } } })
     end
@@ -2902,11 +2905,22 @@ local function updateFooter()
     local isBags = current == "Bags"
     local atVendor = ns.Bags.MerchantOpen()
     local isDocked = sizeMode() == "docked"
-    for _, b in ipairs(footerButtons) do
-        -- Beside your bags, the sell buttons only show at a vendor.
+    -- Something to sell? (Gray junk; anything on the Vendor tab.)
+    local has = {}
+    if isBags then
+        for _, it in ipairs(ns.char and ns.char.bags or {}) do
+            if it.quality == 0 and not it.noValue then has[1] = true break end
+        end
+        local _, totals = ns.Disposition.EvaluateBags()
+        has[2] = (totals and totals.VENDOR or 0) > 0
+    end
+    for i, b in ipairs(footerButtons) do
+        -- Beside your bags, the sell buttons only show at a vendor; with
+        -- nothing to sell, a button is dimmed instead of looking ready.
         b:SetShown(isBags and (atVendor or not isDocked))
-        if atVendor then b:Enable() else b:Disable() end
-        b:SetAlpha(atVendor and 1 or 0.75)
+        local ready = atVendor and has[i]
+        if ready then b:Enable() else b:Disable() end
+        b:SetAlpha(ready and 1 or 0.6)
     end
     if isBags and not atVendor then
         footerText:SetText(color(GRAY, "Talk to a vendor to use the sell buttons."))
@@ -3171,9 +3185,29 @@ local function build()
         scroll:SetVerticalScroll(math.min(range, (scroll:GetVerticalScroll() or 0) + scroll:GetHeight() * 0.8))
     end)
     fadeHost:Hide()
+    -- A soft fade over the list's last stretch while there's more below, so
+    -- a row cut by the edge reads as "continues", not as broken.
+    local fadeEdge = CreateFrame("Frame", nil, frame)
+    fadeEdge:SetFrameLevel(scroll:GetFrameLevel() + 4)
+    fadeEdge:SetPoint("BOTTOMLEFT", scroll, "BOTTOMLEFT", 0, 0)
+    fadeEdge:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", 0, 0)
+    fadeEdge:SetHeight(28)
+    fadeEdge:EnableMouse(false)
+    local grad = fadeEdge:CreateTexture(nil, "OVERLAY")
+    grad:SetAllPoints()
+    grad:SetColorTexture(1, 1, 1, 1)
+    local faded = CreateColor and pcall(grad.SetGradient, grad, "VERTICAL", CreateColor(0.06, 0.05, 0.04, 0.95), CreateColor(0.06, 0.05, 0.04, 0))
+    if not faded and grad.SetGradientAlpha then
+        pcall(grad.SetGradientAlpha, grad, "VERTICAL", 0.06, 0.05, 0.04, 0.95, 0.06, 0.05, 0.04, 0)
+        faded = true
+    end
+    if not faded then grad:Hide() end
+    fadeEdge:Hide()
     local function updateFade()
         local range = scroll:GetVerticalScrollRange() or 0
-        fadeHost:SetShown(range > 4 and (scroll:GetVerticalScroll() or 0) < range - 4)
+        local more = range > 4 and (scroll:GetVerticalScroll() or 0) < range - 4
+        fadeHost:SetShown(more)
+        fadeEdge:SetShown(more)
     end
     scroll:HookScript("OnVerticalScroll", updateFade)
     scroll:HookScript("OnScrollRangeChanged", updateFade)
