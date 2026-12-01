@@ -4,6 +4,10 @@
 local ADDON, ns = ...
 
 local ICON = "Interface\\AddOns\\CapybarasAlmanac\\icon"   -- the capybara
+-- The round version for the minimap: the logo inside its gold rim, with
+-- see-through corners, so it fills the button's circle (the square icon's
+-- corners showed inside the ring).
+local MINIMAP_ICON = "Interface\\AddOns\\CapybarasAlmanac\\icon-minimap"
 
 local function onClick(button)
     if button == "RightButton" then
@@ -66,10 +70,9 @@ local function makeOwnButton()
     bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
     bg:SetPoint("TOPLEFT", 7, -5)
     local icon = button:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(17, 17)
-    icon:SetTexture(ICON)
-    icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    icon:SetPoint("TOPLEFT", 7, -6)
+    icon:SetSize(20, 20)
+    icon:SetTexture(MINIMAP_ICON)
+    icon:SetPoint("CENTER", bg, "CENTER")
     local border = button:CreateTexture(nil, "OVERLAY")
     border:SetSize(53, 53)
     border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
@@ -107,7 +110,8 @@ ns:Listen("READY", function()
     local DBIcon = LibStub and LibStub("LibDBIcon-1.0", true)
     if LDB and DBIcon then
         local obj = LDB:NewDataObject(ADDON, {
-            type = "launcher", text = "Capybaras' Almanac", icon = ICON,
+            type = "launcher", text = "Capybaras' Almanac", icon = MINIMAP_ICON,
+            iconCoords = { 0, 1, 0, 1 },   -- the round icon is used whole
             OnClick = function(_, b) onClick(b) end,
             OnTooltipShow = function(tt) fillTooltip(tt) end,
         })
