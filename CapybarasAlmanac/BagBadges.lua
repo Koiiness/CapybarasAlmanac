@@ -46,7 +46,10 @@ worker:SetScript("OnUpdate", function(self)
     while qi < #queue and ns.Now() < stopAt do
         qi = qi + 1
         local item = queue[qi]
-        fresh[key(item.bag, item.slot)] = kindFor(item, level)
+        -- Remember which item the badge is for, so a sorted or emptied slot
+        -- never shows another item's badge.
+        local kind = kindFor(item, level)
+        fresh[key(item.bag, item.slot)] = kind and { kind = kind, link = item.link } or nil
     end
     if qi >= #queue then
         advice = fresh
@@ -101,9 +104,15 @@ local function badge(button)
     return f
 end
 
+local function linkAt(bag, slot)
+    if C_Container and C_Container.GetContainerItemLink then return C_Container.GetContainerItemLink(bag, slot) end
+    if GetContainerItemLink then return GetContainerItemLink(bag, slot) end
+end
 paint = function(button, bag, slot)
     if not (button and bag and slot) then return end
-    local kind = ns.db.settings.bagBadges ~= false and advice[key(bag, slot)] or nil
+    local entry = ns.db.settings.bagBadges ~= false and advice[key(bag, slot)] or nil
+    -- Only if that slot still holds the same item (bags get sorted and emptied).
+    local kind = entry and entry.link == linkAt(bag, slot) and entry.kind or nil
     local t = button.fcBadge
     if not kind then if t then t:Hide() end return end
     t = badge(button)
@@ -149,6 +158,14 @@ function BB.Refresh()
 end
 
 local function soon() ns:Debounce("bagbadges", 0.3, BB.Refresh) end
+-- Any item moving (sorting, dragging): hide badges that no longer match at
+-- once, then work the new ones out.
+local function moved()
+    if bagsOpen() then pcall(eachButton, paint) end
+    soon()
+end
+ns:On("BAG_UPDATE", moved)
+ns:On("ITEM_LOCK_CHANGED", moved)
 ns:Listen("BAGS_CHANGED", soon)
 ns:Listen("KEEP_CHANGED", soon)
 ns:Listen("PRICES_CHANGED", soon)
@@ -190,8 +207,7 @@ local function paintSlots()
             local u = ns.db.settings.bagBadges ~= false and slotUpgrade[b:GetID()]
             if u then
                 local t = badge(b)
-                t:SetTexture(ICON.UPGRADE)
-                t:SetTexCoord(0, 1, 0, 1)
+                t.icon:SetTexture(ICON.UPGRADE)
                 t:Show()
             elseif b.fcBadge then
                 b.fcBadge:Hide()
