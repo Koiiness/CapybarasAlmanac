@@ -3629,8 +3629,14 @@ local pausedFor, pausing   -- a WoW window the page stepped aside for
 openDock = function(host, page, tab)
     if InCombatLockdown() or ns.db.settings.dock == false or dockClosed[host] then return end
     if not frame then build() end
-    -- Opened on its own already: leave it where it is.
-    if frame:IsShown() and not docked then return end
+    -- Opened on its own already: leave it where it is, unless it's sitting
+    -- under this window (then it's no use there: move it beside the window).
+    if frame:IsShown() and not docked then
+        local l, r, fl, fr = host:GetLeft(), host:GetRight(), frame:GetLeft(), frame:GetRight()
+        local s = (frame:GetEffectiveScale() or 1) / (host:GetEffectiveScale() or 1)
+        local under = l and fl and (fr * s > l and fl * s < r)
+        if not under then return end
+    end
     -- At the auction house there's no room beside your bags (and the AH has
     -- its own window): don't open the bag panel there.
     local ah = _G.AuctionHouseFrame or _G.AuctionFrame
