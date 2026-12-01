@@ -2,13 +2,19 @@
 ## Title: Capybaras' Almanac
 ## Notes: Tracks gear, bags, professions and recipes; advises on upgrades, talents, questing and vendor / disenchant / AH decisions.
 ## Author: Koiiness
-## Version: 0.5.0
+## Version: 0.6.0-beta.1
 ## X-Website: https://github.com/Koiiness/CapybarasAlmanac
 ## SavedVariables: CapybarasAlmanacDB
-## OptionalDeps: TradeSkillMaster, Auctionator, AtlasLootClassic, QuestieDB, Questie
+## OptionalDeps: TradeSkillMaster, Auctionator, AtlasLootClassic, QuestieDB, Questie, LibDBIcon-1.0
 ## IconTexture: Interface\AddOns\CapybarasAlmanac\icon
+## AddonCompartmentFunc: CapybarasAlmanac_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: CapybarasAlmanac_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: CapybarasAlmanac_OnAddonCompartmentLeave
+## X-License: MIT
+## X-Category: Bags & Inventory, Professions, Quests & Leveling, Auction & Economy
 
 Data.lua
+DataAtlasLoot.lua
 DataTraining.lua
 Core.lua
 Compat.lua

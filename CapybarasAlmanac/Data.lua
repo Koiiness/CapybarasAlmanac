@@ -117,9 +117,9 @@ D.Weights = {
         tank = { sta = 1.0, str = 0.5, agi = 0.6, armor = 0.04, def = 1.2, dodge = 12, parry = 10, block = 4, dps = 1.5 },
     },
     PALADIN = {
-        -- Retribution, per Icy Veins' WoW Forever Ret stat priority: weapon damage >
-        -- hit > expertise > spell power > strength (spell power scales almost
-        -- everything Ret does outside auto-attacks).
+        -- Retribution: weapon damage > hit > expertise > spell power > strength
+        -- (in Forever, spell power scales almost everything Ret does outside
+        -- auto-attacks).
         dps  = { dps = 4.0, hit = 14, expertise = 12, sp = 1.1, str = 1.0, ap = 0.45, crit = 10, int = 0.4, agi = 0.35, sta = 0.4 },
         tank = { sta = 1.0, str = 0.4, def = 1.2, armor = 0.04, block = 4, dodge = 10, parry = 10, sp = 0.5 },
         heal = { int = 1.0, spi = 0.3, sta = 0.3, heal = 0.9, sp = 0.2, mp5 = 1.5, crit = 8 },
@@ -217,13 +217,13 @@ D.LevelingBuilds = {
 ----------------------------------------------------------------------
 -- Dungeons. Level ranges come from the game (dungeon finder) when it has
 -- them, then from AtlasLoot Forever (Research.lua). Forever's own new
--- dungeons are below: AtlasLoot Forever has them in forever.lua but its TOC
--- doesn't load that file, so they're copied here (enter = minimum level,
--- lo-hi = recommended levels; loot = { boss, { itemIDs } }).
+-- dungeons are below (enter = minimum level, lo-hi = recommended levels).
+-- Boss loot for two of them comes from AtlasLoot Forever, in its own
+-- GPL-licensed file: DataAtlasLoot.lua.
 ----------------------------------------------------------------------
 D.ForeverDungeons = {
-    { name = "Hall of Thanes", enter = 10, lo = 13, hi = 18, loot = { { "Faldrim Anvilmar", { 270227, 271096, 271097 } }, { "Magmatus", { 270230, 270231, 271095 } }, { "Plunder", { 270228, 270229, 271098 } }, { "Durgen Dirgehammer", { 270256, 270260, 270261 } } } },
-    { name = "Ruins of Lordaeron", enter = 10, lo = 13, hi = 18, loot = { { "The Baron", { 271204, 271205, 271206 } }, { "Witherfang", { 271201, 271202, 271203 } }, { "The Abandoned", { 271207, 271208, 271216 } }, { "Bjork", { 271209, 271210, 271217 } }, { "Rath'mael", { 271213, 271214, 271215 } }, { "Lordaeron Captain", { 6642, 6641 } }, { "Viktor the Vile", { 271211, 271212, 271218 } } } },
+    { name = "Hall of Thanes", enter = 10, lo = 13, hi = 18 },
+    { name = "Ruins of Lordaeron", enter = 10, lo = 13, hi = 18 },
     { name = "Excavation Site: Wetlands", enter = 20, lo = 24, hi = 29 },
     { name = "City of Dalaran", enter = 24, lo = 28, hi = 33 },
     { name = "The Drowned City", enter = 30, lo = 35, hi = 40 },

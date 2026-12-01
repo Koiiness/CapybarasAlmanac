@@ -33,6 +33,15 @@ local function fillTooltip(tt)
     tt:AddLine("|cffffd100Drag|r move around the minimap", 0.8, 0.8, 0.8)
 end
 
+-- WoW's addon menu (the button under the minimap that lists addons).
+function CapybarasAlmanac_OnAddonCompartmentClick(_, button) onClick(button) end
+function CapybarasAlmanac_OnAddonCompartmentEnter(_, frame)
+    GameTooltip:SetOwner(frame or UIParent, "ANCHOR_LEFT")
+    fillTooltip(GameTooltip)
+    GameTooltip:Show()
+end
+function CapybarasAlmanac_OnAddonCompartmentLeave() GameTooltip:Hide() end
+
 ----------------------------------------------------------------------
 -- Own button (no libraries)
 ----------------------------------------------------------------------

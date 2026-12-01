@@ -1,0 +1,110 @@
+# Uploads a release to CurseForge when a version tag is pushed
+# (scripts/release.sh makes the tag and the GitHub release for the guild).
+#
+#   v0.6.0-beta.1  -> CurseForge "Beta" file
+#   v0.6.0-alpha.1 -> "Alpha"
+#   v0.6.0         -> "Release"
+#
+# Needs: the repo secret CF_API_TOKEN (CurseForge → My Profile → API Tokens)
+# and "## X-Curse-Project-ID: <id>" in CapybarasAlmanac/CapybarasAlmanac.toc.
+# Without either it builds the zip and skips the upload.
+#
+# The zip holds only the CapybarasAlmanac folder: no tools/ (the Windows
+# updater downloads code, which CurseForge doesn't allow), docs or scripts.
+name: CurseForge
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to upload (e.g. v0.6.0-beta.1)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Read version, project and game version
+        id: meta
+        run: |
+          set -eu
+          toc=CapybarasAlmanac/CapybarasAlmanac.toc
+          tag="${{ github.event.inputs.tag || github.ref_name }}"
+          version=$(sed -n 's/^## Version:[[:space:]]*//p' "$toc" | tr -d '\r')
+          if [ "v$version" != "$tag" ]; then
+            echo "::error::Tag $tag doesn't match the TOC version $version"; exit 1
+          fi
+          project=$(sed -n 's/^## X-Curse-Project-ID:[[:space:]]*//p' "$toc" | tr -d '\r')
+          interface=$(sed -n 's/^## Interface:[[:space:]]*//p' "$toc" | tr -d '\r')
+          # 16001 -> 1.60.1 (CurseForge's name for the WoW Forever version)
+          game="$((interface / 10000)).$(((interface / 100) % 100)).$((interface % 100))"
+          case "$tag" in
+            *alpha*) type=alpha ;;
+            *beta*)  type=beta ;;
+            *)       type=release ;;
+          esac
+          {
+            echo "version=$version"
+            echo "project=$project"
+            echo "game=$game"
+            echo "type=$type"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build the zip
+        run: |
+          set -eu
+          git archive --format=zip --prefix=CapybarasAlmanac/ \
+            -o "CapybarasAlmanac-${{ steps.meta.outputs.version }}.zip" HEAD:CapybarasAlmanac
+          # This version's section of CHANGELOG.md (up to the next "## ").
+          awk -v v="${{ steps.meta.outputs.version }}" '
+            $0 ~ "^## " { if (found) exit; if (index($0, v)) { found = 1; next } }
+            found { print }' CHANGELOG.md > changelog.md
+          [ -s changelog.md ] || echo "Capybaras' Almanac ${{ steps.meta.outputs.version }}" > changelog.md
+          cat changelog.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CapybarasAlmanac-${{ steps.meta.outputs.version }}
+          path: CapybarasAlmanac-${{ steps.meta.outputs.version }}.zip
+
+      - name: Upload to CurseForge
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -eu
+          project="${{ steps.meta.outputs.project }}"
+          if [ -z "${CF_API_TOKEN:-}" ] || [ -z "$project" ]; then
+            echo "::notice::No CF_API_TOKEN secret or X-Curse-Project-ID yet: built the zip, skipped the upload."
+            exit 0
+          fi
+          api=https://wow.curseforge.com/api
+          game="${{ steps.meta.outputs.game }}"
+          # Every WoW game version with this name (WoW Forever's is the only 1.60.x).
+          ids=$(curl -sf -H "X-Api-Token: $CF_API_TOKEN" "$api/game/versions" \
+            | jq -c --arg n "$game" '[.[] | select(.name == $n) | .id]')
+          if [ "$ids" = "[]" ]; then
+            echo "::error::CurseForge has no game version named $game"; exit 1
+          fi
+          metadata=$(jq -n \
+            --rawfile changelog changelog.md \
+            --arg name "Capybaras' Almanac ${{ steps.meta.outputs.version }}" \
+            --arg type "${{ steps.meta.outputs.type }}" \
+            --argjson versions "$ids" \
+            '{changelog: $changelog, changelogType: "markdown", displayName: $name,
+              gameVersions: $versions, releaseType: $type}')
+          curl -sf -H "X-Api-Token: $CF_API_TOKEN" \
+            --form-string "metadata=$metadata" \
+            -F "file=@CapybarasAlmanac-${{ steps.meta.outputs.version }}.zip" \
+            "$api/projects/$project/upload-file"
+          echo
+          echo "Uploaded to CurseForge as ${{ steps.meta.outputs.type }}."
