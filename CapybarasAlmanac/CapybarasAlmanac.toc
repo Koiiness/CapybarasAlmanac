@@ -9,6 +9,7 @@
 ## IconTexture: Interface\AddOns\CapybarasAlmanac\icon
 
 Data.lua
+DataTraining.lua
 Core.lua
 Compat.lua
 Prices.lua

@@ -3710,7 +3710,12 @@ local function onHostHide(host)
     -- Another docked window still open? Move there; otherwise close.
     for _, d in ipairs(DOCK) do
         local f = _G[d[1]]
-        if f and f ~= host and f:IsShown() then dockTo(f, d[2], d[3]) return end
+        -- (Only if it actually docks there: beside your bags it doesn't open by
+        -- itself, so then it closes instead of being left floating.)
+        if f and f ~= host and f:IsShown() then
+            dockTo(f, d[2], d[3])
+            if docked then return end
+        end
     end
     if frame then frame:Hide() if relayout then relayout() end end
 end

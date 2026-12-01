@@ -14,8 +14,68 @@ ns.Training = T
 local function key(name, rank) return name .. "~" .. (rank or "") end
 local function niceClass(c) return c and (c:sub(1, 1) .. c:sub(2):lower()) or "" end
 
+-- The built-in Forever list (DataTraining.lua): every rank with its spell ID,
+-- level and base price. Prices you actually paid (recorded at a trainer) win;
+-- otherwise base price times your reputation discount (learned from what
+-- you paid, e.g. 90%). Spells the list doesn't have are added from recordings.
+local function staticBook(class)
+    local D = ns.Data
+    local list = D.TrainingSpells and D.TrainingSpells[class]
+    if not list then return end
+    local costs = (D.TrainingCost and D.TrainingCost[class]) or {}
+    local db = ns.db.trainingDB and ns.db.trainingDB[class]
+    local rec = db and db.spells or {}
+    -- What you paid, by name and level (recordings number ranks differently).
+    local paid = {}
+    for _, r in pairs(rec) do
+        if r.name and (r.level or 0) > 0 and (r.cost or 0) > 0 then paid[r.name .. "@" .. r.level] = r.cost end
+    end
+    local book, n, ratios, names = {}, 0, {}, {}
+    for _, sp in ipairs(list) do
+        names[sp[1]] = true
+        local races
+        if sp.races then races = {} for _, r in ipairs(sp.races) do races[r] = true end end
+        for _, r in ipairs(sp[2]) do
+            local rank, level, id, own = r[1], r[2], r[3], r[4]
+            -- Unknown for this class at that level: the paladin/priest price (a
+            -- close estimate; Forever's per-level prices are similar across classes).
+            local function guess(lv)
+                local a1 = D.TrainingCost and D.TrainingCost.PALADIN and D.TrainingCost.PALADIN[lv]
+                local a2 = D.TrainingCost and D.TrainingCost.PRIEST and D.TrainingCost.PRIEST[lv]
+                if a1 and a2 then return math.floor((a1 + a2) / 2) end
+                return a1 or a2
+            end
+            local base = own or costs[level] or guess(level)
+            local p = paid[sp[1] .. "@" .. (level or 0)]
+            if p and base and base > 0 then ratios[#ratios + 1] = p / base end
+            book[sp[1] .. "~Rank " .. rank] = { name = sp[1], rank = "Rank " .. rank, level = level, spellID = id,
+                base = base, paid = p, talent = sp.talent or nil, racial = races and true or nil, races = races }
+            n = n + 1
+        end
+    end
+    -- Your discount: the typical paid/base ratio (none seen: full price).
+    table.sort(ratios)
+    local disc = ratios[1] and ratios[math.ceil(#ratios / 2)] or 1
+    if disc > 1.05 or disc < 0.7 then disc = 1 end
+    for _, e in pairs(book) do
+        e.cost = e.paid or (e.base and math.floor(e.base * disc + 0.5)) or nil
+        e.estimated = not e.paid and e.base ~= nil or nil
+    end
+    -- Anything recorded that the list doesn't know (Forever additions).
+    for k, r in pairs(rec) do
+        if r.name and not names[r.name] and not book[k] then book[k] = r n = n + 1 end
+    end
+    return book, n
+end
+
 -- The class's price book: built-in prices (Data.lua) plus everything recorded.
 function T.Book(class)
+    local sb, sn = staticBook(class)
+    if sb then
+        -- Levels for prices without one (the per-level tables have gaps for
+        -- some classes): left as unknown cost, counted as 0.
+        return sb, sn
+    end
     local book, n = {}, 0
     for k, s in pairs(ns.Data.ForeverTraining[class] or {}) do book[k] = s n = n + 1 end
     local db = ns.db.trainingDB and ns.db.trainingDB[class]
@@ -290,14 +350,26 @@ function T.Upcoming(upTo, fromLevel)
         -- the same or a higher rank, or that exact rank's spell ID.
         local okB, bookRanks, bookIds, sawRanks = pcall(ns.Gear.SpellbookRanks)
         if not okB then bookRanks, bookIds, sawRanks = {}, {}, false end
+        -- Highest rank you have of each spell, by its spell IDs.
+        local knownMax = {}
+        local isKnown = IsPlayerSpell or IsSpellKnown
+        for _, e in pairs(book) do
+            if e.spellID and (bookIds[e.spellID] or (isKnown and isKnown(e.spellID))) then
+                local rr = tonumber(tostring(e.rank):match("(%d+)")) or 1
+                if rr > (knownMax[e.name] or 0) then knownMax[e.name] = rr end
+            end
+        end
         local function haveHigher(s)
             local r = s.rank and tonumber(tostring(s.rank):match("(%d+)"))
-            if s.spellID and bookIds[s.spellID] then return true end
+            if s.spellID then
+                -- Exact: you have this rank or a higher one (by spell ID).
+                return (knownMax[s.name] or 0) >= (r or 1)
+            end
             if r and bookRanks[s.name] and bookRanks[s.name] >= r then return true end
             return r and bestRank[s.name] and bestRank[s.name] >= r
         end
         for k, s in pairs(book) do
-            if s.level >= from and s.level <= upTo and (s.cost or 0) > 0 and not (learned and learned[k]) and not haveHigher(s) then
+            if s.level >= from and s.level <= upTo and (s.cost or 0) > 0 and not (learned and learned[k] and not s.spellID) and not haveHigher(s) then
                 local skip
                 if locked then skip = locked[s.name]
                 else skip = s.talent and not knows(s.name) end
