@@ -90,10 +90,12 @@ local function badge(button)
     disc:SetPoint("BOTTOMRIGHT", -1, 1)
     disc:SetColorTexture(0.05, 0.05, 0.06, 0.85)
     if disc.SetMask then pcall(disc.SetMask, disc, "Interface\\CharacterFrame\\TempPortraitAlphaMask") end
+    -- The icon itself isn't masked (WoW won't trim a masked texture); it's
+    -- trimmed a little and sits inside the round backing.
     local t = f:CreateTexture(nil, "ARTWORK")
-    t:SetPoint("TOPLEFT", 2, -2)
-    t:SetPoint("BOTTOMRIGHT", -2, 2)
-    if t.SetMask then pcall(t.SetMask, t, "Interface\\CharacterFrame\\TempPortraitAlphaMask") end
+    t:SetPoint("TOPLEFT", 3, -3)
+    t:SetPoint("BOTTOMRIGHT", -3, 3)
+    t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     f.icon = t
     button.fcBadge = f
     return f
@@ -106,8 +108,6 @@ paint = function(button, bag, slot)
     if not kind then if t then t:Hide() end return end
     t = badge(button)
     t.icon:SetTexture(ICON[kind])
-    -- Trim every icon's edge a little so it sits inside the round badge.
-    t.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     t:Show()
 end
 
