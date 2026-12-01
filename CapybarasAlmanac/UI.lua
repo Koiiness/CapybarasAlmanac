@@ -10,7 +10,9 @@ local M = ns.Money
 -- the title bar, switches between them.
 -- Pages are icon tabs outside the right edge (like WoW's spellbook), so
 -- there's no sidebar inside the window.
-local SIZES = { full = { 680, 560, 0 }, compact = { 440, 560, 0 }, docked = { 340, 440, 0 } }
+local SIZES = { full = { 680, 560, 0 }, compact = { 440, 560, 0 }, docked = { 340, 440, 0 },
+                -- Beside your bags: narrow, just the things to do.
+                dockedBags = { 270, 360, 0 } }
 -- WoW's own rounded tooltip border, for the light panels beside WoW's windows.
 local ROUNDED = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
                   edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } }
@@ -23,7 +25,9 @@ local function sizeMode()
     return (ns.db and ns.db.settings.windowSize == "compact") and "compact" or "full"
 end
 local function applySizeVars()
-    local sz = SIZES[sizeMode()]
+    local mode = sizeMode()
+    if mode == "docked" and docked and (docked:GetName() or ""):find("^ContainerFrame") then mode = "dockedBags" end
+    local sz = SIZES[mode]
     WIDTH, HEIGHT, SIDEBAR = sz[1], sz[2], sz[3]
     CONTENT_W = WIDTH - SIDEBAR - 56
 end
