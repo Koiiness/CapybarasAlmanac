@@ -8,6 +8,10 @@
 --   lock         on your keep list
 local _, ns = ...
 local BB = {}
+local slotLines   -- defined below
+-- With the modern tooltip system, add slot lines whenever WoW (re)builds an
+-- item tooltip for one of our character slots.
+local slotHookByData = TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and true
 ns.BagBadges = BB
 
 local ICON = {
@@ -232,29 +236,41 @@ local function paintSlots()
             end
             if not b.fcHooked then
                 b.fcHooked = true
-                b:HookScript("OnEnter", function(self)
-                    if not GameTooltip:IsOwned(self) then return end
-                    local id = self:GetID()
-                    local up = slotUpgrade[id]
-                    if up then
-                        GameTooltip:AddLine(" ")
-                        GameTooltip:AddLine("Capybaras' Almanac: upgrade in your bags", 0.5, 0.83, 1)
-                        GameTooltip:AddDoubleLine(up.link, ns.Gear.UpText(up.cmp), 1, 1, 1, 0.5, 0.83, 0.35)
-                        GameTooltip:Show()
-                        return
-                    end
-                    local okB, best = pcall(ns.Research.Best, id)
-                    if okB and best then
-                        local main = ns.Research.Describe(best)
-                        GameTooltip:AddLine(" ")
-                        GameTooltip:AddLine("Capybaras' Almanac: best to chase", 0.5, 0.83, 1)
-                        GameTooltip:AddDoubleLine(best.link, ns.Gear.UpText(best.cmp), 1, 1, 1, 0.5, 0.83, 0.35)
-                        if main then GameTooltip:AddLine(main, 0.7, 0.7, 0.7, true) end
-                        GameTooltip:Show()
-                    end
-                end)
+                b.fcSlot = true
+                -- WoW rebuilds this tooltip every moment while you hover; the
+                -- item hook below adds our lines to every rebuild (no flicker).
+                if not slotHookByData then b:HookScript("OnEnter", slotLines) end
             end
         end
+    end
+end
+-- Our lines on a character slot's tooltip.
+local function hasOurLine(tooltip)
+    for i = 1, tooltip:NumLines() do
+        local fs = _G[tooltip:GetName() .. "TextLeft" .. i]
+        local text = fs and fs:GetText()
+        if text and text:find("^Capybaras' Almanac:") then return true end
+    end
+end
+slotLines = function(self)
+    if not GameTooltip:IsOwned(self) or hasOurLine(GameTooltip) then return end
+    local id = self:GetID()
+    local up = slotUpgrade[id]
+    if up then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("Capybaras' Almanac: upgrade in your bags", 0.5, 0.83, 1)
+        GameTooltip:AddDoubleLine(up.link, ns.Gear.UpText(up.cmp), 1, 1, 1, 0.5, 0.83, 0.35)
+        GameTooltip:Show()
+        return
+    end
+    local okB, best = pcall(ns.Research.Best, id)
+    if okB and best then
+        local main = ns.Research.Describe(best)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("Capybaras' Almanac: best to chase", 0.5, 0.83, 1)
+        GameTooltip:AddDoubleLine(best.link, ns.Gear.UpText(best.cmp), 1, 1, 1, 0.5, 0.83, 0.35)
+        if main then GameTooltip:AddLine(main, 0.7, 0.7, 0.7, true) end
+        GameTooltip:Show()
     end
 end
 BB.PaintSlots = paintSlots
@@ -266,3 +282,16 @@ ns:Listen("READY", function()
         if CharacterFrame and CharacterFrame.HookScript then CharacterFrame:HookScript("OnShow", slotsSoon) end
     end)
 end)
+
+if slotHookByData then
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip)
+        if tooltip ~= GameTooltip then return end
+        local owner = tooltip.GetOwner and tooltip:GetOwner()
+        if owner and owner.fcSlot then pcall(slotLines, owner) end
+    end)
+    -- Empty slots have no item tooltip: catch each rebuild as it's shown.
+    hooksecurefunc(GameTooltip, "Show", function(self)
+        local owner = self.GetOwner and self:GetOwner()
+        if owner and owner.fcSlot and not GetInventoryItemLink("player", owner:GetID()) then pcall(slotLines, owner) end
+    end)
+end

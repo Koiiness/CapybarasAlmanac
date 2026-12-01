@@ -156,6 +156,42 @@ local PAGE_HINTS = {
     ["Professions/Skinning"] = "Skin beasts at or above your level for skill points.",
 }
 
+-- WoW's "Currently equipped" comparisons go on the far side of the tooltip,
+-- away from the window (not over the row you're reading). Moved in the same
+-- frame WoW places them, and again whenever WoW re-places them (item data
+-- arriving, Shift), so they never jump or flicker.
+local besideSide, besideOwner   -- set while one of our row tooltips is showing
+local function placeComparisons()
+    if not besideSide or not GameTooltip:IsShown() then return end
+    -- Only our rows' tooltips (another addon or WoW may own it now).
+    if GameTooltip.GetOwner and GameTooltip:GetOwner() ~= besideOwner then return end
+    local prev = GameTooltip
+    for _, name in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2" }) do
+        local t = _G[name]
+        if t and t:IsShown() then
+            t:ClearAllPoints()
+            if besideSide == "right" then t:SetPoint("TOPLEFT", prev, "TOPRIGHT", 2, 0)
+            else t:SetPoint("TOPRIGHT", prev, "TOPLEFT", -2, 0) end
+            prev = t
+        end
+    end
+end
+local comparisonHooked
+local function hookComparisons()
+    if comparisonHooked then return end
+    comparisonHooked = true
+    GameTooltip:HookScript("OnHide", function() besideSide = nil end)
+    if TooltipComparisonManager and TooltipComparisonManager.AnchorShoppingTooltips then
+        hooksecurefunc(TooltipComparisonManager, "AnchorShoppingTooltips", placeComparisons)
+    end
+    if GameTooltip_AnchorComparisonTooltips then
+        hooksecurefunc("GameTooltip_AnchorComparisonTooltips", placeComparisons)
+    end
+    if GameTooltip_ShowCompareItem then
+        hooksecurefunc("GameTooltip_ShowCompareItem", placeComparisons)
+    end
+end
+
 -- Row tooltips sit beside the window, level with the row, so they never
 -- cover the window's close button or the rows you're reading.
 local function tipBeside(row)
@@ -172,21 +208,8 @@ local function tipBeside(row)
     else
         GameTooltip:SetPoint("TOPRIGHT", owner, "TOPLEFT", -6, dy)
     end
-    -- WoW's "Currently equipped" comparisons go on the far side of the
-    -- tooltip, away from the window (not over the row you're reading).
-    C_Timer.After(0, function()
-        if not GameTooltip:IsShown() then return end
-        local prev = GameTooltip
-        for _, name in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2" }) do
-            local t = _G[name]
-            if t and t:IsShown() then
-                t:ClearAllPoints()
-                if onRight then t:SetPoint("TOPLEFT", prev, "TOPRIGHT", 2, 0)
-                else t:SetPoint("TOPRIGHT", prev, "TOPLEFT", -2, 0) end
-                prev = t
-            end
-        end
-    end)
+    hookComparisons()
+    besideSide, besideOwner = onRight and "right" or "left", row
 end
 
 ----------------------------------------------------------------------
@@ -452,6 +475,7 @@ function P.Row(opts)
                     GameTooltip:AddLine(self.tip, 1, 1, 1, true)
                 end
                 GameTooltip:Show()
+                placeComparisons()
             elseif self.tip then
                 tipBeside(self)
                 GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
@@ -2650,7 +2674,14 @@ pages.Talents = function()
             for _, s in ipairs(g.steps) do if not s.found then m[#m + 1] = s.name end end
             if #m > 0 then P.Note("Not in your talent tree: " .. table.concat(m, ", "), GRAY) end
         end
-        P.Note(color(GRAY, "Build: " .. g.build.name .. ", from " .. g.build.source .. "."))
+        -- Which build, and why: ours for your play style (change it in Settings).
+        local about = g.build.summary and (" " .. g.build.summary) or ""
+        if g.style then
+            P.Note(color(GRAY, "Build: " .. g.build.name .. ", for " .. ns.Spec.StyleLabel(g.style) .. "." .. about
+                .. " Your play style is in Settings."))
+        else
+            P.Note(color(GRAY, "Build: " .. g.build.name .. (g.build.source and (", from " .. g.build.source) or "") .. "." .. about))
+        end
     else
         P.Section("Next", "Best next", 1)
         -- No Forever leveling build for this spec yet: still say when the next

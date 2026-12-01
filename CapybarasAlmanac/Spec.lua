@@ -68,10 +68,26 @@ function S.Report()
     return r
 end
 
+-- Our builds come in three play styles (Settings: mostly solo, mostly in
+-- groups, both). A style can say { same_as = "solo" } to share another's build.
+local STYLE_LABEL = { solo = "mostly solo play", group = "mostly group play", both = "solo and group play" }
+function S.BuildFor(class, specName)
+    local all = D.ForeverBuilds[class] and D.ForeverBuilds[class][specName]
+    if not all then return end
+    if all.order then return all end   -- a single build for every style
+    local style = ns.db.settings.playStyle or "both"
+    local b = all[style] or all.both or all.solo or all.group
+    for _ = 1, 3 do
+        if b and b.same_as then b = all[b.same_as] else break end
+    end
+    if b and b.order then return b, style end
+end
+function S.StyleLabel(style) return STYLE_LABEL[style or "both"] end
+
 -- Walks the Forever build for your spec and finds where you are in it.
 -- Fills r.guide = { build, steps = { {name, target, rank, max, open, found, tree} }, best, bestInTree }
 function applyGuide(r, class)
-    local build = D.ForeverBuilds[class] and D.ForeverBuilds[class][r.spec.name]
+    local build, style = S.BuildFor(class, r.spec.name)
     if not build then return end
     local have = {}
     for _, tree in ipairs(r.trees) do
@@ -97,7 +113,7 @@ function applyGuide(r, class)
                                   note = build.notes and build.notes[name] }
         end
     end
-    local g = { build = build, steps = steps, remaining = {} }
+    local g = { build = build, style = style, steps = steps, remaining = {} }
     for _, s in ipairs(steps) do
         if s.found and s.rank < s.target then
             g.remaining[#g.remaining + 1] = s
@@ -247,14 +263,16 @@ ns:Listen("READY", function()
         end)
         if not ok then ns:LogError("talent tooltip", why) end
     end
-    GameTooltip:HookScript("OnShow", function(self) C_Timer.After(0, function() if self:IsShown() then check(self) end end) end)
+    local function later(tooltip)
+        if not isTalentButton(tooltip.GetOwner and tooltip:GetOwner()) then return end
+        C_Timer.After(0, function() if tooltip:IsShown() then check(tooltip) end end)
+    end
+    GameTooltip:HookScript("OnShow", later)
     if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall then
         -- After the talent window finishes writing the tooltip (it adds the
         -- description after the title), so our line goes at the bottom.
         pcall(TooltipDataProcessor.AddTooltipPostCall, TooltipDataProcessor.AllTypes or "ALL", function(tooltip)
-            if tooltip == GameTooltip then
-                C_Timer.After(0, function() if tooltip:IsShown() then check(tooltip) end end)
-            end
+            if tooltip == GameTooltip then later(tooltip) end
         end)
     end
 end)
