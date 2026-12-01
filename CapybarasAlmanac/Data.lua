@@ -545,7 +545,7 @@ D.ForeverTalentTree = {
 -- Display names for the stat keys used in scoring.
 D.StatNames = {
     str = "Strength", agi = "Agility", sta = "Stamina", int = "Intellect", spi = "Spirit",
-    ap = "Attack Power", rap = "Ranged Attack Power", sp = "Spell Damage", heal = "Spell Healing",
+    ap = "Attack Power", rap = "Ranged Attack Power", sp = "Spell Power", heal = "Spell Healing",
     crit = "Crit", hit = "Hit", haste = "Haste", mastery = "Mastery", vers = "Versatility",
     armor = "Armor", def = "Defense", dodge = "Dodge", parry = "Parry", block = "Block",
     mp5 = "Mana per 5", dps = "Weapon DPS", wand = "Wand DPS", expertise = "Expertise",

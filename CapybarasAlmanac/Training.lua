@@ -371,7 +371,9 @@ function T.Upcoming(upTo, fromLevel)
         for k, s in pairs(book) do
             if s.level >= from and s.level <= upTo and (s.cost or 0) > 0 and not (learned and learned[k] and not s.spellID) and not haveHigher(s) then
                 local skip
-                if locked then skip = locked[s.name]
+                -- (An empty "locked" list from a trainer visit means nothing to go
+                -- on: fall back to checking your spells for the talent.)
+                if locked and next(locked) then skip = locked[s.name]
                 else skip = s.talent and not knows(s.name) end
                 if s.racial and not (s.races and s.races[myRace]) then
                     -- Another race's spell: not yours to buy, nothing to mention.

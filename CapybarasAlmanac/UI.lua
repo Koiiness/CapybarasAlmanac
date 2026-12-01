@@ -2466,8 +2466,8 @@ pages.Settings = function()
             known[#known + 1] = string.format("%s (%d spell prices)", c:sub(1, 1) .. c:sub(2):lower(), n)
         end
         table.sort(known)
-        P.Note("Training prices never change, so each class only needs one trainer visit, by you or any guildmate with Capybaras' Almanac. "
-            .. (#known > 0 and ("Known so far: " .. table.concat(known, ", ") .. ".") or "None known yet: visit your class trainer once."), GRAY)
+        P.Note("Every class's training list and prices are built in; a trainer visit only fine-tunes them to what you pay (your reputation discount). "
+            .. (#known > 0 and ("Recorded visits: " .. table.concat(known, ", ") .. ".") or ""), GRAY)
     end
     local goal = ns.Gold.Goal()
     P.Choices("Savings goal:", {
