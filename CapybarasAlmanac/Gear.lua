@@ -226,6 +226,7 @@ local STAT_KEYS = {
     ITEM_MOD_PARRY_RATING_SHORT = "parryRating", ITEM_MOD_BLOCK_RATING_SHORT = "blockRating",
     ITEM_MOD_MANA_REGENERATION_SHORT = "mp5", ITEM_MOD_POWER_REGEN0_SHORT = "mp5",
     ITEM_MOD_DAMAGE_PER_SECOND_SHORT = "dps",
+    ITEM_MOD_EXPERTISE_RATING_SHORT = "expertiseRating",
 }
 -- Classic-style "Equip:" effects that are not reported as item stats.
 local TEXT_PATTERNS = {
@@ -233,6 +234,7 @@ local TEXT_PATTERNS = {
     { "chance to get a critical strike by (%d+)%%", "crit" },
     { "chance to hit with spells by (%d+)%%", "hit" },
     { "chance to hit by (%d+)%%", "hit" },
+    { "[Ee]xpertise by (%d+)%%", "expertise" },
     { "^Equip: %+(%d+) ranged Attack Power", "rap" },
     { "^Equip: %+(%d+) Attack Power", "ap" },
     { "[Rr]estores (%d+) [Mm]ana per 5 sec", "mp5" },
@@ -270,7 +272,7 @@ end
 local PRIMARY = { Strength = "str", Agility = "agi", Stamina = "sta", Intellect = "int", Spirit = "spi" }
 
 -- Ratings converted to percent with a rough level-60 conversion.
-local RATING_PER_PCT = { critRating = { "crit", 14 }, hitRating = { "hit", 10 },
+local RATING_PER_PCT = { critRating = { "crit", 14 }, hitRating = { "hit", 10 }, expertiseRating = { "expertise", 10 },
                          dodgeRating = { "dodge", 12 }, parryRating = { "parry", 20 }, blockRating = { "block", 5 } }
 
 -- Returns stats and whether they're complete. Items whose data hasn't

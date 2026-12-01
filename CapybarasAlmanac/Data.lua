@@ -114,7 +114,10 @@ D.Weights = {
         tank = { sta = 1.0, str = 0.5, agi = 0.6, armor = 0.04, def = 1.2, dodge = 12, parry = 10, block = 4, dps = 1.5 },
     },
     PALADIN = {
-        dps  = { str = 1.0, int = 0.3, sta = 0.5, agi = 0.4, ap = 0.5, crit = 12, hit = 12, sp = 0.3, dps = 4.0 },
+        -- Retribution, per Icy Veins' WoW Forever Ret stat priority: weapon damage >
+        -- hit > expertise > spell power > strength (spell power scales almost
+        -- everything Ret does outside auto-attacks).
+        dps  = { dps = 4.0, hit = 14, expertise = 12, sp = 1.1, str = 1.0, ap = 0.45, crit = 10, int = 0.4, agi = 0.35, sta = 0.4 },
         tank = { sta = 1.0, str = 0.4, def = 1.2, armor = 0.04, block = 4, dodge = 10, parry = 10, sp = 0.5 },
         heal = { int = 1.0, spi = 0.3, sta = 0.3, heal = 0.9, sp = 0.2, mp5 = 1.5, crit = 8 },
     },
@@ -545,9 +548,9 @@ D.StatNames = {
     ap = "Attack Power", rap = "Ranged Attack Power", sp = "Spell Damage", heal = "Spell Healing",
     crit = "Crit", hit = "Hit", haste = "Haste", mastery = "Mastery", vers = "Versatility",
     armor = "Armor", def = "Defense", dodge = "Dodge", parry = "Parry", block = "Block",
-    mp5 = "Mana per 5", dps = "Weapon DPS", wand = "Wand DPS",
+    mp5 = "Mana per 5", dps = "Weapon DPS", wand = "Wand DPS", expertise = "Expertise",
 }
-D.PercentStats = { crit = true, hit = true, dodge = true, parry = true, block = true }
+D.PercentStats = { crit = true, hit = true, dodge = true, parry = true, block = true, expertise = true }
 
 ----------------------------------------------------------------------
 -- Gathering: what each gathering profession can collect, with the skill
@@ -666,11 +669,11 @@ D.WeaponMasterData = {
         teaches = { "Crossbows", "Daggers", "Thrown" } },
     ["Ilyenia Moonfire"] = { faction = "Alliance", city = "Darnassus", x = 57.6, y = 46.4, npcID = 11866,
         teaches = { "Bows", "Daggers", "Fist Weapons", "Staves", "Thrown" } },
-    ["Sayoc"] = { faction = "Horde", city = "Orgrimmar", x = 81.5, y = 19.5, npcID = 11868,
+    ["Sayoc"] = { faction = "Horde", city = "Orgrimmar", x = 81.7, y = 19.6, npcID = 11868,
         teaches = { "One-Handed Axes", "Two-Handed Axes", "Bows", "Daggers", "Thrown", "Fist Weapons" } },
     ["Hanashi"] = { faction = "Horde", city = "Orgrimmar", x = 81.5, y = 19.6, npcID = 2704,
         teaches = { "Bows", "One-Handed Axes", "Two-Handed Axes", "Staves", "Thrown" } },
-    ["Ansekhwa"] = { faction = "Horde", city = "Thunder Bluff", x = 40.5, y = 62.5, npcID = 11869,
+    ["Ansekhwa"] = { faction = "Horde", city = "Thunder Bluff", x = 40.9, y = 62.7, npcID = 11869,
         teaches = { "One-Handed Maces", "Two-Handed Maces", "Staves", "Guns" } },
     ["Archibald"] = { faction = "Horde", city = "Undercity", x = 57.3, y = 32.8, npcID = 11870,
         teaches = { "Crossbows", "Daggers", "One-Handed Swords", "Polearms", "Two-Handed Swords" } },

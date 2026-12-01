@@ -1819,7 +1819,14 @@ pages.Gear = function()
     table.sort(wl, function(a, b) return a[2] > b[2] end)
     local ws = {}
     for i = 1, math.min(5, #wl) do ws[#ws + 1] = D.StatNames[wl[i][1]] or wl[i][1] end
-    P.Row({ icon = ICONS.Talents, title = "What matters most for " .. spec.name, sub = table.concat(ws, "  >  ") })
+    -- Percent stats (hit, expertise, crit) count per 1%, so they're listed apart.
+    local pl = {}
+    for k, v in pairs(weights) do if D.PercentStats[k] and v > 0 then pl[#pl + 1] = { k, v } end end
+    table.sort(pl, function(a, b) return a[2] > b[2] end)
+    local ps = {}
+    for _, p in ipairs(pl) do ps[#ps + 1] = D.StatNames[p[1]] or p[1] end
+    P.Row({ icon = ICONS.Talents, title = "What matters most for " .. spec.name, sub = table.concat(ws, "  >  "),
+            sub2 = #ps > 0 and color(GRAY, "Every % of " .. table.concat(ps, ", ") .. " is worth a lot too") or nil })
 
     -- Weapon skills your class can learn: trained or where to learn them.
     P.SubHeader("Weapon skills")
