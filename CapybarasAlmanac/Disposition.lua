@@ -414,7 +414,11 @@ evaluate = function(item)
         end
     end
     a.ahUnlikely = unlikely
-    if a.ah and not unlikely and a.ah >= bestVal + s.ahMinGain then best, bestVal = "AH", a.ah end
+    -- Worth the trip when it pays clearly more: by your minimum gain, or (for
+    -- cheap things) at least three times as much and 2s more.
+    if a.ah and not unlikely and (a.ah >= bestVal + s.ahMinGain or (a.ah >= bestVal * 3 and a.ah >= bestVal + 200)) then
+        best, bestVal = "AH", a.ah
+    end
 
     if best == "VENDOR" and a.vendor == 0 and not a.ah and not a.de then
         -- Nothing will buy it: say what it's for, if anything.
