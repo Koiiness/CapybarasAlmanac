@@ -1754,7 +1754,7 @@ pages.Gear = function()
     end
     if not ready then
         -- Item details still loading: one calm card, no half-finished list.
-        local n = R.Waiting and R.Waiting() or 0
+        local n = (R.WaitingShown and R.WaitingShown()) or (R.Waiting and R.Waiting()) or 0
         P.Hero({ icon = ICONS.Gear, title = "Checking your options...",
                  sub = n > 0 and string.format("Looking through %d items; your upgrades show here in a moment.", n)
                      or "Your upgrades show here in a moment." })

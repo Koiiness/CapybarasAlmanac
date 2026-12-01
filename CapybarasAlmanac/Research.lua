@@ -408,6 +408,15 @@ local kick      -- starts the background rebuild if it's out of date (below)
 local waiting = 0
 -- How many items' details are still loading (the gear lists settle once this is 0).
 function R.Waiting() return waiting end
+-- For showing: only counts down while a check is running (each rebuild
+-- recounts, and items still loading their text came and went, so the raw
+-- number jumped up and down). Starts over once the answer has settled.
+local shownWaiting
+function R.WaitingShown()
+    if R.Settled and R.Settled() then shownWaiting = nil return waiting end
+    if waiting > 0 then shownWaiting = math.min(shownWaiting or waiting, waiting) end
+    return shownWaiting or waiting
+end
 -- Items we asked the game to load, and how many index builds have waited on
 -- each. Items that never load (bad IDs) are given up on after 3 tries.
 local pending = {}
@@ -1324,7 +1333,7 @@ function R.MissingData()
     if #missing > 0 then
         hints[#hints + 1] = "Crafting: open your " .. table.concat(missing, " and ") .. " window once so craftable gear can be suggested."
     end
-    if waiting > 0 then hints[#hints + 1] = "Checking " .. waiting .. " items; this page fills in as they load." end
+    if waiting > 0 then hints[#hints + 1] = "Checking " .. R.WaitingShown() .. " items; this page fills in as they load." end
     return hints
 end
 
