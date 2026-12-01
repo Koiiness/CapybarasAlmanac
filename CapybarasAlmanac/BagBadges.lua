@@ -16,7 +16,7 @@ ns.BagBadges = BB
 
 local ICON = {
     UPGRADE = "Interface\\Buttons\\Arrow-Up-Up",   -- fallback; WoW's own green bag arrow first
-    VENDOR = "Interface\\Icons\\INV_Misc_Coin_01",
+    VENDOR = "Interface\\MoneyFrame\\UI-GoldIcon",   -- WoW's own coin glyph (drawn centered)
     AH = "Interface\\Minimap\\Tracking\\Auctioneer",
     DE = "Interface\\Icons\\INV_Enchant_Disenchant",
     KEPT = "Interface\\LFGFrame\\UI-LFG-ICON-LOCK",
@@ -34,7 +34,9 @@ local function setIcon(t, kind)
         return
     end
     t:SetTexture(ICON[kind])
-    t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    -- Item icons have a border to trim; WoW's glyphs are used whole.
+    if ICON[kind]:find("\\Icons\\", 1, true) then t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    else t:SetTexCoord(0, 1, 0, 1) end
 end
 
 local advice = {}      -- "bag:slot" -> badge kind
@@ -112,24 +114,26 @@ local function badge(button)
         GameTooltip:Show()
     end)
     f:SetScript("OnLeave", GameTooltip_Hide)
+    -- A touch smaller than the item's corner, and everything sized and
+    -- centered explicitly (even sizes), so the icon sits dead center.
     local touch = ns.db.settings.touch
-    local size = touch and 20 or 16
-    f:SetSize(size + 2, size + 2)
+    local size = touch and 18 or 14
+    f:SetSize(size, size)
     f:SetPoint("TOPRIGHT", 1, 1)
     local ring = f:CreateTexture(nil, "BACKGROUND")
     ring:SetAllPoints()
     ring:SetColorTexture(0.85, 0.68, 0.25, 0.95)   -- thin gold ring (a gold disc under the dark one)
     if ring.SetMask then pcall(ring.SetMask, ring, "Interface\\CharacterFrame\\TempPortraitAlphaMask") end
     local disc = f:CreateTexture(nil, "BORDER")
-    disc:SetPoint("TOPLEFT", 1, -1)
-    disc:SetPoint("BOTTOMRIGHT", -1, 1)
+    disc:SetSize(size - 2, size - 2)
+    disc:SetPoint("CENTER")
     disc:SetColorTexture(0.05, 0.05, 0.06, 0.85)
     if disc.SetMask then pcall(disc.SetMask, disc, "Interface\\CharacterFrame\\TempPortraitAlphaMask") end
     -- The icon itself isn't masked (WoW won't trim a masked texture); it's
     -- trimmed a little and sits inside the round backing.
     local t = f:CreateTexture(nil, "ARTWORK")
-    t:SetPoint("TOPLEFT", 3, -3)
-    t:SetPoint("BOTTOMRIGHT", -3, 3)
+    t:SetSize(size - 4, size - 4)
+    t:SetPoint("CENTER")
     t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     f.icon = t
     button.fcBadge = f
