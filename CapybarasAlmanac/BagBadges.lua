@@ -18,25 +18,28 @@ local ICON = {
     UPGRADE = "Interface\\Buttons\\Arrow-Up-Up",   -- fallback; WoW's own green bag arrow first
     VENDOR = "Interface\\MoneyFrame\\UI-GoldIcon",   -- WoW's own coin glyph (drawn centered)
     AH = "Interface\\Minimap\\Tracking\\Auctioneer",
-    DE = "Interface\\Icons\\INV_Enchant_Disenchant",
+    DE = "Interface\\Buttons\\UI-GroupLoot-DE-Up",   -- the group-loot Disenchant glyph
     KEPT = "Interface\\LFGFrame\\UI-LFG-ICON-LOCK",
 }
 
 -- The badge icon: WoW's green upgrade arrow (as its own bags show) for
 -- upgrades, else a trimmed item icon.
-local function setIcon(t, kind)
-    t:SetVertexColor(1, 1, 1)
+local function paintGlyph(t, kind, r, g, b, a)
+    t:SetVertexColor(r, g, b, a or 1)
     if kind == "UPGRADE" then
         if t.SetAtlas and pcall(t.SetAtlas, t, "bags-greenarrow") and t.GetAtlas and t:GetAtlas() then return end
         t:SetTexture(ICON.UPGRADE)
         t:SetTexCoord(0, 1, 0, 1)
-        t:SetVertexColor(0.35, 0.9, 0.35)
+        if r == 1 then t:SetVertexColor(0.35, 0.9, 0.35) end
         return
     end
     t:SetTexture(ICON[kind])
-    -- Item icons have a border to trim; WoW's glyphs are used whole.
-    if ICON[kind]:find("\\Icons\\", 1, true) then t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    else t:SetTexCoord(0, 1, 0, 1) end
+    t:SetTexCoord(0, 1, 0, 1)
+end
+local function setIcon(t, kind)
+    paintGlyph(t, kind, 1, 1, 1)
+    -- The same glyph in black, a pixel down and right: a drop shadow.
+    if t.shadow then paintGlyph(t.shadow, kind, 0, 0, 0, 0.75) end
 end
 
 local advice = {}      -- "bag:slot" -> badge kind
@@ -93,10 +96,8 @@ local function compute()
     worker:Show()
 end
 
--- A small round badge in the slot's top-right corner (WoW uses the top-left
--- for its own junk coin and upgrade arrow). Drawn on a frame just above the
--- item button so the slot's border never clips it: a dark disc with a thin
--- gold ring behind the icon.
+-- A small glyph in the slot's top-right corner (WoW uses the top-left for its
+-- own junk coin and upgrade arrow), on a frame just above the item button.
 local function badge(button)
     if button.fcBadge then return button.fcBadge end
     -- A button: tap it for the full Bags page (hover for what it means).
@@ -114,27 +115,19 @@ local function badge(button)
         GameTooltip:Show()
     end)
     f:SetScript("OnLeave", GameTooltip_Hide)
-    -- A touch smaller than the item's corner, and everything sized and
-    -- centered explicitly (even sizes), so the icon sits dead center.
+    -- Just the glyph (see-through background), tucked inside the item's
+    -- top-right corner, with a soft shadow so it reads on any item art.
     local touch = ns.db.settings.touch
     local size = touch and 18 or 14
     f:SetSize(size, size)
-    f:SetPoint("TOPRIGHT", 1, 1)
-    local ring = f:CreateTexture(nil, "BACKGROUND")
-    ring:SetAllPoints()
-    ring:SetColorTexture(0.85, 0.68, 0.25, 0.95)   -- thin gold ring (a gold disc under the dark one)
-    if ring.SetMask then pcall(ring.SetMask, ring, "Interface\\CharacterFrame\\TempPortraitAlphaMask") end
-    local disc = f:CreateTexture(nil, "BORDER")
-    disc:SetSize(size - 2, size - 2)
-    disc:SetPoint("CENTER")
-    disc:SetColorTexture(0.05, 0.05, 0.06, 0.85)
-    if disc.SetMask then pcall(disc.SetMask, disc, "Interface\\CharacterFrame\\TempPortraitAlphaMask") end
-    -- The icon itself isn't masked (WoW won't trim a masked texture); it's
-    -- trimmed a little and sits inside the round backing.
+    f:SetPoint("TOPRIGHT", -1, -1)
+    local shadow = f:CreateTexture(nil, "BORDER")
+    shadow:SetSize(size, size)
+    shadow:SetPoint("CENTER", 1, -1)
     local t = f:CreateTexture(nil, "ARTWORK")
-    t:SetSize(size - 4, size - 4)
+    t:SetSize(size, size)
     t:SetPoint("CENTER")
-    t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    t.shadow = shadow
     f.icon = t
     button.fcBadge = f
     return f
