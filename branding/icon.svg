@@ -14,11 +14,12 @@
       <stop offset="0" stop-color="#C48A55"/>
       <stop offset="1" stop-color="#A2643A"/>
     </linearGradient>
-    <radialGradient id="peach" cx="38%" cy="35%" r="70%">
-      <stop offset="0" stop-color="#FFC48A"/>
-      <stop offset="0.55" stop-color="#F59A5B"/>
-      <stop offset="1" stop-color="#E0603F"/>
-    </radialGradient>
+    <linearGradient id="peach" x1="0.05" y1="0.15" x2="0.95" y2="0.85">
+      <stop offset="0" stop-color="#FFEDB5"/>
+      <stop offset="0.38" stop-color="#FCC892"/>
+      <stop offset="0.7" stop-color="#F07F7C"/>
+      <stop offset="1" stop-color="#D2465A"/>
+    </linearGradient>
   </defs>
 
   <!-- Frame -->
@@ -26,6 +27,7 @@
   <rect x="24" y="24" width="352" height="352" rx="58" fill="url(#bg)"/>
 
   <!-- ART -->
+  <g transform="translate(-5.3 4.2) scale(0.98)">
   <!-- Guiding stars -->
   <g fill="#F5D27A">
     <path d="M92 66Q95 86 114 89Q95 92 92 112Q89 92 70 89Q89 86 92 66Z"/>
@@ -54,24 +56,30 @@
 
   <!-- Head: ear, outline (open at the neck), fill -->
   <ellipse cx="232" cy="156" rx="17" ry="13" fill="#6E4325" stroke="#3B2414" stroke-width="10" transform="rotate(-20 232 156)"/>
-  <path d="M196 196C214 156 256 142 296 146C326 149 348 160 356 180C364 198 364 228 352 246C342 260 320 266 298 264L236 262" fill="none" stroke="#3B2414" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M196 196C214 156 256 142 296 146C326 149 348 160 356 180C364 198 364 228 352 246C342 260 320 266 298 264L236 262C214 262 198 246 196 228Z" fill="url(#fur)"/>
+  <path d="M196 200C204 166 226 150 256 148L326 151C350 153 363 163 367 178C371 198 370 226 364 244C358 258 344 264 324 264L236 262" fill="none" stroke="#3B2414" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M196 200C204 166 226 150 256 148L326 151C350 153 363 163 367 178C371 198 370 226 364 244C358 258 344 264 324 264L236 262C214 262 198 246 196 228Z" fill="url(#fur)"/>
   <!-- Neck crease -->
   <path d="M214 186Q200 214 212 252" fill="none" stroke="#7E4A28" stroke-width="6" stroke-linecap="round" opacity="0.45"/>
   <!-- Muzzle shade -->
-  <path d="M322 152C342 158 352 168 356 180C364 198 364 228 352 246C342 260 320 266 298 264C324 232 330 192 322 152Z" fill="#7E4A28" opacity="0.35"/>
-  <!-- Face -->
+  <path d="M318 151C346 152 363 163 367 178C371 198 370 226 364 244C358 258 344 264 324 264C338 232 334 190 318 151Z" fill="#7E4A28" opacity="0.35"/>
+  <!-- Face (side profile): sleepy eye high and back, bulbous nose pad on the snout tip, mouth under the snout -->
   <g fill="none" stroke="#2A170C" stroke-linecap="round">
-    <path d="M266 184Q279 195 292 184" stroke-width="8"/>
-    <path d="M346 190Q353 196 351 205" stroke-width="7"/>
-    <path d="M344 240Q336 247 326 245" stroke-width="6"/>
+    <path d="M256 176Q268 186 280 176" stroke-width="8"/>
+    <path d="M351 240Q344 247 333 246" stroke-width="6"/>
   </g>
-  <ellipse cx="227" cy="158" rx="6" ry="5" fill="#3B2414" transform="rotate(-20 227 158)"/>
+  <ellipse cx="357" cy="165" rx="12.5" ry="15" fill="#2A170C" transform="rotate(-15 357 165)"/>
+  <ellipse cx="353" cy="159" rx="4" ry="3.5" fill="#7A5A48" opacity="0.8"/>
 
   <!-- Peach (for Peaches, the guild's paladin) -->
-  <path d="M288 96C298 80 318 76 330 82C322 98 302 102 288 96Z" fill="#6FA557" stroke="#3B2414" stroke-width="6" stroke-linejoin="round"/>
-  <ellipse cx="282" cy="122" rx="31" ry="28" fill="url(#peach)" stroke="#3B2414" stroke-width="8"/>
-  <path d="M283 96Q272 120 284 148" fill="none" stroke="#C9553A" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
-  <ellipse cx="268" cy="110" rx="8" ry="6" fill="#FFFFFF" opacity="0.45"/>
+  <g transform="translate(6 0)">
+    <path d="M285 90C296 76 320 74 334 84C322 98 300 100 285 90Z" fill="#6FA557" stroke="#3B2414" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M288 89Q309 84 326 85" fill="none" stroke="#4E7F3B" stroke-width="3" stroke-linecap="round"/>
+    <path d="M282 98C290 88 314 88 318 108C322 128 304 148 282 149C260 148 242 128 246 108C250 88 274 88 282 98Z" fill="url(#peach)" stroke="#3B2414" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M282 100Q273 122 281 146" fill="none" stroke="#B83E52" stroke-width="5" stroke-linecap="round" opacity="0.75"/>
+    <ellipse cx="262" cy="112" rx="7" ry="5" fill="#FFFFFF" opacity="0.6" transform="rotate(-30 262 112)"/>
+    <path d="M282 98L285 84" fill="none" stroke="#3B2414" stroke-width="11" stroke-linecap="round"/>
+    <path d="M282 98L285 84" fill="none" stroke="#7A4A26" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  </g>
   <!-- /ART -->
 </svg>

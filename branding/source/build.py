@@ -207,7 +207,7 @@ SWATCHES = [("Almanac Gold", "#E2B04A"), ("Gilt Highlight", "#F5D27A"), ("Old Go
             ("Parchment", "#F6E7C1"), ("Parchment Shade", "#E6CC93"), ("Capybara Brown", "#A2643A"),
             ("Capybara Light", "#C48A55"), ("Capybara Dark", "#6E4325"), ("Ink Brown", "#3B2414"),
             ("Dusk Teal", "#1E4650"), ("Deep Teal", "#143039"), ("Teal Glow", "#2E6A75"),
-            ("Peach", "#F59A5B"), ("Leaf Green", "#6FA557"), ("Paladin Pink", "#F58CBA")]
+            ("Peach Blush", "#F07F7C"), ("Leaf Green", "#6FA557"), ("Paladin Pink", "#F58CBA")]
 cols, cw, ch = 5, 200, 170
 W, H = cols * cw + 40, ((len(SWATCHES) + cols - 1) // cols) * ch + 30
 body = f'<rect width="{W}" height="{H}" rx="16" fill="#FBF5E6"/>'

@@ -23,6 +23,7 @@ Other tagline options we considered:
 | `banner-curseforge.svg` | 1200 × 300 header for the CurseForge description. |
 | `social-preview.svg` | 1280 × 640 GitHub social preview (link previews on Discord, Reddit, etc.). |
 | `palette.svg` | The colour palette at a glance. |
+| `review/` | Before/after comparison of the latest icon changes (not for publishing). |
 | `png/` | Ready-to-upload PNGs of all of the above. |
 | `source/` | `build.py` rebuilds every SVG and PNG from `icon.svg`; edit words and colours there. |
 
@@ -46,7 +47,7 @@ All text in the SVGs is already converted to shapes, so they look the same every
 | Dusk Teal | `#1E4650` | Main background. Calm, and makes the browns and golds glow. |
 | Deep Teal | `#143039` | Darkest background, chips, shadows. |
 | Teal Glow | `#2E6A75` | Centre of background gradients. |
-| Peach | `#F59A5B` | Peaches' peach. Use sparingly: one small accent per layout. |
+| Peach Blush | `#F07F7C` | Peaches' peach: Peach Cream `#FFEDB5` blushing into Peach Blush and `#D2465A` on one side. Use sparingly: one small accent per layout. |
 | Leaf Green | `#6FA557` | Peach leaf; "good news" accents. |
 | Paladin Pink | `#F58CBA` | WoW's paladin class colour. Bookmark ribbon only. |
 

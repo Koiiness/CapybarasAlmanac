@@ -6,7 +6,7 @@
 ## X-Website: https://github.com/Koiiness/CapybarasAlmanac
 ## SavedVariables: CapybarasAlmanacDB
 ## OptionalDeps: TradeSkillMaster, Auctionator, AtlasLootClassic, QuestieDB, Questie
-## IconTexture: Interface\Icons\INV_Misc_Book_09
+## IconTexture: Interface\AddOns\CapybarasAlmanac\icon
 
 Data.lua
 Core.lua

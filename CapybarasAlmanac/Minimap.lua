@@ -3,7 +3,7 @@
 -- otherwise draws its own draggable button.
 local ADDON, ns = ...
 
-local ICON = "Interface\\Icons\\INV_Misc_Book_09"
+local ICON = "Interface\\AddOns\\CapybarasAlmanac\\icon"   -- the capybara
 
 local function onClick(button)
     if button == "RightButton" then

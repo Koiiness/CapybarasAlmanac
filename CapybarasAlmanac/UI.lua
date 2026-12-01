@@ -116,7 +116,7 @@ local function itemIcon(linkOrID)
 end
 
 local ICONS = {
-    Overview = "Interface\\Icons\\INV_Misc_Book_09",
+    Overview = "Interface\\AddOns\\CapybarasAlmanac\\icon",
     Gear = "Interface\\Icons\\INV_Chest_Chain",
     Bags = "Interface\\Icons\\INV_Misc_Bag_08",
     Professions = "Interface\\Icons\\Trade_BlackSmithing",
@@ -3296,7 +3296,7 @@ local function sideTab(like)
             elseif not selected and (r:IsShown() or layer == "HIGHLIGHT") then
                 local t = b:CreateTexture(nil, layer, nil, sub)
                 if isIcon then
-                    t:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+                    t:SetTexture("Interface\\AddOns\\CapybarasAlmanac\\icon")
                     -- Item icons carry a dark border; trim it so the book fills
                     -- the tab edge to edge like WoW's own tab art.
                     t:SetTexCoord(0.04, 0.96, 0.04, 0.96)
@@ -3332,7 +3332,7 @@ local function sideTab(like)
         b.icon = b:CreateTexture(nil, "ARTWORK")
         b.icon:SetPoint("TOPLEFT", 4, -4)
         b.icon:SetPoint("BOTTOMRIGHT", -4, 4)
-        b.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+        b.icon:SetTexture("Interface\\AddOns\\CapybarasAlmanac\\icon")
         local hl = b:CreateTexture(nil, "HIGHLIGHT")
         hl:SetAllPoints()
         hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
@@ -3344,7 +3344,7 @@ local function sideTab(like)
         b.icon = b:CreateTexture(nil, "ARTWORK")
         b.icon:SetPoint("TOPLEFT", w * 0.16, -h * 0.16)
         b.icon:SetPoint("BOTTOMRIGHT", -w * 0.16, h * 0.16)
-        b.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+        b.icon:SetTexture("Interface\\AddOns\\CapybarasAlmanac\\icon")
     end
     b.side = true
     return b
