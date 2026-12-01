@@ -143,7 +143,7 @@ function QD.StartScan()
             QD.rewards = out
             QD.status = #out .. " quest rewards near your level"
             if ns.Research then ns.Research.Invalidate() end
-            if ns.RefreshUI then ns.RefreshUI() end
+            if ns.RefreshUI then ns.RefreshUI("QUESTDB") end   -- (Questie's status line)
         end
     end))
 end
@@ -300,7 +300,7 @@ function QD.StartZoneScan()
                 return a.name < b.name
             end)
             QD.zones = list
-            if ns.RefreshUI then ns.RefreshUI() end
+            if ns.RefreshUI then ns.RefreshUI("QUESTDB") end
         end
     end))
 end
@@ -338,8 +338,9 @@ function QD.BuildNameIndex()
                 if QD.ClearSourceCache then QD.ClearSourceCache() end
                 ns:Fire("PATTERN_SOURCES_READY")
             end
-            if ns.Research then ns.Research.Invalidate() end
-            if ns.RefreshUI then ns.RefreshUI() end
+            -- (The gear research doesn't read pattern sources: they're looked up
+            -- when a recipe is shown, so only the page redraws.)
+            if ns.RefreshUI then ns.RefreshUI("QUESTDB") end
         end
     end))
 end

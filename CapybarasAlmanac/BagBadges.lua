@@ -120,7 +120,7 @@ local function badge(button)
     local touch = ns.db.settings.touch
     local size = touch and 18 or 14
     f:SetSize(size, size)
-    f:SetPoint("TOPRIGHT", -1, -1)
+    f:SetPoint("TOPRIGHT", 2, 0)   -- the glyphs have see-through padding on their right
     local shadow = f:CreateTexture(nil, "BORDER")
     shadow:SetSize(size, size)
     shadow:SetPoint("CENTER", 1, -1)
@@ -203,6 +203,11 @@ ns:Listen("BAGS_CHANGED", soon)
 ns:Listen("KEEP_CHANGED", soon)
 ns:Listen("PRICES_CHANGED", soon)
 ns:Listen("GEAR_CHANGED", soon)
+-- (These used to arrive as GEAR_CHANGED after every talent point.)
+ns:Listen("SPEC_CHANGED", soon)
+ns:Listen("SETTINGS_CHANGED", soon)
+ns:Listen("PROFESSIONS_CHANGED", soon)
+ns:Listen("RECIPES_CHANGED", soon)
 ns:On("BAG_UPDATE_DELAYED", soon)
 ns:On("BAG_OPEN", soon)
 ns:On("MERCHANT_SHOW", soon)
@@ -301,6 +306,7 @@ BB.PaintSlots = paintSlots
 local function slotsSoon() ns:Debounce("slotbadges", 0.3, paintSlots) end
 ns:Listen("BAGS_CHANGED", slotsSoon)
 ns:Listen("GEAR_CHANGED", slotsSoon)
+ns:Listen("SPEC_CHANGED", slotsSoon)
 ns:Listen("READY", function()
     C_Timer.After(1.5, function()
         if CharacterFrame and CharacterFrame.HookScript then CharacterFrame:HookScript("OnShow", slotsSoon) end

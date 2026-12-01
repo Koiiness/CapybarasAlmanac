@@ -12,6 +12,17 @@ PR.DiffColor = DIFF_COLOR
 -- The open profession window knows your skill right after a craft, before
 -- the profession list catches up. Kept here and applied on every snapshot.
 local liveSkill = {}   -- profession name -> { rank, max }
+-- PROFESSIONS_CHANGED fires only when a profession's rank or cap changed
+-- (or one was learned or dropped): SKILL_LINES_CHANGED also fires for every
+-- weapon skill point, and the profession window is rescanned after every craft.
+local lastSkillSig
+local function skillSig(list)
+    local parts = {}
+    for _, p in ipairs(list) do parts[#parts + 1] = tostring(p.name) .. "=" .. tostring(p.rank) .. "/" .. tostring(p.max) end
+    table.sort(parts)
+    return table.concat(parts, ",")
+end
+PR.SkillSig = skillSig
 function PR.SnapshotSkills()
     if not ns.char then return end
     local list = C.GetProfessions()
@@ -21,7 +32,11 @@ function PR.SnapshotSkills()
         if live and live.max and live.max > (p.max or 0) then p.max = live.max end
     end
     ns.char.professions = list
-    ns:Fire("PROFESSIONS_CHANGED")
+    local sig = skillSig(list)
+    if sig ~= lastSkillSig then
+        lastSkillSig = sig
+        ns:Fire("PROFESSIONS_CHANGED")
+    end
 end
 
 -- Reads your skill from the open profession window (modern clients).
@@ -37,8 +52,8 @@ local function readLiveSkill(T, profName)
         end
     end
     if best then liveSkill[profName] = best end
-    -- What the window reported, for checking from the saved file.
-    if ns.db then
+    -- What the window reported, for checking from the saved file (developer builds).
+    if ns.dev and ns.db then
         ns.db.diag = ns.db.diag or {}
         local d = { t = date("%H:%M:%S"), best = best and best.rank }
         for _, fn in ipairs({ "GetChildProfessionInfo", "GetBaseProfessionInfo" }) do
@@ -83,6 +98,21 @@ function PR.ShiftFor(r)
     return (d and d.s) or (p and not (PR.ForeverRanges and PR.ForeverRanges()) and KNOWN_SHIFT[p]) or 0
 end
 
+-- What a profession's recipe list says, as one string: each recipe, whether
+-- you know it, and its color. RECIPES_CHANGED fires only when a rescan reads
+-- something different: crafting rescans the window after every craft, which
+-- changes only how many you can make (nothing reads that but /ca prof, and
+-- your bags changing says it anyway).
+local function recipeSig(list)
+    local parts = {}
+    for name, r in pairs(list or {}) do
+        parts[#parts + 1] = name .. (r.learned == false and "~" or ("=" .. tostring(r.diff)))
+    end
+    table.sort(parts)
+    return table.concat(parts, ";")
+end
+PR.RecipeSig = recipeSig
+
 local announced = {}
 local function store(profName, recipes)
     if not profName or profName == "" or not next(recipes) then
@@ -91,6 +121,8 @@ local function store(profName, recipes)
     end
     local live = liveSkill[profName]
     local rank = live and live.rank or PR.Rank(profName)
+    local old = ns.char.recipes[profName]
+    local changed = not (old and old.list and recipeSig(old.list) == recipeSig(recipes))
     ns.char.recipes[profName] = { list = recipes, t = time(), rank = rank }
     markSeen(ns.char.recipes[profName], profName)
     ns:Debounce("learncolors:" .. profName, 1, function() PR.LearnColors(profName, recipes, rank) end)
@@ -113,6 +145,7 @@ local function store(profName, recipes)
         end
     end
     PR.SnapshotSkills()
+    if changed then ns:Fire("RECIPES_CHANGED", profName) end
 end
 
 local function addReagent(id) if id then ns.char.reagents[id] = true end end
@@ -218,12 +251,14 @@ local function scanModern()
             end
         end
     end
-    -- Recipes sharing a name, for checking from the saved file.
-    ns.db.diag = ns.db.diag or {}
-    ns.db.diag.recipeDupes = ns.db.diag.recipeDupes or {}
-    local ex = {}
-    for i = 1, math.min(10, #dupes) do ex[i] = dupes[i] end
-    ns.db.diag.recipeDupes[profName] = { n = #dupes, examples = ex }
+    -- Recipes sharing a name, for checking from the saved file (developer builds).
+    if ns.dev then
+        ns.db.diag = ns.db.diag or {}
+        ns.db.diag.recipeDupes = ns.db.diag.recipeDupes or {}
+        local ex = {}
+        for i = 1, math.min(10, #dupes) do ex[i] = dupes[i] end
+        ns.db.diag.recipeDupes[profName] = { n = #dupes, examples = ex }
+    end
     store(profName, recipes)
     return true
 end
@@ -386,14 +421,24 @@ end
 -- Known recipes that make money, most profitable first.
 -- Recipes to get and profitable crafts look at hundreds of recipes, so the
 -- full answer is kept until something it depends on changes: your skill or
--- level, recipes learned, prices, gear, training, or a minute passing (your
--- bags). Crafting rescans the window after every craft; that alone doesn't
--- redo the work.
+-- level, recipes learned, prices, gear, spec, training, your keep list or
+-- settings, or where patterns come from. Crafting rescans the window after
+-- every craft; that alone doesn't redo the work. (Your bags don't change
+-- these lists: what you can make now is read fresh when a row is drawn.)
 local listCache = {}
 local building = {}   -- key -> { sig, co }
 -- Where patterns come from just became known (Questie's index finished):
 -- the lists that say "where to get it" are redone.
 ns:Listen("PATTERN_SOURCES_READY", function() wipe(listCache) end)
+-- One list as a string, to tell whether a rebuild changed what the page shows.
+local function listSig(list)
+    local parts = {}
+    for i, e in ipairs(list or {}) do
+        parts[i] = table.concat({ e.name or "", tostring(e.tier), tostring(e.profit), tostring(e.delta),
+            tostring(e.where), tostring(e.cost), tostring(e.gap), tostring(e.plan and e.plan.profit) }, "~")
+    end
+    return table.concat(parts, "|")
+end
 local runner = CreateFrame("Frame")
 runner:Hide()
 runner:SetScript("OnUpdate", function(self)
@@ -409,15 +454,19 @@ runner:SetScript("OnUpdate", function(self)
             end
             if coroutine.status(b.co) == "dead" then
                 building[k] = nil
-                listCache[k] = { sig = b.sig, t = GetTime(), list = res or {} }
-                done = true
+                local before = listCache[k]
+                local list = res or {}
+                local lsig = listSig(list)
+                listCache[k] = { sig = b.sig, list = list, lsig = lsig }
+                -- Redraw only when the page would show something different.
+                if not before or before.lsig ~= lsig then done = true end
                 break
             end
         end
         if ns.Now() >= stopAt then break end
     end
     if not next(building) then self:Hide() end
-    if done and ns.RefreshUI then ns.RefreshUI() end
+    if done and ns.RefreshUI then ns.RefreshUI("RECIPE_LISTS") end
 end)
 -- Inside the worker: hand the frame back every few recipes.
 local function breathe(n)
@@ -430,7 +479,7 @@ local function cached(kind, profName, limit, build)
     local sig = table.concat({ tostring(PR.Rank(profName)), UnitLevel("player"), learned }, ":")
     local k = kind .. "|" .. tostring(profName)
     local hit = listCache[k]
-    if not (hit and hit.sig == sig and GetTime() - hit.t < 60) and not building[k] then
+    if not (hit and hit.sig == sig) and not building[k] then
         -- Worked out a few recipes per frame; until then the last answer
         -- (or nothing yet) is shown, and the page redraws when it's done.
         building[k] = { sig = sig, co = coroutine.create(function() return build(profName) end) }
@@ -446,8 +495,13 @@ end
 function PR.ListPending(kind, profName) return building[kind .. "|" .. tostring(profName)] ~= nil and not listCache[kind .. "|" .. tostring(profName)] end
 -- Something it depends on changed: redo it in the background, showing the
 -- old answer until then.
-for _, msg in ipairs({ "PRICES_CHANGED", "GEAR_CHANGED", "TRAINING_CHANGED", "KEEP_CHANGED" }) do
-    ns:Listen(msg, function() for _, hit in pairs(listCache) do hit.sig = nil end end)
+for _, msg in ipairs({ "PRICES_CHANGED", "GEAR_CHANGED", "SPEC_CHANGED", "TRAINING_CHANGED", "KEEP_CHANGED",
+                       "SETTINGS_CHANGED", "RECIPES_CHANGED", "PROFESSIONS_CHANGED" }) do
+    ns:Listen(msg, function()
+        for _, hit in pairs(listCache) do hit.sig = nil end
+        -- A list being worked out right now is out of date too.
+        for _, b in pairs(building) do b.sig = nil end
+    end)
 end
 
 local toGet, profitable
@@ -641,6 +695,8 @@ function PR.Cleanup(char)
             if not have[prof] then
                 char.recipes[prof] = nil
                 ns:Debug("removed", prof, "recipes that belonged to another character")
+                -- (Recipes are gone: what was worked out from them starts over.)
+                ns:Debounce("recipes-removed", 0, function() ns:Fire("RECIPES_CHANGED") end)
             end
         end
     end
@@ -657,6 +713,7 @@ function PR.Cleanup(char)
 end
 
 ns:Listen("PROFESSIONS_CHANGED", function() PR.Cleanup() end)
+ns:Listen("RECIPES_CHANGED", function() PR.Cleanup() end)
 
 ----------------------------------------------------------------------
 -- Trainers: when you talk to a profession trainer, record every recipe it
@@ -677,7 +734,7 @@ local function recordTrainer()
     end
     local npc, zone = UnitName("npc"), GetZoneText and GetZoneText()
     ns.db.trainer = ns.db.trainer or {}
-    local count, prof = 0, nil
+    local count, prof, changed = 0, nil, false
     for i = 1, GetNumTrainerServices() do
         local name, _, category = GetTrainerServiceInfo(i)
         if name and category ~= "header" and ns.Gear and ns.Gear.RecordWeaponSkill then
@@ -696,8 +753,14 @@ local function recordTrainer()
                 prof = skillName
                 local cost = GetTrainerServiceCost and GetTrainerServiceCost(i)
                 local level = GetTrainerServiceLevelReq and GetTrainerServiceLevelReq(i)
-                ns.db.trainer[name] = { prof = skillName, skill = tonumber(skillRank) or 0, cost = cost or 0,
-                                        level = level or 0, npc = npc, zone = zone, t = time() }
+                local old = ns.db.trainer[name]
+                local entry = { prof = skillName, skill = tonumber(skillRank) or 0, cost = cost or 0,
+                                level = level or 0, npc = npc, zone = zone, t = time() }
+                if not old or old.prof ~= entry.prof or old.skill ~= entry.skill or old.cost ~= entry.cost
+                    or old.level ~= entry.level or old.npc ~= entry.npc or old.zone ~= entry.zone then
+                    changed = true
+                end
+                ns.db.trainer[name] = entry
                 count = count + 1
             end
         end
@@ -705,8 +768,11 @@ local function recordTrainer()
     for f, v in pairs(saved) do ns.C.SetTrainerFilter(f, v and v ~= 0) end
     if count > 0 then
         ns:Debug(string.format("recorded %d %s recipes from %s.", count, prof or "trainer", npc or "this trainer"))
-        if ns.Research then ns.Research.Invalidate() end
     end
+    -- Something new from this trainer (a recipe, its cost or skill): what to
+    -- learn and where is redone. (The gear research doesn't read trainers:
+    -- how to learn a recipe is worked out when it's shown.)
+    if changed then ns:Fire("TRAINING_CHANGED") end
 end
 ns:On("TRAINER_SHOW", function()
     C_Timer.After(0.5, function()
@@ -781,7 +847,8 @@ local function useForeverRanges()
     if ns.db.profShiftSource ~= "forever" then
         ns.db.profShift, ns.db.profShiftSource = {}, "forever"
     end
-    ns:Fire("PROFESSIONS_CHANGED")
+    -- (What your recipes give at each skill changed, not your ranks.)
+    ns:Fire("RECIPES_CHANGED")
 end
 ns:Listen("READY", function()
     C_Timer.After(6, function()
@@ -824,6 +891,8 @@ function PR.Thresholds(r)
 end
 
 local STALE_CHANCE = { optimal = 1, medium = 0.75, easy = 0.25, trivial = 0 }
+-- Colors from worst to best (for "the game's last color is a ceiling").
+local COLOR_ORDER = { trivial = 0, easy = 1, medium = 2, optimal = 3 }
 
 -- Forever changed some professions' recipe skill levels (Tailoring's sit
 -- about 25 points below the recipe database's). The colors the game shows
@@ -861,6 +930,8 @@ function PR.LearnColors(profName, recipes, rank)
             end
         end
     end
+    -- New colors seen: the leveling path reads them (see PR.Chance).
+    if added and PR.ForgetPaths then PR.ForgetPaths() end
     if not added and ns.db.profShift[profName] then return end
     -- Every recorded color with the database's thresholds, then the shift
     -- that matches the most of them (the smallest, on a tie).
@@ -881,15 +952,19 @@ function PR.LearnColors(profName, recipes, rank)
     end
     local before = ns.db.profShift[profName]
     ns.db.profShift[profName] = { s = best, agree = bestAgree, n = #obs }
-    ns.db.diag = ns.db.diag or {}
-    ns.db.diag.colorCheck = ns.db.diag.colorCheck or {}
-    ns.db.diag.colorCheck[profName] = { t = date("%H:%M:%S"), rank = rank, shift = best, agree = bestAgree, n = #obs,
-                                        unshifted = (function()
-                                            local a = 0
-                                            for i = 1, #obs do if colorAt(obs[i][1], obs[i][2], 0, true) == obs[i][3] then a = a + 1 end end
-                                            return a
-                                        end)() }
-    if not before or before.s ~= best then ns:Fire("PROFESSIONS_CHANGED") end
+    -- How well the shift fits, for checking from the saved file (developer builds).
+    if ns.dev then
+        ns.db.diag = ns.db.diag or {}
+        ns.db.diag.colorCheck = ns.db.diag.colorCheck or {}
+        ns.db.diag.colorCheck[profName] = { t = date("%H:%M:%S"), rank = rank, shift = best, agree = bestAgree, n = #obs,
+                                            unshifted = (function()
+                                                local a = 0
+                                                for i = 1, #obs do if colorAt(obs[i][1], obs[i][2], 0, true) == obs[i][3] then a = a + 1 end end
+                                                return a
+                                            end)() }
+    end
+    -- A different shift changes every recipe's color at each skill.
+    if not before or before.s ~= best then ns:Fire("RECIPES_CHANGED") end
 end
 
 -- Chance of a skill point at `rank` (0 to 1), and the color name.
@@ -908,7 +983,7 @@ function PR.Chance(r, rank)
     end
     -- The game's last color for it is a ceiling: skill only goes up, so a
     -- recipe it showed gray is gray now, and one it showed green is no better.
-    local ORDER = { trivial = 0, easy = 1, medium = 2, optimal = 3 }
+    local ORDER = COLOR_ORDER
     local seen = r.diff and ORDER[r.diff]
     if t then
         local c = colorAt(t, rank, sh, learned)
@@ -1096,27 +1171,59 @@ end)
 -- plus one combined shopping list. Picks the best chance per gold spent at
 -- every point, preferring recipes you have the materials for.
 ----------------------------------------------------------------------
+-- Returns the cost, and false when a material's price isn't known and its
+-- details haven't loaded yet (the cost is a guess that changes once they do).
 local function craftCost(r)
-    local cost, have = 0, ns.Mats and ns.Mats.Holdings() or {}
+    local cost, have, sure = 0, ns.Mats and ns.Mats.Holdings() or {}, true
     for _, m in ipairs(PR.Mats(r)) do
         local h = have[m.id] and have[m.id].total or 0
         local missing = math.max(0, m.qty - h)
-        local price = ns.Prices.Market(m.id) or ((select(11, C.GetItemInfo(m.id)) or 0) * 4)
+        local price = ns.Prices.Market(m.id)
+        if not price then
+            local sell = select(11, C.GetItemInfo(m.id))
+            if sell == nil then sure = false end
+            price = (sell or 0) * 4
+        end
         cost = cost + price * missing + price * (m.qty - missing) * 0.25  -- what you have counts a little
     end
-    return cost
+    return cost, sure
 end
 
+-- The path is worked out once per profession and target, and kept until
+-- something it reads changes: your rank or cap (PROFESSIONS_CHANGED), your
+-- recipes or their colors (RECIPES_CHANGED, new colors seen), prices, or
+-- what you hold (BAGS_CHANGED). A path costed with materials still loading
+-- isn't kept.
+local pathCache = {}
+function PR.ForgetPaths() wipe(pathCache) end
+for _, msg in ipairs({ "PROFESSIONS_CHANGED", "RECIPES_CHANGED", "PRICES_CHANGED", "BAGS_CHANGED" }) do
+    ns:Listen(msg, PR.ForgetPaths)
+end
+
+local path
 -- Returns { steps = { {name, r, from, to, crafts} }, mats = { [id] = qty }, reached, target, stuck }
 function PR.Path(profName, target)
     local rank, max = PR.Rank(profName)
+    local key = tostring(profName) .. "|" .. tostring(target)
+    local hit = pathCache[key]
+    if hit and hit.rank == rank and hit.max == max then return hit.path end
+    local res, sure = path(profName, target)
+    if sure then pathCache[key] = { rank = rank, max = max, path = res } end
+    return res
+end
+
+path = function(profName, target)
+    local rank, max = PR.Rank(profName)
     local rec = ns.char.recipes[profName]
-    if not rank or not rec then return end
+    if not rank or not rec then return nil, true end
     target = math.min(target or max or rank, max or rank)
     local cands = {}
+    local sure = true
     for name, r in pairs(rec.list or {}) do
         if r.learned ~= false and #PR.Mats(r) > 0 then
-            cands[#cands + 1] = { name = name, r = r, cost = craftCost(r), uses = 0 }
+            local cost, known = craftCost(r)
+            if not known then sure = false end
+            cands[#cands + 1] = { name = name, r = r, cost = cost, uses = 0 }
         end
     end
     local steps, cur = {}, rank
@@ -1151,7 +1258,7 @@ function PR.Path(profName, target)
         s.crafts = math.ceil(s.crafts - 0.001)
         for _, m in ipairs(PR.Mats(s.r)) do mats[m.id] = (mats[m.id] or 0) + m.qty * s.crafts end
     end
-    return { steps = steps, mats = mats, reached = cur, target = target, from = rank, stuck = cur < target }
+    return { steps = steps, mats = mats, reached = cur, target = target, from = rank, stuck = cur < target }, sure
 end
 
 -- Trainer tiers you've seen (Apprentice/Journeyman/Expert/Artisan), cheapest first.

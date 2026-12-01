@@ -13,7 +13,8 @@ local function bagItemFor(link)
 end
 
 local adviceCache = {}
-for _, msg in ipairs({ "BAGS_CHANGED", "GEAR_CHANGED", "PRICES_CHANGED", "KEEP_CHANGED", "PROFESSIONS_CHANGED" }) do
+for _, msg in ipairs({ "BAGS_CHANGED", "GEAR_CHANGED", "PRICES_CHANGED", "KEEP_CHANGED", "PROFESSIONS_CHANGED",
+                       "RECIPES_CHANGED", "SPEC_CHANGED", "LEVEL_CHANGED", "SETTINGS_CHANGED" }) do
     ns:Listen(msg, function() wipe(adviceCache) end)
 end
 

@@ -169,12 +169,17 @@ local function update(force)
         local profName, recipeName = selection()
         local sel = tostring(profName) .. "|" .. tostring(recipeName)
         if sel ~= lastSel or force then
+            -- (Bags and recipe rescans redraw the page through their own
+            -- messages; here only a different selection does.)
+            local selChanged = sel ~= lastSel
             lastSel = sel
-            ns.db.diag = ns.db.diag or {}
-            ns.db.diag.profSelection = { prof = profName, recipe = recipeName, t = date("%H:%M:%S") }
+            if ns.dev then   -- (for checking from the saved file)
+                ns.db.diag = ns.db.diag or {}
+                ns.db.diag.profSelection = { prof = profName, recipe = recipeName, t = date("%H:%M:%S") }
+            end
             -- Switched profession in WoW's window: follow it.
             if profName and ns.SetPageSection then ns.SetPageSection("Professions", profName) end
-            if ns.RefreshUI then ns.RefreshUI() end
+            if selChanged and ns.RefreshUI then ns.RefreshUI("PROF_SELECTED") end
         end
         return
     end

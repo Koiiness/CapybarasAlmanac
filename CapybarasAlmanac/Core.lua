@@ -102,6 +102,7 @@ ns.Measure = measure
 ns.Now = now
 -- Wraps a function so its time is counted under key.
 function ns.Timed(key, fn)
+    if not ns.dev then return fn end   -- (only developer builds count time)
     return function(...)
         local t = now()
         local r1, r2, r3 = fn(...)
@@ -110,15 +111,18 @@ function ns.Timed(key, fn)
     end
 end
 
+-- (The profiler's own work, building a name for every event and message,
+-- only runs in developer builds, where /ca perf can show it.)
+local profiling = ns.dev
 frame:SetScript("OnEvent", function(_, event, ...)
     local list = handlers[event]
     if not list then return end
-    local t = now()
+    local t = profiling and now()
     for _, fn in ipairs(list) do
         local ok, err = pcall(fn, event, ...)
         if not ok then ns:Debug(event, "error:", err) ns:LogError(event, err) end
     end
-    measure("event " .. event, t)
+    if profiling then measure("event " .. event, t) end
 end)
 
 -- Internal messages between modules ("GEAR_CHANGED", "BAGS_CHANGED", ...)
@@ -128,12 +132,12 @@ function ns:Listen(msg, fn)
     table.insert(listeners[msg], fn)
 end
 function ns:Fire(msg, ...)
-    local t = now()
+    local t = profiling and now()
     for _, fn in ipairs(listeners[msg] or {}) do
         local ok, err = pcall(fn, ...)
         if not ok then ns:Debug(msg, "error:", err) ns:LogError(msg, err) end
     end
-    measure("message " .. msg, t)
+    if profiling then measure("message " .. msg, t) end
 end
 
 -- Coalesce bursts of events (BAG_UPDATE fires many times per loot).
@@ -143,9 +147,9 @@ function ns:Debounce(key, delay, fn)
     pending[key] = true
     C_Timer.After(delay, function()
         pending[key] = nil
-        local t = now()
+        local t = profiling and now()
         local ok, err = pcall(fn)
-        measure("job " .. key, t)
+        if profiling then measure("job " .. key, t) end
         if not ok then ns:Debug(key, "error:", err) ns:LogError(key, err) end
     end)
 end
@@ -242,6 +246,7 @@ end
 function ns:SetPlayStyle(style)
     if not ns.char then return end
     ns.char.playStyle, ns.char.playStyleChosen = style, true
+    ns:Fire("SETTINGS_CHANGED", "playStyle")
 end
 
 -- Levels of class training to keep gold for (this character).
@@ -467,7 +472,7 @@ ns:Command("role", "tank, healer, dps, a spec name (e.g. fire, shadow, bear), or
     end
     local _, manual = ns:GetSpec()
     ns:Print("gear is now scored for " .. ns:SpecLabel() .. (manual and " (chosen by you)" or " (from your talents)"))
-    ns.Gear.Snapshot()
+    -- (SetSpec tells the rest of the addon, SPEC_CHANGED, if the spec changed.)
 end)
 
 ----------------------------------------------------------------------
@@ -575,6 +580,11 @@ StaticPopupDialogs["CAPYBARASALMANAC_RESET"] = {
         if ns.Bags then ns.Bags.SnapshotBags() end
         if ns.Gear then ns.Gear.Snapshot() end
         if ns.Professions then ns.Professions.SnapshotSkills() end
+        -- Bank and recipes were emptied: everything worked out from them starts over
+        -- (the snapshots above only speak up when what they read changed).
+        ns:Fire("BAGS_CHANGED")
+        ns:Fire("PROFESSIONS_CHANGED")
+        ns:Fire("RECIPES_CHANGED")
         ns:Print(all and "cleared saved data for all characters." or "cleared saved data for this character.")
     end,
     timeout = 0, whileDead = true, hideOnEscape = true,

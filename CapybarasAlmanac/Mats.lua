@@ -92,6 +92,7 @@ end
 -- Learned recipes by the item they make (built once, redone when recipes change).
 local makers
 ns:Listen("PROFESSIONS_CHANGED", function() makers = nil end)
+ns:Listen("RECIPES_CHANGED", function() makers = nil end)
 local function makersOf(itemID)
     if not makers then
         makers = {}

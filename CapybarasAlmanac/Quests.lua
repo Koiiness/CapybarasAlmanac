@@ -304,10 +304,11 @@ function Q.RewardItems()
     return out
 end
 
--- Quest rewards change only when the log does; re-read them at most every 5 s.
-local lastInvalidate = 0
--- QUEST_LOG_UPDATE fires constantly; only redo gear research when the
--- quests in your log (or their completion) actually changed.
+-- QUEST_LOG_UPDATE fires constantly (every kill toward an objective); the
+-- log is looked at a moment after a burst, and QUESTS_CHANGED fires only when
+-- the quests in your log (or their completion) actually changed. Quest
+-- rewards and gear research are redone then, and the Quests page and the
+-- Overview redraw.
 local lastLog
 local function logSignature()
     local parts = {}
@@ -325,12 +326,12 @@ local function logSignature()
     end
     return table.concat(parts, ",")
 end
-ns:On("QUEST_LOG_UPDATE", function()
-    if GetTime() - lastInvalidate < 5 then return end
-    lastInvalidate = GetTime()
+local function checkLog()
     local ok, sig = pcall(logSignature)
     if ok and sig == lastLog then return end
     lastLog = ok and sig or nil
     rewardCache = nil
     if ns.Research then ns.Research.Invalidate() end
-end)
+    ns:Fire("QUESTS_CHANGED")
+end
+ns:On("QUEST_LOG_UPDATE", function() ns:Debounce("questlog", 1, checkLog) end)

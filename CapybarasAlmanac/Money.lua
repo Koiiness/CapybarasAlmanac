@@ -18,12 +18,16 @@ end
 
 local function cut() return 1 - (ns.db.settings.ahCutPct or 5) / 100 end
 
+-- Set while working out the plan when an item's details hadn't loaded yet:
+-- that plan isn't kept (it's worked out again next time).
+local loading = false
+
 -- Value of an item on any character, without upgrade checks (those only
 -- make sense for the character you're on).
 function MO.ItemValue(item)
     local id = item.id
     local name, _, quality, _, reqLevel, _, _, _, _, _, sell, classID, subclassID = C.GetItemInfo(item.link or id)
-    if not name then C.RequestLoad(id) return end
+    if not name then C.RequestLoad(id) loading = true return end
     local count = item.count or 1
     local v = { id = id, link = item.link, name = name, quality = quality, count = count, classID = classID,
                 vendor = item.noValue and 0 or (sell or 0) * count, bound = item.bound }
@@ -51,10 +55,37 @@ local function matCost(id)
     local p = ns.Prices.Market(id)
     if p then return p, true end
     local sell = select(11, C.GetItemInfo(id))
+    if sell == nil then loading = true end
     if sell and sell > 0 then return sell * 4, false end
 end
 
+local build
+-- The plan reads every character's bags and bank, recipes and ranks, prices,
+-- your keep list and settings, and (through the recipe plan) your gear and
+-- spec. It's worked out once and kept until one of those changes. Gold isn't
+-- part of what's kept: it's read fresh each time (PLAYER_MONEY has no message).
+local planCache
+local function forgetPlan() planCache = nil end
+for _, msg in ipairs({ "BAGS_CHANGED", "PRICES_CHANGED", "RECIPES_CHANGED", "PROFESSIONS_CHANGED", "KEEP_CHANGED",
+                       "SETTINGS_CHANGED", "GEAR_CHANGED", "SPEC_CHANGED", "LEVEL_CHANGED", "PATTERN_SOURCES_READY" }) do
+    ns:Listen(msg, forgetPlan)
+end
 function MO.Plan()
+    local plan = planCache
+    if not plan then
+        loading = false
+        plan = build()
+        if not loading then planCache = plan end
+    end
+    plan.totalGold = 0
+    for _, row in ipairs(plan.chars) do
+        row.gold = row.char.money or 0
+        plan.totalGold = plan.totalGold + row.gold
+    end
+    return plan
+end
+
+build = function()
     local plan = { chars = {}, mail = {}, crafts = {}, gather = {}, totalGold = 0, totalCash = 0 }
     local list = {}
     for key, char in pairs(ns.db.chars) do

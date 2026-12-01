@@ -28,6 +28,10 @@ local function median(t)
     return (v[mid] + v[mid + 1]) / 2
 end
 
+-- The median of each item's daily prices, worked out once and kept until a
+-- price is recorded for that item (false: no price to take a median of).
+local medianCache = {}
+
 -- Returns copper per unit, source name, age in seconds (own data only).
 function P.Market(itemID)
     if not itemID then return end
@@ -43,7 +47,12 @@ function P.Market(itemID)
     local rec = ns.db and ns.db.prices[itemID]
     if rec then
         local age = time() - (rec.t or 0)
-        local value = (rec.h and median(rec.h)) or rec.p
+        local value = medianCache[itemID]
+        if value == nil then
+            value = (rec.h and median(rec.h)) or rec.p
+            medianCache[itemID] = value or false
+        end
+        if value == false then value = nil end
         return value, (age > STALE) and "old scan" or "scan", age
     end
 end
@@ -121,22 +130,42 @@ end
 ----------------------------------------------------------------------
 -- Recording
 ----------------------------------------------------------------------
+-- How many prices changed since PRICES_CHANGED last fired. Closing the
+-- auction house without anything new recorded tells nobody.
+local changedSince = 0
+local function pricesChanged()
+    if changedSince == 0 then return end
+    changedSince = 0
+    ns:Fire("PRICES_CHANGED")
+end
+
 -- Sets today's price for an item. `replace` is used by full scans (the
 -- whole market at once); browsing only ever lowers today's price.
 local function record(itemID, unitPrice, replace, listings)
     if not itemID or not unitPrice or unitPrice <= 0 then return end
     local prices = ns.db.prices
     local rec = prices[itemID]
+    -- (A price seen again unchanged still counts when the old one had gone
+    -- stale: its "old scan" becomes a fresh one.)
+    local changed = not rec or rec.p ~= nil or time() - (rec.t or 0) > STALE
     if not rec then rec = {} prices[itemID] = rec end
     rec.h = rec.h or {}
     local d = today()
-    if replace or not rec.h[d] or unitPrice < rec.h[d] then rec.h[d] = unitPrice end
+    if replace or not rec.h[d] or unitPrice < rec.h[d] then
+        if rec.h[d] ~= unitPrice then changed = true end
+        rec.h[d] = unitPrice
+    end
     rec.p, rec.t = nil, time()
     -- How many auctions were up in the last full scan: a sign of whether it sells.
-    if listings then rec.n = listings end
-    for day in pairs(rec.h) do
-        if day < d - KEEP_DAYS then rec.h[day] = nil end
+    if listings then
+        if rec.n ~= listings then changed = true end
+        rec.n = listings
     end
+    for day in pairs(rec.h) do
+        if day < d - KEEP_DAYS then rec.h[day] = nil changed = true end
+    end
+    medianCache[itemID] = nil
+    if changed then changedSince = changedSince + 1 end
 end
 
 -- Browsing shows many items at once: keep only the ones that matter to you
@@ -331,7 +360,7 @@ local function finishScan(byItem, n)
     end
     ns:Print(string.format("price scan done: read %d auctions, kept prices for %d items that matter to you.", n, items))
     updateButton()
-    ns:Fire("PRICES_CHANGED")
+    pricesChanged()
 end
 ns:On("REPLICATE_ITEM_LIST_UPDATE", function()
     if not scanning then return end
@@ -391,6 +420,7 @@ end
 -- Version 2 stores only relevant items; drop the old full-market data once.
 ns:Listen("READY", function()
     if (ns.db.pricesVersion or 1) < 2 then
+        wipe(medianCache)
         ns.db.prices = {}
         ns.db.recipeItems = {}
         ns.db.lastFullScan = nil
@@ -413,7 +443,7 @@ end)
 ns:On("AUCTION_HOUSE_CLOSED", function()
     scanning = false
     ahVisit = ahVisit + 1
-    ns:Fire("PRICES_CHANGED")
+    pricesChanged()   -- (what you browsed, if anything new)
 end)
 
 ns:Command("scan", "full AH price scan now (stand at the auctioneer)", function() P.StartScan(false) end)
@@ -434,6 +464,7 @@ end)
 
 -- Prices for items not seen on the AH for 30 days are dropped at login.
 ns:Listen("READY", function()
+    wipe(medianCache)
     local cutoff = time() - 30 * 86400
     for id, rec in pairs(ns.db.prices or {}) do
         if (rec.t or 0) < cutoff then ns.db.prices[id] = nil end

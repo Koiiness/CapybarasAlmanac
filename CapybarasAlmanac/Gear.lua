@@ -185,24 +185,54 @@ local function detectSpec()
         "guessed: no talent points could be read. Pick your spec on the Gear page", true
 end
 
+-- The spec everything was worked out for, as a key: its name and role (and
+-- whether it's a guess, which the pages show). SPEC_CHANGED fires only when
+-- this key changes: a talent point in the same tree, or picking the spec you
+-- already have, doesn't.
+local specKey
+local function keyOf(s, guess)
+    return tostring(s and s.name) .. "|" .. tostring(s and s.role) .. "|" .. tostring(s and s.w) .. (guess and "?" or "")
+end
+
 -- Returns spec, chosen-by-hand flag, how it was detected, guessed flag.
 local specHow, specGuess
 function ns:GetSpec()
     local specs = D.Specs[myClass()] or {}
     local override = ns.char and ns.char.specOverride
     if override then
-        for _, s in ipairs(specs) do if s.name == override then return s, true, "chosen by you", false end end
+        for _, s in ipairs(specs) do
+            if s.name == override then
+                if not specKey then specKey = keyOf(s, false) end
+                return s, true, "chosen by you", false
+            end
+        end
     end
     if not specCache then
-        local before = ns.lastSpecName
         specCache, specHow, specGuess = detectSpec()
         ns.lastSpecName = specCache.name
-        if before and before ~= specCache.name and ns.Research then ns.Research.Invalidate() end
         specCacheTime = GetTime()
+        -- Detected differently than before: tell everyone, a moment later
+        -- (this can be in the middle of working something out).
+        local key = keyOf(specCache, specGuess)
+        if not specKey then specKey = key
+        elseif key ~= specKey then ns:Debounce("spec-check", 0.1, function() ns:CheckSpec() end) end
     end
     return specCache, false, specHow, specGuess
 end
 function ns:InvalidateSpec() specCache = nil end
+
+-- Looks at the spec now and fires SPEC_CHANGED if its key changed. Called
+-- after talent changes, a spec picked by hand (Gear page, /ca role), and
+-- when detection notices a change.
+function ns:CheckSpec()
+    if not ns.char then return end
+    local s, _, _, guess = ns:GetSpec()
+    local key = keyOf(s, guess)
+    if key == specKey then return end
+    local had = specKey ~= nil
+    specKey = key
+    if had then ns:Fire("SPEC_CHANGED") end
+end
 
 -- Internal stat-weight key for the current spec.
 function ns:GetRole() return (ns:GetSpec()).w end
@@ -215,7 +245,7 @@ end
 function ns:SetSpec(arg)
     arg = (arg or ""):lower()
     local specs = D.Specs[myClass()] or {}
-    if arg == "" or arg == "auto" then ns.char.specOverride = nil return true end
+    if arg == "" or arg == "auto" then ns.char.specOverride = nil ns:CheckSpec() return true end
     local want = ({ tank = "Tank", healer = "Healer", heal = "Healer", dps = "DPS" })[arg]
     local pick
     if want then
@@ -233,15 +263,19 @@ function ns:SetSpec(arg)
             if s.name:lower():find(arg, 1, true) then pick = s break end
         end
     end
-    if not pick then return false end
+    if not pick then ns:CheckSpec() return false end   -- (a role pick may have cleared it)
     ns.char.specOverride = pick.name
+    ns:CheckSpec()
     return true
 end
 
+-- Talents (or the spellbook) changed: detect the spec again, and say so
+-- only if it's a different spec.
+local function checkSpecSoon() ns:Debounce("spec-check", 0.5, function() ns:CheckSpec() end) end
 for _, ev in ipairs({ "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED",
                       "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED",
                       "SPELLS_CHANGED", "PLAYER_ENTERING_WORLD" }) do
-    ns:On(ev, function() ns:InvalidateSpec() end)
+    ns:On(ev, function() ns:InvalidateSpec() checkSpecSoon() end)
 end
 
 function G.Weights()
@@ -361,6 +395,15 @@ local statCache = {}
 local partialCache = {}
 -- Items with a "Chance on hit:" effect the score couldn't value.
 local openProcCache = {}
+-- Finished comparisons, by item link (see G.Compare). Everything a comparison
+-- reads (your gear, spec, level, known weapon skills, item stats) empties it.
+-- The generation number stops a comparison that was underway when it was
+-- emptied from being kept.
+local compareCache, compareGen = {}, 0
+local function forgetComparisons()
+    wipe(compareCache)
+    compareGen = compareGen + 1
+end
 
 -- What Effects.lua needs to value an effect: your class and spec, and your
 -- main hand (an extra attack is one more swing of it). Effect values depend
@@ -391,6 +434,7 @@ local function effectContext()
     if key == ctxSpec and mh == ctxMH then return end
     ctxSpec, ctxMH = key, mh
     wipe(statCache) wipe(partialCache) wipe(effectCache) wipe(openProcCache)
+    forgetComparisons()
     ctx.class, ctx.spec, ctx.role = myClass(), spec.name, spec.w
     ctx.mhDps, ctx.mhSpeed, ctx.mhSub = nil, nil, nil
     if mh then
@@ -842,8 +886,34 @@ function G.SlotLabel(slot, link)
     return D.SlotNames[slot]
 end
 
+local compare
+-- Is it an upgrade? Worked out once per item link, then kept until your
+-- gear, spec, level or known weapon skills change. Unfinished answers (item
+-- details still loading) aren't kept, so they're looked at again.
 function G.Compare(link)
     if not link then return end
+    local hit = compareCache[link]
+    if hit ~= nil then return hit or nil end
+    local gen = compareGen
+    local cmp = compare(link)
+    -- (Only once the item's own details are in: before that it reads as
+    -- "not equippable".)
+    if gen == compareGen and not (cmp and cmp.partial) and C.GetItemInfo(link) then
+        compareCache[link] = cmp or false
+    end
+    return cmp
+end
+ns:Listen("GEAR_CHANGED", forgetComparisons)
+ns:Listen("SPEC_CHANGED", forgetComparisons)
+ns:Listen("LEVEL_CHANGED", forgetComparisons)
+-- Right away when you swap an item (GEAR_CHANGED follows half a second later).
+ns:On("PLAYER_EQUIPMENT_CHANGED", forgetComparisons)
+-- A weapon skill or armor proficiency learned changes what you can use.
+ns:On("LEARNED_SPELL_IN_TAB", forgetComparisons)
+ns:On("LEARNED_SPELL_IN_SKILL_LINE", forgetComparisons)
+ns:On("SPELLS_CHANGED", forgetComparisons)
+
+compare = function(link)
     local usable, reason = G.CanUse(link)
     if not usable then return { delta = 0, note = reason, unusable = true } end
     local equipLoc = select(9, C.GetItemInfo(link))
@@ -1002,6 +1072,7 @@ end
 -- Snapshot of equipped gear
 ----------------------------------------------------------------------
 local lastGearSig
+local lastDuraBucket, lastLevel
 function G.Snapshot()
     local char = ns.char
     if not char then return end
@@ -1027,8 +1098,22 @@ function G.Snapshot()
     for _, slot in ipairs(D.SlotOrder) do sig[#sig + 1] = char.gear[slot] and char.gear[slot].link or "" end
     sig = table.concat(sig, "|")
     if sig ~= lastGearSig then
+        -- A new level: LEVEL_CHANGED for what depends only on your level (class
+        -- training, quest colors), then GEAR_CHANGED as well, since every
+        -- comparison depends on your level too (the signature includes it).
+        if lastLevel and lastLevel ~= char.level then ns:Fire("LEVEL_CHANGED") end
+        lastLevel = char.level
         lastGearSig = sig
         ns:Fire("GEAR_CHANGED")
+    end
+    -- Repairs and wear don't change any advice but the repair reminder:
+    -- redraw (only) when the lowest durability crosses a quarter, or you repair.
+    local low = 1
+    for _, g in pairs(char.gear) do if g.dura and g.dura < low then low = g.dura end end
+    local bucket = low < 0.25 and "low" or (low < 0.999 and "worn" or "full")
+    if bucket ~= lastDuraBucket then
+        lastDuraBucket = bucket
+        if ns.RefreshUI then ns.RefreshUI("DURABILITY") end
     end
 end
 
@@ -1086,7 +1171,8 @@ function G.Why(link, cmp, limit)
         addFrom(cmp.current)
     end
     -- For checking against WoW's comparison: what we read for the equipped item.
-    if cmp.current and ns.db and not whySeen[link .. cmp.current] then
+    -- (Developer builds only: it reads tooltips, and players' saves drop it anyway.)
+    if ns.dev and cmp.current and ns.db and not whySeen[link .. cmp.current] then
         whySeen[link .. cmp.current] = true
         ns.db.diag = ns.db.diag or {}
         local lines = {}
@@ -1188,9 +1274,14 @@ end
 ns:Listen("READY", function() ns:Debounce("gear", 2, G.Snapshot) end)
 ns:On("PLAYER_EQUIPMENT_CHANGED", function() ns:Debounce("gear", 0.5, G.Snapshot) end)
 ns:On("UPDATE_INVENTORY_DURABILITY", function() ns:Debounce("gear", 1, G.Snapshot) end)
-ns:On("PLAYER_LEVEL_UP", function() ns:Debounce("gear", 1, G.Snapshot) end)
-ns:On("CHARACTER_POINTS_CHANGED", function() wipe(statCache) lastGearSig = nil ns:Debounce("gear", 1, G.Snapshot) end)
-ns:On("PLAYER_TALENT_UPDATE", function() lastGearSig = nil ns:Debounce("gear", 1, G.Snapshot) end)
+-- (Its own timer: a durability tick's pending snapshot could run before
+-- UnitLevel shows the new level and swallow this one.)
+ns:On("PLAYER_LEVEL_UP", function() C_Timer.After(1, G.Snapshot) C_Timer.After(3, G.Snapshot) end)
+-- Talent points don't change your gear: the spec is detected again (see
+-- checkSpecSoon above) and SPEC_CHANGED fires only if it's a different spec.
+-- A different spec scores your equipped items differently: refresh their
+-- scores (GEAR_CHANGED doesn't fire; what you wear is the same).
+ns:Listen("SPEC_CHANGED", function() G.Snapshot() end)
 
 ns:Command("gear", "list gear upgrades in your bags and weakest slots", function()
     G.Snapshot()

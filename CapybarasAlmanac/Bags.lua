@@ -27,10 +27,28 @@ local function scan(bagIDs)
     return out
 end
 
+-- What's where, as one string: each slot's item and stack size (and whether
+-- it's bound, which changes what it's worth). BAGS_CHANGED fires only when
+-- this changes: BAG_UPDATE also fires for cooldowns, durability and locks.
+-- (The item link, not just its ID, so a "[]" link that finished loading, or a
+-- different "of the Bear" in the same slot, counts as a change.)
+local function contentsSig(list)
+    local parts = {}
+    for i, it in ipairs(list) do
+        parts[i] = it.bag .. ":" .. it.slot .. ":" .. tostring(it.link or it.id) .. "x" .. tostring(it.count) .. (it.bound and "b" or "")
+    end
+    return table.concat(parts, ",")
+end
+B.ContentsSig = contentsSig
+local lastBagSig, lastBankSig
+
 function B.SnapshotBags()
     if not ns.char then return end
     ns.char.bags = scan(C.BagIDs())
     ns.char.money = GetMoney()
+    local sig = contentsSig(ns.char.bags)
+    if sig == lastBagSig then return end
+    lastBagSig = sig
     ns:Fire("BAGS_CHANGED")
 end
 
@@ -40,13 +58,20 @@ function B.SnapshotBank()
     ns.char.bank = scan(C.BankBagIDs())
     ns.char.bankTime = time()
     ns.char.bankGuid = UnitGUID("player")
+    local sig = contentsSig(ns.char.bank)
+    if sig == lastBankSig then return end
+    lastBankSig = sig
     ns:Fire("BAGS_CHANGED")
 end
 
 ns:Listen("READY", function() ns:Debounce("bags", 2, B.SnapshotBags) end)
 ns:On("BAG_UPDATE_DELAYED", function() ns:Debounce("bags", 0.5, B.SnapshotBags) end)
 ns:On("BAG_UPDATE", function() ns:Debounce("bags", 1, B.SnapshotBags) end)
-ns:On("PLAYER_MONEY", function() if ns.char then ns.char.money = GetMoney() end end)
+ns:On("PLAYER_MONEY", function()
+    if ns.char then ns.char.money = GetMoney() end
+    -- Gold shows in the header, the safety net and the money pages.
+    if ns.RefreshUI then ns.RefreshUI("MONEY") end
+end)
 ns:On("BANKFRAME_OPENED", function() bankOpen = true ns:Debounce("bank", 0.5, B.SnapshotBank) end)
 ns:On("PLAYERBANKSLOTS_CHANGED", function() ns:Debounce("bank", 0.5, B.SnapshotBank) end)
 ns:On("BANKFRAME_CLOSED", function() B.SnapshotBank() bankOpen = false end)

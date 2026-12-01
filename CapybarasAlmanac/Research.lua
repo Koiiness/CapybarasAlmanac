@@ -211,6 +211,14 @@ function R.ScanAtlasLoot()
     end
     R.atlas, R.atlasByItem, R.atlasDungeons = list, byItem, dungeons
     R.atlasStatus = #list > 0 and ("" .. #list .. " drops") or "no drops found"
+    -- Pattern drops are known now ("drops in ..." for recipes to get); told a
+    -- moment later, as this can run in the middle of drawing a page.
+    if #list > 0 then
+        ns:Debounce("atlas-patterns", 0.1, function()
+            ns:Fire("PATTERN_SOURCES_READY")
+            if ns.RefreshUI then ns.RefreshUI("QUESTDB") end
+        end)
+    end
     return #list > 0
 end
 
@@ -659,16 +667,51 @@ local function forSlot(idx, slot, perKind)
     return out
 end
 
+-- Every slot's lists are worked out with up to 3 per kind (what every page
+-- shows); a shorter list is the first entries of those.
+local PER_KIND = 3
 function R.ForSlot(slot, perKind)
     ensureJournal()
     perKind = perKind or 2
     local idx = R.BuildIndex()
     local key = slot .. ":" .. perKind
     if R.memo[key] then return R.memo[key] end
-    local out = forSlot(idx, slot, perKind)
+    local full = R.memo[slot .. ":" .. PER_KIND]
+    if not full then
+        full = forSlot(idx, slot, math.max(PER_KIND, perKind))
+        if idx ~= EMPTY and perKind <= PER_KIND then R.memo[slot .. ":" .. PER_KIND] = full end
+    end
+    local out = full
+    if perKind < PER_KIND then
+        out = {}
+        for _, kind in ipairs(KINDS) do
+            out[kind] = {}
+            for i = 1, math.min(perKind, #(full[kind] or {})) do out[kind][i] = full[kind][i] end
+        end
+    end
     if idx ~= EMPTY then R.memo[key] = out end
     return out
 end
+
+-- The research's answer as one string, to tell whether a rebuild changed
+-- anything the pages show (and skip the redraw when it didn't).
+local function answerSig(memo, counts)
+    local parts = { provisional and "p" or "s", tostring(waiting) }
+    for _, kind in ipairs(KINDS) do parts[#parts + 1] = tostring(counts and counts[kind]) end
+    for _, slot in ipairs(D.SlotOrder) do
+        local out = memo and memo[slot .. ":" .. PER_KIND]
+        for _, kind in ipairs(KINDS) do
+            for _, f in ipairs(out and out[kind] or {}) do
+                local s = f.source or {}
+                parts[#parts + 1] = table.concat({ slot, kind, f.id, string.format("%.2f", f.cmp and f.cmp.delta or 0),
+                    tostring(f.cmp and f.cmp.size), tostring(f.cmp and f.cmp.note), tostring(s.instance or s.quest or s.recipe),
+                    tostring(s.learned), tostring(s.complete), tostring(s.rate), tostring(f.reqLevel) }, "~")
+            end
+        end
+    end
+    return table.concat(parts, "|")
+end
+local lastAnswer
 
 -- Background rebuild: the new index and every slot's lists, then swapped in.
 local rebuild, dirty, failedAt
@@ -681,7 +724,7 @@ worker:SetScript("OnUpdate", function(self)
             local idx, counts = buildIndex()
             local memo = {}
             for _, slot in ipairs(D.SlotOrder) do
-                for _, k in ipairs({ 1, 3 }) do memo[slot .. ":" .. k] = forSlot(idx, slot, k) end
+                memo[slot .. ":" .. PER_KIND] = forSlot(idx, slot, PER_KIND)
             end
             return idx, counts, memo
         end)
@@ -713,7 +756,12 @@ worker:SetScript("OnUpdate", function(self)
             ns:Debounce("research-settle", 3, function() refresh() end)
         end
         if not dirty then self:Hide() end
-        if ns.RefreshUI then ns.RefreshUI() end
+        -- Redraw only when the answer is different from the one on screen.
+        local sig = answerSig(R.memo, R.Counts)
+        if sig ~= lastAnswer then
+            lastAnswer = sig
+            if ns.RefreshUI then ns.RefreshUI("RESEARCH") end
+        end
     end
 end)
 -- Something changed: mark it out of date. It's redone in the background
@@ -1016,19 +1064,22 @@ ns:On("GET_ITEM_INFO_RECEIVED", function(_, itemID)
         local wait = math.max(2, 20 - (GetTime() - lastArrivalRebuild))
         ns:Debounce("research", wait, function()
             lastArrivalRebuild = GetTime()
-            refresh()
-            if ns.RefreshUI then ns.RefreshUI() end
+            refresh()   -- (the page redraws when the rebuild finishes, if anything changed)
         end)
     end
 end)
 ns:On("EJ_LOOT_DATA_RECIEVED", function() refresh() end)
+-- What the research reads: candidates (above), your gear and level, spec,
+-- prices, recipes learned and the quest log (Quests.lua calls Invalidate
+-- when its quests change).
 ns:Listen("PRICES_CHANGED", function() refresh() end)
 ns:Listen("GEAR_CHANGED", function() refresh() end)
+ns:Listen("SPEC_CHANGED", function() refresh() end)
 function R.Invalidate() refresh() end
 -- Profession rescans happen after every craft; crafting sources only change
 -- when you learn a recipe (on any of your characters).
 local lastLearned
-ns:Listen("PROFESSIONS_CHANGED", function()
+ns:Listen("RECIPES_CHANGED", function()
     local n = 0
     for _, char in pairs(ns.db.chars or {}) do
         for _, rec in pairs(char.recipes or {}) do

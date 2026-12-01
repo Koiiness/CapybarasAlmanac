@@ -333,18 +333,30 @@ end
 -- worked out fresh without clearing the rest (a bag change used to redo all
 -- of it, up to 200 ms after each loot).
 local evalCache = {}
-for _, msg in ipairs({ "PRICES_CHANGED", "KEEP_CHANGED", "GEAR_CHANGED" }) do
+-- (Your spec and level change which items are upgrades; the auction house
+-- cut and minimum gain are settings.)
+for _, msg in ipairs({ "PRICES_CHANGED", "KEEP_CHANGED", "GEAR_CHANGED", "SPEC_CHANGED", "LEVEL_CHANGED", "SETTINGS_CHANGED" }) do
     ns:Listen(msg, function() wipe(evalCache) end)
 end
 -- Profession rescans follow every craft; materials to keep only change when
 -- you learn a recipe.
 local learnedCount
-ns:Listen("PROFESSIONS_CHANGED", function()
+ns:Listen("RECIPES_CHANGED", function()
     local n = 0
     for _, rec in pairs(ns.char and ns.char.recipes or {}) do
         for _, r in pairs(rec.list or {}) do if r.learned ~= false then n = n + 1 end end
     end
     if n ~= learnedCount then learnedCount = n wipe(evalCache) end
+end)
+-- Ranks: only your Enchanting skill (what you can disenchant) and which
+-- professions you have (materials and patterns to keep) matter here.
+local profKey
+ns:Listen("PROFESSIONS_CHANGED", function()
+    local names = {}
+    for _, p in ipairs(ns.char and ns.char.professions or {}) do names[#names + 1] = p.name end
+    table.sort(names)
+    local key = table.concat(names, ",") .. "|" .. tostring((ns.Professions.Rank("Enchanting")))
+    if key ~= profKey then profKey = key wipe(evalCache) end
 end)
 -- How many slots a bag has ("16 Slot Bag" on its tooltip), or nil.
 function DS.BagSlots(link)

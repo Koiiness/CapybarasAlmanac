@@ -1854,10 +1854,12 @@ pages.Gear = function()
 
     -- Spec and stats --------------------------------------------------------
     P.Section("Spec", "Spec and stats", 3)
-    local choices = { { label = "Auto", active = not manual, onClick = function() ns:SetSpec("auto") ns.Gear.Snapshot() end } }
+    -- (SPEC_CHANGED, when the spec really changed, refreshes everything that
+    -- depends on it; the page is drawn now so the choice shows.)
+    local choices = { { label = "Auto", active = not manual, onClick = function() ns:SetSpec("auto") ns.RenderUI() end } }
     for _, sp in ipairs(D.Specs[c.class] or {}) do
         choices[#choices + 1] = { label = sp.name .. "  " .. color(GRAY, sp.role), active = manual and sp.name == spec.name,
-            onClick = function() ns.char.specOverride = sp.name ns.Gear.Snapshot() end }
+            onClick = function() ns.char.specOverride = sp.name ns:CheckSpec() ns.RenderUI() end }
     end
     P.Choices("Score gear for", choices)
     if guess then
@@ -2472,7 +2474,7 @@ end
 
 pages.Settings = function()
     local s = ns.db.settings
-    local function set(key, value) return function() s[key] = value ns.RenderUI() end end
+    local function set(key, value) return function() s[key] = value ns:Fire("SETTINGS_CHANGED", key) ns.RenderUI() end end
     local function onOff(key, default)
         local v = s[key]
         if v == nil then v = default end
@@ -2514,7 +2516,7 @@ pages.Settings = function()
 
     P.Section("Gold", "Gold", 2)
     local levels = ns:ReserveLevels()   -- per character
-    local function reserve(n) return function() ns.char.reserveLevels = n ns.RenderUI() end end
+    local function reserve(n) return function() ns.char.reserveLevels = n ns:Fire("SETTINGS_CHANGED", "reserveLevels") ns.RenderUI() end end
     P.Choices("Keep gold for training:", {
         { label = "Next 2 levels", active = levels == 2, onClick = reserve(2) },
         { label = "Next 4", active = levels == 4, onClick = reserve(4) },
@@ -3020,8 +3022,12 @@ local function drawSectionTabs()
     return math.floor((rowY - sec.tabsY - 4) / 46) + 1
 end
 
-function ns.RenderUI()
+-- A redraw has been asked for (see ns.RefreshUI); drawing the page answers it.
+local redrawWanted = false
+local renderPage
+renderPage = function()
     if not (frame and frame:IsShown() and ns.char) then return end
+    redrawWanted = false
     resetPools()
     resetSections()
     rowIndex = 0
@@ -3040,9 +3046,10 @@ function ns.RenderUI()
     sec.skipping = false
     local rows = drawSectionTabs()
     -- Tabs wrapped onto more rows than space was left for: draw again with room.
+    -- (Part of the same draw: it's counted once.)
     if rows and rows ~= (tabRows[current] or 1) then
         tabRows[current] = rows
-        return ns.RenderUI()
+        return renderPage()
     end
     if not ok then
         ns:LogError("page " .. current, err)
@@ -3055,7 +3062,63 @@ function ns.RenderUI()
     subtitle:SetText(string.format("%s, level %d %s", c.name or "", UnitLevel("player"), UnitClass("player") or ""))
     updateFooter()
 end
-ns.RefreshUI = function() ns:Debounce("ui", 0.3, ns.RenderUI) end
+ns.RenderUI = renderPage
+
+-- What each page shows, by the change messages (and other reasons to redraw)
+-- it depends on. A change the page on screen doesn't show doesn't redraw it;
+-- any page is drawn fresh when you open it. When in doubt, a reason is listed.
+-- Every page shows your level (the subtitle), so LEVEL_CHANGED is in all of them.
+--   XP            PLAYER_XP_UPDATE
+--   TALENTS       a talent point spent or the talent build changed
+--   MERCHANT      a vendor window opened or closed (the sell buttons)
+--   RESEARCH      the gear research finished with a different answer
+--   RECIPE_LISTS  Recipes to get / Make money finished with a different answer
+--   QUESTDB       a Questie scan finished (quest rewards, zones, pattern sources)
+--   PROF_SELECTED a recipe selected in WoW's profession window
+local PAGE_NEEDS = {}
+for page, list in pairs({
+    Overview = { "MONEY", "DURABILITY", "GEAR_CHANGED", "SPEC_CHANGED", "LEVEL_CHANGED", "BAGS_CHANGED", "PRICES_CHANGED", "PROFESSIONS_CHANGED",
+                 "RECIPES_CHANGED", "TRAINING_CHANGED", "KEEP_CHANGED", "SETTINGS_CHANGED", "QUESTS_CHANGED",
+                 "XP", "TALENTS", "RESEARCH", "QUESTDB" },
+    Gear = { "MONEY", "DURABILITY", "GEAR_CHANGED", "SPEC_CHANGED", "LEVEL_CHANGED", "BAGS_CHANGED", "PRICES_CHANGED", "RECIPES_CHANGED",
+             "PROFESSIONS_CHANGED", "TRAINING_CHANGED", "KEEP_CHANGED", "SETTINGS_CHANGED", "TALENTS", "RESEARCH", "QUESTDB" },
+    Bags = { "MONEY", "DURABILITY", "BAGS_CHANGED", "PRICES_CHANGED", "GEAR_CHANGED", "SPEC_CHANGED", "LEVEL_CHANGED", "KEEP_CHANGED",
+             "SETTINGS_CHANGED", "PROFESSIONS_CHANGED", "RECIPES_CHANGED", "TRAINING_CHANGED", "MERCHANT" },
+    Money = { "MONEY", "DURABILITY", "BAGS_CHANGED", "PRICES_CHANGED", "PROFESSIONS_CHANGED", "RECIPES_CHANGED", "KEEP_CHANGED", "SETTINGS_CHANGED",
+              "TRAINING_CHANGED", "GEAR_CHANGED", "SPEC_CHANGED", "LEVEL_CHANGED", "QUESTDB" },
+    Professions = { "MONEY", "DURABILITY", "PROFESSIONS_CHANGED", "RECIPES_CHANGED", "BAGS_CHANGED", "PRICES_CHANGED", "GEAR_CHANGED", "SPEC_CHANGED",
+                    "LEVEL_CHANGED", "TRAINING_CHANGED", "KEEP_CHANGED", "SETTINGS_CHANGED", "RECIPE_LISTS", "PROF_SELECTED",
+                    "QUESTDB", "RESEARCH" },
+    Talents = { "TALENTS", "SPEC_CHANGED", "LEVEL_CHANGED", "GEAR_CHANGED", "SETTINGS_CHANGED" },
+    Quests = { "QUESTS_CHANGED", "XP", "LEVEL_CHANGED", "QUESTDB", "SETTINGS_CHANGED", "RESEARCH" },
+    Settings = { "GEAR_CHANGED", "SPEC_CHANGED", "LEVEL_CHANGED", "BAGS_CHANGED", "PROFESSIONS_CHANGED", "RECIPES_CHANGED",
+                 "PRICES_CHANGED", "TRAINING_CHANGED", "KEEP_CHANGED", "SETTINGS_CHANGED" },
+}) do
+    PAGE_NEEDS[page] = {}
+    for _, reason in ipairs(list) do PAGE_NEEDS[page][reason] = true end
+end
+ns.PageNeeds = PAGE_NEEDS
+
+-- Asks for a redraw of the page on screen. Requests within 0.1 s become one
+-- redraw, and a page that's drawn meanwhile (you clicked something) answers
+-- them. With a reason (a change message), only a page that shows it redraws;
+-- with none, the page on screen always does.
+local function redrawIfWanted()
+    if redrawWanted then ns.RenderUI() end
+end
+ns.RefreshUI = function(reason)
+    if not (frame and frame:IsShown()) then return end   -- drawn when it opens
+    local needs = reason and PAGE_NEEDS[current]
+    if needs and not needs[reason] then return end
+    redrawWanted = true
+    ns:Debounce("ui", 0.1, redrawIfWanted)
+end
+
+-- Shows the window and draws its page, once: opening it draws it (OnShow);
+-- when it's already open, it's drawn here.
+local function showAndDraw()
+    if frame:IsShown() then ns.RenderUI() else frame:Show() end
+end
 
 -- A page tab on the window's right edge, like WoW's spellbook and
 -- profession side tabs: the page's icon, its name on hover.
@@ -3315,7 +3378,7 @@ local function build()
     end
     relayout()
     ns.ApplyTheme()
-    frame:SetScript("OnShow", ns.RenderUI)
+    frame:SetScript("OnShow", function() ns.RenderUI() end)   -- (opening draws the page once)
     frame:Hide()
 end
 
@@ -3331,17 +3394,15 @@ StaticPopupDialogs["CAPYBARASALMANAC_SELL"] = {
 function ns.OpenFull(page, tab)
     if not frame then build() end
     if tab then sectionState[page] = tab end
-    if docked and ns.Undock then ns.Undock() end
     current = page
-    frame:Show()
-    ns.RenderUI()
+    if docked and ns.Undock then ns.Undock() return end   -- (that draws the page)
+    showAndDraw()
 end
 
 function ns:OpenPage(page)
     if not frame then build() end
     current = page or current
-    frame:Show()
-    ns.RenderUI()
+    showAndDraw()
 end
 
 -- Point a page at one of its tabs (used to follow WoW's windows).
@@ -3533,8 +3594,7 @@ function ns.Undock()
     if relayout then relayout() end
     frame:ClearAllPoints()
     if savedPoint then frame:SetPoint(unpack(savedPoint)) else frame:SetPoint("CENTER") end
-    frame:Show()
-    ns.RenderUI()
+    showAndDraw()
 end
 
 -- A small tab on the edge of each WoW window; clicking it slides the
@@ -3636,8 +3696,10 @@ local function sideTab(like)
             end
         end
     end
-    ns.db.diag = ns.db.diag or {}
-    ns.db.diag.sideTabLook = { like = like:GetName() or "?", copied = copied, regions = regions }
+    if ns.dev then   -- (for checking the look; developer builds only)
+        ns.db.diag = ns.db.diag or {}
+        ns.db.diag.sideTabLook = { like = like:GetName() or "?", copied = copied, regions = regions }
+    end
     -- Nothing to copy: the classic spellbook-style tab.
     if copied == 0 then
         b.tab = b:CreateTexture(nil, "BACKGROUND")
@@ -3788,7 +3850,8 @@ local function dockTab(host, page, tab)
     end
     setTabSelected(t, docked == host and frame and frame:IsShown())
     t:SetShown(ns.db.settings.dock ~= false)
-    -- Where it ended up, for checking from the saved file.
+    -- Where it ended up, for checking from the saved file (developer builds only).
+    if not ns.dev then return name end
     ns.db.diag = ns.db.diag or {}
     ns.db.diag.dock = ns.db.diag.dock or {}
     ns.db.diag.dock.tabs = ns.db.diag.dock.tabs or {}
@@ -3811,14 +3874,18 @@ local function dockTab(host, page, tab)
 end
 
 local function dockTo(host, page, tab)
-    ns.db.diag = ns.db.diag or {}
-    ns.db.diag.dock = ns.db.diag.dock or {}
-    ns.db.diag.dock.last = { host = host:GetName(), page = page, t = date("%H:%M:%S"), setting = tostring(ns.db.settings.dock) }
+    if ns.dev then
+        ns.db.diag = ns.db.diag or {}
+        ns.db.diag.dock = ns.db.diag.dock or {}
+        ns.db.diag.dock.last = { host = host:GetName(), page = page, t = date("%H:%M:%S"), setting = tostring(ns.db.settings.dock) }
+    end
     if ns.db.settings.dock == false then return end
     local name = dockTab(host, page, tab)
-    local tb = tabs[host]
-    ns.db.diag.dock.last.tabShown = tb and tb:IsShown() or false
-    ns.db.diag.dock.last.tabVisible = tb and tb:IsVisible() or false
+    if ns.dev then
+        local tb = tabs[host]
+        ns.db.diag.dock.last.tabShown = tb and tb:IsShown() or false
+        ns.db.diag.dock.last.tabVisible = tb and tb:IsVisible() or false
+    end
     -- Only opens by itself if you left it open beside this window last time.
     -- Beside your bags it never opens by itself: the badges on your items say
     -- it at a glance (tap one for the full Bags page), and at a vendor it
@@ -3859,9 +3926,8 @@ openDock = function(host, page, tab)
     if tab then sectionState[page] = tab end
     if relayout then relayout() end
     placeDocked(host)
-    frame:Show()
     for h, tb in pairs(tabs) do setTabSelected(tb, h == host) end
-    ns.RenderUI()
+    showAndDraw()
     -- For the author: a screenshot each time a page opens beside a window
     -- (/ca shots), so layout can be checked without pressing a key.
     if ns.dev and ns.db.settings.autoShots and Screenshot then
@@ -3891,8 +3957,7 @@ local function onHostHide(host)
         if docked and docked:IsShown() and frame and not frame:IsShown() then
             if InCombatLockdown() then ns.dockBackAfterCombat = docked return end
             placeDocked(docked)
-            frame:Show()
-            ns.RenderUI()
+            showAndDraw()
         end
     end
     if docked ~= host then return end
@@ -3920,9 +3985,11 @@ local function stepAsideFor(other)
     if not (l and fl) then return end
     local s = frame:GetEffectiveScale() / other:GetEffectiveScale()
     local hit = fr * s > l and fl * s < r
-    ns.db.diag = ns.db.diag or {}
-    ns.db.diag.stepAside = string.format("%s %s over %s: other %d-%d, page %d-%d -> %s", date("%H:%M:%S"),
-        tostring(other:GetName()), tostring(docked:GetName()), l, r, fl * s, fr * s, hit and "step aside" or "clear")
+    if ns.dev then   -- (what was measured, for checking from the saved file)
+        ns.db.diag = ns.db.diag or {}
+        ns.db.diag.stepAside = string.format("%s %s over %s: other %d-%d, page %d-%d -> %s", date("%H:%M:%S"),
+            tostring(other:GetName()), tostring(docked:GetName()), l, r, fl * s, fr * s, hit and "step aside" or "clear")
+    end
     if hit then
         pausedFor = other
         pausing = true
@@ -3937,8 +4004,7 @@ local function stepAsideFor(other)
                     -- In a fight: come back when it ends (see PLAYER_REGEN_ENABLED).
                     if InCombatLockdown() then ns.dockBackAfterCombat = docked return end
                     placeDocked(docked)
-                    frame:Show()
-                    ns.RenderUI()
+                    showAndDraw()
                 end
             end)
         end
@@ -3969,10 +4035,12 @@ local function hookHosts()
         local f = _G[d[1]]
         if f and not hooked[f] then
             hooked[f] = true
-            ns.db.diag = ns.db.diag or {}
-            ns.db.diag.dock = ns.db.diag.dock or {}
-            ns.db.diag.dock.hooked = ns.db.diag.dock.hooked or {}
-            ns.db.diag.dock.hooked[d[1]] = date("%H:%M:%S")
+            if ns.dev then
+                ns.db.diag = ns.db.diag or {}
+                ns.db.diag.dock = ns.db.diag.dock or {}
+                ns.db.diag.dock.hooked = ns.db.diag.dock.hooked or {}
+                ns.db.diag.dock.hooked[d[1]] = date("%H:%M:%S")
+            end
             f:HookScript("OnShow", function(self)
                 C_Timer.After(0.4, function() pcall(stepAsideFor, self) end)
                 C_Timer.After(0.05, function()
@@ -4021,11 +4089,18 @@ ns:Listen("READY", function()
     end)
 end)
 
-for _, msg in ipairs({ "GEAR_CHANGED", "BAGS_CHANGED", "PROFESSIONS_CHANGED", "PRICES_CHANGED", "TRAINING_CHANGED", "KEEP_CHANGED" }) do
-    ns:Listen(msg, ns.RefreshUI)
+-- Redraw the page on screen when something it shows changed (PAGE_NEEDS).
+for _, msg in ipairs({ "GEAR_CHANGED", "SPEC_CHANGED", "LEVEL_CHANGED", "BAGS_CHANGED", "PROFESSIONS_CHANGED",
+                       "RECIPES_CHANGED", "PRICES_CHANGED", "TRAINING_CHANGED", "KEEP_CHANGED", "SETTINGS_CHANGED",
+                       "QUESTS_CHANGED" }) do
+    ns:Listen(msg, function() ns.RefreshUI(msg) end)
 end
-ns:On("QUEST_LOG_UPDATE", function() if current == "Quests" or current == "Overview" then ns.RefreshUI() end end)
-ns:On("PLAYER_XP_UPDATE", function() if current == "Quests" or current == "Overview" then ns.RefreshUI() end end)
+ns:On("PLAYER_XP_UPDATE", function() ns.RefreshUI("XP") end)
+-- (The quest log itself: QUESTS_CHANGED, fired only when its quests or their
+-- completion change, not on every QUEST_LOG_UPDATE.)
+for _, ev in ipairs({ "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED" }) do
+    ns:On(ev, function() ns.RefreshUI("TALENTS") end)
+end
 
 -- One render can ask for the same plan several times (Overview's sections,
 -- the Next up card, tab counts). Within a render, each answer is worked out once.
@@ -4041,9 +4116,9 @@ do
             local hit = memo[key]
             if not hit then
                 hit = { n = 0 }
-                local started = ns.Now()
+                local started = ns.dev and ns.Now()
                 local res = { orig(...) }
-                ns.Measure("calc " .. label, started)   -- what a page's render is made of
+                if ns.dev then ns.Measure("calc " .. label, started) end   -- what a page's render is made of
                 hit.res, hit.n = res, table.maxn(res)
                 memo[key] = hit
             end
@@ -4083,8 +4158,9 @@ do
         wrap(ns.Professions, "TrainableNow", "Professions.TrainableNow")
         wrap(ns.Mats, "Plan", "Mats.Plan")
     end)
-    -- Drawing time too, per kind of widget (only counted while rendering).
-    for _, n in ipairs({ "Row", "Detail", "DetailTable", "Meter", "Fold", "Note", "Choices" }) do
+    -- Drawing time too, per kind of widget (only counted while rendering, and
+    -- only in developer builds).
+    for _, n in ipairs(ns.dev and { "Row", "Detail", "DetailTable", "Meter", "Fold", "Note", "Choices" } or {}) do
         local f = P[n]
         if type(f) == "function" then
             P[n] = function(...)
@@ -4100,15 +4176,15 @@ do
     ns.RenderUI = function(...)
         local outer = memo == nil
         if outer then memo = {} end
-        local started = ns.Now()
+        local started = ns.dev and ns.Now()
         local ok, err = pcall(render, ...)
-        ns.Measure("render " .. tostring(current), started)
+        if ns.dev then ns.Measure("render " .. tostring(current), started) end
         if outer then memo = nil end
         if not ok then ns:LogError("render", err) end
     end
 end
-ns:On("MERCHANT_SHOW", function() ns.RefreshUI() end)
-ns:On("MERCHANT_CLOSED", function() ns.RefreshUI() end)
+ns:On("MERCHANT_SHOW", function() ns.RefreshUI("MERCHANT") end)
+ns:On("MERCHANT_CLOSED", function() ns.RefreshUI("MERCHANT") end)
 
 BINDING_HEADER_CAPYBARASALMANAC = "Capybaras' Almanac"
 BINDING_NAME_CAPYBARASALMANAC_TOGGLE = "Toggle window"
@@ -4218,9 +4294,8 @@ ns:Command("tour", "screenshot every page and tab of the full window, for a UX r
         if not st then ns:Print("tour done: " .. shots .. " screenshots.") return end
         current = st.page
         if st.tab then sectionState[st.page] = st.tab end
-        frame:Show()
         scroll:SetVerticalScroll(0)
-        ns.RenderUI()
+        showAndDraw()
         -- First visit to a page with tabs: visit each tab instead.
         if not st.tab and sec.list and #sec.list > 1 then
             local list = {}
@@ -4262,8 +4337,7 @@ ns:On("PLAYER_REGEN_ENABLED", function()
     hiddenForCombat, ns.dockBackAfterCombat = nil, nil
     if host and host:IsShown() and docked == host and frame and not frame:IsShown() then
         placeDocked(host)
-        frame:Show()
-        ns.RenderUI()
+        showAndDraw()
     end
 end)
 -- Opening the auction house: put away the panel beside your bags (it would
@@ -4282,8 +4356,7 @@ ns:On("AUCTION_HOUSE_CLOSED", function()
     hiddenForAH = nil
     if host and host:IsShown() and docked == host and frame and not frame:IsShown() and not InCombatLockdown() then
         placeDocked(host)
-        frame:Show()
-        ns.RenderUI()
+        showAndDraw()
     end
 end)
 -- A new target: the page beside your bags makes room for its frame.

@@ -14,6 +14,19 @@ ns.Training = T
 local function key(name, rank) return name .. "~" .. (rank or "") end
 local function niceClass(c) return c and (c:sub(1, 1) .. c:sub(2):lower()) or "" end
 
+-- Each class's price book, and what's still to buy, are worked out once and
+-- kept until something they read changes: the price book (a trainer visit or
+-- a guildmate's share), what you've learned (a trainer visit, your spellbook,
+-- talents) or your level.
+local bookCache, upcomingCache = {}, {}
+local function forgetTraining() wipe(bookCache) wipe(upcomingCache) end
+T.Forget = forgetTraining
+for _, msg in ipairs({ "TRAINING_CHANGED", "LEVEL_CHANGED" }) do ns:Listen(msg, forgetTraining) end
+for _, ev in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_LEVEL_UP",
+                      "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED" }) do
+    ns:On(ev, forgetTraining)
+end
+
 -- The built-in Forever list (DataTraining.lua): every rank with its spell ID,
 -- level and base price. Prices you actually paid (recorded at a trainer) win;
 -- otherwise base price times your reputation discount (learned from what
@@ -70,7 +83,17 @@ local function staticBook(class)
 end
 
 -- The class's price book: built-in prices (Data.lua) plus everything recorded.
+local buildBook
 function T.Book(class)
+    local hit = bookCache[class or "?"]
+    if not hit then
+        local b, n = buildBook(class)
+        hit = { b, n }
+        bookCache[class or "?"] = hit
+    end
+    return hit[1], hit[2]
+end
+buildBook = function(class)
     local sb, sn = staticBook(class)
     if sb then
         -- Levels for prices without one (the per-level tables have gaps for
@@ -203,7 +226,7 @@ local function merge(class, spells, by)
             end
         end
     end
-    if added > 0 then db.t, db.by = time(), by counted[class] = nil end
+    if added > 0 then db.t, db.by = time(), by counted[class] = nil forgetTraining() end
     return added
 end
 
@@ -318,9 +341,20 @@ local function record()
         end
     end
 
+    -- What you've bought, and talent spells the trainer can't teach you: as
+    -- one string each, to tell whether this visit changed anything.
+    local function setSig(t)
+        local keys = {}
+        for k in pairs(t or {}) do keys[#keys + 1] = tostring(k) end
+        table.sort(keys)
+        return table.concat(keys, ",")
+    end
+    local learnedChanged = setSig(ns.char.learned) ~= setSig(learned) or setSig(ns.char.trainerLocked) ~= setSig(locked)
+        or ns.char.learned == nil
     ns.char.learned = learned
     ns.char.trainerLocked = locked
     ns.char.trainedAt = level
+    forgetTraining()
     ns.char.training = nil   -- replaced by the class price book
     local class = ns.char.class
     local added = merge(class, all, "you")
@@ -329,10 +363,8 @@ local function record()
         local cls = (UnitClass("player")) or class
         ns:Recorded("trainer", string.format("WoW: Forever %s training prices (%d new). Your safety net now uses them, and guildmates with the addon get them too.", cls, added))
     end
-    if added > 0 then
-        ns:Fire("TRAINING_CHANGED")
-        T.Announce()
-    end
+    if added > 0 or learnedChanged then ns:Fire("TRAINING_CHANGED") end
+    if added > 0 then T.Announce() end
 end
 local lastRecord = 0
 local function recordSafely()
@@ -365,7 +397,18 @@ ns:On("LEARNED_SPELL_IN_SKILL_LINE", onLearned)
 -- Spells this character hasn't bought yet, up to level upTo.
 -- Returns total, items (sorted by level), known (real prices), source text,
 -- and the talent spells left out because you don't have the talent.
+local buildUpcoming
 function T.Upcoming(upTo, fromLevel)
+    local k = tostring(upTo) .. "|" .. tostring(fromLevel) .. "|" .. tostring(UnitLevel("player")) .. "|" .. tostring(ns.char and ns.char.class)
+    local hit = upcomingCache[k]
+    if not hit then
+        hit = { buildUpcoming(upTo, fromLevel) }
+        hit.n = table.maxn(hit)
+        upcomingCache[k] = hit
+    end
+    return unpack(hit, 1, hit.n)
+end
+buildUpcoming = function(upTo, fromLevel)
     local level = UnitLevel("player")
     local class = ns.char and ns.char.class
     if not class then return 0, {}, false, nil end
