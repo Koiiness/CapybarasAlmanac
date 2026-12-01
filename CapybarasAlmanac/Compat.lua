@@ -15,8 +15,8 @@ local CC = C_Container
 -- Item info is kept once seen: the game drops items from its cache and
 -- reloads them later, which made upgrade lists flicker as items vanished
 -- and came back. Kept by item (ns.ItemKey: not your level or spec in its
--- link), at most ~2000 items (the least used go first).
-local infoCache = ns.NewCache(1000)
+-- link), up to ns.ITEM_CACHE items (the least used go first).
+local infoCache = ns.NewCache(ns.ITEM_CACHE)
 C.InfoCache = infoCache
 local function pack(...) return { n = select("#", ...), ... } end
 function C.GetItemInfo(item)

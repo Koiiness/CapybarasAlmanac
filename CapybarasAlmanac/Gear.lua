@@ -362,8 +362,8 @@ local EFFECT_WORDS = { "chance", "when fighting", "attack speed", "extra attack"
     "[Rr]esistance", "speed by", "Holy", "Fire", "Frost", "Shadow", "Nature", "Arcane", "Undead",
     "Demons", "Beasts", "Dragonkin", "[Ss]ummon", "[Ss]tun", "[Ss]low" }
 -- (Item caches here are kept by item, not by the full link, which carries
--- your level and spec: see ns.ItemKey. Each holds at most ~2000 items.)
-local effectCache = ns.NewCache(1000)
+-- your level and spec: see ns.ItemKey. Each holds up to ns.ITEM_CACHE items.)
+local effectCache = ns.NewCache(ns.ITEM_CACHE)
 local function specialEffect(line)
     if line:find("^Use:") then return true end
     if not (line:find("^Equip:") or line:find("^Chance on hit:")) then return false end
@@ -394,17 +394,17 @@ local RATING_PER_PCT = { critRating = { "crit", 14 }, hitRating = { "hit", 10 },
 -- Returns stats and whether they're complete. Items whose data hasn't
 -- loaded yet aren't cached, so they get re-read instead of keeping a
 -- half-finished score (which made recommendations flicker).
-local statCache = ns.NewCache(1000)
+local statCache = ns.NewCache(ns.ITEM_CACHE)
 -- Items whose data is still loading are re-read at most every few seconds,
 -- so a page full of them can't stall the game ("script ran too long").
 local partialCache = ns.NewCache(500)
 -- Items with a "Chance on hit:" effect the score couldn't value.
-local openProcCache = ns.NewCache(1000)
+local openProcCache = ns.NewCache(ns.ITEM_CACHE)
 -- Finished comparisons, by item link (see G.Compare). Everything a comparison
 -- reads (your gear, spec, level, known weapon skills, item stats) empties it.
 -- The generation number stops a comparison that was underway when it was
 -- emptied from being kept.
-local compareCache, compareGen = ns.NewCache(1000), 0
+local compareCache, compareGen = ns.NewCache(ns.ITEM_CACHE), 0
 local function forgetComparisons()
     compareCache:Wipe()
     compareGen = compareGen + 1

@@ -162,6 +162,12 @@ end
 ----------------------------------------------------------------------
 local CacheMT = {}
 CacheMT.__index = CacheMT
+-- How many items the per-item caches keep (each holds this many to twice
+-- this many). It must be more than the gear research reads in one pass
+-- (~1.3-1.5k candidates, measured on a real save): with less, every pass
+-- pushes out items it needs again, the game has sometimes dropped them too,
+-- and upgrade lists flickered between two answers as they reloaded.
+ns.ITEM_CACHE = 3000
 function ns.NewCache(cap)
     return setmetatable({ cap = cap or 1000, n = 0, new = {}, old = {} }, CacheMT)
 end
