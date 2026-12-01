@@ -326,12 +326,18 @@ ns:On("PLAYER_LOGIN", function()
     -- How much gold to keep for training, and a spec picked by hand, are per
     -- character too (they used to be account-wide).
     if char.reserveLevels == nil then char.reserveLevels = ns.db.settings.reserveLevels or 2 end
+    -- The old account-wide pick moves to the first character of a class
+    -- that has that spec (it stays put until then).
     local oldSpec = ns.db.settings.specOverride
-    if oldSpec then
-        for _, s in ipairs(ns.Data.Specs[char.class] or {}) do
-            if s.name == oldSpec and char.specOverride == nil then char.specOverride = oldSpec end
+    local myClass = select(2, UnitClass("player"))
+    if oldSpec and char.specOverride == nil then
+        for _, s in ipairs(ns.Data.Specs[myClass] or {}) do
+            if s.name == oldSpec then
+                char.specOverride = oldSpec
+                ns.db.settings.specOverride = nil
+                break
+            end
         end
-        ns.db.settings.specOverride = nil
     end
     -- Play style is per character. Characters from before keep the one
     -- chosen for the account; new characters start at "both" and get asked.

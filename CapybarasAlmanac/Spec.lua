@@ -76,7 +76,14 @@ function S.BuildFor(class, specName)
     if not all then return end
     if all.order then return all end   -- a single build for every style
     local style = ns:PlayStyle()
-    local b = all[style] or all.both or all.solo or all.group
+    local b = all[style]
+    if not b then
+        for _, other in ipairs({ "both", "solo", "group" }) do
+            if all[other] then b, style = all[other], other break end
+        end
+    end
+    -- "same_as" shares another style's build; the label stays the style
+    -- you chose (the build is meant for it too).
     for _ = 1, 3 do
         if b and b.same_as then b = all[b.same_as] else break end
     end
@@ -89,16 +96,30 @@ function S.StyleLabel(style) return STYLE_LABEL[style or "both"] end
 function applyGuide(r, class)
     local build, style = S.BuildFor(class, r.spec.name)
     if not build then return end
-    local have = {}
+    local have, rowOf, treeOf = {}, {}, {}
     for _, tree in ipairs(r.trees) do
-        for _, t in ipairs(tree.talents) do have[t.name:lower()] = t end
+        -- Rows: the game gives each talent's height; the distinct heights,
+        -- top to bottom, are rows 1-7 (row N opens after (N-1) x 5 points).
+        local ys, seen = {}, {}
+        for _, t in ipairs(tree.talents) do
+            if t.tier and not seen[t.tier] then seen[t.tier] = true ys[#ys + 1] = t.tier end
+        end
+        table.sort(ys)
+        local rowIndex = {}
+        for i, v in ipairs(ys) do rowIndex[v] = i end
+        for _, t in ipairs(tree.talents) do
+            have[t.name:lower()] = t
+            rowOf[t], treeOf[t] = rowIndex[t.tier], tree
+        end
     end
+    local whyFor = D.TalentWhy and D.TalentWhy[class] or {}
     local lookup = ns:TalentTreeMap()
     local target, steps = {}, {}
     for entry in build.order:gmatch("[^,]+") do
         local name, pts = entry:match("^%s*(.-):(%d+)%s*$")
         if name then
             local key = name:lower()
+            local from = (target[key] or 0) + 1
             target[key] = (target[key] or 0) + tonumber(pts)
             local t = have[key]
             local rank = t and t.rank or 0
@@ -108,24 +129,55 @@ function applyGuide(r, class)
             local alt = altName and have[altName:lower()]
             local viaAlt = alt and alt.rank >= target[key] and rank < target[key]
             if viaAlt then rank = target[key] end
-            steps[#steps + 1] = { name = name, target = target[key], rank = rank, max = t and t.max or target[key], viaAlt = viaAlt and altName or nil,
-                                  found = t ~= nil, open = t == nil or t.available ~= false, tree = lookup[key],
-                                  note = build.notes and build.notes[name] }
+            -- Locked: how many more points that tree needs first.
+            local open = t == nil or t.available ~= false
+            local needPts
+            if t and not open and rowOf[t] and treeOf[t] then
+                needPts = (rowOf[t] - 1) * 5 - (treeOf[t].points or 0)
+                if needPts <= 0 then needPts = nil end
+            end
+            steps[#steps + 1] = { name = name, target = target[key], from = math.max(from, rank + 1), rank = rank, max = t and t.max or target[key],
+                                  viaAlt = viaAlt and altName or nil, found = t ~= nil, open = open, tree = lookup[key],
+                                  needPts = needPts, treeName = t and treeOf[t] and treeOf[t].name,
+                                  note = (build.notes and build.notes[name]) or whyFor[name] }
         end
     end
     local g = { build = build, style = style, steps = steps, remaining = {} }
-    for _, s in ipairs(steps) do
-        if s.found and s.rank < s.target then
-            g.remaining[#g.remaining + 1] = s
-            if not g.best and s.open then g.best = s end
-            if not g.bestInTree and s.open and s.tree == r.spec.tree then g.bestInTree = s end
+    -- "Filler" picks only open the next row. If you already have the points
+    -- (you took things in another order), go straight to the next real pick.
+    local function filler(st) return st.note and st.note:find("^Filler") ~= nil end
+    local function firstOpen(list, inTree)
+        for _, st in ipairs(list) do
+            if st.open and not filler(st) and (not inTree or st.tree == r.spec.tree) then return st end
+        end
+        for _, st in ipairs(list) do
+            if st.open and (not inTree or st.tree == r.spec.tree) then return st end
         end
     end
-    -- You chose your spec yourself, or you play in groups: lead with that
-    -- tree's pick everywhere (the guide's solo picks, like Spirit Tap's
-    -- kill-based regen, help a group healer little). The guide's own pick is kept.
+    for _, st in ipairs(steps) do
+        if st.found and st.rank < st.target then g.remaining[#g.remaining + 1] = st end
+    end
+    -- The build order, but a filler only leads when nothing after it is open.
+    local lead
+    for i, st in ipairs(g.remaining) do
+        if st.open then
+            if filler(st) then
+                local rest = {}
+                for j = i + 1, #g.remaining do rest[#rest + 1] = g.remaining[j] end
+                local later = firstOpen(rest)
+                lead = (later and not filler(later)) and later or st
+            else
+                lead = st
+            end
+            break
+        end
+    end
+    g.best = lead
+    g.bestInTree = firstOpen(g.remaining, true)
+    -- You chose your spec yourself: lead with that tree's pick (the build's
+    -- own pick is kept). Play style already picked the right build.
     local _, chosen = ns:GetSpec()
-    local stay = chosen or ns:PlayStyle() == "group"
+    local stay = chosen
     g.guidePick = g.best
     if stay and g.best and g.best.tree ~= r.spec.tree and g.bestInTree then g.best = g.bestInTree end
     r.guide = g

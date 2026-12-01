@@ -144,7 +144,7 @@ local PAGE_HINTS = {
     Gear = "Tap an item row for why it's better and where to get it.",
     Bags = "Tap an item to keep it for good or see its details.",
     Professions = "Tap a recipe for its materials and where to get them.",
-    Talents = "Picks follow our fun-first WoW Forever build for your spec and play style.",
+    Talents = "Hover a talent in WoW's talent window to see this advice there too.",
     Quests = "Quest colors match the game: yellow and orange give the most XP for the effort.",
     Money = "The safety net is this character's; gold ideas cover all your characters. Prices come from your AH scans.",
     Settings = "Changes save right away.",
@@ -165,15 +165,45 @@ local function placeComparisons()
     if not besideSide or not GameTooltip:IsShown() then return end
     -- Only our rows' tooltips (another addon or WoW may own it now).
     if GameTooltip.GetOwner and GameTooltip:GetOwner() ~= besideOwner then return end
-    local prev = GameTooltip
+    local shown = {}
     for _, name in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2" }) do
         local t = _G[name]
-        if t and t:IsShown() then
+        if t and t:IsShown() then shown[#shown + 1] = t end
+    end
+    if #shown == 0 then return end
+    -- Room beside the tooltip (away from the window)? Measured in screen
+    -- pixels, since tooltips and the screen can have different scales.
+    local us = UIParent:GetEffectiveScale()
+    local gs = GameTooltip:GetEffectiveScale()
+    local need = 0
+    for _, t in ipairs(shown) do need = need + (t:GetWidth() + 2) * t:GetEffectiveScale() end
+    local fits
+    if besideSide == "right" then
+        fits = (GameTooltip:GetRight() or 0) * gs + need <= (UIParent:GetRight() or 0) * us
+    else
+        fits = (GameTooltip:GetLeft() or 0) * gs - need >= 0
+    end
+    local prev = GameTooltip
+    if fits then
+        for _, t in ipairs(shown) do
             t:ClearAllPoints()
             if besideSide == "right" then t:SetPoint("TOPLEFT", prev, "TOPRIGHT", 2, 0)
             else t:SetPoint("TOPRIGHT", prev, "TOPLEFT", -2, 0) end
             prev = t
         end
+        return
+    end
+    -- No room beside it: stack them under the tooltip (or above it, if
+    -- they'd run off the bottom of the screen), never over it.
+    local height = 0
+    for _, t in ipairs(shown) do height = height + (t:GetHeight() + 2) * t:GetEffectiveScale() end
+    local below = (GameTooltip:GetBottom() or 0) * gs - height >= 0
+    for _, t in ipairs(shown) do
+        t:ClearAllPoints()
+        local edge = besideSide == "right" and "LEFT" or "RIGHT"
+        if below then t:SetPoint("TOP" .. edge, prev, "BOTTOM" .. edge, 0, -2)
+        else t:SetPoint("BOTTOM" .. edge, prev, "TOP" .. edge, 0, 2) end
+        prev = t
     end
 end
 local comparisonHooked
@@ -210,6 +240,9 @@ local function tipBeside(row)
     end
     hookComparisons()
     besideSide, besideOwner = onRight and "right" or "left", row
+    -- In case this client places comparisons some other way: once more
+    -- next frame (a no-op when they're already in place).
+    C_Timer.After(0, placeComparisons)
 end
 
 ----------------------------------------------------------------------
@@ -2455,9 +2488,17 @@ pages.Settings = function()
         { label = "Mostly in groups", active = style == "group", onClick = function() ns:SetPlayStyle("group") ns.RenderUI() end },
         { label = "Both", active = style == "both", onClick = function() ns:SetPlayStyle("both") ns.RenderUI() end },
     })
-    P.Note("Just for " .. (ns.char.name or "this character") .. ". Solo: one dungeon in your plan, solo-friendly gear first. Groups: more dungeons. Both: a little of each (two dungeons). It also picks your talent build. Group and dungeon quests are flagged either way.", GRAY)
+    -- One line for the choice you made (all three at once is hard to scan).
+    local who = ns.char.fullName or ns.char.name or "this character"
+    local STYLE_TEXT = {
+        solo = "One dungeon in your plan, solo-friendly gear first, and the solo talent build.",
+        group = "More dungeons in your plan, and the group talent build.",
+        both = "Two dungeons in your plan, and a talent build that works either way.",
+    }
+    P.Note(STYLE_TEXT[style] .. " Just for " .. who .. ".", GRAY)
     local spec, manual = ns:GetSpec()
-    P.Row({ icon = ICONS.Talents, title = "Spec for gear: " .. ns:SpecLabel(), sub = manual and "Chosen by you" or "Detected from your talents",
+    P.Row({ icon = ICONS.Talents, title = "Spec for gear: " .. ns:SpecLabel(),
+            sub = (manual and "Chosen by you" or "Detected from your talents") .. ", just for this character",
             right = color(GRAY, "change"), onClick = go("Gear") })
     P.Choices("Slow farming of low-level mobs:", {
         { label = "Skip it", active = onOff("noGrind", true), onClick = set("noGrind", true) },
@@ -2481,19 +2522,6 @@ pages.Settings = function()
         { label = "Next 4", active = levels == 4, onClick = reserve(4) },
         { label = "Next 6", active = levels == 6, onClick = reserve(6) },
     })
-    P.Choices("Share training prices with my guild:", {
-        { label = "Share", active = onOff("guildShare", true), onClick = set("guildShare", true) },
-        { label = "Don't share", active = not onOff("guildShare", true), onClick = set("guildShare", false) },
-    })
-    do
-        local known = {}
-        for c, n in pairs(ns.Training.Summary()) do
-            known[#known + 1] = string.format("%s (%d spell prices)", c:sub(1, 1) .. c:sub(2):lower(), n)
-        end
-        table.sort(known)
-        P.Note("Every class's training list and prices are built in; a trainer visit only fine-tunes them to what you pay (your reputation discount). "
-            .. (#known > 0 and ("Recorded visits: " .. table.concat(known, ", ") .. ".") or ""), GRAY)
-    end
     local goal = ns.Gold.Goal()
     P.Choices("Savings goal:", {
         { label = "Riding and mount", active = goal ~= nil and goal.default == true, onClick = function() ns.char.goal = nil ns.RenderUI() end },
@@ -2501,7 +2529,12 @@ pages.Settings = function()
           active = goal ~= nil and not goal.default, onClick = function() StaticPopup_Show("CAPYBARASALMANAC_GOAL") end },
         { label = "None", active = goal == nil, onClick = function() ns.char.goal = false ns.RenderUI() end },
     })
-    P.Note("Training gold and the savings goal are just for " .. (ns.char.name or "this character") .. "; guild sharing is for all your characters.", GRAY)
+    P.Note("Training gold and the savings goal are just for " .. (ns.char.fullName or ns.char.name or "this character") .. ".", GRAY)
+    P.Choices("Share training prices with my guild:", {
+        { label = "Share", active = onOff("guildShare", true), onClick = set("guildShare", true) },
+        { label = "Don't share", active = not onOff("guildShare", true), onClick = set("guildShare", false) },
+    })
+    P.Note("For all your characters. Every class's training prices are built in; sharing only swaps the few extra spells someone recorded at a trainer.", GRAY)
     P.Section("Selling", "Selling", 2.5)
     P.Choices("Sell gray items at vendors:", {
         { label = "Automatically", active = onOff("autoSellJunk", false), onClick = set("autoSellJunk", true) },
@@ -2632,6 +2665,19 @@ pages.Talents = function()
             if s.note then parts[#parts + 1] = s.note end
             return #parts > 0 and table.concat(parts, ". ") or nil
         end
+        -- "rank 1 of 3", or "ranks 1-2 of 3" when this step takes several.
+        local function ranks(s)
+            local from = s.from or (s.rank + 1)
+            if s.target > from then return string.format(", ranks %d-%d of %d", from, s.target, s.max) end
+            return string.format(", rank %d of %d", s.target, s.max)
+        end
+        local function lockedWhy(s)
+            if s.open then return nil end
+            if s.needPts and s.treeName then
+                return string.format("Opens after %d more point%s in %s", s.needPts, s.needPts == 1 and "" or "s", s.treeName)
+            end
+            return "Opens after an earlier talent in the build"
+        end
         P.Section("Next", "Best next", 1)
         P.Tip("talents", "You get a talent point every level from 10. This shows the next pick in a proven leveling build; your class trainer can reset talents for a small fee if you change your mind.")
         if g.best then
@@ -2640,12 +2686,11 @@ pages.Talents = function()
             local b, other = g.best, (g.guidePick and g.guidePick ~= g.best) and g.guidePick or nil
             local free = r.unspent or (UnitCharacterPoints and UnitCharacterPoints("player")) or 0
             local lead = free > 0 and "Take " or ("At level " .. (UnitLevel("player") + 1) .. ": take ")
-            P.Hero({ icon = ICONS.Talents, title = lead .. b.name .. string.format(", rank %d of %d", b.rank + 1, b.max),
-                     sub = why(b) or ("Next step in the " .. g.build.name .. " build") })
+            P.Hero({ icon = ICONS.Talents, title = lead .. b.name .. ranks(b), sub = why(b) })
             if other then
                 local s = other
-                P.Row({ title = "If you solo, the leveling guide's pick: " .. s.name .. string.format("   rank %d of %d", s.rank + 1, s.max),
-                        sub = why(s) or "The guide's next pick", right = string.format("%d / %d", s.rank, s.max) })
+                P.Row({ title = "The build's own pick: " .. s.name .. ranks(s),
+                        sub = why(s), right = string.format("%d / %d", s.rank, s.max) })
             elseif b.tree and b.tree ~= spec.tree and g.bestInTree then
                 local s = g.bestInTree
                 P.Row({ title = "Rather stay in " .. spec.name .. "?  " .. s.name .. string.format("   rank %d of %d", s.rank + 1, s.max),
@@ -2662,10 +2707,10 @@ pages.Talents = function()
                 if s ~= g.best then
                     if shown < 4 then
                         shown = shown + 1
-                        P.Row({ title = s.name .. color(GRAY, string.format("  to %d/%d", s.target, s.max)), sub = why(s),
-                                right = s.open and string.format("%d / %d", s.rank, s.max) or color(GRAY, "locked") })
+                        P.Row({ title = s.name .. color(GRAY, ranks(s)), sub = why(s), sub2 = lockedWhy(s),
+                                right = not s.open and color(GRAY, "locked") or nil })
                     else
-                        rest[#rest + 1] = s.name .. color(GRAY, string.format("  to %d/%d", s.target, s.max))
+                        rest[#rest + 1] = s.name .. color(GRAY, ranks(s))
                     end
                 end
             end
@@ -2679,8 +2724,8 @@ pages.Talents = function()
         -- Which build, and why: ours for your play style (change it in Settings).
         local about = g.build.summary and (" " .. g.build.summary) or ""
         if g.style then
-            P.Note(color(GRAY, "Build: our " .. g.build.name .. " build, for " .. ns.Spec.StyleLabel(g.style) .. "." .. about
-                .. " Your play style is in Settings."))
+            P.Row({ icon = ICONS.Talents, title = "Our " .. g.build.name .. " build, for " .. ns.Spec.StyleLabel(g.style),
+                    sub = g.build.summary, right = color("ffd100", "Change"), onClick = go("Settings", "Play") })
         else
             P.Note(color(GRAY, "Build: " .. g.build.name .. (g.build.source and (", from " .. g.build.source) or "") .. "." .. about))
         end
@@ -2844,7 +2889,7 @@ local function updateFooter()
     -- keep theirs, with the list ending above them.
     footerText:SetShown(not isDocked)   -- beside a window the disabled buttons say it on hover
     if isDocked then
-        scroll:SetPoint("BOTTOMRIGHT", -34, (isBags and atVendor) and 46 or 18)
+        scroll:SetPoint("BOTTOMRIGHT", -34, (isBags and atVendor) and 46 or 24)
     end
 end
 
@@ -3173,7 +3218,7 @@ local function build()
         sizeBtn:SetShown(not isDocked)
         scroll:ClearAllPoints()
         scroll:SetPoint("TOPLEFT", 16, (isDocked or chrome) and -30 or -36)
-        scroll:SetPoint("BOTTOMRIGHT", -34, isDocked and 18 or 46)
+        scroll:SetPoint("BOTTOMRIGHT", -34, isDocked and 24 or 46)
         content:SetWidth(CONTENT_W)
         for i, fb in ipairs(footerButtons) do fb:SetWidth(compact and 118 or 140) end
         if chrome then chrome:Show() chrome.bg:Show() frame:SetBackdrop(nil)

@@ -110,16 +110,6 @@ function T.Book(class)
     return book, n
 end
 
--- How many prices we know for a class. Remembered for 30 s, because guild
--- messages can ask this often and building the book isn't free.
-local counted = {}
-local function count(class)
-    local c = counted[class]
-    if c and GetTime() - c.t < 30 then return c.n end
-    local _, n = T.Book(class)
-    counted[class] = { t = GetTime(), n = n or 0 }
-    return n or 0
-end
 
 -- The real playable races (race tokens), for checking shared data.
 local RACES = { Human = true, Dwarf = true, NightElf = true, Gnome = true, Orc = true, Scourge = true,
@@ -128,10 +118,34 @@ local RACES = { Human = true, Dwarf = true, NightElf = true, Gnome = true, Orc =
 -- (75-100%, reputation discounts), when the built-in table has one.
 local function plausible(class, level, cost)
     local base = ns.Data.TrainingCost and ns.Data.TrainingCost[class] and ns.Data.TrainingCost[class][level]
-    if base then return cost >= base * 0.75 and cost <= base + 1 end
+    -- Some spells have their own price (a few times the level's usual one),
+    -- and guildmates pay their own reputation discount.
+    if base then return cost >= base * 0.6 and cost <= base * 3 end
     return cost > 0 and cost <= 60000
 end
 local MAX_SPELLS = 400
+-- Spells already in the built-in Forever list: nothing to share or receive.
+local builtinCache = {}
+local function builtin(class)
+    if builtinCache[class] then return builtinCache[class] end
+    local set = {}
+    for _, sp in ipairs(ns.Data.TrainingSpells and ns.Data.TrainingSpells[class] or {}) do set[sp[1]] = true end
+    builtinCache[class] = set
+    return set
+end
+
+-- How many extra prices we know for a class: recorded spells the built-in
+-- list doesn't have. That's what guild sharing swaps. Remembered for 30 s.
+local counted = {}
+local function count(class)
+    local c = counted[class]
+    if c and GetTime() - c.t < 30 then return c.n end
+    local db = ns.db.trainingDB and ns.db.trainingDB[class]
+    local known, n = builtin(class), 0
+    for _, r in pairs(db and db.spells or {}) do if not known[r.name or ""] then n = n + 1 end end
+    counted[class] = { t = GetTime(), n = n }
+    return n
+end
 
 -- Your own trainer visits (by == "you") always win: they add or correct
 -- entries. Guildmates' shares only fill gaps: they never change an entry you
@@ -146,14 +160,15 @@ local function merge(class, spells, by)
     end
     db.spells = db.spells or {}
     local own = by == "you"
-    local count = 0
-    for _ in pairs(db.spells) do count = count + 1 end
+    local known = builtin(class)
+    local count = 0   -- extras only (spells the built-in list doesn't have)
+    for _, r in pairs(db.spells) do if not known[r.name or ""] then count = count + 1 end end
     local added = 0
     for _, s in ipairs(spells) do
         local k = key(s.name, s.rank)
         local have = db.spells[k]
         if not own then
-            local ok = s.name and not s.name:find("[|%c]") and not (s.rank or ""):find("[|%c]")
+            local ok = s.name and not known[s.name] and not s.name:find("[|%c]") and not (s.rank or ""):find("[|%c]")
                 and s.level and s.cost and plausible(class, s.level, s.cost)
             for r in pairs(s.races or {}) do if not RACES[r] then ok = false end end
             if ok and not have and count < MAX_SPELLS then
@@ -510,7 +525,7 @@ end
 -- this addon never floods the guild channel (or WoW's addon-message limit).
 local queue, queueTicker = {}, nil
 local function send(msg)
-    if #queue > 150 then return end   -- something's wrong: don't pile up
+    if #queue >= 150 then return end   -- something's wrong: don't pile up
     queue[#queue + 1] = msg
     if queueTicker then return end
     queueTicker = C_Timer.NewTicker(1.0, function()
@@ -526,7 +541,12 @@ local heard = {}         -- sender -> { t = window start, n = messages in it }
 local function tooChatty(sender)
     local h = heard[sender or "?"]
     local now = GetTime()
-    if not h or now - h.t > 60 then h = { t = now, n = 0 } heard[sender or "?"] = h end
+    if not h or now - h.t > 60 then
+        h = { t = now, n = 0 }
+        heard[sender or "?"] = h
+        -- Forget guildmates not heard from in a while (keeps this small).
+        for who, x in pairs(heard) do if now - x.t > 600 then heard[who] = nil end end
+    end
     h.n = h.n + 1
     return h.n > 75
 end
@@ -540,13 +560,29 @@ end
 
 -- Sends a class's book in chunks that fit an addon message, through the queue,
 -- at most once every 5 minutes per class.
-local function sendBook(class)
-    if lastSent[class] and GetTime() - lastSent[class] < 300 then return end
+local deferred = {}
+local sendBook
+function sendBook(class)
+    -- Once every 5 minutes per class; a request in between gets one send
+    -- when the 5 minutes are up (so a guildmate who asks then isn't missed).
+    if lastSent[class] and GetTime() - lastSent[class] < 300 then
+        if not deferred[class] then
+            deferred[class] = true
+            C_Timer.After(300 - (GetTime() - lastSent[class]) + 1, function()
+                deferred[class] = nil
+                if enabled() then sendBook(class) end
+            end)
+        end
+        return
+    end
     lastSent[class] = GetTime()
-    local book = T.Book(class)
+    -- Only what you recorded yourself that the built-in list doesn't have
+    -- (everyone has the built-in list; guildmates' shares aren't passed on).
+    local db = ns.db.trainingDB and ns.db.trainingDB[class]
+    local known = builtin(class)
     local entries = {}
-    for _, s in pairs(book) do
-        if s.name and not s.name:find("[~;]") then
+    for _, s in pairs(db and db.spells or {}) do
+        if s.name and s.src ~= "guild" and not known[s.name] and not s.name:find("[~;|]") then
             local flags = {}
             if s.talent then flags[#flags + 1] = "t" end
             if s.racial then
@@ -597,6 +633,7 @@ local function onMessage(_, prefix, msg, channel, sender)
         end
     elseif kind == "W" then
         local to, c = rest:match("^(%d+) (%u+)$")
+        if not c or not (RAID_CLASS_COLORS and RAID_CLASS_COLORS[c]) then return end
         if to == nonce and count(c) > 0 then sendBook(c) end
         -- Someone already asked for it: everyone gets the answer, so don't ask again.
         if c then asked[c] = GetTime() end
@@ -605,9 +642,9 @@ local function onMessage(_, prefix, msg, channel, sender)
         -- Only real classes, sensible numbers, and a sane size per class.
         if not c or not (RAID_CLASS_COLORS and RAID_CLASS_COLORS[c]) then return end
         local db = ns.db.trainingDB and ns.db.trainingDB[c]
-        local have = 0
-        for _ in pairs(db and db.spells or {}) do have = have + 1 end
-        if have > 400 then return end
+        local have, known = 0, builtin(c)
+        for _, r in pairs(db and db.spells or {}) do if not known[r.name or ""] then have = have + 1 end end
+        if have >= MAX_SPELLS then return end
         local spells = {}
         for e in data:gmatch("[^;]+") do
             local name, rank, level, cost, flags = e:match("^(.-)~(.-)~(%d+)~(%d+)~?(.*)$")

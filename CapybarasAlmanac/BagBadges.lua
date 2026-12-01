@@ -213,10 +213,12 @@ end)
 local SLOT_BUTTONS = { "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist", "Hands", "Waist", "Legs", "Feet",
                        "Finger0", "Finger1", "Trinket0", "Trinket1", "MainHand", "SecondaryHand", "Ranged" }
 local slotUpgrade = {}   -- inventory slot -> bag upgrade
+local slotBest = {}      -- inventory slot -> best to chase (cached for tooltips)
 
 local function paintSlots()
     if not (CharacterFrame and CharacterFrame:IsShown()) then return end
     wipe(slotUpgrade)
+    wipe(slotBest)
     local ok, ups = pcall(ns.Gear.BagUpgrades)
     for _, u in ipairs(ok and ups or {}) do
         local req = select(5, ns.C.GetItemInfo(u.link)) or 0
@@ -263,7 +265,14 @@ slotLines = function(self)
         GameTooltip:Show()
         return
     end
-    local okB, best = pcall(ns.Research.Best, id)
+    -- WoW rebuilds this tooltip several times a second: look it up once
+    -- per slot until the badges are repainted.
+    local okB, best = true, slotBest[id]
+    if best == nil then
+        okB, best = pcall(ns.Research.Best, id)
+        slotBest[id] = okB and best or false
+    end
+    best = best or nil
     if okB and best then
         local main = ns.Research.Describe(best)
         GameTooltip:AddLine(" ")
