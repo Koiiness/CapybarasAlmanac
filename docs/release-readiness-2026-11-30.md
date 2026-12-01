@@ -10,6 +10,11 @@ This report brings together four expert reviews of the addon: licensing and data
 | Publish on CurseForge | **Not yet** | 1. A new name (in progress). 2. The Icy Veins talent builds need permission, or our own builds. 3. Packaging setup. |
 | A light, efficient addon | **Mostly** | Saved data keeps growing (recipes per character, unfiltered prices), and some background work runs with the window closed. |
 
+> **Update (2026-11-30):** Done since this report:
+> - the rename to Capybaras' Almanac;
+> - the guild-sharing security fixes;
+> - the Icy Veins talent builds are replaced by our own (one per spec and play style), so Icy Veins' permission is no longer needed. The Ret stat priority comment still names Icy Veins as where that ordering was checked.
+
 ## 1. Name and branding
 
 - "Forever Companion" is **already taken on CurseForge** by another WoW Forever addon ([forever-companion](https://www.curseforge.com/wow/addons/forever-companion), All Rights Reserved). CurseForge also asks that names not include the game's name.

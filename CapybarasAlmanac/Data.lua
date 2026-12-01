@@ -237,298 +237,1199 @@ D.DungeonFaction = { ["Ragefire Chasm"] = "Horde", ["The Stockade"] = "Alliance"
 
 
 ----------------------------------------------------------------------
--- WoW Forever talent builds: the order to spend points, one entry per
--- pick ("Talent:points"). Used to say which talent is best to take next.
--- From Icy Veins' WoW Forever leveling guides (their talent calculators'
--- point order), checked 2026-11-29. Add more specs in the same format.
+-- WoW Forever talent builds: our own, made for Forever's talent trees
+-- (patch 1.60.1) and checked point by point (51 points, row and
+-- prerequisite rules). Fun first: talents you feel come early, simple
+-- rotations, little downtime. One per play style (Settings): solo, group,
+-- and both (often the same as solo: { same_as = "solo" }).
+-- order: the order to spend points, one entry per pick ("Talent:points").
+-- notes: a short "why" shown with that pick.
 ----------------------------------------------------------------------
 D.ForeverBuilds = {
     DRUID = {
         Balance = {
-            name = "Balance leveling (10-60)",
-            source = "Icy Veins' WoW Forever Balance Druid leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/balance-druid-leveling",
-            order = "Starlight Wrath:5,Nature's Reach:2,Moonglow:1,Nature's Majesty:2,Nature's Splendor:1,Moonglow:2,"
-                .. "Genesis:2,Insect Swarm:1,Nature's Focus:5,Reflection:3,Genesis:3,Moon and Stars:1,Nature's Grace:1,"
-                .. "Eclipse:3,Moon and Stars:1,Improved Starfire:2,Vengeance:3,Moonkin Form:1,Vengeance:2,Naturalist:2,"
-                .. "Bloom:1,Naturalist:3,Heart of the Wild:4",
+            solo = {
+                name = "Balance",
+                summary = "Fast, cheap Wrath, Insect Swarm, stuns and roots for safety, then Moonkin Form and Naturalist for damage.",
+                order = "Starlight Wrath:5,Moonglow:3,Nature's Majesty:2,Nature's Splendor:1,Improved Entangling Roots:3,"
+                .. "Moon and Stars:1,Insect Swarm:1,Moon and Stars:1,Improved Starfire:2,Vengeance:1,"
+                .. "Nature's Grace:1,Eclipse:3,Vengeance:4,Nature's Reach:2,Moonkin Form:1,Genesis:5,Overgrowth:2,"
+                .. "Heart of the Wild:5,Naturalist:5,Reflection:3",
+                notes = {
+                    ["Starlight Wrath"] = "Wrath casts faster and costs half the mana",
+                    ["Moonglow"] = "Damage spells cost less: less drinking",
+                    ["Nature's Splendor"] = "Longer Moonfire and Rejuvenation",
+                    ["Improved Entangling Roots"] = "Roots hold even while you nuke",
+                    ["Insect Swarm"] = "New DoT that makes mobs miss",
+                    ["Improved Starfire"] = "Starfire can stun the mob",
+                    ["Nature's Grace"] = "Crits speed up your next casts",
+                    ["Eclipse"] = "Wrath sets up faster Starfires",
+                    ["Moonkin Form"] = "Moonkin: more damage, armor and a party crit aura",
+                    ["Overgrowth"] = "Root extra mobs at once",
+                    ["Naturalist"] = "10% more damage from everything",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Balance",
+                summary = "Moonkin with big Nature and Arcane crits, more hit, and Innervate that refills you and a friend.",
+                order = "Starlight Wrath:5,Moonglow:3,Nature's Reach:2,Nature's Majesty:2,Nature's Splendor:1,"
+                .. "Moon and Stars:2,Insect Swarm:1,Vengeance:4,Nature's Grace:1,Eclipse:3,Vengeance:1,Dreamstate:5,"
+                .. "Moonkin Form:1,Genesis:5,Heart of the Wild:5,Naturalist:5,Reflection:3,Improved Starfire:2",
+                notes = {
+                    ["Starlight Wrath"] = "Wrath casts faster and costs half the mana",
+                    ["Nature's Reach"] = "Fewer misses and longer range",
+                    ["Insect Swarm"] = "New DoT that makes mobs miss",
+                    ["Vengeance"] = "Nature and Arcane crits hit much harder",
+                    ["Nature's Grace"] = "Crits speed up your next casts",
+                    ["Dreamstate"] = "Innervate the healer and refill yourself too",
+                    ["Moonkin Form"] = "Moonkin: more damage and a party crit aura",
+                    ["Naturalist"] = "10% more damage from everything",
+                },
+            },
         },
         ["Feral (Cat)"] = {
-            name = "Feral leveling (10-60)",
-            source = "Icy Veins' WoW Forever Feral Druid leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/feral-druid-leveling",
-            order = "Ferocity:5,Feral Instinct:3,Feral Swiftness:2,Feral Charge:1,Savage Fury:2,Sharpened Claws:2,"
-                .. "Lacerate:1,Blood Frenzy:2,Predatory Discipline:1,Predatory Strikes:1,Leader of the Pack:1,"
-                .. "Natural Instinct:2,Predatory Strikes:2,Rend and Tear:5,Primal Bite:1,Shifting Power:1,"
-                .. "Heart of the Wild:5,Naturalist:5,Genesis:5,Nature's Reach:2,Nature's Majesty:2",
+            solo = {
+                name = "Feral (Cat)",
+                summary = "Fast cat with cheap attacks, a leap to the mob's back, extra combo points and strong bleeds.",
+                order = "Ferocity:5,Feral Swiftness:2,Furor:3,Feral Charge:1,Sharpened Claws:2,Savage Fury:2,"
+                .. "Predatory Strikes:3,Blood Frenzy:2,Leader of the Pack:1,Predatory Discipline:1,"
+                .. "Natural Instinct:2,Shredding Attacks:1,Rend and Tear:5,Shifting Power:1,Furor:2,"
+                .. "Shredding Attacks:2,Thick Hide:3,Heart of the Wild:5,Naturalist:5,Feral Instinct:3",
+                notes = {
+                    ["Ferocity"] = "Claw and Rake cost less: more attacks",
+                    ["Feral Swiftness"] = "Cat Form runs 30% faster",
+                    ["Feral Charge"] = "In Cat Form, leap behind the mob",
+                    ["Sharpened Claws"] = "More crits in forms",
+                    ["Predatory Strikes"] = "Much more attack power in forms",
+                    ["Blood Frenzy"] = "Crits give an extra combo point",
+                    ["Leader of the Pack"] = "Crit aura for you and your party",
+                    ["Natural Instinct"] = "Bigger crits and stronger self-heals",
+                    ["Rend and Tear"] = "More damage on bleeding mobs",
+                    ["Shifting Power"] = "New button: turn mana into Energy",
+                    ["Heart of the Wild"] = "More Strength in Cat Form",
+                    ["Naturalist"] = "10% more damage from everything",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Feral (Cat)",
+                summary = "Shred from behind, extra combo points, Leader of the Pack for the party, bleeds that hit hard.",
+                order = "Ferocity:5,Furor:5,Sharpened Claws:2,Savage Fury:2,Feral Charge:1,Predatory Strikes:3,"
+                .. "Blood Frenzy:2,Leader of the Pack:1,Shredding Attacks:3,Predatory Discipline:1,Rend and Tear:5,"
+                .. "Shifting Power:1,Natural Instinct:2,Feral Swiftness:2,Heart of the Wild:5,Naturalist:5,"
+                .. "Natural Shapeshifter:3,Feral Instinct:3",
+                notes = {
+                    ["Ferocity"] = "Claw and Rake cost less: more attacks",
+                    ["Furor"] = "Energy back when you shift into Cat Form",
+                    ["Feral Charge"] = "In Cat Form, leap behind the mob",
+                    ["Blood Frenzy"] = "Crits give an extra combo point",
+                    ["Leader of the Pack"] = "Crit aura for the whole party",
+                    ["Shredding Attacks"] = "Cheap Shred: you are behind the mob in groups",
+                    ["Rend and Tear"] = "More damage on bleeding mobs",
+                    ["Shifting Power"] = "New button: turn mana into Energy",
+                    ["Naturalist"] = "10% more damage from everything",
+                },
+            },
+        },
+        ["Feral (Bear)"] = {
+            solo = {
+                name = "Feral (Bear)",
+                summary = "Tough bear that dodges a lot, gains rage fast, Swipes extra mobs and heals well between fights.",
+                order = "Ferocity:5,Feral Swiftness:2,Thick Hide:3,Feral Charge:1,Savage Fury:2,Sharpened Claws:2,"
+                .. "Blood Frenzy:2,Predatory Strikes:3,Leader of the Pack:1,Natural Instinct:2,Feral Instinct:2,"
+                .. "Natural Reaction:5,Primal Bite:1,Heart of the Wild:5,Feral Instinct:1,Furor:5,Naturalist:5,"
+                .. "Lacerate:1,Brutal Impact:2,Rend and Tear:1",
+                notes = {
+                    ["Ferocity"] = "Maul and Swipe cost less rage",
+                    ["Feral Swiftness"] = "More dodge, and a faster Cat Form to travel",
+                    ["Thick Hide"] = "Much more armor in forms",
+                    ["Feral Charge"] = "Charge in, root and interrupt",
+                    ["Blood Frenzy"] = "Crits give extra rage",
+                    ["Leader of the Pack"] = "Crit aura for you and your party",
+                    ["Natural Instinct"] = "Bigger crits and stronger self-heals",
+                    ["Feral Instinct"] = "Stronger Swipe when an extra mob joins",
+                    ["Natural Reaction"] = "More dodge, and dodges give rage",
+                    ["Primal Bite"] = "New hard-hitting, high-threat bite",
+                    ["Heart of the Wild"] = "20% more Stamina in Bear Form",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Feral (Bear)",
+                summary = "Dungeon tank: lots of armor and dodge, strong threat from Swipe, Lacerate and Primal Bite.",
+                order = "Ferocity:5,Thick Hide:3,Feral Instinct:2,Feral Charge:1,Savage Fury:2,Sharpened Claws:2,"
+                .. "Lacerate:1,Blood Frenzy:2,Predatory Strikes:2,Leader of the Pack:1,Feral Instinct:1,"
+                .. "Predatory Strikes:1,Brutal Impact:2,Natural Reaction:5,Primal Bite:1,Heart of the Wild:5,"
+                .. "Feral Swiftness:2,Furor:5,Naturalist:5,Natural Instinct:2,Rend and Tear:1",
+                notes = {
+                    ["Ferocity"] = "Maul and Swipe cost less rage",
+                    ["Thick Hide"] = "Much more armor in forms",
+                    ["Feral Instinct"] = "Stronger Swipe: hold aggro on packs",
+                    ["Feral Charge"] = "Charge in, root and interrupt",
+                    ["Lacerate"] = "Stacking bleed with high threat",
+                    ["Blood Frenzy"] = "Crits give extra rage",
+                    ["Leader of the Pack"] = "Crit aura for the whole party",
+                    ["Brutal Impact"] = "Bash more often: stun or interrupt casters",
+                    ["Natural Reaction"] = "More dodge, and dodges give rage",
+                    ["Primal Bite"] = "New hard-hitting, high-threat bite",
+                    ["Heart of the Wild"] = "20% more Stamina in Bear Form",
+                    ["Furor"] = "Rage when you shift into Bear Form",
+                },
+            },
         },
         Restoration = {
-            name = "Restoration leveling (10-60)",
-            source = "Icy Veins' WoW Forever Restoration Druid leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/restoration-druid-leveling",
-            order = "Starlight Wrath:5,Nature's Focus:5,Reflection:3,Nature's Reach:2,Nature's Majesty:2,Moonglow:1,"
-                .. "Nature's Splendor:1,Moonglow:2,Genesis:2,Insect Swarm:1,Naturalist:2,Bloom:1,Naturalist:3,"
-                .. "Gift of Nature:1,Swiftmend:1,Gift of Nature:4,Nature's Swiftness:1,Living Spirit:3,"
-                .. "Improved Rejuvenation:3,Improved Regrowth:5,Wild Growth:1,Genesis:2",
+            solo = {
+                name = "Restoration",
+                summary = "Healer who quests well: more damage, free heals from Bloom and Swiftmend, then a cheap fast Wrath.",
+                order = "Heart of the Wild:5,Naturalist:5,Reflection:3,Bloom:1,Gift of Nature:1,Swiftmend:1,"
+                .. "Improved Rejuvenation:3,Gift of Nature:1,Nature's Swiftness:1,Living Spirit:3,Gift of Nature:1,"
+                .. "Improved Regrowth:5,Wild Growth:1,Starlight Wrath:5,Moonglow:3,Nature's Majesty:2,"
+                .. "Nature's Splendor:1,Moon and Stars:2,Genesis:2,Insect Swarm:1,Gift of Nature:2,Genesis:2",
+                notes = {
+                    ["Heart of the Wild"] = "More Int; also helps Bear and Cat Form",
+                    ["Naturalist"] = "10% more damage and faster Healing Touch",
+                    ["Reflection"] = "Mana keeps coming back while you cast",
+                    ["Bloom"] = "Free heal when Rejuvenation or Regrowth ends",
+                    ["Swiftmend"] = "Instant big heal button",
+                    ["Nature's Swiftness"] = "Instant spell for emergencies",
+                    ["Wild Growth"] = "New party heal over time",
+                    ["Starlight Wrath"] = "Wrath casts faster and costs half the mana",
+                    ["Moonglow"] = "Damage spells cost less: less drinking",
+                    ["Insect Swarm"] = "New DoT that makes mobs miss",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Restoration",
+                summary = "Dungeon healer: strong HoTs, Swiftmend and Wild Growth, Nature's Swiftness, and mana that lasts.",
+                order = "Heart of the Wild:5,Reflection:3,Naturalist:2,Bloom:1,Gift of Nature:4,Swiftmend:1,"
+                .. "Improved Rejuvenation:3,Gift of Nature:1,Living Spirit:3,Naturalist:3,Nature's Swiftness:1,"
+                .. "Improved Regrowth:4,Wild Growth:1,Improved Regrowth:1,Genesis:5,Tranquil Spirit:5,"
+                .. "Nature's Focus:5,Subtlety:3",
+                notes = {
+                    ["Heart of the Wild"] = "More Intellect: more mana",
+                    ["Reflection"] = "Mana keeps coming back while you cast",
+                    ["Bloom"] = "Free heal when Rejuvenation or Regrowth ends",
+                    ["Gift of Nature"] = "All heals 10% stronger",
+                    ["Swiftmend"] = "Instant big heal button",
+                    ["Nature's Swiftness"] = "Instant spell for emergencies",
+                    ["Wild Growth"] = "New party heal over time",
+                    ["Genesis"] = "HoTs heal 10% more",
+                    ["Tranquil Spirit"] = "Cheaper Healing Touch",
+                    ["Nature's Focus"] = "Heals are not pushed back when you are hit",
+                },
+            },
         },
     },
     HUNTER = {
         ["Beast Mastery"] = {
-            name = "Beast Mastery leveling (10-60)",
-            source = "Icy Veins' WoW Forever Beast Mastery Hunter leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/beast-mastery-hunter-leveling",
-            order = "Deadly Aspects:5,Focused Fire:2,Improved Revive Pet:2,Endurance Training:1,Pathfinding:2,"
-                .. "Bestial Swiftness:1,Unleashed Fury:2,Summon Hawk:1,Unleashed Fury:3,Ferocity:1,Bestial Discipline:2,"
-                .. "Ferocity:4,Intimidation:1,Frenzy:3,Bestial Wrath:1,Frenzy:1,Lethal Attacks:5,Careful Aim:5,"
-                .. "Rapid Killing:2,Improved Tracking:5,Improved Stings:2",
+            solo = {
+                name = "Beast Mastery",
+                summary = "Your pet does the heavy lifting: attack-speed procs, hawks, a stun and Bestial Wrath, with little downtime.",
+                order = "Deadly Aspects:5,Focused Fire:2,Endurance Training:3,Unleashed Fury:5,Summon Hawk:1,"
+                .. "Bestial Swiftness:1,Ferocity:3,Intimidation:1,Pathfinding:2,Spirit Bond:2,Ferocity:2,Frenzy:5,"
+                .. "Bestial Wrath:1,Bestial Discipline:2,Endurance Training:2,Lethal Attacks:5,Careful Aim:5,"
+                .. "Rapid Killing:2,Improved Arcane Shot:2",
+                notes = {
+                    ["Deadly Aspects"] = "Aspect of the Hawk procs fast shooting",
+                    ["Focused Fire"] = "You and your pet both hit harder",
+                    ["Summon Hawk"] = "New button: a hawk joins the fight",
+                    ["Intimidation"] = "Button: your pet stuns the target",
+                    ["Pathfinding"] = "Faster Aspect of the Cheetah between quests",
+                    ["Spirit Bond"] = "You and your pet heal over time: less eating",
+                    ["Frenzy"] = "Pet crits make it attack faster",
+                    ["Bestial Wrath"] = "Button: pet goes berserk for 18 sec",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Beast Mastery",
+                summary = "Pet damage plus Trueshot Aura for the group; cheaper shots and mana while casting keep you firing.",
+                order = "Deadly Aspects:5,Focused Fire:2,Endurance Training:3,Unleashed Fury:5,Summon Hawk:1,"
+                .. "Bestial Swiftness:1,Ferocity:5,Intimidation:1,Bestial Discipline:2,Frenzy:5,Bestial Wrath:1,"
+                .. "Lethal Attacks:5,Careful Aim:5,Rapid Killing:2,Efficiency:3,Trueshot Aura:1,Mortal Shots:4",
+                notes = {
+                    ["Deadly Aspects"] = "Aspect of the Hawk procs fast shooting",
+                    ["Summon Hawk"] = "New button: a hawk joins the fight",
+                    ["Intimidation"] = "Button: pet stun, high threat to save a healer",
+                    ["Bestial Discipline"] = "Mana while casting: shoot longer",
+                    ["Bestial Wrath"] = "Button: pet goes berserk for 18 sec",
+                    ["Trueshot Aura"] = "More attack power for the whole group",
+                },
+            },
         },
         Marksmanship = {
-            name = "Marksmanship leveling (10-60)",
-            source = "Icy Veins' WoW Forever Marksmanship Hunter leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/marksmanship-hunter-leveling",
-            order = "Lethal Attacks:5,Careful Aim:5,Rapid Killing:2,Improved Stings:3,Trueshot Aura:1,Mortal Shots:4,"
-                .. "Rapid Recuperation:2,Mortal Shots:1,Barrage:2,Ranged Weapon Specialization:5,Sniper Shot:1,"
-                .. "Deadly Aspects:5,Focused Fire:2,Improved Revive Pet:2,Endurance Training:1,Pathfinding:2,"
-                .. "Bestial Swiftness:1,Barrage:1,Unleashed Fury:2,Summon Hawk:1,Unleashed Fury:3",
+            solo = {
+                name = "Marksmanship",
+                summary = "Sharpshooter: crits, cheap shots and mana back from stings; Sniper Shot opens from far away.",
+                order = "Lethal Attacks:5,Efficiency:3,Improved Stings:2,Rapid Killing:2,Improved Arcane Shot:3,"
+                .. "Trueshot Aura:1,Careful Aim:5,Rapid Recuperation:2,Efficiency:2,Ranged Weapon Specialization:5,"
+                .. "Sniper Shot:1,Deadly Aspects:5,Mortal Shots:5,Focused Fire:2,Endurance Training:3,Pathfinding:2,"
+                .. "Scatter Shot:1,Improved Arcane Shot:2",
+                notes = {
+                    ["Efficiency"] = "Shots and stings cost less mana: drink less",
+                    ["Rapid Killing"] = "Kills power up your next shot",
+                    ["Improved Arcane Shot"] = "Arcane Shot ready more often",
+                    ["Trueshot Aura"] = "More ranged attack power, always on",
+                    ["Rapid Recuperation"] = "Serpent Sting gives mana while casting",
+                    ["Sniper Shot"] = "Button: long-range opener that hits hard",
+                    ["Deadly Aspects"] = "Aspect of the Hawk procs fast shooting",
+                    ["Scatter Shot"] = "Button: disorient a mob that reaches you",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Marksmanship",
+                summary = "Ranged damage dealer with Trueshot Aura for the group, big crits and stronger Multi-Shot.",
+                order = "Lethal Attacks:5,Careful Aim:5,Rapid Killing:2,Efficiency:3,Trueshot Aura:1,Mortal Shots:5,"
+                .. "Barrage:3,Rapid Recuperation:1,Ranged Weapon Specialization:5,Sniper Shot:1,"
+                .. "Rapid Recuperation:1,Efficiency:2,Improved Stings:3,Hawk Eye:3,Improved Arcane Shot:1,"
+                .. "Deadly Aspects:5,Focused Fire:2,Endurance Training:3",
+                notes = {
+                    ["Careful Aim"] = "Intellect adds attack power",
+                    ["Rapid Killing"] = "Kills power up your next shot",
+                    ["Trueshot Aura"] = "More attack power for the whole group",
+                    ["Mortal Shots"] = "Ranged crits hit much harder",
+                    ["Barrage"] = "Multi-Shot and Aimed Shot hit harder",
+                    ["Sniper Shot"] = "Button: long-range shot that hits hard",
+                    ["Hawk Eye"] = "Longer range: stay safe behind the group",
+                },
+            },
         },
         Survival = {
-            name = "Survival leveling (10-60)",
-            source = "Icy Veins' WoW Forever Survival Hunter leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/survival-hunter-leveling",
-            order = "Improved Tracking:5,Savage Strikes:2,Survivalist:3,Surefooted:3,Clever Traps:2,Predator's Edge:5,"
-                .. "Strider Kick:1,Resourcefulness:2,Expose Prey:2,Deadly Aspects:5,Focused Fire:2,Lethal Attacks:5,"
-                .. "Careful Aim:5,Lightning Reflexes:5,Lacerating Strikes:1,Survival Tactics:2,"
-                .. "Survivalist's Discipline:1",
+            solo = {
+                name = "Survival",
+                summary = "Tough hunter who fights up close with the pet: Mongoose procs, Counterattack, a dash kick and bleeds.",
+                order = "Improved Tracking:5,Savage Strikes:2,Survivalist:3,Deterrence:1,Surefooted:3,Survivalist:2,"
+                .. "Counterattack:1,Predator's Edge:3,Strider Kick:1,Expose Prey:2,Resourcefulness:2,"
+                .. "Lightning Reflexes:5,Lacerating Strikes:1,Predator's Edge:2,Deflection:4,"
+                .. "Survivalist's Discipline:2,Deadly Aspects:5,Focused Fire:2,Endurance Training:3,Pathfinding:2",
+                notes = {
+                    ["Improved Tracking"] = "Track the mob type you fight: +5% damage",
+                    ["Survivalist"] = "More health: survive mistakes",
+                    ["Deterrence"] = "Button: dodge and parry a lot for 10 sec",
+                    ["Counterattack"] = "Button after a parry: hit and root",
+                    ["Strider Kick"] = "Button: kick and run faster",
+                    ["Expose Prey"] = "Hunter's Mark gives Mongoose Bite procs",
+                    ["Resourcefulness"] = "Cheaper melee; crits give mana back",
+                    ["Lightning Reflexes"] = "+15% Agility: more damage, more dodge",
+                    ["Lacerating Strikes"] = "Mongoose Bite adds a bleed",
+                    ["Deadly Aspects"] = "Aspect of the Beast procs fast melee swings",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Survival",
+                summary = "Agile hunter with longer traps, steadier Feign Death and Mongoose procs; adds crits from Marksmanship.",
+                order = "Improved Tracking:5,Savage Strikes:2,Survivalist:3,Surefooted:3,Clever Traps:2,Deterrence:1,"
+                .. "Counterattack:1,Predator's Edge:3,Expose Prey:2,Survival Tactics:2,Resourcefulness:1,"
+                .. "Lightning Reflexes:5,Lacerating Strikes:1,Predator's Edge:2,Resourcefulness:1,Survivalist:2,"
+                .. "Survivalist's Discipline:2,Strider Kick:1,Deflection:2,Lethal Attacks:5,Careful Aim:5",
+                notes = {
+                    ["Improved Tracking"] = "Track the mob type you fight: +5% damage",
+                    ["Surefooted"] = "More hit: fewer misses",
+                    ["Clever Traps"] = "Freezing Trap holds mobs longer",
+                    ["Expose Prey"] = "Hunter's Mark gives Mongoose Bite procs",
+                    ["Survival Tactics"] = "Feign Death fails less: drop aggro safely",
+                    ["Lightning Reflexes"] = "+15% Agility: more damage, more dodge",
+                    ["Lacerating Strikes"] = "Mongoose Bite adds a bleed",
+                },
+            },
         },
     },
     MAGE = {
         Arcane = {
-            name = "Arcane leveling (10-60)",
-            source = "Icy Veins' WoW Forever Arcane Mage leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/arcane-mage-leveling",
-            order = "Wand Specialization:2,Improved Channeling:3,Missile Barrage:2,Arcane Concentration:3,Arcane Blast:1,"
-                .. "Precision:2,Improved Channeling:2,Arcane Concentration:2,Arcane Wrath:1,Arcane Meditation:3,"
-                .. "Arcane Subtlety:1,Presence of Mind:1,Arcane Mind:5,Arcane Instability:3,Arcane Subtlety:1,"
-                .. "Arcane Power:1,Incineration:5,Accelerant:5,Improved Fire Blast:2,Ignite:2,Pyroblast:1,Heating Up:1,"
-                .. "Ignite:1,Precision:1",
+            solo = {
+                name = "Arcane",
+                summary = "Missile procs, Arcane Blast and Wrath, Clearcasting for free casts, then Arcane Power to burst things down.",
+                order = "Improved Channeling:3,Wand Specialization:2,Missile Barrage:2,Arcane Concentration:3,"
+                .. "Arcane Blast:1,Arcane Concentration:2,Arcane Impact:3,Arcane Wrath:1,Arcane Meditation:3,"
+                .. "Presence of Mind:1,Arcane Mind:4,Arcane Instability:3,Arcane Mind:1,Arcane Resilience:1,"
+                .. "Arcane Power:1,Accelerant:5,Incineration:5,Improved Channeling:2,Arcane Resilience:2,"
+                .. "Improved Counterspell:2,Precision:3,Arcane Geometry:1",
+                notes = {
+                    ["Improved Channeling"] = "Missiles keep firing while mobs hit you",
+                    ["Missile Barrage"] = "Procs fast, free Arcane Missiles: you see it light up",
+                    ["Arcane Concentration"] = "Free spells now and then: less drinking",
+                    ["Arcane Blast"] = "New button: stacks up big hits, watch the mana",
+                    ["Arcane Wrath"] = "New nuke that grows with your max mana",
+                    ["Arcane Meditation"] = "Mana keeps coming back while you cast",
+                    ["Presence of Mind"] = "Instant cast on demand, great for emergencies",
+                    ["Arcane Power"] = "30% more damage for 15 sec: your burst button",
+                    ["Accelerant"] = "Faster Arcane Wrath (and Fireball)",
+                    ["Incineration"] = "More Arcane Blast crits",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Arcane",
+                summary = "Big burst with Arcane Blast, Wrath and Arcane Power, less threat, plus a silencing Counterspell.",
+                order = "Improved Channeling:3,Wand Specialization:2,Missile Barrage:2,Arcane Subtlety:2,"
+                .. "Arcane Concentration:1,Arcane Blast:1,Arcane Concentration:4,Arcane Impact:3,Arcane Wrath:1,"
+                .. "Arcane Meditation:3,Presence of Mind:1,Arcane Mind:5,Arcane Instability:3,Arcane Power:1,"
+                .. "Precision:3,Accelerant:5,Incineration:5,Improved Counterspell:2,Improved Channeling:2,"
+                .. "Arcane Geometry:2",
+                notes = {
+                    ["Arcane Subtlety"] = "30% less threat: the tank keeps aggro",
+                    ["Missile Barrage"] = "Procs fast, free Arcane Missiles",
+                    ["Arcane Blast"] = "New button: stacks up big hits",
+                    ["Arcane Power"] = "30% more damage for 15 sec on bosses",
+                    ["Precision"] = "Fewer misses on dungeon bosses",
+                    ["Improved Counterspell"] = "Counterspell also silences: stops caster mobs",
+                },
+            },
         },
         Fire = {
-            name = "Fire leveling (10-60)",
-            source = "Icy Veins' WoW Forever Fire Mage leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/fire-mage-leveling",
-            order = "Wand Specialization:2,Improved Channeling:3,Missile Barrage:2,Arcane Concentration:3,Arcane Blast:1,"
-                .. "Precision:2,Improved Channeling:2,Arcane Concentration:2,Arcane Meditation:3,Incineration:5,"
-                .. "Accelerant:5,Improved Fire Blast:2,Ignite:2,Pyroblast:1,Heating Up:1,Ignite:3,Improved Scorch:1,"
-                .. "Blast Wave:1,Critical Mass:3,Improved Scorch:1,Fire Power:3,Improved Scorch:1,Master of Elements:1,"
-                .. "Combustion:1",
+            solo = {
+                name = "Fire",
+                summary = "Fast Fireballs, stun procs, Pyroblast and Blast Wave for extra mobs; big crits that burn and refund mana.",
+                order = "Accelerant:5,Impact:3,Ignite:2,Pyroblast:1,Improved Fire Blast:2,Burning Soul:2,Heating Up:1,"
+                .. "Master of Elements:3,Ignite:1,Blast Wave:1,Critical Mass:3,Ignite:2,Fire Power:3,Burning Soul:1,"
+                .. "Combustion:1,Incineration:5,Arcane Resilience:3,Wand Specialization:2,Arcane Concentration:5,"
+                .. "Precision:3,Flame Throwing:2",
+                notes = {
+                    ["Accelerant"] = "Fireball casts much faster: you feel it at once",
+                    ["Impact"] = "Fire spells can stun: mobs stop hitting you",
+                    ["Pyroblast"] = "New big opener button",
+                    ["Improved Fire Blast"] = "Fire Blast more often, from further away",
+                    ["Burning Soul"] = "Casts are not pushed back when you are hit",
+                    ["Heating Up"] = "Crits make your next Pyroblast cast faster",
+                    ["Master of Elements"] = "Crits give mana back: less drinking",
+                    ["Blast Wave"] = "Instant AoE and slow when an extra mob joins",
+                    ["Combustion"] = "Crit burst button for tough fights",
+                    ["Arcane Concentration"] = "Free spells now and then: less drinking",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Fire",
+                summary = "Steady fire damage with less threat, AoE pulls with Flamestrike and Blast Wave, and Combustion burst.",
+                order = "Accelerant:5,Ignite:5,Pyroblast:1,Burning Soul:3,Improved Fire Blast:1,Heating Up:1,"
+                .. "Master of Elements:3,Improved Fire Blast:1,Blast Wave:1,Critical Mass:3,Improved Flamestrike:3,"
+                .. "Fire Power:3,Combustion:1,Incineration:5,Improved Scorch:3,Precision:3,Arcane Resilience:3,"
+                .. "Wand Specialization:2,Arcane Concentration:4",
+                notes = {
+                    ["Accelerant"] = "Fireball casts much faster",
+                    ["Ignite"] = "Crits keep burning: big, visible damage",
+                    ["Burning Soul"] = "30% less threat and no pushback",
+                    ["Heating Up"] = "Crits make your next Pyroblast cast faster",
+                    ["Improved Flamestrike"] = "More crits when the group pulls a pack",
+                    ["Combustion"] = "Crit burst button for bosses",
+                    ["Improved Scorch"] = "Stacks fire damage taken on long fights",
+                    ["Precision"] = "Fewer misses on dungeon bosses",
+                },
+            },
         },
         Frost = {
-            name = "Frost leveling (10-60)",
-            source = "Icy Veins' WoW Forever Frost Mage leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/frost-mage-leveling",
-            order = "Precision:2,Improved Frostbolt:3,Frostbite:3,Improved Frostbolt:2,Ice Lance:1,Ice Shards:4,Shatter:3,"
-                .. "Ice Shards:1,Ice Block:1,Fingers of Frost:2,Cold Snap:1,Improved Cone of Cold:3,Frost Channeling:3,"
-                .. "Improved Blizzard:1,Ice Barrier:1,Precision:1,Winter's Chill:5,Arctic Reach:2,Permafrost:2,"
-                .. "Improved Blizzard:2,Frost Warding:1,Arcane Resilience:3,Wand Specialization:2,Arcane Subtlety:2",
+            solo = {
+                name = "Frost",
+                summary = "Freeze, Ice Lance and shatter: control mobs, kite safely, Ice Block and Ice Barrier keep you alive.",
+                order = "Improved Frostbolt:5,Frostbite:3,Improved Frost Nova:2,Ice Lance:1,Frost Channeling:3,"
+                .. "Ice Shards:1,Shatter:3,Ice Block:1,Ice Shards:1,Fingers of Frost:2,Cold Snap:1,Ice Shards:2,"
+                .. "Winter's Chill:5,Ice Barrier:1,Ice Shards:1,Arctic Reach:2,Improved Cone of Cold:3,Permafrost:3,"
+                .. "Precision:3,Frost Warding:2,Improved Blizzard:3,Arcane Resilience:3",
+                notes = {
+                    ["Improved Frostbolt"] = "Frostbolt casts much faster",
+                    ["Frostbite"] = "Chills can freeze mobs in place",
+                    ["Improved Frost Nova"] = "Frost Nova more often: easy kiting",
+                    ["Ice Lance"] = "Instant hit, huge on frozen targets",
+                    ["Frost Channeling"] = "Frost spells cost less: less drinking",
+                    ["Shatter"] = "Big crits on frozen mobs",
+                    ["Ice Block"] = "Panic button: 10 sec of safety",
+                    ["Fingers of Frost"] = "Procs that make Ice Lance hit hard",
+                    ["Cold Snap"] = "Resets Frost Nova and Ice Block",
+                    ["Ice Barrier"] = "Shield plus more frost damage",
+                    ["Permafrost"] = "Longer, stronger slows while kiting",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Frost",
+                summary = "Fast Frostbolts with big crits, less threat, strong Blizzard pulls and Ice Barrier for safety.",
+                order = "Improved Frostbolt:5,Ice Shards:5,Ice Lance:1,Frost Channeling:3,Improved Blizzard:1,"
+                .. "Arctic Reach:2,Ice Block:1,Shatter:3,Cold Snap:1,Fingers of Frost:2,Improved Blizzard:2,"
+                .. "Winter's Chill:5,Ice Barrier:1,Precision:3,Improved Cone of Cold:3,Frost Warding:2,Frostbite:3,"
+                .. "Wand Specialization:2,Arcane Resilience:3,Arcane Concentration:3",
+                notes = {
+                    ["Ice Shards"] = "Frost crits hit much harder",
+                    ["Frost Channeling"] = "30% less threat and cheaper spells",
+                    ["Improved Blizzard"] = "Blizzard slows packs for the tank",
+                    ["Ice Lance"] = "Instant hit, huge on frozen targets",
+                    ["Fingers of Frost"] = "Procs that make Ice Lance hit hard",
+                    ["Ice Barrier"] = "Shield plus more frost damage",
+                    ["Precision"] = "Fewer misses on dungeon bosses",
+                },
+            },
         },
     },
     PALADIN = {
-        Retribution = {
-            name = "Retribution leveling (10-60)",
-            source = "Icy Veins' WoW Forever Retribution Paladin leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/retribution-paladin-leveling",
-            order = "Deflection:5,Improved Judgement:2,Conviction:3,Pursuit of Justice:2,Seal of Command:1,"
-                .. "Sanctified Judgement:2,Sacred Arbiter:1,Two-Handed Weapon Specialization:3,Sanctified Judgement:1,"
-                .. "Vengeance:3,Repentance:1,Vindication:1,Champion of the Light:5,Unsealed Wrath:1,Divine Strength:5,"
-                .. "Reverence:2,Improved Seals:3,Holy Conduit:2,Improved Seals:2,Purifying Power:2,Divine Precision:2,"
-                .. "Vindication:2",
-            notes = {
-                ["Deflection"] = "The guide's choice for soloing; Benediction (less mana) is its alternative.",
-                ["Pursuit of Justice"] = "Faster running: saves a lot of travel time all the way to 60.",
-                ["Repentance"] = "Crowd control; also boosts Judgement with Seal of Command.",
-                ["Champion of the Light"] = "Gear toward Spell Power and Intellect once you take this.",
+        Holy = {
+            solo = {
+                name = "Holy",
+                summary = "Healer who quests: stronger Seals, cheap Consecration and Holy Shock to hurt or heal, then faster runs.",
+                order = "Divine Strength:5,Improved Seals:5,Purifying Power:2,Holy Conduit:2,Divine Favor:1,"
+                .. "Divine Precision:2,Healing Light:3,Holy Shock:1,Consecrated Ground:2,Reverence:2,Holy Power:5,"
+                .. "Light's Vigil:1,Boundless Light:2,Infusion of Light:2,Benediction:5,Improved Judgement:2,"
+                .. "Conviction:3,Seal of Command:1,Pursuit of Justice:2,Sanctified Judgement:3",
+                notes = {
+                    ["Improved Seals"] = "Seals and Judgements hit harder: you feel it",
+                    ["Purifying Power"] = "Exorcism and Holy Wrath come back sooner",
+                    ["Holy Conduit"] = "Consecration and Exorcism cost much less",
+                    ["Divine Favor"] = "Button: next heal is a sure crit",
+                    ["Holy Shock"] = "Button: instant damage or instant heal",
+                    ["Consecrated Ground"] = "More Holy damage on enemies in Consecration",
+                    ["Light's Vigil"] = "Button: free Holy Shock that heals the party",
+                    ["Pursuit of Justice"] = "Run 15% faster everywhere",
+                    ["Seal of Command"] = "New Seal: extra Holy damage on your swings",
+                },
             },
-            -- The guide offers these swaps; points in the alternative count.
-            alts = { ["Deflection"] = "Benediction" },
+            both = {
+                name = "Holy",
+                summary = "Dungeon healer first, then Ret points for questing: cheaper instants, a damage Seal and faster runs.",
+                order = "Spiritual Focus:5,Healing Light:3,Reverence:2,Illumination:5,Divine Favor:1,Oath of Light:1,"
+                .. "Infusion of Light:2,Purifying Power:1,Holy Shock:1,Boundless Light:2,Purifying Power:1,"
+                .. "Divine Precision:1,Holy Power:5,Light's Vigil:1,Benediction:5,Improved Judgement:2,Conviction:3,"
+                .. "Seal of Command:1,Pursuit of Justice:2,Sanctified Judgement:3,Divine Intellect:4",
+                notes = {
+                    ["Illumination"] = "Crit heals refund mana: drink less",
+                    ["Divine Favor"] = "Button: next heal is a sure crit",
+                    ["Oath of Light"] = "Button: swear to your tank for bigger heals",
+                    ["Holy Shock"] = "Button: instant heal or instant damage",
+                    ["Light's Vigil"] = "Button: free Holy Shock that heals the party",
+                    ["Seal of Command"] = "New Seal: extra Holy damage on your swings",
+                    ["Pursuit of Justice"] = "Run 15% faster everywhere",
+                },
+            },
+            group = {
+                name = "Holy",
+                summary = "Dungeon healer: bigger heals, mana back on crits, instant Holy Shock and a party heal.",
+                order = "Spiritual Focus:5,Healing Light:3,Reverence:2,Illumination:5,Divine Favor:1,Oath of Light:1,"
+                .. "Infusion of Light:2,Purifying Power:1,Holy Shock:1,Boundless Light:2,Purifying Power:1,"
+                .. "Divine Precision:1,Holy Power:5,Light's Vigil:1,Divine Intellect:5,Guardian's Favor:2,"
+                .. "Sacred Duty:2,Benediction:5,Conviction:3,Improved Judgement:2,Divine Precision:1",
+                notes = {
+                    ["Spiritual Focus"] = "Heals are not slowed when you get hit",
+                    ["Illumination"] = "Crit heals refund mana: drink less",
+                    ["Divine Favor"] = "Button: next heal is a sure crit",
+                    ["Oath of Light"] = "Button: swear to your tank for bigger heals",
+                    ["Holy Shock"] = "Button: instant heal or instant damage",
+                    ["Light's Vigil"] = "Button: free Holy Shock that heals the party",
+                    ["Guardian's Favor"] = "Blessing of Protection more often",
+                    ["Conviction"] = "More crits, so more Illumination mana",
+                },
+            },
         },
         Protection = {
-            name = "Protection leveling (10-60)",
-            source = "Icy Veins' WoW Forever Protection Paladin leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/protection-paladin-leveling",
-            order = "Benediction:5,Conviction:3,Improved Judgement:2,Pursuit of Justice:2,Redoubt:5,Precision:3,"
-                .. "Sacred Duty:2,Shield Specialization:2,Templar's Bulwark:1,Toughness:2,Swift Judgement:1,"
-                .. "Improved Righteous Fury:3,Anticipation:1,Holy Shield:1,Reckoning:5,Iron Creed:3,Anticipation:1,"
-                .. "Shieldsworn:1,Anticipation:3,Sanctified Judgement:3,Sacred Arbiter:1,Toughness:1",
+            solo = {
+                name = "Protection",
+                summary = "Tough shield paladin: blocks refund mana, extra attacks and Holy Shield let you pull several mobs.",
+                order = "Redoubt:5,Precision:3,Sacred Duty:2,Shield Specialization:2,Templar's Bulwark:1,Toughness:2,"
+                .. "Swift Judgement:1,Improved Righteous Fury:3,Toughness:1,Holy Shield:1,Reckoning:5,Iron Creed:3,"
+                .. "Toughness:1,Shieldsworn:1,Benediction:5,Improved Judgement:2,Conviction:3,Seal of Command:1,"
+                .. "Pursuit of Justice:2,Sanctified Judgement:3,Vindication:3,Toughness:1",
+                notes = {
+                    ["Shield Specialization"] = "Blocks give mana back: drink less",
+                    ["Templar's Bulwark"] = "Emergency button: big shield for 8 sec",
+                    ["Swift Judgement"] = "Extra Judgement button with its own cooldown",
+                    ["Improved Righteous Fury"] = "Keep Righteous Fury on: take 9% less damage",
+                    ["Holy Shield"] = "Button: block more and hurt attackers",
+                    ["Reckoning"] = "Blocks and crits on you give extra attacks",
+                    ["Shieldsworn"] = "Holy Strike hits with your shield, more often",
+                    ["Pursuit of Justice"] = "Run 15% faster everywhere",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Protection",
+                summary = "Dungeon tank: Holy Shield and Holy Strike threat, less damage taken and strong emergency buttons.",
+                order = "Redoubt:5,Precision:3,Sacred Duty:2,Shield Specialization:2,Templar's Bulwark:1,Toughness:2,"
+                .. "Improved Righteous Fury:3,Swift Judgement:1,Anticipation:1,Holy Shield:1,Reckoning:4,"
+                .. "Iron Creed:3,Toughness:2,Shieldsworn:1,Anticipation:4,Toughness:1,Reckoning:1,"
+                .. "Guardian's Favor:2,Divine Intellect:5,Benediction:5,Improved Judgement:2",
+                notes = {
+                    ["Precision"] = "Fewer misses: steadier threat",
+                    ["Templar's Bulwark"] = "Emergency button: big shield for 8 sec",
+                    ["Improved Righteous Fury"] = "Keep Righteous Fury on: take 9% less damage",
+                    ["Swift Judgement"] = "Extra Judgement button: more threat",
+                    ["Holy Shield"] = "Button: block more, threat on every block",
+                    ["Iron Creed"] = "Holy Strike: more threat, less damage taken",
+                    ["Shieldsworn"] = "Holy Strike hits with your shield, more often",
+                    ["Anticipation"] = "Defense: fewer crits on you in dungeons",
+                },
+            },
         },
-        Holy = {
-            name = "Holy leveling (10-60)",
-            source = "Icy Veins' WoW Forever Holy Paladin leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/holy-paladin-leveling",
-            order = "Benediction:5,Conviction:3,Improved Judgement:2,Pursuit of Justice:2,Spiritual Focus:5,Reverence:2,"
-                .. "Healing Light:3,Illumination:5,Oath of Light:1,Infusion of Light:2,Holy Conduit:2,Holy Shock:1,"
-                .. "Boundless Light:2,Divine Favor:1,Consecrated Ground:1,Holy Power:5,Light's Vigil:1,"
-                .. "Divine Intellect:5,Consecrated Ground:1,Improved Seals:2",
+        Retribution = {
+            solo = {
+                name = "Retribution",
+                summary = "Two-hander crusader: Seal of Command procs, faster runs and a stun; Holy points add Seal damage.",
+                order = "Benediction:5,Improved Judgement:2,Conviction:3,Seal of Command:1,Pursuit of Justice:2,"
+                .. "Vindication:2,Two-Handed Weapon Specialization:3,Sacred Arbiter:1,Sanctified Judgement:1,"
+                .. "Vengeance:3,Repentance:1,Vindication:1,Champion of the Light:5,Unsealed Wrath:1,"
+                .. "Sanctified Judgement:2,Divine Strength:5,Improved Seals:5,Purifying Power:2,Holy Conduit:2,"
+                .. "Healing Light:3,Divine Precision:1",
+                notes = {
+                    ["Benediction"] = "Instant spells cost less mana: drink less",
+                    ["Improved Judgement"] = "Judge more often",
+                    ["Seal of Command"] = "New Seal: big Holy procs on your swings",
+                    ["Pursuit of Justice"] = "Run 15% faster everywhere",
+                    ["Sacred Arbiter"] = "Holy Strike hits harder, keeps Judgements up",
+                    ["Vengeance"] = "Crits stack a damage buff",
+                    ["Repentance"] = "Button: take one Humanoid out of the fight",
+                    ["Unsealed Wrath"] = "Optional: swap Seals to cash in stored procs",
+                    ["Improved Seals"] = "Seals and Judgements hit harder",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Retribution",
+                summary = "Two-hander damage with less threat, plus extra hit and Seal damage for dungeon fights.",
+                order = "Benediction:5,Improved Judgement:2,Conviction:3,Seal of Command:1,Pursuit of Justice:2,"
+                .. "Vindication:2,Two-Handed Weapon Specialization:3,Sacred Arbiter:1,Sanctified Judgement:1,"
+                .. "Vengeance:3,Repentance:1,Vindication:1,Champion of the Light:5,Unsealed Wrath:1,"
+                .. "Sanctified Judgement:2,Divine Strength:5,Improved Seals:5,Divine Intellect:5,Precision:3",
+                notes = {
+                    ["Seal of Command"] = "New Seal: big Holy procs on your swings",
+                    ["Two-Handed Weapon Specialization"] = "More damage, less threat: tank keeps aggro",
+                    ["Repentance"] = "Button: crowd control a Humanoid",
+                    ["Vengeance"] = "Crits stack a damage buff",
+                    ["Unsealed Wrath"] = "Optional: swap Seals to cash in stored procs",
+                    ["Precision"] = "Fewer misses: more damage",
+                },
+            },
         },
     },
     PRIEST = {
         Discipline = {
-            name = "Discipline leveling (10-60)",
-            source = "Icy Veins' WoW Forever Discipline Priest leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/discipline-priest-leveling",
-            order = "Wand Specialization:2,Spirit Tap:5,Twilight Focus:3,Power in Light:5,Mental Strength:3,Meditation:3,"
-                .. "Mental Strength:2,Improved Power Word: Shield:3,Soul Warding:1,Mental Agility:1,Penance:1,"
-                .. "Renewed Hope:4,Divine Aegis:1,Renewed Hope:1,Divine Aegis:2,Mental Agility:1,Power Infusion:1,"
-                .. "Holy Specialization:5,Divine Fury:5,Mental Agility:1,Inner Focus:1",
-            notes = {
-                ["Spirit Tap"] = "Shadow talent the guide takes early: big mana and health regen after kills while leveling.",
-                ["Twilight Focus"] = "Worth more when leveling solo than in groups.",
-                ["Penance"] = "Key Discipline ability.",
-                ["Renewed Hope"] = "Only procs from direct (non-periodic) heals.",
-                ["Divine Aegis"] = "Only procs from direct (non-periodic) heals; strong for keeping one target alive.",
-                ["Power Infusion"] = "Guides rate it a weak capstone; take it after the core talents.",
+            solo = {
+                name = "Discipline",
+                summary = "Shield-and-smite questing: shield every few seconds, Penance at 30, Spirit Tap for little drinking.",
+                order = "Wand Specialization:2,Twin Disciplines:3,Power in Light:3,Mental Strength:2,"
+                .. "Improved Power Word: Shield:3,Inner Focus:1,Meditation:1,Soul Warding:1,Mental Agility:3,"
+                .. "Meditation:1,Penance:1,Spirit Tap:5,Meditation:1,Twin Disciplines:2,Power in Light:1,"
+                .. "Divine Aegis:3,Power in Light:1,Mental Strength:1,Power Infusion:1,Improved Shadow Word: Pain:2,"
+                .. "Improved Mind Blast:3,Mind Flay:1,Improved Mind Flay:2,Improved Inner Fire:3,Renewed Hope:4",
+                notes = {
+                    ["Wand Specialization"] = "Wand hits harder from level 10",
+                    ["Power in Light"] = "Smite and Penance hit harder after Shadow Word: Pain",
+                    ["Improved Power Word: Shield"] = "Bigger shield: take less damage",
+                    ["Inner Focus"] = "New button: next spell free with extra crit",
+                    ["Soul Warding"] = "Shield far more often and for less mana",
+                    ["Penance"] = "New button: instant damage or healing volley",
+                    ["Spirit Tap"] = "Huge regen after each kill: less drinking",
+                    ["Divine Aegis"] = "Critical heals add a bonus shield",
+                    ["Power Infusion"] = "New button: +20% spell power for 15 sec",
+                    ["Mind Flay"] = "Channel that slows a chasing mob",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Discipline",
+                summary = "Shield-first healer: bigger shields, Penance, Divine Aegis and Power Infusion, plus Holy Nova later.",
+                order = "Twin Disciplines:5,Mental Strength:5,Improved Power Word: Shield:3,Inner Focus:1,Meditation:1,"
+                .. "Soul Warding:1,Meditation:2,Mental Agility:2,Penance:1,Renewed Hope:5,Divine Aegis:3,"
+                .. "Mental Agility:1,Power Infusion:1,Improved Renew:3,Twilight Focus:2,Divine Fury:5,Holy Nova:1,"
+                .. "Inspiration:3,Holy Specialization:1,Improved Healing:3,Silent Resolve:2",
+                notes = {
+                    ["Twin Disciplines"] = "Stronger Shield and Renew",
+                    ["Improved Power Word: Shield"] = "Bigger shield on the tank",
+                    ["Inner Focus"] = "New button: next spell free with extra crit",
+                    ["Soul Warding"] = "Shield far more often and for less mana",
+                    ["Meditation"] = "Keep regenerating mana while healing",
+                    ["Penance"] = "New button: instant healing volley",
+                    ["Renewed Hope"] = "More crits on shielded targets",
+                    ["Divine Aegis"] = "Critical heals add a bonus shield",
+                    ["Power Infusion"] = "New button: +20% healing for you or an ally",
+                    ["Holy Nova"] = "New button: heal everyone near you",
+                    ["Silent Resolve"] = "Less threat, so mobs stay on the tank",
+                },
             },
         },
         Holy = {
-            name = "Holy leveling (10-60)",
-            source = "Icy Veins' WoW Forever Holy Priest leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/holy-priest-leveling",
-            order = "Wand Specialization:2,Spirit Tap:5,Twilight Focus:3,Improved Renew:3,Twin Disciplines:3,"
-                .. "Mental Strength:5,Meditation:3,Divine Fury:4,Holy Nova:1,Inspiration:1,Divine Fury:1,"
-                .. "Holy Specialization:2,Searing Light:2,Improved Healing:3,Spirit of Redemption:1,Litany of Light:2,"
-                .. "Spiritual Guidance:2,Spiritual Healing:3,Spiritual Guidance:2,Prayer of Mending:1,"
-                .. "Spiritual Guidance:1,Inner Focus:1",
+            solo = {
+                name = "Holy",
+                summary = "Smite and Holy Nova caster that barely drinks: Spirit Tap first, faster Smite, Prayer of Mending.",
+                order = "Spirit Tap:5,Twilight Focus:3,Holy Specialization:2,Divine Fury:5,Holy Nova:1,"
+                .. "Blessed Recovery:3,Holy Specialization:1,Searing Light:2,Holy Specialization:2,Holy Reach:1,"
+                .. "Spiritual Guidance:5,Spiritual Healing:3,Spirit of Redemption:1,Holy Reach:1,"
+                .. "Prayer of Mending:1,Power in Light:5,Wand Specialization:2,Twin Disciplines:3,Mental Agility:3,"
+                .. "Improved Healing:2",
+                notes = {
+                    ["Spirit Tap"] = "Huge regen after each kill: less drinking",
+                    ["Twilight Focus"] = "Keep casting while mobs hit you",
+                    ["Divine Fury"] = "Faster Smite and Heal",
+                    ["Holy Nova"] = "New button: hit nearby mobs and heal yourself",
+                    ["Blessed Recovery"] = "Heals you back after big hits",
+                    ["Searing Light"] = "More Holy damage; free Holy Nova procs",
+                    ["Spiritual Guidance"] = "Spirit adds healing and damage",
+                    ["Prayer of Mending"] = "New button: a heal that waits for damage",
+                    ["Power in Light"] = "Smite hits harder after Holy Fire or SW: Pain",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Holy",
+                summary = "Big, efficient group healer: faster heals, Holy Nova, Inspiration and Prayer of Mending at 40.",
+                order = "Improved Renew:3,Holy Specialization:2,Divine Fury:5,Holy Nova:1,Inspiration:3,"
+                .. "Holy Specialization:1,Improved Healing:3,Holy Binding:1,Twilight Focus:1,Spirit of Redemption:1,"
+                .. "Spiritual Guidance:5,Spiritual Healing:3,Litany of Light:1,Prayer of Mending:1,"
+                .. "Litany of Light:1,Holy Specialization:2,Twin Disciplines:5,Mental Strength:5,Meditation:3,"
+                .. "Inner Focus:1,Improved Power Word: Shield:3",
+                notes = {
+                    ["Improved Renew"] = "Stronger Renew from level 10",
+                    ["Divine Fury"] = "Faster Heal and Greater Heal",
+                    ["Holy Nova"] = "New button: heal everyone near you",
+                    ["Inspiration"] = "Critical heals toughen the tank",
+                    ["Improved Healing"] = "Cheaper big heals",
+                    ["Holy Binding"] = "Flash Heal on others heals you too",
+                    ["Litany of Light"] = "Mana back when you mix different heals",
+                    ["Prayer of Mending"] = "New button: a heal that bounces round the group",
+                    ["Meditation"] = "Keep regenerating mana while healing",
+                },
+            },
         },
         Shadow = {
-            name = "Shadow leveling (10-60)",
-            source = "Icy Veins' WoW Forever Shadow Priest leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/shadow-priest-leveling",
-            order = "Wand Specialization:2,Spirit Tap:5,Improved Shadow Word: Pain:2,Improved Mind Blast:3,Mind Flay:1,"
-                .. "Improved Mind Flay:2,Improved Mind Blast:1,Shadow Focus:1,Vampiric Embrace:1,Dark Inspiration:5,"
-                .. "Devouring Contagion:2,Shadow Weaving:2,Darkness:5,Shadowform:1,Twin Disciplines:5,Mental Strength:3,"
-                .. "Meditation:3,Twilight Focus:3,Shadow Weaving:1,Silence:1,Shadow Focus:2",
+            solo = {
+                name = "Shadow",
+                summary = "Damage over time and self-healing: Spirit Tap, Mind Flay, Vampiric Embrace, Shadowform at 40.",
+                order = "Spirit Tap:5,Improved Shadow Word: Pain:2,Improved Mind Blast:3,Mind Flay:1,"
+                .. "Improved Mind Flay:2,Improved Mind Blast:2,Vampiric Embrace:1,Shadow Weaving:3,Shadow Focus:1,"
+                .. "Silence:1,Dark Inspiration:4,Darkness:5,Shadowform:1,Dark Inspiration:1,Shadow Focus:4,"
+                .. "Wand Specialization:2,Twin Disciplines:3,Mental Strength:3,Martyrdom:2,"
+                .. "Improved Power Word: Shield:3,Meditation:2",
+                notes = {
+                    ["Spirit Tap"] = "Huge regen after each kill: less drinking",
+                    ["Improved Mind Blast"] = "Mind Blast ready much more often",
+                    ["Mind Flay"] = "New button: damage that slows the mob",
+                    ["Vampiric Embrace"] = "Your Shadow damage heals you",
+                    ["Silence"] = "New button: stop a caster mob",
+                    ["Dark Inspiration"] = "More Spirit after Mind Blast: faster mana",
+                    ["Shadowform"] = "Big damage boost, cheaper spells, less melee damage",
+                    ["Martyrdom"] = "No spell pushback after a crit hits you",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Shadow",
+                summary = "Strong shadow damage that heals the party through Vampiric Embrace; Shadowform and Silence.",
+                order = "Spirit Tap:5,Improved Shadow Word: Pain:2,Improved Mind Blast:3,Mind Flay:1,"
+                .. "Improved Mind Flay:2,Improved Mind Blast:2,Vampiric Embrace:1,Shadow Weaving:3,Shadow Focus:1,"
+                .. "Silence:1,Dark Inspiration:4,Darkness:5,Shadowform:1,Shadow Focus:4,Dark Inspiration:1,"
+                .. "Twin Disciplines:5,Mental Strength:5,Meditation:3,Inner Focus:1,Mental Agility:1",
+                notes = {
+                    ["Mind Flay"] = "New button: channelled damage",
+                    ["Vampiric Embrace"] = "Your damage heals the whole party",
+                    ["Shadow Weaving"] = "Each Shadow spell makes the next hit harder",
+                    ["Silence"] = "New button: stop a caster mob",
+                    ["Dark Inspiration"] = "More Spirit for you and your party",
+                    ["Shadowform"] = "Big damage boost and cheaper spells",
+                    ["Shadow Focus"] = "Fewer resisted spells on bosses",
+                    ["Meditation"] = "Keep regenerating mana while casting",
+                },
+            },
         },
     },
     ROGUE = {
         Assassination = {
-            name = "Assassination leveling (10-60)",
-            source = "Icy Veins' WoW Forever Assassination Rogue leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/assassination-rogue-leveling",
-            order = "Remorseless Attacks:2,Malice:3,Ruthlessness:3,Malice:2,Blood Splatter:1,Lethality:2,"
-                .. "Improved Slice and Dice:2,Cold Blood:1,Vile Poisons:4,Venom:1,Relentless Strikes:4,Seal Fate:3,"
-                .. "Relentless Strikes:1,Vile Poisons:1,Mutilate:1,Opportunity:5,Coup de Grace:3,Lightning Reflexes:2,"
-                .. "Precision:3,Puncturing Wounds:3,Composure:2,Endurance:2",
+            solo = {
+                name = "Assassination",
+                summary = "Crit-and-combo-point engine: finishers refund energy, Mutilate at 40, poisons hit hard.",
+                order = "Malice:5,Ruthlessness:3,Improved Slice and Dice:2,Lethality:2,Vigor:2,Improved Slice and Dice:1,"
+                .. "Cold Blood:1,Vile Poisons:4,Relentless Strikes:5,Venom:1,Seal Fate:3,Vile Poisons:1,Mutilate:1,"
+                .. "Opportunity:5,Coup de Grace:3,Lightning Reflexes:2,Puncturing Wounds:3,Precision:3,Endurance:2,"
+                .. "Lightning Reflexes:2",
+                notes = {
+                    ["Ruthlessness"] = "Finishers often give a combo point back",
+                    ["Cold Blood"] = "New button: your next big hit is a sure crit",
+                    ["Relentless Strikes"] = "Finishers refund energy: more attacks, less waiting",
+                    ["Venom"] = "Shank (level 24) boosts your poisons for 6 sec",
+                    ["Seal Fate"] = "Crits give an extra combo point: faster finishers",
+                    ["Mutilate"] = "Big two-weapon hit, 2 combo points; needs daggers",
+                    ["Opportunity"] = "+20% Mutilate and Ambush damage",
+                    ["Puncturing Wounds"] = "More Mutilate crits, so more Seal Fate points",
+                    ["Endurance"] = "Sprint and Evasion come back much sooner",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Assassination",
+                summary = "Steady poison and Mutilate damage, more hits landing on bosses, Expose Armor for the group.",
+                order = "Malice:5,Ruthlessness:3,Improved Slice and Dice:2,Lethality:2,Vigor:2,Improved Slice and Dice:1,"
+                .. "Cold Blood:1,Vile Poisons:4,Relentless Strikes:5,Venom:1,Seal Fate:3,Vile Poisons:1,Mutilate:1,"
+                .. "Opportunity:5,Coup de Grace:3,Lightning Reflexes:2,Precision:3,Puncturing Wounds:3,"
+                .. "Improved Expose Armor:2,Lightning Reflexes:2",
+                notes = {
+                    ["Ruthlessness"] = "Finishers often give a combo point back",
+                    ["Cold Blood"] = "New button: your next big hit is a sure crit",
+                    ["Relentless Strikes"] = "Finishers refund energy: more attacks, less waiting",
+                    ["Venom"] = "Shank (level 24) boosts your poisons for 6 sec",
+                    ["Seal Fate"] = "Crits give an extra combo point: faster finishers",
+                    ["Mutilate"] = "Big two-weapon hit, 2 combo points; needs daggers",
+                    ["Opportunity"] = "+20% Mutilate and Ambush damage",
+                    ["Precision"] = "Fewer misses against dungeon bosses",
+                    ["Improved Expose Armor"] = "Cheaper Expose Armor; whole group hits harder",
+                },
+            },
         },
         Combat = {
-            name = "Combat leveling (10-60)",
-            source = "Icy Veins' WoW Forever Combat Rogue leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/combat-rogue-leveling",
-            order = "Efficient Strikes:2,Coup de Grace:3,Precision:2,Deflection:3,Riposte:1,Precision:1,Composure:2,"
-                .. "Endurance:1,Flawless Execution:1,Weapon Expertise:2,Aggression:2,Blade Flurry:1,Hack and Slash:4,"
-                .. "Flash of Steel:5,Adrenaline Rush:1,Hack and Slash:1,Aggression:1,Dual Wield Specialization:2,"
-                .. "Remorseless Attacks:2,Malice:3,Ruthlessness:3,Malice:2,Blood Splatter:1,Lethality:2,"
-                .. "Improved Slice and Dice:2,Cold Blood:1",
+            solo = {
+                name = "Combat",
+                summary = "Sturdy sword-and-board brawler: Riposte, Blade Flurry for two mobs, Adrenaline Rush at 40.",
+                order = "Efficient Strikes:2,Coup de Grace:3,Precision:3,Deflection:3,Riposte:1,Endurance:2,"
+                .. "Lightning Reflexes:1,Aggression:3,Weapon Expertise:2,Blade Flurry:1,Hack and Slash:5,"
+                .. "Flash of Steel:4,Adrenaline Rush:1,Malice:5,Remorseless Attacks:2,Ruthlessness:3,"
+                .. "Improved Slice and Dice:3,Vigor:2,Flawless Execution:1,Dual Wield Specialization:2,"
+                .. "Flash of Steel:1,Lightning Reflexes:1",
+                notes = {
+                    ["Efficient Strikes"] = "Cheaper Sinister Strike from level 10",
+                    ["Riposte"] = "New button after you parry: hits and disarms",
+                    ["Endurance"] = "Sprint and Evasion come back much sooner",
+                    ["Blade Flurry"] = "Hit two enemies at once and swing faster",
+                    ["Hack and Slash"] = "Bonus for any weapon type you happen to loot",
+                    ["Flash of Steel"] = "Shank gives more energy, more often",
+                    ["Adrenaline Rush"] = "Double energy for 15 sec: a burst of attacks",
+                    ["Remorseless Attacks"] = "Free crit chance on the next mob after a kill",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Combat",
+                summary = "Reliable melee damage: high hit, Blade Flurry and Adrenaline Rush for packs, Kick that silences.",
+                order = "Efficient Strikes:2,Coup de Grace:3,Precision:3,Lightning Reflexes:5,Endurance:2,"
+                .. "Weapon Expertise:2,Aggression:3,Blade Flurry:1,Hack and Slash:5,Flash of Steel:4,"
+                .. "Adrenaline Rush:1,Dual Wield Specialization:2,Malice:5,Ruthlessness:3,Improved Slice and Dice:3,"
+                .. "Vigor:2,Improved Expose Armor:2,Improved Kick:2,Flash of Steel:1",
+                notes = {
+                    ["Efficient Strikes"] = "Cheaper Sinister Strike from level 10",
+                    ["Precision"] = "Fewer misses against dungeon bosses",
+                    ["Weapon Expertise"] = "Fewer dodged and parried attacks",
+                    ["Blade Flurry"] = "Hit two enemies at once and swing faster",
+                    ["Adrenaline Rush"] = "Double energy for 15 sec: a burst of attacks",
+                    ["Improved Expose Armor"] = "Cheaper Expose Armor; whole group hits harder",
+                    ["Improved Kick"] = "Kick also silences casters for 2 sec",
+                },
+            },
         },
         Subtlety = {
-            name = "Subtlety leveling (10-60)",
-            source = "Icy Veins' WoW Forever Subtlety Rogue leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/subtlety-rogue-leveling",
-            order = "Opportunity:5,Camouflage:3,Dirty Deeds:2,Premeditation:1,Initiative:3,Serrated Blades:1,"
-                .. "Ghostly Strike:1,Serrated Blades:2,Master of Deception:2,Hemorrhage:1,Preparation:1,Setup:3,"
-                .. "Boot Knife:5,Death Mark:1,Efficient Strikes:2,Malice:5,Ruthlessness:3,Improved Slice and Dice:2,"
-                .. "Blood Splatter:1,Coup de Grace:3,Precision:3,Improved Slice and Dice:1",
+            solo = {
+                name = "Subtlety",
+                summary = "Sneaky opener rogue: big Ambushes, Ghostly Strike, Hemorrhage, Shank combos and Death Mark at 40.",
+                order = "Opportunity:5,Camouflage:3,Dirty Deeds:2,Premeditation:1,Initiative:3,Serrated Blades:1,"
+                .. "Ghostly Strike:1,Serrated Blades:2,Elusiveness:2,Hemorrhage:1,Preparation:1,Improved Ambush:3,"
+                .. "Boot Knife:5,Death Mark:1,Malice:5,Remorseless Attacks:2,Ruthlessness:3,Lethality:2,"
+                .. "Improved Slice and Dice:3,Vigor:2,Cold Blood:1,Vile Poisons:2",
+                notes = {
+                    ["Camouflage"] = "Move faster in Stealth and re-stealth sooner",
+                    ["Dirty Deeds"] = "Cheaper openers; Garrote from the front",
+                    ["Premeditation"] = "New button: 2 free combo points from Stealth",
+                    ["Ghostly Strike"] = "Hit plus a big dodge boost when a mob fights back",
+                    ["Elusiveness"] = "Vanish and Blind ready far more often",
+                    ["Hemorrhage"] = "Strong hit with any weapon; no need to be behind",
+                    ["Preparation"] = "Resets Vanish, Sprint and Evasion in an emergency",
+                    ["Boot Knife"] = "Shank adds 2 combo points: quick finishers",
+                    ["Death Mark"] = "Finisher that stores damage and bursts after 6 sec",
+                    ["Remorseless Attacks"] = "Free crit chance on the next mob after a kill",
+                    ["Cold Blood"] = "New button: your next big hit is a sure crit",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Subtlety",
+                summary = "Hemorrhage and Death Mark burst with Combat's hit, cheaper Hemorrhage and stronger finishers.",
+                order = "Opportunity:5,Camouflage:3,Dirty Deeds:2,Premeditation:1,Initiative:3,Serrated Blades:1,"
+                .. "Ghostly Strike:1,Serrated Blades:2,Elusiveness:2,Hemorrhage:1,Preparation:1,Improved Ambush:3,"
+                .. "Boot Knife:5,Death Mark:1,Efficient Strikes:2,Coup de Grace:3,Precision:3,Lightning Reflexes:2,"
+                .. "Endurance:2,Lightning Reflexes:3,Weapon Expertise:2,Aggression:3",
+                notes = {
+                    ["Premeditation"] = "New button: 2 free combo points from Stealth",
+                    ["Serrated Blades"] = "Ignore armor; needed for Hemorrhage",
+                    ["Elusiveness"] = "Vanish drops threat more often",
+                    ["Hemorrhage"] = "Strong hit with any weapon; no need to be behind",
+                    ["Boot Knife"] = "Shank adds 2 combo points: quick finishers",
+                    ["Death Mark"] = "Finisher that stores damage and bursts after 6 sec",
+                    ["Efficient Strikes"] = "Cheaper Hemorrhage",
+                    ["Coup de Grace"] = "Stronger Eviscerate and Death Mark",
+                    ["Precision"] = "Fewer misses against dungeon bosses",
+                },
+            },
         },
     },
     SHAMAN = {
         Elemental = {
-            name = "Elemental leveling (10-60)",
-            source = "Icy Veins' WoW Forever Elemental Shaman leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/elemental-shaman-leveling",
-            order = "Concussion:5,Elemental Alacrity:3,Call of Flame:2,Elemental Focus:1,Call of Flame:1,Convection:3,"
-                .. "Earthbound:1,Trial by Fire:2,Eye of the Storm:2,Call of Thunder:1,Lightning Overload:3,"
-                .. "Eye of the Storm:1,Elemental Fury:5,Lightning Mastery:1,Tidal Focus:5,Mindfulness:3,"
-                .. "Improved Reincarnation:2,Water Shield:1,Thundering Strikes:5,Convection:2,Ancestral Knowledge:2",
+            solo = {
+                name = "Elemental",
+                summary = "Lightning caster: faster bolts, free spells, roots to escape, Lightning Mastery at 40.",
+                order = "Concussion:3,Convection:2,Elemental Alacrity:3,Reverberation:2,Elemental Focus:1,Convection:2,"
+                .. "Concussion:2,Eye of the Storm:3,Earthbound:1,Convection:1,Call of Thunder:1,"
+                .. "Lightning Overload:3,Reverberation:1,Elemental Fury:5,Lightning Mastery:1,Tidal Focus:5,"
+                .. "Mindfulness:3,Totemic Focus:2,Water Shield:1,Call of Flame:3,Reverberation:2,Elemental Reach:2,"
+                .. "Elemental Warding:2",
+                notes = {
+                    ["Elemental Alacrity"] = "Faster Lightning Bolt from level 15",
+                    ["Elemental Focus"] = "Free spells now and then (Clearcasting)",
+                    ["Eye of the Storm"] = "Keep casting while mobs hit you",
+                    ["Earthbound"] = "Earthbind roots mobs so you can back off",
+                    ["Call of Thunder"] = "More Lightning crits",
+                    ["Lightning Overload"] = "Bolts sometimes cast a free second bolt",
+                    ["Elemental Fury"] = "Crits hit twice as hard",
+                    ["Lightning Mastery"] = "New button: fast bolts, no Chain Lightning cooldown",
+                    ["Mindfulness"] = "Keep regenerating mana while casting",
+                    ["Water Shield"] = "New shield that gives mana back",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Elemental",
+                summary = "Big lightning crits for bosses, Fire Nova for packs, Water Shield and Mindfulness for long fights.",
+                order = "Concussion:3,Convection:2,Elemental Alacrity:3,Reverberation:2,Elemental Focus:1,Convection:2,"
+                .. "Concussion:2,Eye of the Storm:3,Trial by Fire:1,Convection:1,Call of Thunder:1,"
+                .. "Lightning Overload:3,Reverberation:1,Elemental Fury:5,Lightning Mastery:1,Tidal Focus:5,"
+                .. "Mindfulness:3,Totemic Focus:2,Water Shield:1,Call of Flame:3,Trial by Fire:1,Reverberation:2,"
+                .. "Elemental Reach:2,Elemental Warding:1",
+                notes = {
+                    ["Elemental Alacrity"] = "Faster Lightning Bolt from level 15",
+                    ["Elemental Focus"] = "Free spells now and then (Clearcasting)",
+                    ["Eye of the Storm"] = "Keep casting while mobs hit you",
+                    ["Trial by Fire"] = "Stronger, faster Fire Nova for packs",
+                    ["Call of Thunder"] = "More Lightning crits",
+                    ["Lightning Overload"] = "Bolts sometimes cast a free second bolt",
+                    ["Elemental Fury"] = "Crits hit twice as hard",
+                    ["Lightning Mastery"] = "New button: fast bolts, no Chain Lightning cooldown",
+                    ["Tidal Focus"] = "Fewer resisted spells",
+                    ["Water Shield"] = "New shield that gives mana back",
+                },
+            },
         },
         Enhancement = {
-            name = "Enhancement leveling (10-60)",
-            source = "Icy Veins' WoW Forever Enhancement Shaman leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/enhancement-shaman-leveling",
-            order = "Thundering Strikes:5,Mental Dexterity:3,Ancestral Knowledge:2,Shamanistic Focus:1,"
-                .. "Elemental Weapons:3,Ancestral Knowledge:1,Stormstrike:1,Improved Ghost Wolf:2,Flurry:2,"
-                .. "Improved Stormstrike:2,Spirit Weapons:1,Tidal Focus:5,Mindfulness:3,Mental Quickness:2,"
-                .. "Maelstrom Weapon:1,Totemic Focus:2,Water Shield:1,Concussion:5,Elemental Devastation:3,"
-                .. "Call of Flame:2,Elemental Focus:1,Flurry:3",
+            solo = {
+                name = "Enhancement",
+                summary = "Melee and lightning hybrid: Stormstrike at 25, Flurry, instant bolts from Maelstrom Weapon.",
+                order = "Thundering Strikes:5,Mental Dexterity:3,Ancestral Knowledge:2,Elemental Weapons:3,"
+                .. "Shamanistic Focus:1,Ancestral Knowledge:1,Stormstrike:1,Flurry:5,Improved Stormstrike:2,"
+                .. "Mental Quickness:2,Maelstrom Weapon:5,Rage of the Farseer:1,Improved Ghost Wolf:2,Concussion:5,"
+                .. "Reverberation:3,Elemental Devastation:2,Ancestral Knowledge:2,Toughness:3,Anticipation:3",
+                notes = {
+                    ["Mental Dexterity"] = "Intellect also raises your attack power",
+                    ["Elemental Weapons"] = "Stronger weapon enchants",
+                    ["Shamanistic Focus"] = "Much cheaper shocks and Lightning Shield",
+                    ["Stormstrike"] = "New button: strike that boosts your next spell",
+                    ["Flurry"] = "Crits make you swing much faster",
+                    ["Improved Stormstrike"] = "Mana regen while casting after Stormstrike",
+                    ["Maelstrom Weapon"] = "Melee hits make Lightning Bolt faster, cheaper",
+                    ["Rage of the Farseer"] = "New button: +30% attack speed for 25 sec",
+                    ["Improved Ghost Wolf"] = "Instant Ghost Wolf, even indoors",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Enhancement",
+                summary = "Steady melee damage with Stormstrike, Flurry and Maelstrom bolts, low threat via Spirit Weapons.",
+                order = "Thundering Strikes:5,Mental Dexterity:3,Ancestral Knowledge:2,Elemental Weapons:3,"
+                .. "Shamanistic Focus:1,Ancestral Knowledge:1,Stormstrike:1,Flurry:5,Improved Stormstrike:2,"
+                .. "Mental Quickness:2,Maelstrom Weapon:5,Rage of the Farseer:1,Spirit Weapons:1,Concussion:5,"
+                .. "Elemental Devastation:3,Reverberation:2,Ancestral Knowledge:2,Guardian Totems:2,"
+                .. "Improved Lightning Shield:3,Improved Ghost Wolf:2",
+                notes = {
+                    ["Mental Dexterity"] = "Intellect also raises your attack power",
+                    ["Stormstrike"] = "New button: strike that boosts your next spell",
+                    ["Flurry"] = "Crits make you swing much faster",
+                    ["Maelstrom Weapon"] = "Melee hits make Lightning Bolt faster, cheaper",
+                    ["Rage of the Farseer"] = "New button: +30% attack speed for 25 sec",
+                    ["Spirit Weapons"] = "Less threat without Rockbiter: tank keeps aggro",
+                    ["Guardian Totems"] = "Stronger Stoneskin Totem for the group",
+                },
+            },
         },
         Restoration = {
-            name = "Restoration leveling (10-60)",
-            source = "Icy Veins' WoW Forever Restoration Shaman leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/restoration-shaman-leveling",
-            order = "Tidal Focus:5,Mindfulness:3,Improved Healing Wave:2,Water Shield:1,Improved Healing Wave:3,"
-                .. "Healing Focus:1,Mana Tide Totem:1,Tidal Mastery:4,Nature's Swiftness:1,Healing Way:3,Tidal Mastery:1,"
-                .. "Purification:5,Riptide:1,Healing Focus:2,Ancestral Healing:3,Thundering Strikes:5,"
-                .. "Restorative Totems:5,Ancestral Knowledge:5",
+            solo = {
+                name = "Restoration",
+                summary = "Self-sufficient healer who quests: Water Shield mana, totems, Nature's Swiftness, Riptide at 40.",
+                order = "Tidal Focus:5,Mindfulness:3,Improved Reincarnation:2,Water Shield:1,Healing Focus:3,"
+                .. "Totemic Focus:1,Mana Tide Totem:1,Restorative Totems:4,Nature's Swiftness:1,Healing Way:3,"
+                .. "Restorative Totems:1,Purification:5,Riptide:1,Concussion:5,Elemental Alacrity:3,Reverberation:2,"
+                .. "Elemental Focus:1,Improved Healing Wave:5,Totemic Focus:4",
+                notes = {
+                    ["Tidal Focus"] = "Fewer resisted spells; cheaper heals",
+                    ["Mindfulness"] = "Keep regenerating mana while casting",
+                    ["Improved Reincarnation"] = "More health, and Reincarnation far more often",
+                    ["Water Shield"] = "New shield that gives mana back",
+                    ["Healing Focus"] = "Keep healing while mobs hit you",
+                    ["Mana Tide Totem"] = "New button: big mana refill",
+                    ["Restorative Totems"] = "Healing Stream Totem heals you mid-fight",
+                    ["Nature's Swiftness"] = "New button: instant heal or bolt",
+                    ["Riptide"] = "New button: instant heal over time",
+                    ["Elemental Alacrity"] = "Faster Lightning Bolt for questing",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Restoration",
+                summary = "Group healer: faster Healing Wave, Mana Tide, Nature's Swiftness saves and Riptide at 40.",
+                order = "Improved Healing Wave:5,Mindfulness:3,Totemic Focus:2,Water Shield:1,Healing Focus:3,"
+                .. "Totemic Focus:1,Mana Tide Totem:1,Restorative Totems:4,Nature's Swiftness:1,Healing Way:3,"
+                .. "Restorative Totems:1,Purification:5,Riptide:1,Tidal Focus:5,Tidal Mastery:5,Ancestral Healing:3,"
+                .. "Totemic Focus:2,Ancestral Knowledge:5",
+                notes = {
+                    ["Improved Healing Wave"] = "Healing Wave casts much faster",
+                    ["Mindfulness"] = "Keep regenerating mana while healing",
+                    ["Water Shield"] = "New shield that gives mana back",
+                    ["Mana Tide Totem"] = "New button: mana for the whole group",
+                    ["Nature's Swiftness"] = "New button: instant emergency heal",
+                    ["Healing Way"] = "Stronger Healing Wave",
+                    ["Riptide"] = "New button: instant heal over time",
+                    ["Tidal Mastery"] = "More critical heals",
+                },
+            },
         },
     },
     WARLOCK = {
         Affliction = {
-            name = "Affliction leveling (10-60)",
-            source = "Icy Veins' WoW Forever Affliction Warlock leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/affliction-warlock-leveling",
-            order = "Suppression:4,Improved Corruption:5,Grim Reach:1,Improved Bane of Agony:2,Pandemic:3,Nightfall:2,"
-                .. "Malevolence:3,Siphon Life:1,Demonic Embrace:5,Demonic Aegis:2,Fel Vitality:3,Demonic Sacrifice:1,"
-                .. "Malevolence:2,Grim Reach:1,Improved Life Tap:1,Shadow Mastery:5,Wrack:1,Improved Life Tap:1,"
-                .. "Soul Siphon:3,Improved Drains:3,Fel Concentration:2",
+            solo = {
+                name = "Affliction",
+                summary = "Instant Corruption, strong drains and Siphon Life: DoT mobs, drain health back, almost no downtime.",
+                order = "Improved Corruption:5,Improved Drains:3,Improved Life Tap:2,Fel Concentration:3,"
+                .. "Improved Bane of Agony:2,Nightfall:2,Malevolence:3,Siphon Life:1,Soul Siphon:3,Malevolence:1,"
+                .. "Shadow Mastery:5,Wrack:1,Malevolence:1,Demonic Embrace:5,Demonic Energies:2,Fel Vitality:3,"
+                .. "Pandemic:3,Suppression:3,Soul Harvest:2,Amplify Curse:1",
+                notes = {
+                    ["Improved Corruption"] = "Corruption becomes instant: DoT and move on",
+                    ["Improved Drains"] = "Drain Life heals you more",
+                    ["Improved Life Tap"] = "More mana per Life Tap",
+                    ["Fel Concentration"] = "Drains keep going while mobs hit you",
+                    ["Nightfall"] = "Procs a free instant Shadow Bolt",
+                    ["Siphon Life"] = "New DoT that heals you",
+                    ["Soul Siphon"] = "Drains grow with each DoT on the mob",
+                    ["Wrack"] = "Big channel that speeds up all your DoTs",
+                    ["Demonic Embrace"] = "More Stamina: survive longer",
+                    ["Demonic Energies"] = "Your spells heal your pet",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Affliction",
+                summary = "Instant Corruption and stacked DoTs with less threat and more hit, ending in Wrack for burst.",
+                order = "Improved Corruption:5,Suppression:3,Improved Drains:2,Improved Bane of Agony:2,Pandemic:3,"
+                .. "Malevolence:5,Siphon Life:1,Soul Siphon:3,Nightfall:1,Shadow Mastery:5,Wrack:1,Nightfall:1,"
+                .. "Suppression:2,Improved Drains:1,Improved Life Tap:2,Demonic Embrace:5,Fel Vitality:3,"
+                .. "Demonic Energies:2,Grim Reach:2,Fel Concentration:2",
+                notes = {
+                    ["Improved Corruption"] = "Corruption becomes instant",
+                    ["Suppression"] = "More hit and 20% less threat",
+                    ["Pandemic"] = "DoT crits hit much harder",
+                    ["Siphon Life"] = "New DoT that heals you",
+                    ["Nightfall"] = "Procs a free instant Shadow Bolt",
+                    ["Wrack"] = "Big channel that speeds up all your DoTs",
+                    ["Fel Vitality"] = "More mana for long boss fights",
+                },
+            },
         },
         Demonology = {
-            name = "Demonology leveling (10-60)",
-            source = "Icy Veins' WoW Forever Demonology Warlock leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/demonology-warlock-leveling",
-            order = "Unholy Power:5,Demonic Energies:2,Fel Vitality:3,Master Summoner:2,Improved Voidwalker:3,"
-                .. "Demonic Brand:3,Fel Domination:1,Demonic Sacrifice:1,Soul Link:1,Demonic Knowledge:3,Demonic Aegis:1,"
-                .. "Master Demonologist:5,Demonic Pact:1,Suppression:4,Improved Corruption:5,Improved Life Tap:1,"
-                .. "Improved Bane of Agony:2,Pandemic:3,Malevolence:5",
+            solo = {
+                name = "Demonology",
+                summary = "A tough Voidwalker tanks while you heal it for free; Soul Link and Demonic Knowledge make you hard to kill.",
+                order = "Improved Health Funnel:2,Demonic Embrace:3,Improved Voidwalker:3,Demonic Energies:2,"
+                .. "Master Summoner:2,Demonic Sacrifice:1,Fel Vitality:2,Fel Domination:1,Demonic Brand:3,"
+                .. "Demonic Embrace:1,Soul Link:1,Demonic Knowledge:3,Demonic Embrace:1,Master Demonologist:5,"
+                .. "Demonic Pact:1,Unholy Power:5,Fel Vitality:1,Demonic Aegis:2,Improved Corruption:5,"
+                .. "Improved Life Tap:2,Improved Drains:3,Fel Concentration:2",
+                notes = {
+                    ["Improved Health Funnel"] = "Heal your pet cheaply, no extra threat",
+                    ["Improved Voidwalker"] = "Voidwalker holds mobs and lives longer",
+                    ["Demonic Energies"] = "Your spells heal your pet",
+                    ["Master Summoner"] = "Pets summon fast and cheap",
+                    ["Demonic Sacrifice"] = "Trade your pet for a 2-hour buff",
+                    ["Fel Domination"] = "Near-instant pet summon if one dies",
+                    ["Demonic Brand"] = "Searing Pain makes your pet hit harder",
+                    ["Soul Link"] = "Pet takes 30% of your damage",
+                    ["Demonic Knowledge"] = "More spell damage while a pet is out",
+                    ["Master Demonologist"] = "Each pet gives you a different bonus",
+                    ["Demonic Pact"] = "Keep the Sacrifice buff and summon another pet",
+                    ["Improved Corruption"] = "Corruption becomes instant",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Demonology",
+                summary = "Strong pets and pet buffs, Sacrifice plus Demonic Pact for extra damage, then faster Shadow Bolts.",
+                order = "Unholy Power:5,Fel Vitality:3,Demonic Energies:2,Demonic Sacrifice:1,Master Summoner:2,"
+                .. "Improved Imp:2,Demonic Brand:3,Fel Domination:1,Improved Imp:1,Soul Link:1,Demonic Knowledge:3,"
+                .. "Demonic Embrace:1,Master Demonologist:5,Demonic Pact:1,Bane:5,Cataclysm:3,"
+                .. "Improved Shadow Bolt:2,Ruin:5,Improved Shadow Bolt:3,Destructive Reach:2",
+                notes = {
+                    ["Unholy Power"] = "Your pet hits much harder",
+                    ["Fel Vitality"] = "Tougher pet and more mana for you",
+                    ["Demonic Sacrifice"] = "Sacrifice the Imp for 15% Shadow damage",
+                    ["Improved Imp"] = "Stronger Imp Firebolt and Fire Shield",
+                    ["Soul Link"] = "Pet takes 30% of your damage; both deal more",
+                    ["Demonic Pact"] = "Keep the Sacrifice buff and summon another pet",
+                    ["Bane"] = "Shadow Bolt casts much faster",
+                    ["Ruin"] = "Destruction crits hit much harder",
+                },
+            },
         },
         Destruction = {
-            name = "Destruction leveling (10-60)",
-            source = "Icy Veins' WoW Forever Destruction Warlock leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/destruction-warlock-leveling",
-            order = "Bane:5,Aftermath:5,Shadowburn:1,Destructive Reach:2,Ruin:2,Conflagrate:1,Intensity:3,"
-                .. "Agonizing Flames:1,Fire and Brimstone:3,Bane of Havoc:1,Agonizing Flames:1,Shadow and Flame:5,"
-                .. "Incinerate:1,Agonizing Flames:1,Suppression:4,Demonic Embrace:5,Demonic Aegis:2,Fel Vitality:3,"
-                .. "Demonic Sacrifice:1,Improved Life Tap:2,Ruin:2",
+            solo = {
+                name = "Destruction",
+                summary = "Fast Shadow Bolts, instant Shadowburn and Conflagrate finishers; kill quickly, then take less damage.",
+                order = "Bane:5,Cataclysm:3,Aftermath:2,Shadowburn:1,Ruin:4,Conflagrate:1,Intensity:3,Agonizing Flames:1,"
+                .. "Bane of Havoc:1,Fire and Brimstone:3,Ruin:1,Shadow and Flame:5,Incinerate:1,Molten Skin:5,"
+                .. "Agonizing Flames:2,Aftermath:3,Improved Corruption:5,Improved Life Tap:2,Improved Drains:3",
+                notes = {
+                    ["Bane"] = "Shadow Bolt casts much faster",
+                    ["Cataclysm"] = "Destruction spells cost less: less drinking",
+                    ["Shadowburn"] = "Instant finisher that can refund a shard",
+                    ["Ruin"] = "Destruction crits hit much harder",
+                    ["Conflagrate"] = "Instant fire burst on Immolated mobs",
+                    ["Intensity"] = "Casts are not pushed back when you are hit",
+                    ["Shadow and Flame"] = "Conflag and Shadowburn buff each other",
+                    ["Incinerate"] = "New hard-hitting fire nuke",
+                    ["Molten Skin"] = "Take 10% less damage",
+                    ["Improved Corruption"] = "Corruption becomes instant",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Destruction",
+                summary = "Hard-hitting Shadow Bolts and Conflagrate, Bane of Havoc to cleave a second mob, less threat via Suppression.",
+                order = "Bane:5,Cataclysm:3,Improved Shadow Bolt:2,Shadowburn:1,Ruin:4,Conflagrate:1,Agonizing Flames:3,"
+                .. "Ruin:1,Bane of Havoc:1,Fire and Brimstone:3,Aftermath:1,Shadow and Flame:5,Incinerate:1,"
+                .. "Suppression:5,Improved Shadow Bolt:3,Aftermath:4,Intensity:3,Pyroclasm:2,Improved Corruption:3",
+                notes = {
+                    ["Bane"] = "Shadow Bolt casts much faster",
+                    ["Improved Shadow Bolt"] = "Crits make the target take more Shadow damage",
+                    ["Shadowburn"] = "Instant finisher that can refund a shard",
+                    ["Ruin"] = "Destruction crits hit much harder",
+                    ["Conflagrate"] = "Instant fire burst on Immolated mobs",
+                    ["Bane of Havoc"] = "Your damage also hits a second target",
+                    ["Incinerate"] = "New hard-hitting fire nuke",
+                    ["Suppression"] = "More hit and 20% less threat",
+                    ["Pyroclasm"] = "Rain of Fire and Hellfire can stun packs",
+                },
+            },
         },
     },
     WARRIOR = {
         Arms = {
-            name = "Arms leveling (10-60)",
-            source = "Icy Veins' WoW Forever Arms Warrior leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/arms-warrior-leveling",
-            order = "Improved Rend:3,Deflection:2,Improved Overpower:2,Improved Charge:2,Improved Tactical Mastery:3,"
-                .. "Anger Management:1,Deep Wounds:2,Spearing Strike:1,Two-Handed Weapon Specialization:3,Deep Wounds:1,"
-                .. "Sweeping Strikes:1,Bloodthrill:2,Weaponmaster:2,Improved Slam:2,Weaponmaster:3,Mortal Strike:1,"
-                .. "Cruelty:5,Lingering Rage:5,Enrage:5,Reckless Swings:1,Improved Bloodrage:2,Impale:2",
+            solo = {
+                name = "Arms",
+                summary = "Big two-hander hits, free Rage and Overpower procs; Fury crits and self-heal make solo quests smooth.",
+                order = "Improved Heroic Strike:3,Improved Rend:3,Improved Charge:2,Improved Tactical Mastery:3,"
+                .. "Anger Management:1,Deep Wounds:3,Spearing Strike:1,Two-Handed Weapon Specialization:3,Impale:2,"
+                .. "Sweeping Strikes:1,Bloodthrill:2,Weaponmaster:5,Improved Overpower:1,Mortal Strike:1,"
+                .. "Improved Overpower:1,Cruelty:5,Unbridled Wrath:5,Blood Craze:3,Improved Slam:2,Enrage:4",
+                notes = {
+                    ["Improved Charge"] = "More Rage from Charge: open every fight with a hit",
+                    ["Anger Management"] = "Free Rage over time, so less waiting to attack",
+                    ["Spearing Strike"] = "New instant attack button",
+                    ["Bloodthrill"] = "Rend gives Overpower procs: a button that lights up",
+                    ["Sweeping Strikes"] = "Button: hit two enemies at once",
+                    ["Weaponmaster"] = "Bonus depends on weapon type: axe, mace or sword",
+                    ["Mortal Strike"] = "Your big hitter: use it on cooldown",
+                    ["Blood Craze"] = "Heal a bit after big hits: less eating",
+                    ["Improved Slam"] = "Slam stops delaying your swings",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Arms",
+                summary = "Two-hander damage with cleave for packs; bigger, cheaper shouts help the whole group.",
+                order = "Improved Heroic Strike:3,Improved Rend:3,Improved Charge:2,Improved Tactical Mastery:3,"
+                .. "Anger Management:1,Deep Wounds:3,Spearing Strike:1,Two-Handed Weapon Specialization:3,Impale:2,"
+                .. "Sweeping Strikes:1,Bloodthrill:2,Weaponmaster:5,Improved Overpower:1,Mortal Strike:1,"
+                .. "Improved Overpower:1,Cruelty:5,Unbridled Wrath:5,Improved Slam:2,Booming Voice:5,"
+                .. "Lingering Rage:2",
+                notes = {
+                    ["Anger Management"] = "Free Rage over time, so less waiting to attack",
+                    ["Sweeping Strikes"] = "Button: hit two enemies; great on packs",
+                    ["Bloodthrill"] = "Rend gives Overpower procs: a button that lights up",
+                    ["Mortal Strike"] = "Your big hitter: use it on cooldown",
+                    ["Booming Voice"] = "Shouts reach the whole group and cost less",
+                },
+            },
         },
         Fury = {
-            name = "Fury leveling (10-60)",
-            source = "Icy Veins' WoW Forever Fury Warrior leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/fury-warrior-leveling",
-            order = "Cruelty:5,Unbridled Wrath:5,Furious Precision:3,Blood Craze:2,Dual Wield Specialization:5,"
-                .. "Death Wish:1,Blood Craze:1,Gore Drinker:2,Reckless Swings:1,Improved Whirlwind:2,Flurry:3,"
-                .. "Bloodthirst:1,Improved Berserker Rage:2,Deflection:5,Improved Charge:2,Improved Tactical Mastery:3,"
-                .. "Anger Management:1,Improved Bloodrage:2,Enrage:5",
+            solo = {
+                name = "Fury",
+                summary = "Fast dual-wield swings, lots of Rage and buttons that heal you as you fight: very little downtime.",
+                order = "Cruelty:5,Unbridled Wrath:5,Blood Craze:3,Enrage:2,Reckless Swings:1,"
+                .. "Dual Wield Specialization:5,Death Wish:1,Gore Drinker:2,Improved Berserker Rage:1,Flurry:3,"
+                .. "Improved Whirlwind:2,Bloodthirst:1,Furious Precision:3,Enrage:3,Improved Berserker Rage:1,"
+                .. "Improved Heroic Strike:3,Deflection:2,Improved Charge:2,Improved Tactical Mastery:3,"
+                .. "Anger Management:1,Improved Overpower:2",
+                notes = {
+                    ["Unbridled Wrath"] = "More Rage from every hit",
+                    ["Blood Craze"] = "Heal a bit after big hits: less eating",
+                    ["Reckless Swings"] = "Button: next swings give extra Rage",
+                    ["Death Wish"] = "Button: big damage boost for tough fights",
+                    ["Gore Drinker"] = "Your Rage buttons now heal you too",
+                    ["Flurry"] = "Crits speed up your swings: you feel it",
+                    ["Bloodthirst"] = "Your big hitter, plus a little run speed",
+                    ["Anger Management"] = "Free Rage over time, so less waiting",
+                },
+            },
+            both = { same_as = "solo" },
+            group = {
+                name = "Fury",
+                summary = "Dual-wield damage with extra hit and Execute; bigger shouts for the group.",
+                order = "Cruelty:5,Unbridled Wrath:5,Furious Precision:3,Enrage:2,Reckless Swings:1,"
+                .. "Dual Wield Specialization:5,Death Wish:1,Improved Berserker Rage:2,Improved Execute:1,Flurry:3,"
+                .. "Improved Whirlwind:2,Bloodthirst:1,Improved Execute:1,Enrage:3,Booming Voice:5,"
+                .. "Improved Heroic Strike:3,Improved Rend:2,Improved Tactical Mastery:3,Improved Charge:2,"
+                .. "Anger Management:1",
+                notes = {
+                    ["Furious Precision"] = "Off-hand misses less: steadier damage",
+                    ["Reckless Swings"] = "Button: next swings give extra Rage",
+                    ["Death Wish"] = "Button: big damage boost for boss fights",
+                    ["Flurry"] = "Crits speed up your swings: you feel it",
+                    ["Bloodthirst"] = "Your big hitter: use it on cooldown",
+                    ["Booming Voice"] = "Shouts reach the whole group and cost less",
+                },
+            },
         },
         Protection = {
-            name = "Protection leveling (10-60)",
-            source = "Icy Veins' WoW Forever Protection Warrior leveling guide",
-            url = "https://www.icy-veins.com/wow-forever/protection-warrior-leveling",
-            order = "Shield Specialization:5,Improved Revenge:3,Improved Thunder Clap:2,Master of Defense:2,"
-                .. "Improved Thunder Clap:1,Last Stand:1,Defiance:1,Vanguard:1,Improved Sunder Armor:3,Defiance:1,"
-                .. "Focused Rage:3,Concussion Blow:1,Defiance:1,Bastion:5,Shield Slam:1,Improved Rend:3,Cruelty:5,"
-                .. "Unbridled Wrath:5,Enrage:5,Reckless Swings:1,Deflection:1",
+            solo = {
+                name = "Protection",
+                summary = "Shield tank who quests well: Rage from blocks, Charge in Defensive Stance, a stun and Shield Slam.",
+                order = "Shield Specialization:5,Improved Revenge:3,Improved Bloodrage:2,Master of Defense:2,"
+                .. "Last Stand:1,Improved Thunder Clap:3,Vanguard:1,Anticipation:4,Concussion Blow:1,Focused Rage:3,"
+                .. "Bastion:5,Shield Slam:1,Anticipation:1,Improved Shield Bash:2,Cruelty:5,"
+                .. "Improved Heroic Strike:3,Deflection:3,Improved Charge:2,Improved Tactical Mastery:3,"
+                .. "Anger Management:1",
+                notes = {
+                    ["Shield Specialization"] = "Blocks give Rage: you keep hitting",
+                    ["Master of Defense"] = "Dodges and parries give Rage too",
+                    ["Last Stand"] = "Emergency button: extra health",
+                    ["Vanguard"] = "Charge without leaving Defensive Stance",
+                    ["Concussion Blow"] = "Button: stun an enemy for 5 sec",
+                    ["Bastion"] = "+10% damage with a shield: quests go faster",
+                    ["Shield Slam"] = "Your big hitter; also strips a magic buff",
+                    ["Improved Shield Bash"] = "Shield Bash also silences casters",
+                    ["Anger Management"] = "Free Rage over time, so less waiting",
+                },
+            },
+            both = { same_as = "group" },
+            group = {
+                name = "Protection",
+                summary = "Dungeon tank: strong threat, Rage from blocks, a stun, Shield Slam and better emergency buttons.",
+                order = "Shield Specialization:5,Improved Revenge:3,Improved Bloodrage:2,Defiance:3,Master of Defense:2,"
+                .. "Last Stand:1,Vanguard:1,Improved Sunder Armor:3,Concussion Blow:1,Focused Rage:3,Anticipation:1,"
+                .. "Bastion:5,Shield Slam:1,Anticipation:4,Improved Thunder Clap:3,Improved Shield Wall:2,"
+                .. "Improved Shield Bash:2,Improved Heroic Strike:3,Deflection:5,Improved Charge:1",
+                notes = {
+                    ["Shield Specialization"] = "Blocks give Rage: you keep hitting",
+                    ["Defiance"] = "More threat: the group can attack sooner",
+                    ["Last Stand"] = "Emergency button: extra health",
+                    ["Vanguard"] = "Charge without leaving Defensive Stance",
+                    ["Improved Sunder Armor"] = "Cheaper Sunder: spam it for threat",
+                    ["Concussion Blow"] = "Button: stun an enemy for 5 sec",
+                    ["Shield Slam"] = "Huge threat; also strips a magic buff",
+                    ["Improved Shield Wall"] = "Shield Wall much more often",
+                    ["Improved Shield Bash"] = "Shield Bash also silences casters",
+                },
+            },
         },
     },
 }
--- Bear and Cat share the guide's Feral build.
-D.ForeverBuilds.DRUID["Feral (Bear)"] = D.ForeverBuilds.DRUID["Feral (Cat)"]
 
 -- Forever talents and the tree they sit in (1, 2, 3). Only a fallback: the
 -- addon reads Forever's talent trees from the game (ns:TalentTreeMap), and

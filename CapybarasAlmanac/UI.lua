@@ -144,7 +144,7 @@ local PAGE_HINTS = {
     Gear = "Tap an item row for why it's better and where to get it.",
     Bags = "Tap an item to keep it for good or see its details.",
     Professions = "Tap a recipe for its materials and where to get them.",
-    Talents = "Picks follow Icy Veins' WoW Forever leveling build for your spec.",
+    Talents = "Picks follow our fun-first WoW Forever build for your spec and play style.",
     Quests = "Quest colors match the game: yellow and orange give the most XP for the effort.",
     Money = "The safety net is this character's; gold ideas cover all your characters. Prices come from your AH scans.",
     Settings = "Changes save right away.",
@@ -2677,7 +2677,7 @@ pages.Talents = function()
         -- Which build, and why: ours for your play style (change it in Settings).
         local about = g.build.summary and (" " .. g.build.summary) or ""
         if g.style then
-            P.Note(color(GRAY, "Build: " .. g.build.name .. ", for " .. ns.Spec.StyleLabel(g.style) .. "." .. about
+            P.Note(color(GRAY, "Build: our " .. g.build.name .. " build, for " .. ns.Spec.StyleLabel(g.style) .. "." .. about
                 .. " Your play style is in Settings."))
         else
             P.Note(color(GRAY, "Build: " .. g.build.name .. (g.build.source and (", from " .. g.build.source) or "") .. "." .. about))

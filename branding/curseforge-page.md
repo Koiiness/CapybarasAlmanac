@@ -25,7 +25,7 @@ Made by the Capybara Gang guild. Free, and it never plays for you: it reads game
 - **Bags.** For every item: auction it, disenchant it (with the odds for each material), sell it to a vendor, or keep it. Potions, buff food, profession tools and the materials you use are always kept, and anything on your keep list is never suggested for selling. Handles Waylaid Crates and Merchant's Favor.
 - **Money.** A safety net that keeps gold aside for training (real WoW: Forever trainer prices) and repairs, a savings goal, and gold ideas across your characters: what to sell, greens to mail to your enchanter, profitable crafts, and what your gatherers can farm. No grinding ideas unless you ask for them.
 - **Professions.** A step-by-step path to your next 25 skill points, one shopping list for the whole path with where to get each material, recipes worth getting, and trainer ranks.
-- **Talents.** The best next talent from Icy Veins' WoW: Forever leveling build for your spec (every class and spec), also shown when you hover talents in WoW's talent tree.
+- **Talents.** The best next talent from our own fun-first WoW: Forever builds, one for each spec and play style (mostly solo, mostly in groups, or both), also shown when you hover talents in WoW's talent tree.
 - **Quests.** XP per hour, time to level, your quest log sorted by how good it is for you, and Forever zones for your level and faction.
 - **Wanted in this dungeon.** When you enter a dungeon, a small panel lists the upgrades and recipe patterns you'd want from it, with the boss and drop chance. Bosses' tooltips say what they drop for you.
 - **Map pins and directions.** Pin a quest, zone, dungeon or recipe seller on your world map and minimap, with the game's navigation arrow and a line like "Fly to Thalon in Desolace, then head southeast about 600 yards" (needs Questie for locations).
@@ -66,7 +66,7 @@ Found something odd, or have an idea? Type `/ca note something looks off here` i
 
 ## Credits
 
-- Talent builds follow **Icy Veins'** WoW: Forever leveling guides: [icy-veins.com/wow-forever](https://www.icy-veins.com/wow-forever/).
+- Talent builds are our own. Talent tree facts were checked with **Zockify's** WoW: Forever talent calculator: [zockify.com/forever/talents](https://www.zockify.com/forever/talents/).
 - Drop and pattern information comes from **AtlasLoot Classic Forever**, read at runtime when you have it installed.
 - Quest, zone and vendor information comes from **Questie**, read at runtime when you have it installed.
 - Made with love (and a peach) by the Capybara Gang.
