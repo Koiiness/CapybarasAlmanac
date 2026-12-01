@@ -99,7 +99,7 @@ local function addLines(tooltip)
         local ahText = a.ah and ("~" .. ns.Money(a.ah) .. " after AH fee") or (a.market and "soulbound" or "no price yet")
         tooltip:AddDoubleLine("  Auction house" .. (a.ahSource and (" (" .. a.ahSource .. ")") or ""), ahText, 0.85, 0.85, 0.85, 1, 1, 1)
         if a.de then
-            local who = a.canDE and "" or (" (needs " .. a.deSkill .. " Enchanting)")
+            local who = a.canDE and "" or ns.Disposition.NeedsText(a)
             tooltip:AddDoubleLine("  Disenchant" .. who, "~" .. ns.Money(a.de) .. (a.dePartial and " (partial)" or ""),
                 0.85, 0.85, 0.85, 1, 1, 1)
         end

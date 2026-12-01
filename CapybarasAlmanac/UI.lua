@@ -2024,7 +2024,7 @@ pages.Bags = function()
                     local alt = {}
                     if action ~= "VENDOR" and a.vendor > 0 then alt[#alt + 1] = "vendor " .. M(a.vendor) end
                     if action ~= "AH" and a.ah then alt[#alt + 1] = "auction ~" .. M(a.ah) end
-                    if action ~= "DE" and a.de and a.de > 0 then alt[#alt + 1] = "disenchant ~" .. M(a.de) .. (a.canDE and "" or (" (needs " .. a.deSkill .. " Enchanting)")) end
+                    if action ~= "DE" and a.de and a.de > 0 then alt[#alt + 1] = "disenchant ~" .. M(a.de) .. (a.canDE and "" or ns.Disposition.NeedsText(a)) end
                     local more = {}
                     if #alt > 0 then more[#more + 1] = color(GRAY, "Other options: ") .. table.concat(alt, ", ") end
                     local odds = ns.Disposition.OddsLines(a)

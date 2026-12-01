@@ -22,8 +22,10 @@ D.ProfessionTiers = {
 }
 
 ----------------------------------------------------------------------
--- Disenchanting: a first guess only (the old Classic table), shown as a
--- guess until your own Forever disenchants replace it (Disposition.lua).
+-- Disenchanting: Forever disenchants everything from Enchanting 1 (the
+-- wow-professions Forever guide); bands and odds checked against Forever
+-- loot counts up to item level 30. Shown as a guess until your own
+-- Forever disenchants replace it (Disposition.lua).
 -- Probabilities for armor; weapons swap dust and essence odds.
 ----------------------------------------------------------------------
 local STRANGE, SOUL, VISION, DREAM, ILLUSION = 10940, 11083, 11137, 11176, 16204
@@ -32,18 +34,18 @@ local LMYSTIC, GMYSTIC, LNETHER, GNETHER, LETERNAL, GETERNAL = 11134, 11135, 111
 local SGLIM, LGLIM, SGLOW, LGLOW, SRAD, LRAD, SBRIL, LBRIL, NEXUS = 10978, 11084, 11138, 11139, 11177, 11178, 14343, 14344, 20725
 
 D.Disenchant = {
-    -- min, max ilvl, enchanting skill, dust {id,min,max}, essence {id,min,max}, shard id
+    -- min, max ilvl, enchanting skill (Forever: 1 for everything), dust {id,min,max}, essence {id,min,max}, shard id
     { 5,  15, 1,   { STRANGE, 1, 2 },  { LMAGIC, 1, 2 },   nil   },
     { 16, 20, 1,   { STRANGE, 2, 3 },  { GMAGIC, 1, 2 },   SGLIM },
-    { 21, 25, 25,  { STRANGE, 4, 6 },  { LASTRAL, 1, 2 },  SGLIM },
-    { 26, 30, 50,  { SOUL, 1, 2 },     { GASTRAL, 1, 2 },  LGLIM },
-    { 31, 35, 75,  { SOUL, 2, 5 },     { LMYSTIC, 1, 2 },  SGLOW },
-    { 36, 40, 100, { VISION, 1, 2 },   { GMYSTIC, 1, 2 },  LGLOW },
-    { 41, 45, 125, { VISION, 2, 5 },   { LNETHER, 1, 2 },  SRAD  },
-    { 46, 50, 150, { DREAM, 1, 2 },    { GNETHER, 1, 2 },  LRAD  },
-    { 51, 55, 175, { DREAM, 2, 5 },    { LETERNAL, 1, 2 }, SBRIL },
-    { 56, 60, 200, { ILLUSION, 1, 2 }, { GETERNAL, 1, 2 }, LBRIL },
-    { 61, 999, 225, { ILLUSION, 2, 5 }, { GETERNAL, 2, 3 }, LBRIL },
+    { 21, 25, 1,   { STRANGE, 4, 6 },  { LASTRAL, 1, 2 },  SGLIM },
+    { 26, 30, 1,   { SOUL, 1, 2 },     { GASTRAL, 1, 2 },  LGLIM },
+    { 31, 35, 1,   { SOUL, 2, 5 },     { LMYSTIC, 1, 2 },  SGLOW },
+    { 36, 40, 1,   { VISION, 1, 2 },   { GMYSTIC, 1, 2 },  LGLOW },
+    { 41, 45, 1,   { VISION, 2, 5 },   { LNETHER, 1, 2 },  SRAD  },
+    { 46, 50, 1,   { DREAM, 1, 2 },    { GNETHER, 1, 2 },  LRAD  },
+    { 51, 55, 1,   { DREAM, 2, 5 },    { LETERNAL, 1, 2 }, SBRIL },
+    { 56, 60, 1,   { ILLUSION, 1, 2 }, { GETERNAL, 1, 3 }, LBRIL },
+    { 61, 999, 1,   { ILLUSION, 2, 5 }, { GETERNAL, 2, 3 }, LBRIL },
 }
 D.NexusCrystal = NEXUS
 D.DEOdds = { armor = { dust = 0.75, essence = 0.20, shard = 0.05 },

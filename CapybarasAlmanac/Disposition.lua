@@ -168,7 +168,7 @@ function DS.DEOutcomes(linkOrID)
     local recorded = recordedOutcomes(classID, quality, (C.EffectiveILvl and C.EffectiveILvl(linkOrID)) or ilvl)
     local skill, dust, essence, shard = row[3], row[4], row[5], row[6]
     if recorded then
-        return recorded, quality == 2 and skill or (quality == 3 and skill + 25 or skill + 50)
+        return recorded, skill
     end
     shard = shard or D.Disenchant[2][6]
     if quality == 2 then
@@ -185,12 +185,12 @@ function DS.DEOutcomes(linkOrID)
         table.sort(out, function(a, b) return a.chance > b.chance end)
         return out, skill
     elseif quality == 3 then
-        return { { id = shard, chance = 1, min = 1, max = 1 } }, skill + 25
+        return { { id = shard, chance = 1, min = 1, max = 1 } }, skill
     end
     if (ilvl or 0) >= 56 then
-        return { { id = D.NexusCrystal, chance = 1, min = 1, max = 2 } }, skill + 50
+        return { { id = D.NexusCrystal, chance = 1, min = 1, max = 2 } }, skill
     end
-    return { { id = shard, chance = 1, min = 2, max = 4 } }, skill + 50
+    return { { id = shard, chance = 1, min = 2, max = 4 } }, skill
 end
 
 -- Expected disenchant value of one item.
@@ -370,6 +370,33 @@ function DS.Evaluate(item)
     return a
 end
 
+-- A recipe pattern one of your characters has the profession for and hasn't
+-- learned: returns that character's label, else nil.
+local RECIPE_PROF = { [1] = "Leatherworking", [2] = "Tailoring", [3] = "Engineering", [4] = "Blacksmithing",
+                      [5] = "Cooking", [6] = "Alchemy", [7] = "First Aid", [8] = "Enchanting", [9] = "Fishing", [10] = "Jewelcrafting" }
+function DS.PatternFor(name, subclassID, othersOnly)
+    local prof = RECIPE_PROF[subclassID]
+    if not (prof and name) then return end
+    local recipeName = name:match("^[^:]+:%s*(.+)$") or name
+    for key, ch in pairs(ns.db.chars or {}) do
+        if type(ch) == "table" and not (othersOnly and ch == ns.char) then
+            for _, p in ipairs(ch.professions or {}) do
+                if p.name == prof then
+                    local rec = ch.recipes and ch.recipes[prof] and ch.recipes[prof].list
+                    local r = rec and rec[recipeName]
+                    if not (r and r.learned ~= false) then return ns.CharLabel(ch, key) end
+                end
+            end
+        end
+    end
+end
+
+-- " (needs Enchanting)", or " (needs 75 Enchanting)" when a skill level is known to matter.
+function DS.NeedsText(a)
+    if (a.deSkill or 1) <= 1 then return " (needs Enchanting)" end
+    return " (needs " .. a.deSkill .. " Enchanting)"
+end
+
 -- Your best enchanter among your other characters: { label, rank } or nil.
 -- (Same pick as the Money page's "Mail to enchanter", so the two agree.)
 function DS.AltEnchanter()
@@ -425,6 +452,8 @@ evaluate = function(item)
                 return decide("KEEP", "a " .. prof .. " pattern you haven't learned")
             end
         end
+        local alt = DS.PatternFor(name, subclassID, true)
+        if alt then return decide("KEEP", "a pattern " .. alt .. " hasn't learned: mail it to them") end
     end
     if classID == 12 then return decide("KEEP", "quest item") end
     if ns.Crates then
@@ -559,7 +588,7 @@ function DS.Describe(a)
     end
     if a.de then
         parts[#parts + 1] = "DE ~" .. ns.Money(a.de) .. (a.dePartial and "?" or "") ..
-            (a.canDE and "" or (" (needs " .. a.deSkill .. " Enchanting)"))
+            (a.canDE and "" or ns.Disposition.NeedsText(a))
     end
     local line = table.concat(parts, " | ")
     if a.action then

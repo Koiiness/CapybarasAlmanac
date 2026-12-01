@@ -29,6 +29,8 @@ function MO.ItemValue(item)
                 vendor = item.noValue and 0 or (sell or 0) * count, bound = item.bound }
     if classID == 12 or (ns.Crates and ns.Crates.Parse(name)) then v.keep = true end
     if ns.Disposition.KeepReason(name, classID, subclassID, reqLevel, id) then v.keep = true end
+    -- A pattern one of your characters could learn: kept (the Bags page's rule).
+    if classID == 9 and ns.Disposition.PatternFor and ns.Disposition.PatternFor(name, subclassID) then v.keep = true end
     -- Kept on the Bags page too: your keep list, and materials any of your
     -- characters' recipes use (so Cash in never says to sell them).
     if ns.Disposition.IsKept and ns.Disposition.IsKept(id) then v.keep = true end
