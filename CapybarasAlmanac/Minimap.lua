@@ -73,6 +73,7 @@ local function makeOwnButton()
     icon:SetSize(20, 20)
     icon:SetTexture(MINIMAP_ICON)
     icon:SetPoint("CENTER", bg, "CENTER")
+    if icon.SetMask then pcall(icon.SetMask, icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask") end
     local border = button:CreateTexture(nil, "OVERLAY")
     border:SetSize(53, 53)
     border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
@@ -117,6 +118,15 @@ ns:Listen("READY", function()
         })
         DBIcon:Register(ADDON, obj, ns.db.minimap)
         usingLib = true
+        -- Clip the icon to a circle ourselves, so it's round whatever the
+        -- library (or another addon) does to its texture.
+        local b = DBIcon.GetMinimapButton and DBIcon:GetMinimapButton(ADDON)
+        local icon = b and b.icon
+        if icon then
+            icon:SetTexture(MINIMAP_ICON)
+            icon:SetTexCoord(0, 1, 0, 1)
+            if icon.SetMask then pcall(icon.SetMask, icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask") end
+        end
     else
         makeOwnButton()
     end
