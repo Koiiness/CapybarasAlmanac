@@ -44,8 +44,8 @@ D.Disenchant = {
     { 41, 45, 1,   { VISION, 2, 5 },   { LNETHER, 1, 2 },  SRAD  },
     { 46, 50, 1,   { DREAM, 1, 2 },    { GNETHER, 1, 2 },  LRAD  },
     { 51, 55, 1,   { DREAM, 2, 5 },    { LETERNAL, 1, 2 }, SBRIL },
-    { 56, 60, 1,   { ILLUSION, 1, 2 }, { GETERNAL, 1, 3 }, LBRIL },
-    { 61, 999, 1,   { ILLUSION, 2, 5 }, { GETERNAL, 2, 3 }, LBRIL },
+    { 56, 60, 1,   { ILLUSION, 1, 2 }, { GETERNAL, 1, 2 }, LBRIL },
+    { 61, 999, 1,  { ILLUSION, 2, 5 }, { GETERNAL, 1, 3 }, LBRIL },
 }
 D.NexusCrystal = NEXUS
 D.DEOdds = { armor = { dust = 0.75, essence = 0.20, shard = 0.05 },

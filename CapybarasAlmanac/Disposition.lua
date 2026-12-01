@@ -554,9 +554,10 @@ evaluate = function(item)
     -- when the materials pay clearly more (the Money page's rule).
     if a.de and not a.canDE and not item.bound and not item.notOwned then
         local alt = DS.AltEnchanter()
-        if alt and alt.rank >= (a.deSkill or 999) and a.de > math.max(a.ah or 0, a.vendor) + (s.ahMinGain or 1000) / 2 then
+        -- (Materials are sold on the AH too: compare after its cut.)
+        if alt and alt.rank >= (a.deSkill or 999) and deNet > math.max(a.ah or 0, a.vendor) + (s.ahMinGain or 1000) / 2 then
             a.mailTo = alt.label
-            return decide("KEEP", "mail it to " .. alt.label .. " to disenchant (~" .. ns.Money(a.de) .. ")")
+            return decide("KEEP", "mail it to " .. alt.label .. " to disenchant (~" .. ns.Money(deNet) .. " after AH fees)")
         end
     end
     local reason
@@ -566,7 +567,7 @@ evaluate = function(item)
     if best == "VENDOR" and a.ah and not unlikely and a.ah > a.vendor then
         reason = (reason and reason .. "; " or "") .. "the auction house only adds ~" .. ns.Money(a.ah - a.vendor) .. " after fees"
     end
-    if a.de and not a.canDE and a.de > bestVal and not item.bound then
+    if a.de and not a.canDE and deNet > bestVal and not item.bound then
         local alt = DS.AltEnchanter()
         local t
         if not alt then

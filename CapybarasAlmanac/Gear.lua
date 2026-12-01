@@ -756,11 +756,11 @@ function G.Compare(link)
     local delta = newScore - (cur or 0) - loss
     -- Replacing your item loses its enchant: count that against the new one.
     -- (Read once per equipped item and spec; research compares thousands of items.)
-    local enchLoss, enchText, curUse = 0, nil, false
+    local enchLoss, enchText, curUse, curProc = 0, nil, false, false
     local ek = curLink and (curLink .. "|" .. ns:SpecLabel())
     local ec = ek and enchCache[ek]
     if ec then
-        enchLoss, enchText, curUse = ec[1], ec[2], ec[3]
+        enchLoss, enchText, curUse, curProc = ec[1], ec[2], ec[3], ec[4]
     elseif curLink then
         for _, line in ipairs((C.TooltipLines(curLink))) do
             local e = line:match("^Enchanted: (.+)$")
@@ -776,8 +776,9 @@ function G.Compare(link)
                 end
             end
             if line:find("^Use:") then curUse = true end
+            if line:find("^Chance on hit:") then curProc = true end
         end
-        enchCache[ek] = { enchLoss, enchText, curUse }
+        enchCache[ek] = { enchLoss, enchText, curUse, curProc }
     end
     delta = delta - enchLoss
     local pct = (cur and cur > 0) and (delta / cur * 100) or nil
@@ -805,6 +806,20 @@ function G.Compare(link)
         pct, size = nil, nil
         local t = "yours has a Use effect; compare it yourself"
         note = note and (note .. "; " .. t) or t
+    end
+    -- Your weapon's chance-on-hit effect is worth more than its stats show:
+    -- a new one without one only counts when it hits harder.
+    if curProc and isWeapon and delta > 0 then
+        local newProc
+        for _, line in ipairs((C.TooltipLines(link))) do
+            if line:find("^Chance on hit:") then newProc = true break end
+        end
+        if not newProc then
+            local nd, od = (G.Stats(link).dps or 0), (G.Stats(curLink).dps or 0)
+            local t = "yours has a chance-on-hit effect; compare it yourself"
+            if nd <= od then delta, pct, size = -1, nil, nil else pct, size = nil, nil end
+            note = note and (note .. "; " .. t) or t
+        end
     end
     if loss > 0 and setName then
         local breaks = string.format("breaks %s %d-piece bonus (-%.1f)", setName, setHave, loss)

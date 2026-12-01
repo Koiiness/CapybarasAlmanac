@@ -84,8 +84,9 @@ function MO.Plan()
                         row.junk = row.junk + v.vendor
                     elseif v.de and not v.bound and ench and ench.rank >= (v.deSkill or 999) and not isEnchanter
                         and not ((rank(c, "Enchanting") or -1) >= (v.deSkill or 999))
-                        and v.de > math.max(v.ah or 0, v.vendor) + minGain / 2 then
-                        row.mailDE = row.mailDE + v.de
+                        and v.de * cut() > math.max(v.ah or 0, v.vendor) + minGain / 2 then
+                        -- (Materials sell on the AH too: counted after its cut, like Bags.)
+                        row.mailDE = row.mailDE + v.de * cut()
                         row.mailItems[#row.mailItems + 1] = v
                     elseif v.ah and v.ah >= v.vendor + minGain then
                         row.ah = row.ah + v.ah
