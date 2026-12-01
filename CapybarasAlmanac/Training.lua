@@ -252,8 +252,12 @@ function T.Upcoming(upTo, fromLevel)
     local book, n = T.Book(class)
     if n > 0 then
         local learned = ns.char.learned
-        -- Without a trainer visit we don't know what was bought; count only future spells.
-        local from = fromLevel or (learned and 1 or level + 1)
+        -- Your spellbook tells what you have (when it shows ranks or the book has
+        -- spell IDs), so spells below your level count too, skipped below when
+        -- you already have them. Otherwise only a trainer visit can tell.
+        local hasIds = false
+        for _, s in pairs(book) do if s.spellID then hasIds = true break end end
+        local from = fromLevel or ((learned or hasIds) and 1 or level + 1)
         -- Talent spells (seen locked at a trainer) only count if you have the
         -- talent: this character's own trainer visit says so, else the spellbook.
         local locked = ns.char.trainerLocked
@@ -282,8 +286,14 @@ function T.Upcoming(upTo, fromLevel)
             local nm, r = k:match("^(.-)~Rank (%d+)$")
             if nm then bestRank[nm] = math.max(bestRank[nm] or 0, tonumber(r)) end
         end
+        -- And what your spellbook says you have right now (no trainer visit needed):
+        -- the same or a higher rank, or that exact rank's spell ID.
+        local okB, bookRanks, bookIds, sawRanks = pcall(ns.Gear.SpellbookRanks)
+        if not okB then bookRanks, bookIds, sawRanks = {}, {}, false end
         local function haveHigher(s)
             local r = s.rank and tonumber(tostring(s.rank):match("(%d+)"))
+            if s.spellID and bookIds[s.spellID] then return true end
+            if r and bookRanks[s.name] and bookRanks[s.name] >= r then return true end
             return r and bestRank[s.name] and bestRank[s.name] >= r
         end
         for k, s in pairs(book) do

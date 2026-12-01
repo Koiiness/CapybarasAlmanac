@@ -81,6 +81,47 @@ end
 
 G.SpellbookNames = spellbookNames
 
+-- What's in your spellbook right now: the highest rank of each spell
+-- ("Rank 3" under its name) and every spell ID. Lets training advice skip
+-- what you already have without a trainer visit.
+function G.SpellbookRanks()
+    local ranks, ids, sawRanks = {}, {}, false
+    local function add(name, sub, id)
+        if not name then return end
+        local r = tonumber(sub and tostring(sub):match("(%d+)"))
+        if r then sawRanks = true end
+        r = r or 1
+        if not ranks[name] or r > ranks[name] then ranks[name] = r end
+        if id then ids[id] = true end
+    end
+    if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetSpellBookItemName then
+        local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+        for i = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+            local line = C_SpellBook.GetSpellBookSkillLineInfo(i)
+            if line then
+                for j = line.itemIndexOffset + 1, line.itemIndexOffset + line.numSpellBookItems do
+                    local n, sub = C_SpellBook.GetSpellBookItemName(j, bank)
+                    local info = C_SpellBook.GetSpellBookItemInfo and C_SpellBook.GetSpellBookItemInfo(j, bank)
+                    add(n, sub, info and (info.spellID or info.actionID))
+                end
+            end
+        end
+    elseif GetNumSpellTabs and GetSpellTabInfo then
+        local getName = GetSpellBookItemName or GetSpellName
+        for i = 1, GetNumSpellTabs() do
+            local _, _, offset, num = GetSpellTabInfo(i)
+            for j = offset + 1, offset + num do
+                local n, sub = getName(j, BOOKTYPE_SPELL or "spell")
+                local _, id = GetSpellBookItemInfo and GetSpellBookItemInfo(j, BOOKTYPE_SPELL or "spell")
+                add(n, sub, id)
+            end
+        end
+    end
+    -- sawRanks: the spellbook shows "Rank N" (some clients don't; then only
+    -- spell IDs can tell which rank you have).
+    return ranks, ids, sawRanks
+end
+
 -- Returns spec, explanation of how it was found, and whether it's a guess.
 local function detectSpec()
     local class = myClass()
