@@ -1088,13 +1088,40 @@ end
 -- page, the slot's hover in the Character window): the biggest upgrade you
 -- can get now. When one of your professions can make it (or an alt already
 -- knows how), making it beats buying it.
+-- The auction house is the exception, not the plan: it costs gold that's
+-- better spent on training and repairs, and dungeons and quests are the fun
+-- part. It's suggested only when nothing else is within reach for the
+-- slot, or it's clearly better (half again) and you can afford it without
+-- touching your safety net. The same item from a dungeon or quest shows as
+-- that, not the auction house.
+local AH_MUCH_BETTER = 1.5
 function R.BestNow(slotOrFinds)
     local finds = type(slotOrFinds) == "table" and slotOrFinds or R.ForSlot(slotOrFinds, 3)
-    local best
-    for _, kind in ipairs({ "quest", "dungeon", "ah", "craft" }) do
-        for _, f in ipairs(finds[kind] or {}) do
-            if R.Reachable(f) and (not best or f.cmp.delta > best.cmp.delta) then best = f end
+    local function bestOf(kinds)
+        local b
+        for _, kind in ipairs(kinds) do
+            for _, f in ipairs(finds[kind] or {}) do
+                if R.Reachable(f) and (not b or f.cmp.delta > b.cmp.delta) then b = f end
+            end
         end
+        return b
+    end
+    local other = bestOf({ "quest", "dungeon", "craft" })
+    local ah = bestOf({ "ah" })
+    if ah then
+        -- The same item from a quest or dungeon: that's the way to get it.
+        for _, kind in ipairs({ "quest", "dungeon" }) do
+            for _, f in ipairs(finds[kind] or {}) do
+                if f.id == ah.id and R.Reachable(f) then ah = nil other = f break end
+            end
+            if not ah then break end
+        end
+    end
+    local best = other
+    if ah then
+        local price = ns.Prices.Market(ah.id)
+        local affordable = not price or not ns.Gold or not ns.Gold.Affordable or ns.Gold.Affordable(price)
+        if not other or (affordable and ah.cmp.delta >= other.cmp.delta * AH_MUCH_BETTER) then best = ah end
     end
     if best and (best.source or {}).kind ~= "craft" then
         for _, f in ipairs(finds.craft or {}) do
