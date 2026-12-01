@@ -3826,7 +3826,7 @@ openDock = function(host, page, tab)
     ns.RenderUI()
     -- For the author: a screenshot each time a page opens beside a window
     -- (/ca shots), so layout can be checked without pressing a key.
-    if ns.db.settings.autoShots and Screenshot then
+    if ns.dev and ns.db.settings.autoShots and Screenshot then
         local name = host:GetName() or "?"
         lastShot = lastShot or {}
         if not lastShot[name] or GetTime() - lastShot[name] > 10 then

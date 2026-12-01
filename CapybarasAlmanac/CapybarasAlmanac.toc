@@ -12,6 +12,7 @@
 ## AddonCompartmentFuncOnLeave: CapybarasAlmanac_OnAddonCompartmentLeave
 ## X-License: MIT
 
+Dev.lua
 Data.lua
 DataAtlasLoot.lua
 DataTraining.lua

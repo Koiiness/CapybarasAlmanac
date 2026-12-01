@@ -16,7 +16,13 @@ grep -q "^## Version: $version\$" CapybarasAlmanac/CapybarasAlmanac.toc || { ech
 tag="v$version"
 out="$(mktemp -d)"
 git tag -a "$tag" -m "Capybaras' Almanac $version"
-git archive --format=zip --prefix=CapybarasAlmanac/ -o "$out/CapybarasAlmanac.zip" "$tag:CapybarasAlmanac"
+# The addon without Dev.lua: the testing tools stay out of player builds.
+mkdir -p "$out/addon"
+git archive --format=tar --prefix=CapybarasAlmanac/ "$tag:CapybarasAlmanac" | tar -x -C "$out/addon"
+rm -f "$out/addon/CapybarasAlmanac/Dev.lua"
+sed -i '' '/^Dev\.lua$/d' "$out/addon/CapybarasAlmanac/CapybarasAlmanac.toc"
+if grep -q 'Dev\.lua' "$out/addon/CapybarasAlmanac/CapybarasAlmanac.toc"; then echo "Dev.lua still in the TOC"; exit 1; fi
+(cd "$out/addon" && zip -qr "$out/CapybarasAlmanac.zip" CapybarasAlmanac)
 git archive --format=zip --prefix="Capybaras Almanac Installer/" -o "$out/Capybaras-Almanac-Windows-Installer.zip" "$tag:tools"
 # Bridge: the old updater still downloads "ForeverCompanion.zip". Give it the
 # last Forever Companion plus a notice pointing to the new installer.

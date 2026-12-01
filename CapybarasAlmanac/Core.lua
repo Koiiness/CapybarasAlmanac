@@ -65,7 +65,7 @@ function ns.Readable(v)
 end
 
 function ns:Debug(...)
-    if ns.db and ns.db.settings.debug then
+    if ns.dev and ns.db and ns.db.settings.debug then
         print("|cff888888[CA debug]|r " .. strjoin(" ", tostringall(...)))
     end
 end
@@ -281,8 +281,18 @@ ns:On("ADDON_LOADED", function(_, name)
     if not CapybarasAlmanacDB then CapybarasAlmanacDB = { fresh = true } end
     applyDefaults(CapybarasAlmanacDB, DEFAULTS)
     ns.db = CapybarasAlmanacDB
+    ns.db.diag = ns.db.diag or {}   -- (emptied at logout outside developer builds)
 end)
-ns:On("PLAYER_LOGOUT", function() if ns.db then ns.db.fresh = nil end end)
+ns:On("PLAYER_LOGOUT", function()
+    if not ns.db then return end
+    ns.db.fresh = nil
+    -- Diagnostics are for checking the addon: players' saves keep only a
+    -- failed recipe load or save, if any (it helps with a bug report).
+    if not ns.dev and type(ns.db.diag) == "table" then
+        local d = ns.db.diag
+        ns.db.diag = (d.unpackError or d.packError) and { unpackError = d.unpackError, packError = d.packError } or nil
+    end
+end)
 
 -- Both installed (copied by hand without removing the old folder): bring our
 -- own old data across once, and turn the old addon off. Only when the old
@@ -383,8 +393,9 @@ end)
 local commands = {}
 function ns:Command(name, help, fn) commands[name] = { help = help, fn = fn } end
 
--- Commands for checking the addon itself: listed under /ca dev, not /ca help.
-local DEV = { talentdebug = true, testcard = true, tour = true, shots = true, perf = true }
+-- Commands for checking the addon itself: only in developer installs (Dev.lua),
+-- listed under /ca dev, not /ca help.
+local DEV = { talentdebug = true, testcard = true, tour = true, shots = true, perf = true, debug = true }
 
 local function printHelp()
     ns:Print("commands:")
@@ -419,14 +430,15 @@ SlashCmdList.CAPYBARASALMANAC = function(msg)
         return
     end
     if cmd == "help" then printHelp() return end
-    if cmd == "dev" then
+    if DEV[cmd] and not ns.dev then cmd = "?" .. cmd end   -- not in this build
+    if cmd == "dev" and ns.dev then
         ns:Print("commands for checking the addon:")
         for k in pairs(DEV) do if commands[k] then print("  |cffffff00/ca " .. k .. "|r  " .. commands[k].help) end end
         return
     end
     local c = commands[cmd]
     if c then c.fn(rest) else
-        ns:Print("unknown command '" .. cmd .. "'.")
+        ns:Print("unknown command '" .. cmd:gsub("^%?", "") .. "'.")
         printHelp()
     end
 end

@@ -10,7 +10,8 @@
 # Without either it builds the zip and skips the upload.
 #
 # The zip holds only the CapybarasAlmanac folder: no tools/ (the Windows
-# updater downloads code, which CurseForge doesn't allow), docs or scripts.
+# updater downloads code, which CurseForge doesn't allow), docs or scripts,
+# and no Dev.lua (the testing tools).
 name: CurseForge
 
 on:
@@ -65,8 +66,14 @@ jobs:
       - name: Build the zip
         run: |
           set -euo pipefail
-          git archive --format=zip --prefix=CapybarasAlmanac/ \
-            -o "CapybarasAlmanac-${{ steps.meta.outputs.version }}.zip" HEAD:CapybarasAlmanac
+          # The addon folder without Dev.lua (the testing tools stay out of
+          # player builds).
+          mkdir build
+          git archive --format=tar --prefix=CapybarasAlmanac/ HEAD:CapybarasAlmanac | tar -x -C build
+          rm -f build/CapybarasAlmanac/Dev.lua
+          sed -i '/^Dev\.lua$/d' build/CapybarasAlmanac/CapybarasAlmanac.toc
+          if grep -q 'Dev\.lua' build/CapybarasAlmanac/CapybarasAlmanac.toc; then echo "::error::Dev.lua still in the TOC"; exit 1; fi
+          (cd build && zip -qr "../CapybarasAlmanac-${{ steps.meta.outputs.version }}.zip" CapybarasAlmanac)
           # This version's section of CHANGELOG.md (up to the next "## ").
           awk -v v="${{ steps.meta.outputs.version }}" '
             /^## / { if (found) exit; if ($2 == v) { found = 1; next } }
