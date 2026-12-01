@@ -244,7 +244,9 @@ resetSections()
 -- name: section key; label: tab text (defaults to name); order: tab position (lower first).
 -- Sections left out of a page opened from a WoW window, because that window
 -- already shows them (the Character window shows your gear and stats).
-local DOCK_HIDE = { Gear = { Equipped = true, Spec = true } }
+-- Beside a WoW window, only what you can act on there: beside your bags,
+-- the sell/auction/disenchant lists (the keep lists are on the full Bags page).
+local DOCK_HIDE = { Gear = { Equipped = true, Spec = true }, Bags = { KEEP = true, KeepList = true } }
 -- Tabs that only repeat a WoW window (the Character window, the talent tree).
 local ALWAYS_HIDE = { Gear = { Equipped = true }, Talents = { Taken = true } }
 
@@ -255,6 +257,7 @@ function P.Section(name, label, order)
     end
     if not sec.tabsY then
         sec.tabsY = y
+        ns.tabsY = y
         -- Room for the tab bar: one row, or as many as this page needed last time.
         local rowsLast = tabRows[current] or 1
         if rowsLast > 0 then y = y + 52 + 46 * (rowsLast - 1) end
@@ -1106,7 +1109,7 @@ function P.SetupChecklist()
         { done = c.bankTime ~= nil,
           title = "Open your bank",
           sub = "So upgrades and materials in your bank count too." },
-        { done = ns.db.settings.playStyleChosen == true,
+        { done = ns.db.settings.playStyleChosen == true or (ns.db.settings.playStyle or "both") ~= "both",
           title = "Tell it how you play",
           sub = "Solo, groups or both: it shapes which dungeons and gear it suggests.",
           onClick = go("Settings", "Play") },
@@ -1114,6 +1117,21 @@ function P.SetupChecklist()
     local left = 0
     for _, st in ipairs(steps) do if not st.done then left = left + 1 end end
     if left == 0 then return end
+    -- Started already: one compact line with the next step, so the page below stays in view.
+    if left < #steps then
+        local nxt
+        for _, st in ipairs(steps) do if not st.done then nxt = st break end end
+        P.Row({ key = "setup-next", icon = CHECK_TODO,
+                title = string.format("%d setup step%s left: %s", left, left > 1 and "s" or "", nxt.title),
+                sub = nxt.sub,
+                actions = function()
+                    local a = {}
+                    if nxt.onClick then a[#a + 1] = { label = "Go there", kind = "secondary", onClick = nxt.onClick } end
+                    a[#a + 1] = { label = "Hide setup steps", kind = "plain", onClick = function() c.setupHidden = true ns.RenderUI() end }
+                    return a
+                end })
+        return
+    end
     if P.Fold("setup", "Get set up", string.format("%d of %d done", #steps - left, #steps), true) then
         for i, st in ipairs(steps) do
             P.Row({ key = "setup" .. i, icon = st.done and CHECK_DONE or CHECK_TODO,
@@ -1651,6 +1669,10 @@ pages.Gear = function()
         if src.kind == "ah" then
             local price = ns.Prices.Market(e.best.id)
             if price and price > GetMoney() then return -0.5 end
+            -- Dips into your safety net: only worth leading with when it's a Big upgrade.
+            if price and not ns.Gold.Affordable(price) and (e.best.cmp.size or 0) < 60 then
+                return (e.best.cmp.size or 0) * 0.3
+            end
         end
         -- A recipe you'd still have to find the pattern for comes after gear you can get now.
         if src.kind == "craft" and not src.learned then return -0.25 + (e.best.cmp.size or 0) / 10000 end
@@ -1677,6 +1699,13 @@ pages.Gear = function()
     -- Next up: the single best thing to chase, with a map pin when there's a place.
     local start = 1
     local top = entries[1] and entries[1].best
+    -- Still loading item details: the best pick can change, so don't name one yet.
+    if top and R.Waiting and R.Waiting() > 20 then
+        P.Hero({ icon = ICONS.Gear, title = "Still checking your options...",
+                 sub = string.format("Looking through %d more items; the best pick shows here in a moment.", R.Waiting()) })
+        top = nil
+        start = 1
+    end
     if top then
         local src = top.source or {}
         local sp = (src.kind == "dungeon" and ns.Pins.ForDungeon(src.instance)) or (src.kind == "quest" and src.questID and ns.Pins.ForQuest(src.questID)) or nil
@@ -1803,9 +1832,12 @@ pages.Gear = function()
         if ka ~= kb then return not ka end
         return names[a] < names[b]
     end)
+    local trained = {}
+    for _, sub in ipairs(list) do if ns.Gear.KnowsWeapon(sub) then trained[#trained + 1] = names[sub] end end
+    if #trained > 0 then P.Note(color(GRAY, "Already trained: " .. table.concat(trained, ", ") .. ".")) end
     for _, sub in ipairs(list) do
         if ns.Gear.KnowsWeapon(sub) then
-            P.Row({ title = color(GRAY, names[sub]), right = color(GRAY, "trained") })
+            -- (listed in the line above)
         else
             local where, cost, lvl = ns.Gear.WeaponWhere(sub)
             P.Row({ icon = ICONS.Trainer, title = names[sub],
@@ -2074,7 +2106,7 @@ pages.Professions = function()
                             or (gatherText and color(GRAY, gatherText)) or color(GREEN, "You have everything for this path"),
                         right = spend > 0 and M(spend) or nil, more = lines })
             elseif rank < max then
-                P.Note("Nothing you know gives skill points right now.", GRAY)
+                P.Note(gathering and "No crafting recipe you know gives points right now; gathering does." or "Nothing you know gives skill points right now.", GRAY)
             end
 
             -- Folded away until you want them.
@@ -2242,7 +2274,7 @@ pages.Money = function()
             P.Meter({ label = "Safety net on this character", value = money, max = math.max(reserve, 1), money = true, note = note })
         end
         P.Row({ icon = ICONS.Coin, title = "Yours to spend", sub = "On crafting and the auction house, without touching your safety net",
-                right = spendable > 0 and color(GREEN, M(spendable)) or color(GRAY, "0, all set aside") })
+                right = spendable > 0 and color(GREEN, M(spendable)) or color(GRAY, "none yet") })
         for _, p in ipairs(parts) do
             local note = p.note or (not p.known and "estimate until your next repair") or nil
             if p.label == "Repairs" then
@@ -2727,8 +2759,10 @@ end
 local function updateFooter()
     local isBags = current == "Bags"
     local atVendor = ns.Bags.MerchantOpen()
+    local isDocked = sizeMode() == "docked"
     for _, b in ipairs(footerButtons) do
-        b:SetShown(isBags)
+        -- Beside your bags, the sell buttons only show at a vendor.
+        b:SetShown(isBags and (atVendor or not isDocked))
         if atVendor then b:Enable() else b:Disable() end
         b:SetAlpha(atVendor and 1 or 0.75)
     end
@@ -2744,10 +2778,9 @@ local function updateFooter()
     footerText:SetWordWrap(false)
     -- Beside a WoW window there's no room for page hints; the Bags buttons
     -- keep theirs, with the list ending above them.
-    local isDocked = sizeMode() == "docked"
     footerText:SetShown(not isDocked)   -- beside a window the disabled buttons say it on hover
     if isDocked then
-        scroll:SetPoint("BOTTOMRIGHT", -34, isBags and 46 or 18)
+        scroll:SetPoint("BOTTOMRIGHT", -34, (isBags and atVendor) and 46 or 18)
     end
 end
 
@@ -2784,6 +2817,13 @@ local function drawSectionTabs()
                 sectionState[current] = self.section
                 scroll:SetVerticalScroll(0)
                 ns.RenderUI()
+                -- Tabs far down the page: scroll so the tab and its content show.
+                C_Timer.After(0, function()
+                    local ty = ns.tabsY
+                    if ty and ty + 160 > (scroll:GetHeight() or 0) then
+                        scroll:SetVerticalScroll(math.min(scroll:GetVerticalScrollRange() or 0, math.max(0, ty - 6)))
+                    end
+                end)
             end)
             return f
         end)
@@ -3191,7 +3231,11 @@ local function placeDocked(host)
     -- Windows down by the action bars (your bags) are short: the page lines
     -- up with their bottom and grows upward to a readable height.
     local low = (host:GetBottom() or 500) < 200
-    if low then frame:SetHeight(math.max(h or 0, 520))
+    local isBags = (host:GetName() or ""):find("^ContainerFrame") ~= nil
+    -- Beside your bags: exactly the bags' height (a short list of what to do),
+    -- not a tall panel sticking up into the middle of the screen.
+    if isBags then frame:SetHeight(math.max(h or 0, 360))
+    elseif low then frame:SetHeight(math.max(h or 0, 520))
     elseif h and h > 300 then frame:SetHeight(h) end
     frame:ClearAllPoints()
     -- Separate bag windows stack beside the backpack: dock past all of them.
@@ -3243,7 +3287,7 @@ local function placeDocked(host)
         end
         if top and hb then
             lift = math.max(0, top - hb + 4)
-            frame:SetHeight(math.max(h or 0, 520) - lift)
+            frame:SetHeight(math.max((isBags and math.max(h or 0, 360) or math.max(h or 0, 520)) - lift, 300))
         end
         -- Stop below your target and focus frames if they're in the way.
         local pageTop = (hb or 0) + lift + frame:GetHeight() * frame:GetScale() / (host:GetEffectiveScale() / UIParent:GetEffectiveScale())
@@ -3402,6 +3446,19 @@ local function sideTab(like)
     return b
 end
 
+-- The bag button's gold count: items to sell, auction or disenchant.
+local function updateBagCount()
+    for host, t in pairs(tabs) do
+        if t.bagButton and t.count then
+            local ok, list = pcall(ns.Disposition.EvaluateBags)
+            local n = 0
+            for _, a in ipairs(ok and list or {}) do if a.action ~= "KEEP" then n = n + 1 end end
+            t.count:SetText(n > 0 and n or "")
+        end
+    end
+end
+ns:Listen("BAGS_CHANGED", function() ns:Debounce("bagcount", 1, updateBagCount) end)
+
 local function setTabSelected(t, on)
     if t.side then return end   -- WoW's own tab stays the selected one; this only adds a page beside
     if not t.native then return end
@@ -3416,8 +3473,25 @@ local function dockTab(host, page, tab)
         -- Parented to the screen, not the window: some of WoW's windows clip
         -- anything drawn outside their edges.
         local side = sideTabs(host, true)
-        t = side[1] and sideTab(side[#side]) or nativeTab()
-        if t and t.side then
+        local isBags = name:find("^ContainerFrame") ~= nil
+        if isBags then
+            -- Beside your bags: a small capybara button (like a bag slot) on top
+            -- of the bag window, with a gold count when there's something to do.
+            t = CreateFrame("Button", nil, UIParent)
+            local sz = ns.db.settings.touch and 36 or 28
+            t:SetSize(sz, sz)
+            t.icon = t:CreateTexture(nil, "ARTWORK")
+            t.icon:SetAllPoints()
+            t.icon:SetTexture("Interface\\AddOns\\CapybarasAlmanac\\icon")
+            t:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+            t.count = t:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+            t.count:SetPoint("BOTTOMRIGHT", 2, -2)
+            t.count:SetTextColor(1, 0.82, 0)
+            t.bagButton = true
+        else
+            t = side[1] and sideTab(side[#side]) or nativeTab()
+        end
+        if t and (t.side or t.bagButton) then
             -- nothing more: the icon says it
         elseif t then
             t.native = true
@@ -3456,6 +3530,7 @@ local function dockTab(host, page, tab)
             if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then pcall(PlaySound, SOUNDKIT.IG_CHARACTER_INFO_TAB) end
         end)
         tabs[host] = t
+        if t.bagButton then C_Timer.After(0.2, updateBagCount) end
     end
     -- Same scale and layer as the window, just above it.
     t:SetScale(host:GetEffectiveScale() / UIParent:GetEffectiveScale())
@@ -3476,6 +3551,8 @@ local function dockTab(host, page, tab)
         local prev = own[#own - 1]
         local gap = (prev and last:GetLeft() and prev:GetRight()) and (last:GetLeft() - prev:GetRight()) or 0
         t:SetPoint("TOPLEFT", last, "TOPRIGHT", gap, 0)
+    elseif t.bagButton then
+        t:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", -10, 2)
     elseif (host:GetBottom() or 500) < math.max(120, ((MainMenuBar and MainMenuBar:IsShown() and MainMenuBar:GetTop()) or 0) + 36) then
         -- Down by the action bars (your bags): on top instead, where nothing covers it.
         t:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", -12, -2)

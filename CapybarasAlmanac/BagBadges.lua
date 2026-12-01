@@ -69,13 +69,34 @@ local function compute()
     worker:Show()
 end
 
+-- A small round badge in the slot's top-right corner (WoW uses the top-left
+-- for its own junk coin and upgrade arrow). Drawn on a frame just above the
+-- item button so the slot's border never clips it: a dark disc with a thin
+-- gold ring behind the icon.
 local function badge(button)
     if button.fcBadge then return button.fcBadge end
-    local t = button:CreateTexture(nil, "OVERLAY", nil, 7)
-    t:SetSize(14, 14)
+    local f = CreateFrame("Frame", nil, button)
+    f:SetFrameLevel(button:GetFrameLevel() + 5)
+    local touch = ns.db.settings.touch
+    local size = touch and 20 or 16
+    f:SetSize(size + 2, size + 2)
+    f:SetPoint("TOPRIGHT", 1, 1)
+    local ring = f:CreateTexture(nil, "BACKGROUND")
+    ring:SetAllPoints()
+    ring:SetColorTexture(0.85, 0.68, 0.25, 0.95)   -- thin gold ring (a gold disc under the dark one)
+    if ring.SetMask then pcall(ring.SetMask, ring, "Interface\\CharacterFrame\\TempPortraitAlphaMask") end
+    local disc = f:CreateTexture(nil, "BORDER")
+    disc:SetPoint("TOPLEFT", 1, -1)
+    disc:SetPoint("BOTTOMRIGHT", -1, 1)
+    disc:SetColorTexture(0.05, 0.05, 0.06, 0.85)
+    if disc.SetMask then pcall(disc.SetMask, disc, "Interface\\CharacterFrame\\TempPortraitAlphaMask") end
+    local t = f:CreateTexture(nil, "ARTWORK")
     t:SetPoint("TOPLEFT", 2, -2)
-    button.fcBadge = t
-    return t
+    t:SetPoint("BOTTOMRIGHT", -2, 2)
+    if t.SetMask then pcall(t.SetMask, t, "Interface\\CharacterFrame\\TempPortraitAlphaMask") end
+    f.icon = t
+    button.fcBadge = f
+    return f
 end
 
 paint = function(button, bag, slot)
@@ -84,10 +105,9 @@ paint = function(button, bag, slot)
     local t = button.fcBadge
     if not kind then if t then t:Hide() end return end
     t = badge(button)
-    t:SetTexture(ICON[kind])
-    -- Item icons have a border to trim; the other badges don't.
-    local trim = (kind == "VENDOR" or kind == "DE") and 0.08 or 0
-    t:SetTexCoord(trim, 1 - trim, trim, 1 - trim)
+    t.icon:SetTexture(ICON[kind])
+    -- Trim every icon's edge a little so it sits inside the round badge.
+    t.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     t:Show()
 end
 

@@ -309,6 +309,8 @@ end)
 local index
 local refresh   -- redoes the research in the background (defined below)
 local waiting = 0
+-- How many items' details are still loading (the gear lists settle once this is 0).
+function R.Waiting() return waiting end
 -- Items we asked the game to load, and how many index builds have waited on
 -- each. Items that never load (bad IDs) are given up on after 3 tries.
 local pending = {}
