@@ -98,7 +98,7 @@ local function addLines(tooltip)
         end
         if a.reason and a.reason ~= "" and a.action ~= "KEEP" then tooltip:AddLine("  Why: " .. a.reason, 0.85, 0.85, 0.85, true) end
         tooltip:AddDoubleLine("  Sell to vendor", money(a.vendor), 0.85, 0.85, 0.85, 1, 1, 1)
-        local ahText = a.ah and ("~" .. ns.Money(a.ah) .. " after AH fee") or (a.market and "soulbound" or "no price yet")
+        local ahText = a.ah and ("~" .. ns.Money(a.ah) .. " after AH fee") or ((a.market or item.bound) and "soulbound" or "no price yet")
         tooltip:AddDoubleLine("  Auction house" .. (a.ahSource and (" (" .. a.ahSource .. ")") or ""), ahText, 0.85, 0.85, 0.85, 1, 1, 1)
         if a.de then
             local who = a.canDE and "" or ns.Disposition.NeedsText(a)

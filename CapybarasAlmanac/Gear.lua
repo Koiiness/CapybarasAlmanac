@@ -827,7 +827,11 @@ function G.Compare(link)
     -- A two-hander replacing a main hand plus off-hand is a judgement call;
     -- against your two-hander it's a straight damage comparison.
     local pairOut = equipLoc == "INVTYPE_2HWEAPON" and equippedLink(17) ~= nil
-    if pairOut and not curProc then curProc = hasProc(equippedLink(17)) end
+    if pairOut and not curProc then
+        local has, done = hasProc(equippedLink(17))
+        curProc = has
+        if not done then complete = false end
+    end
     if curProc and isWeapon and delta > 0 then
         local newProc, done = hasProc(link)
         if not done then complete = false end

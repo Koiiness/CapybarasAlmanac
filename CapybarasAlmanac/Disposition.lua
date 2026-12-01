@@ -294,9 +294,6 @@ function DS.KeepReason(name, classID, subclassID, reqLevel, itemID)
     -- Blood Shards: Mangletooth, caged in Camp Taurajo (The Barrens, 44.6 59.2),
     -- trades them for free buffs (after "Blood Shards of Agamaggan"; Wowhead Forever quest 5052).
     if itemID == 5075 then return "trade them to Mangletooth in Camp Taurajo (The Barrens) for free buffs" end
-    -- Moonsilver Blade (Paladin quest chain): weaker than most two-handers,
-    -- but its light only hits "certain enchanted targets", likely a later step.
-    if itemID == 268484 then return "Paladin quest blade: may be needed later in the chain; sell it once the chain is done" end
     if tool then return tool .. " tool" end
     if classID == 0 then  -- potions, elixirs, food, water, bandages, scrolls
         -- Buff food and XP boosts are worth keeping at any level.
@@ -508,6 +505,10 @@ evaluate = function(item)
             return decide("KEEP", (cmp.pct and ("upgrade " .. ns.Gear.UpText(cmp)) or "an upgrade") .. when)
         end
     end
+    -- Moonsilver Blade (Paladin quest chain): weaker than most two-handers,
+    -- but its light only hits "certain enchanted targets", likely a later step.
+    -- (After the gear check, so "equipped" and "upgrade" still show.)
+    if id == 268484 then return decide("KEEP", "Paladin quest blade: may be needed later in the chain; sell it once the chain is done") end
     if ns.Professions.IsReagent(id) then return decide("KEEP", "used by your recipes") end
     local alt = ns.Professions.AltReagentOf and ns.Professions.AltReagentOf(id)
     if alt then return decide("KEEP", "your other character " .. alt .. " uses it: mail it to them") end
