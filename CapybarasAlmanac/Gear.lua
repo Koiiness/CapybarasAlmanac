@@ -372,11 +372,24 @@ local function weaponSpeed(lines, dps)
         if lo then return (tonumber(lo) + tonumber(hi)) / 2 / dps end
     end
 end
+-- Checked only after your spec or gear changes (not on every item read:
+-- research reads thousands), and the caches are only emptied when the spec
+-- or main hand really changed.
+local ctxDirty = true
+ns:Listen("SPEC_CHANGED", function() ctxDirty = true end)
+ns:Listen("GEAR_CHANGED", function() ctxDirty = true end)
+ns:On("PLAYER_EQUIPMENT_CHANGED", function() ctxDirty = true end)
+local ctxChecked = 0
 local function effectContext()
+    -- (Also every few seconds, for spec changes made in Settings.)
+    local now = GetTime()
+    if not ctxDirty and now - ctxChecked < 3 then return end
+    ctxDirty, ctxChecked = false, now
     local spec = ns:GetSpec()
     local mh = GetInventoryItemLink("player", 16)
-    if spec == ctxSpec and mh == ctxMH then return end
-    ctxSpec, ctxMH = spec, mh
+    local key = tostring(spec and spec.name) .. "|" .. tostring(spec and spec.w)
+    if key == ctxSpec and mh == ctxMH then return end
+    ctxSpec, ctxMH = key, mh
     wipe(statCache) wipe(partialCache) wipe(effectCache) wipe(openProcCache)
     ctx.class, ctx.spec, ctx.role = myClass(), spec.name, spec.w
     ctx.mhDps, ctx.mhSpeed, ctx.mhSub = nil, nil, nil
