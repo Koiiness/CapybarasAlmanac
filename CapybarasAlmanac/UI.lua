@@ -3123,8 +3123,48 @@ end
 -- A page tab on the window's right edge, like WoW's spellbook and
 -- profession side tabs: the page's icon, its name on hover.
 local SIDE_TAB = "Interface\\SpellBook\\SpellBook-SkillLineTab"
+-- WoW's modern side tab (as on the Character window, and as our tab there
+-- copies): the tab frame, the icon trimmed by the tab's own rounded mask,
+-- and its selected and hover glows.
+local MODERN_TAB = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("common-sidetab") ~= nil
 local function navButton(parent, name, index)
     local b = CreateFrame("Button", nil, parent)
+    if MODERN_TAB then
+        -- 55 x 60 in WoW's own windows; a little smaller here, same shape.
+        b:SetSize(44, 48)
+        b:SetPoint("TOPLEFT", parent, "TOPRIGHT", -6, -44 - (index - 1) * 50)
+        b.tab = b:CreateTexture(nil, "BACKGROUND")
+        b.tab:SetAllPoints()
+        b.tab:SetAtlas("common-sidetab")
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetSize(40, 40)
+        b.icon:SetPoint("CENTER")
+        b.icon:SetTexture(ICONS[name])
+        b.icon:SetTexCoord(0.04, 0.96, 0.04, 0.96)   -- (the item icon's dark border trimmed)
+        if b.CreateMaskTexture and b.icon.AddMaskTexture then
+            local m = b:CreateMaskTexture()
+            m:SetAtlas("common-sidetab-mask")
+            m:SetAllPoints()
+            b.icon:AddMaskTexture(m)
+        end
+        b.checked = b:CreateTexture(nil, "OVERLAY")
+        b.checked:SetAllPoints()
+        b.checked:SetAtlas("common-sidetab-selected")
+        local hl = b:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints()
+        hl:SetAtlas("common-sidetab-hover")
+        b.label = b:CreateFontString(nil, "OVERLAY")
+        b.label:Hide()
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(name, 1, 1, 1)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", GameTooltip_Hide)
+        function b:SetActive(on) self.checked:SetShown(on) end
+        b:SetScript("OnClick", function() current = name scroll:SetVerticalScroll(0) ns.RenderUI() end)
+        return b
+    end
     b:SetSize(32, 32)
     b:SetPoint("TOPLEFT", parent, "TOPRIGHT", -4, -48 - (index - 1) * 42)
     b.tab = b:CreateTexture(nil, "BACKGROUND")
