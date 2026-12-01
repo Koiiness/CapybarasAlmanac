@@ -11,6 +11,7 @@
 ## AddonCompartmentFuncOnEnter: CapybarasAlmanac_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: CapybarasAlmanac_OnAddonCompartmentLeave
 ## X-License: MIT
+## X-Curse-Project-ID: 1845395
 
 Dev.lua
 Data.lua
