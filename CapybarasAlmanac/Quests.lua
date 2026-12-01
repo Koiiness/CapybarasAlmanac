@@ -126,7 +126,7 @@ function Q.Triage()
             elseif (q.group or 0) > 1 or kind == "group" then
                 -- The player count only when the game says it.
                 q.advice = ((q.group or 0) > 1 and ("group quest (" .. q.group .. " players)") or "elite or group quest") .. ": bring a group"
-                if ns.db.settings.playStyle == "solo" and (q.diff == "yellow" or q.diff == "green") then q.diff = "orange" end
+                if ns:PlayStyle() == "solo" and (q.diff == "yellow" or q.diff == "green") then q.diff = "orange" end
             end
             if q.complete then
                 table.insert(out.complete, q)

@@ -1137,7 +1137,7 @@ function P.SetupChecklist()
         { done = c.bankTime ~= nil,
           title = "Open your bank",
           sub = "So upgrades and materials in your bank count too." },
-        { done = ns.db.settings.playStyleChosen == true or (ns.db.settings.playStyle or "both") ~= "both",
+        { done = ns.char.playStyleChosen == true or ns:PlayStyle() ~= "both",
           title = "Tell it how you play",
           sub = "Solo, groups or both: it shapes which dungeons and gear it suggests.",
           onClick = go("Settings", "Play") },
@@ -1252,7 +1252,7 @@ pages.Overview = function()
     local tri = ns.Quests.Triage()
     local QD = ns.QuestDB
     local xpLeft = level < maxLevel and (s.max - s.xp) or nil
-    local style = ns.db.settings.playStyle or "both"
+    local style = ns:PlayStyle()
     local adv, town, soon = {}, {}, {}
 
     local function upgradeList(items, n)
@@ -1705,7 +1705,7 @@ pages.Gear = function()
         -- A recipe you'd still have to find the pattern for comes after gear you can get now.
         if src.kind == "craft" and not src.learned then return -0.25 + (e.best.cmp.size or 0) / 10000 end
         -- Playing mostly solo: dungeon drops after things you can do alone.
-        if src.kind == "dungeon" and (ns.db.settings.playStyle == "solo") then return (e.best.cmp.size or 0) * 0.4 end
+        if src.kind == "dungeon" and (ns:PlayStyle() == "solo") then return (e.best.cmp.size or 0) * 0.4 end
         return e.best.cmp.size or 0
     end
     table.sort(entries, function(a, b)
@@ -2449,13 +2449,13 @@ pages.Settings = function()
     end
 
     P.Section("Play", "How you play", 1)
-    local style = s.playStyle or "both"
+    local style = ns:PlayStyle()   -- per character
     P.Choices("Leveling:", {
-        { label = "Mostly solo", active = style == "solo", onClick = function() s.playStyleChosen = true set("playStyle", "solo")() end },
-        { label = "Mostly in groups", active = style == "group", onClick = function() s.playStyleChosen = true set("playStyle", "group")() end },
-        { label = "Both", active = style == "both", onClick = function() s.playStyleChosen = true set("playStyle", "both")() end },
+        { label = "Mostly solo", active = style == "solo", onClick = function() ns:SetPlayStyle("solo") ns.RenderUI() end },
+        { label = "Mostly in groups", active = style == "group", onClick = function() ns:SetPlayStyle("group") ns.RenderUI() end },
+        { label = "Both", active = style == "both", onClick = function() ns:SetPlayStyle("both") ns.RenderUI() end },
     })
-    P.Note("Solo: one dungeon in your plan, solo-friendly gear first. Groups: more dungeons. Both: a little of each (two dungeons). Group and dungeon quests are flagged either way.", GRAY)
+    P.Note("Just for " .. (ns.char.name or "this character") .. ". Solo: one dungeon in your plan, solo-friendly gear first. Groups: more dungeons. Both: a little of each (two dungeons). It also picks your talent build. Group and dungeon quests are flagged either way.", GRAY)
     local spec, manual = ns:GetSpec()
     P.Row({ icon = ICONS.Talents, title = "Spec for gear: " .. ns:SpecLabel(), sub = manual and "Chosen by you" or "Detected from your talents",
             right = color(GRAY, "change"), onClick = go("Gear") })

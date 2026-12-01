@@ -68,14 +68,14 @@ function S.Report()
     return r
 end
 
--- Our builds come in three play styles (Settings: mostly solo, mostly in
--- groups, both). A style can say { same_as = "solo" } to share another's build.
+-- Our builds come in three play styles (Settings, per character: mostly
+-- solo, mostly in groups, both). A style can say { same_as = "solo" } to share another's build.
 local STYLE_LABEL = { solo = "mostly solo play", group = "mostly group play", both = "solo and group play" }
 function S.BuildFor(class, specName)
     local all = D.ForeverBuilds[class] and D.ForeverBuilds[class][specName]
     if not all then return end
     if all.order then return all end   -- a single build for every style
-    local style = ns.db.settings.playStyle or "both"
+    local style = ns:PlayStyle()
     local b = all[style] or all.both or all.solo or all.group
     for _ = 1, 3 do
         if b and b.same_as then b = all[b.same_as] else break end
@@ -125,7 +125,7 @@ function applyGuide(r, class)
     -- tree's pick everywhere (the guide's solo picks, like Spirit Tap's
     -- kill-based regen, help a group healer little). The guide's own pick is kept.
     local _, chosen = ns:GetSpec()
-    local stay = chosen or ns.db.settings.playStyle == "group"
+    local stay = chosen or ns:PlayStyle() == "group"
     g.guidePick = g.best
     if stay and g.best and g.best.tree ~= r.spec.tree and g.bestInTree then g.best = g.bestInTree end
     r.guide = g

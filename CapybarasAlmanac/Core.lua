@@ -9,7 +9,7 @@ local DEFAULTS = {
         autoScan = true,       -- full AH price scan when the AH opens (once per 15 min)
         touch = false,         -- bigger window for touch screens
         noGrind = true,        -- hide money ideas that need grinding far below your level
-        playStyle = "both",    -- "solo", "group" or "both": how dungeons and group quests are weighed
+        playStyle = "both",    -- old account-wide play style; now per character (char.playStyle)
         reserveLevels = 2,     -- levels of class training to keep gold for
         guildShare = true,     -- swap class training prices with guildmates who have the addon
         theme = "auto",        -- "auto" (your faction), "Horde" or "Alliance"
@@ -235,6 +235,15 @@ end
 -- Characters are keyed by their unique character ID (GUID). Name and realm
 -- aren't enough: the realm can read as blank at login, and several
 -- characters can share a name on different realms.
+-- This character's play style: "solo", "group" or "both".
+function ns:PlayStyle()
+    return (ns.char and ns.char.playStyle) or "both"
+end
+function ns:SetPlayStyle(style)
+    if not ns.char then return end
+    ns.char.playStyle, ns.char.playStyleChosen = style, true
+end
+
 function ns:CharKey()
     return UnitGUID("player") or (realmName() .. " - " .. (UnitName("player") or "?"))
 end
@@ -306,8 +315,19 @@ ns:On("PLAYER_LOGIN", function()
             end
         end
     end
+    local existed = chars[key] ~= nil
     chars[key] = chars[key] or {}
     local char = chars[key]
+    -- Play style is per character. Characters from before keep the one
+    -- chosen for the account; new characters start at "both" and get asked.
+    if not char.playStyle then
+        if existed then
+            char.playStyle = ns.db.settings.playStyle or "both"
+            char.playStyleChosen = ns.db.settings.playStyleChosen or char.playStyle ~= "both" or nil
+        else
+            char.playStyle = "both"
+        end
+    end
     char.guid = UnitGUID("player")
     char.name = UnitName("player")
     char.fullName = ns:FullName()
