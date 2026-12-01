@@ -1899,7 +1899,15 @@ pages.Bags = function()
 
     -- Nothing to sell: say so plainly (the Keep list follows).
     if counts.AH + counts.DE + counts.VENDOR == 0 then
-        P.Note(color(GREEN, "Nothing worth selling right now.") .. color(GRAY, " Everything in your bags is worth keeping; the list is below."))
+        if docked then
+            P.Note(color(GREEN, "Nothing to sell right now.") .. color(GRAY, " Everything in your bags is worth keeping."))
+            P.Choices(nil, { { label = "See what's kept and why", kind = "secondary", onClick = function()
+                sectionState.Bags = "KEEP"
+                if ns.Undock then ns.Undock() end
+                ns:OpenPage("Bags") end } })
+        else
+            P.Note(color(GREEN, "Nothing worth selling right now.") .. color(GRAY, " Everything in your bags is worth keeping; the list is below."))
+        end
     end
     local ench = ns.Professions.Rank("Enchanting")
     -- Each tab: label, one line on why, and where prices come from when it matters.
@@ -3234,7 +3242,15 @@ local function placeDocked(host)
     local isBags = (host:GetName() or ""):find("^ContainerFrame") ~= nil
     -- Beside your bags: exactly the bags' height (a short list of what to do),
     -- not a tall panel sticking up into the middle of the screen.
-    if isBags then frame:SetHeight(math.max(h or 0, 360))
+    -- Nothing to do beside them: just a short note, not a big empty panel.
+    local idle = false
+    if isBags then
+        local ok, list = pcall(ns.Disposition.EvaluateBags)
+        idle = true
+        for _, a in ipairs(ok and list or {}) do if a.action ~= "KEEP" then idle = false break end end
+    end
+    if isBags and idle then frame:SetHeight(150)
+    elseif isBags then frame:SetHeight(math.max(h or 0, 360))
     elseif low then frame:SetHeight(math.max(h or 0, 520))
     elseif h and h > 300 then frame:SetHeight(h) end
     frame:ClearAllPoints()
@@ -3287,7 +3303,7 @@ local function placeDocked(host)
         end
         if top and hb then
             lift = math.max(0, top - hb + 4)
-            frame:SetHeight(math.max((isBags and math.max(h or 0, 360) or math.max(h or 0, 520)) - lift, 300))
+            frame:SetHeight((isBags and idle) and 150 or math.max((isBags and math.max(h or 0, 360) or math.max(h or 0, 520)) - lift, 300))
         end
         -- Stop below your target and focus frames if they're in the way.
         local pageTop = (hb or 0) + lift + frame:GetHeight() * frame:GetScale() / (host:GetEffectiveScale() / UIParent:GetEffectiveScale())
