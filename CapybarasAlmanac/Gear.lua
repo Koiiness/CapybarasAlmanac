@@ -1,7 +1,7 @@
 -- Gear: item scoring with class/role stat weights, upgrade checks and a
 -- snapshot of what is equipped.
 local _, ns = ...
-local C, D = ns.C, ns.Data
+local C, D, E = ns.C, ns.Data, ns.Effects
 local G = {}
 ns.Gear = G
 
@@ -270,19 +270,24 @@ local STAT_KEYS = {
     ITEM_MOD_EXPERTISE_RATING_SHORT = "expertiseRating",
 }
 -- Classic-style "Equip:" effects that are not reported as item stats.
+-- Forever words them with capitals and decimals ("Increases your chance to
+-- Dodge an attack by 1.5%"). A zone bonus after the base ("Restores an
+-- additional 6 Mana per 5 sec in Forest...") isn't counted: the first number wins.
 local TEXT_PATTERNS = {
-    { "critical strike with spells by (%d+)%%", "crit" },
-    { "chance to get a critical strike by (%d+)%%", "crit" },
-    { "chance to hit with spells by (%d+)%%", "hit" },
-    { "chance to hit by (%d+)%%", "hit" },
-    { "[Ee]xpertise by (%d+)%%", "expertise" },
-    { "^Equip: %+(%d+) ranged Attack Power", "rap" },
+    { "[Cc]ritical [Ss]trike with [Ss]pells by ([%d%.]+)%%", "crit" },
+    { "[Cc]ritical [Ss]trike with [Mm]elee and [Rr]anged attacks by ([%d%.]+)%%", "crit" },
+    { "chance to get a [Cc]ritical [Ss]trike by ([%d%.]+)%%", "crit" },
+    { "chance to hit with [Ss]pells by ([%d%.]+)%%", "hit" },
+    { "chance to hit by ([%d%.]+)%%", "hit" },
+    { "[Ee]xpertise by ([%d%.]+)%%", "expertise" },
+    { "chance to be [Dd]odged or [Pp]arried by ([%d%.]+)%%", "expertise" },
+    { "^Equip: %+(%d+) [Rr]anged Attack Power", "rap" },
     { "^Equip: %+(%d+) Attack Power", "ap" },
     { "[Rr]estores (%d+) [Mm]ana per 5 sec", "mp5" },
     { "Increased Defense %+(%d+)", "def" },
-    { "chance to dodge an attack by (%d+)%%", "dodge" },
-    { "chance to parry an attack by (%d+)%%", "parry" },
-    { "chance to block attacks with a shield by (%d+)%%", "block" },
+    { "chance to [Dd]odge an attack by ([%d%.]+)%%", "dodge" },
+    { "chance to [Pp]arry an attack by ([%d%.]+)%%", "parry" },
+    { "chance to [Bb]lock attacks with a shield by ([%d%.]+)%%", "block" },
 }
 -- Spell bonuses, read the way WoW's own item comparison counts them: healing
 -- and spell damage separately, and "damage and healing" toward both.
@@ -290,6 +295,7 @@ local SPELL_PATTERNS = {
     { "healing done by up to (%d+) and damage done by up to (%d+)", "heal", "sp" },
     { "damage and healing done by magical spells and effects by up to (%d+)", "both" },
     { "healing done by spells and effects by up to (%d+)", "heal" },
+    { "healing done by magical spells and effects by up to (%d+)", "heal" },
     { "damage done by magical spells and effects by up to (%d+)", "sp" },
 }
 local function spellBonus(line, into)
@@ -309,25 +315,9 @@ local function spellBonus(line, into)
     end
 end
 
--- Damage effects with a stated chance ("Equip: Has a 15% chance when landing
--- a harmful spell or attack to Smite the target for 101 to 123 Holy damage"),
--- as damage per second: chance x average damage, about one attack or spell
--- every 3 seconds while leveling. Weapon "Chance on hit:" lines give no
--- chance, so they're left to the comparison's own check.
-local PROC_INTERVAL = 3
-local function procDamage(line)
-    if not line:find("chance", 1, true) or not line:find("damage", 1, true) then return end
-    local pc, lo, hi = line:match("(%d+)%% chance.-(%d+) to (%d+) %a+ damage")
-    if not pc then
-        pc, lo = line:match("(%d+)%% chance.- for (%d+) %a+ damage")
-        hi = lo
-    end
-    if not pc then return end
-    return tonumber(pc) / 100 * (tonumber(lo) + tonumber(hi)) / 2 / PROC_INTERVAL
-end
-
--- Special effects the score can't value yet (a proc that isn't damage, an
--- on-use, a bonus against Undead, a weapon skill...). The item is flagged
+-- Special effects the score can't value (a proc that isn't damage or a
+-- stat, an on-use without a stat, ...). Effects.lua values the ones it
+-- understands; for the rest, the item is flagged
 -- "compare it yourself" instead of its effect silently counting as zero.
 -- Plain stat lines ("Improves critical strike rating by 14") are already in
 -- the item's stats, so only these words mark a special effect.
@@ -369,8 +359,40 @@ local statCache = {}
 -- Items whose data is still loading are re-read at most every few seconds,
 -- so a page full of them can't stall the game ("script ran too long").
 local partialCache = {}
+-- Items with a "Chance on hit:" effect the score couldn't value.
+local openProcCache = {}
+
+-- What Effects.lua needs to value an effect: your class and spec, and your
+-- main hand (an extra attack is one more swing of it). Effect values depend
+-- on these, so the caches start over when either changes.
+local ctx, ctxSpec, ctxMH = {}, nil, nil
+local function weaponSpeed(lines, dps)
+    for _, l in ipairs(lines) do
+        local lo, hi = l:match("^(%d+) %- (%d+) Damage")
+        if lo then return (tonumber(lo) + tonumber(hi)) / 2 / dps end
+    end
+end
+local function effectContext()
+    local spec = ns:GetSpec()
+    local mh = GetInventoryItemLink("player", 16)
+    if spec == ctxSpec and mh == ctxMH then return end
+    ctxSpec, ctxMH = spec, mh
+    wipe(statCache) wipe(partialCache) wipe(effectCache) wipe(openProcCache)
+    ctx.class, ctx.spec, ctx.role = myClass(), spec.name, spec.w
+    ctx.mhDps, ctx.mhSpeed, ctx.mhSub = nil, nil, nil
+    if mh then
+        local _, _, _, _, _, _, _, _, _, _, _, classID, sub = C.GetItemInfo(mh)
+        local dps = C.GetItemStats(mh).ITEM_MOD_DAMAGE_PER_SECOND_SHORT
+        if classID == 2 and dps and dps > 0 then
+            ctx.mhDps, ctx.mhSub = dps, sub
+            ctx.mhSpeed = weaponSpeed((C.TooltipLines(mh)), dps)
+        end
+    end
+end
+
 function G.Stats(link)
     if not link then return {}, true end
+    effectContext()
     if statCache[link] then return statCache[link], true end
     local p = partialCache[link]
     if p and GetTime() - p.t < 5 then return p.out, false end
@@ -381,6 +403,15 @@ function G.Stats(link)
     end
     -- A wand's damage is what a caster uses it for while leveling.
     local _, _, _, _, _, _, _, _, _, _, _, classID, subclassID = C.GetItemInfo(link)
+    local lines, tipComplete = C.TooltipLines(link)
+    ctx.itemID, ctx.classID, ctx.subclassID = C.ItemID(link), classID, subclassID
+    ctx.selfDps = classID == 2 and subclassID ~= 19 and out.dps or nil
+    ctx.selfSpeed = ctx.selfDps and weaponSpeed(lines, ctx.selfDps) or nil
+    -- A Use: cooldown can be a line of its own ("(2 Min Cooldown)").
+    ctx.cooldownLine = nil
+    for _, line in ipairs(lines) do
+        if line:byte(1) == 40 and line:find(" Cooldown)", 1, true) then ctx.cooldownLine = line end
+    end
     if classID == 2 and subclassID == 19 and out.dps then out.wand, out.dps = out.dps, nil end
     for key, conv in pairs(RATING_PER_PCT) do
         if out[key] then out[conv[1]] = (out[conv[1]] or 0) + out[key] / conv[2]; out[key] = nil end
@@ -391,29 +422,38 @@ function G.Stats(link)
         out.sp = (out.sp or 0) + out.both
         out.both = nil
     end
-    local fromText, spellText, primaryText = {}, {}, {}
-    local lines, tipComplete = C.TooltipLines(link)
-    local effect
+    -- effectText: what special effects are worth (added on top); apText:
+    -- always-on Attack Power bonuses only the tooltip words exactly.
+    local fromText, spellText, primaryText, effectText, apText = {}, {}, {}, {}, nil
+    local effect, openProc
     for _, line in ipairs(lines) do
-        if not effect and not procDamage(line) and specialEffect(line) then
-            effect = line:gsub("^Equip: ", ""):gsub("^Use: ", "Use: ")
-            if #effect > 70 then effect = effect:sub(1, 67):gsub("%s+%S*$", "") .. "..." end
-        end
-        -- Only lines with a number can hold a stat; set bonuses aren't the item's own.
-        local pn, pw = line:match("^%+(%d+) (%a+)$")
-        local procDps = procDamage(line)
-        if procDps then
-            -- "Has a 15% chance ... to Smite the target for 101 to 123 Holy
-            -- damage": worth about this much damage per second.
-            out.procdps = (out.procdps or 0) + procDps
-        elseif line:find("^Use:") then
-            -- On-use effects (a 30-second buff) aren't stats you have all the time.
-        elseif pn and PRIMARY[pw] then
-            primaryText[PRIMARY[pw]] = (primaryText[PRIMARY[pw]] or 0) + tonumber(pn)
-        elseif line:find("%d") and not line:find("^%(%d") and not line:find("^Set:") and not spellBonus(line, spellText) then
-            for _, pat in ipairs(TEXT_PATTERNS) do
-                local n = line:match(pat[1])
-                if n then fromText[pat[2]] = (fromText[pat[2]] or 0) + tonumber(n); break end
+        local value, handled, exact = E.Value(line, ctx)
+        if handled then
+            -- "Sends a shadowy bolt...", "+18 Attack Power against Beasts":
+            -- valued by Effects.lua.
+            for k, v in pairs(value) do
+                local into = effectText
+                if exact and (k == "sp" or k == "heal") then into = spellText
+                elseif exact and k == "ap" then apText = apText or {} into = apText end
+                into[k] = (into[k] or 0) + v
+            end
+        else
+            if not effect and specialEffect(line) then
+                effect = line:gsub("^Equip: ", ""):gsub("^Use: ", "Use: ")
+                if #effect > 70 then effect = effect:sub(1, 67):gsub("%s+%S*$", "") .. "..." end
+            end
+            if line:find("^Chance on hit:") then openProc = true end
+            -- Only lines with a number can hold a stat; set bonuses aren't the item's own.
+            local pn, pw = line:match("^%+(%d+) (%a+)$")
+            if line:find("^Use:") then
+                -- On-use effects Effects.lua can't value (a heal, a stun) aren't stats.
+            elseif pn and PRIMARY[pw] then
+                primaryText[PRIMARY[pw]] = (primaryText[PRIMARY[pw]] or 0) + tonumber(pn)
+            elseif line:find("%d") and not line:find("^%(%d") and not line:find("^Set:") and not spellBonus(line, spellText) then
+                for _, pat in ipairs(TEXT_PATTERNS) do
+                    local n = line:match(pat[1])
+                    if n then fromText[pat[2]] = (fromText[pat[2]] or 0) + tonumber(n); break end
+                end
             end
         end
     end
@@ -421,9 +461,14 @@ function G.Stats(link)
         if not out[k] then out[k] = v end
     end
     -- The tooltip's wording is exact; it wins over the item's stat list
-    -- (which reads bonus-stat items like "of Spirit" a point high on Forever).
+    -- (which reads bonus-stat items like "of Spirit" a point high on Forever,
+    -- and may count "+18 Attack Power against Beasts" as plain Attack Power).
     if next(spellText) then out.heal, out.sp = spellText.heal, spellText.sp end
+    if apText then out.ap = (fromText.ap or 0) + apText.ap end
     for k, v in pairs(primaryText) do out[k] = v end
+    -- Effects come on top ("Chance on hit: Increases Strength by 200").
+    for k, v in pairs(effectText) do out[k] = (out[k] or 0) + v end
+    openProcCache[link] = openProc or false
     local complete = tipComplete and C.GetItemInfo(link) ~= nil
     if complete then statCache[link] = out partialCache[link] = nil effectCache[link] = effect or false
     else partialCache[link] = { out = out, t = GetTime() } end
@@ -438,8 +483,11 @@ function G.Score(link, weights)
     local total = 0
     for stat, value in pairs(stats) do
         local w = weights[stat] or (stat == "wand" and WAND[myClass()])
-        -- A damage effect counts like weapon damage for those who hit things.
-        if stat == "procdps" and not w then w = weights.dps or 0 end
+        -- A damage effect counts like weapon damage for those who hit things,
+        -- and like spell damage for casters (about 3 spell damage per point).
+        if stat == "procdps" and not w then
+            w = (weights.dps or 0) > 0 and weights.dps or (weights.sp or 0) * 3
+        end
         total = total + value * (w or 0)
     end
     return total, complete
@@ -765,18 +813,13 @@ function G.AverageSlotScore()
     return avgCache
 end
 
--- Does this item have a "Chance on hit:" effect? Returns has, tooltipComplete.
-local procCache = {}
+-- Does this item have a "Chance on hit:" effect the score can't value?
+-- (A valued one, like a shadow bolt, is already in its score.)
+-- Returns has, tooltipComplete.
 local function hasProc(link)
     if not link then return false, true end
-    if procCache[link] ~= nil then return procCache[link], true end
-    local lines, complete = C.TooltipLines(link)
-    local has = false
-    for _, line in ipairs(lines) do
-        if line:find("^Chance on hit:") then has = true break end
-    end
-    if complete then procCache[link] = has end
-    return has, complete
+    local _, complete = G.Stats(link)
+    return openProcCache[link] == true, complete
 end
 
 function G.Compare(link)
@@ -849,8 +892,8 @@ function G.Compare(link)
                 end
             end
             if line:find("^Use:") then curUse = true end
-            if line:find("^Chance on hit:") then curProc = true end
         end
+        curProc = (hasProc(curLink))
         enchCache[ek] = { enchLoss, enchText, curUse, curProc }
     end
     delta = delta - enchLoss
@@ -892,7 +935,8 @@ function G.Compare(link)
         local t = "yours has a Use effect; compare it yourself"
         note = note and (note .. "; " .. t) or t
     end
-    -- Your weapon's chance-on-hit effect is worth more than its stats show:
+    -- Your weapon's chance-on-hit effect (one the score can't value) may be
+    -- worth more than its stats show:
     -- for a spec that hits with its weapon, a new one without one only
     -- counts when it hits harder. (A two-hander also replaces your off-hand.)
     -- A two-hander replacing a main hand plus off-hand is a judgement call;

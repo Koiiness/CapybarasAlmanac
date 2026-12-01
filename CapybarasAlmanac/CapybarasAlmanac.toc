@@ -19,6 +19,7 @@ DataTraining.lua
 Core.lua
 Compat.lua
 Prices.lua
+Effects.lua
 Gear.lua
 Bags.lua
 Professions.lua
