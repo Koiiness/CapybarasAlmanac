@@ -41,10 +41,19 @@ The first public beta of Capybaras' Almanac (formerly Forever Companion). Everyt
 - Lists fade at the bottom when there's more below. Sell buttons are dimmed when there's nothing to sell. Touch taps don't leave a second choice lit.
 - One wording for group quests everywhere.
 
+**Gear that sends you to play**
+- Suggestions come from what you can actually do: dungeons you can run now (and the next two coming up), quests near your level, and recipes you know or can learn. Each slot shows the best dungeon, quest and crafting option.
+- The auction house is the exception: only when nothing else is within reach for the slot, or it's clearly better and affordable without touching your safety net.
+- "What to chase" shows your last list at once when you log in, and only checks again when your gear, spec or level changed.
+- One answer everywhere: the Gear page, the slot hovers, tooltips, bag badges and the Bags and Money pages agree on what's an upgrade, where to get it and what to sell.
+
 **Lighter and calmer**
+- Nothing runs in the background while you just play: the gear check runs while the window is open, and tooltips use its last answer.
+- Login does almost no work: the window is built when you first open it, Questie and AtlasLoot are read when first needed, and only your class's talent and training data is kept in memory.
+- Item caches have size limits, prices keep at most 1,500 items, and notes keep the newest 200.
 - Recipes are saved once for your account, so each new crafter adds a few KB instead of about 100.
 - Browsing the auction house only keeps prices for items that matter to you. Full scans no longer freeze the game, and the automatic scan runs at most twice a day.
-- Gear research runs only when you look. The gear lists wait until item details have loaded, so nothing reshuffles while you read.
+- The gear lists wait until item details have loaded, so nothing reshuffles while you read.
 - After updating, don't go back to an older version: it can't read the new recipe format until you reopen each profession window.
 
 **Guild sharing** (class training prices only) is safer: your own data always wins, shared prices must look like real Forever prices, and requests are rate-limited.

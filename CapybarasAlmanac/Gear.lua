@@ -274,9 +274,11 @@ end
 local function checkSpecSoon() ns:Debounce("spec-check", 0.5, function() ns:CheckSpec() end) end
 for _, ev in ipairs({ "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED",
                       "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED",
-                      "SPELLS_CHANGED", "PLAYER_ENTERING_WORLD" }) do
+                      "PLAYER_ENTERING_WORLD" }) do
     ns:On(ev, function() ns:InvalidateSpec() checkSpecSoon() end)
 end
+-- (The spellbook changing for real, not a stance or form: see SPELLBOOK_CHANGED below.)
+ns:Listen("SPELLBOOK_CHANGED", function() ns:InvalidateSpec() checkSpecSoon() end)
 
 function G.Weights()
     local class = myClass()
@@ -359,7 +361,9 @@ local EFFECT_WORDS = { "chance", "when fighting", "attack speed", "extra attack"
     "Skill", "Swords", "Axes", "Maces", "Daggers", "Staves", "Polearms", "Bows", "Guns",
     "[Rr]esistance", "speed by", "Holy", "Fire", "Frost", "Shadow", "Nature", "Arcane", "Undead",
     "Demons", "Beasts", "Dragonkin", "[Ss]ummon", "[Ss]tun", "[Ss]low" }
-local effectCache = {}
+-- (Item caches here are kept by item, not by the full link, which carries
+-- your level and spec: see ns.ItemKey. Each holds at most ~2000 items.)
+local effectCache = ns.NewCache(1000)
 local function specialEffect(line)
     if line:find("^Use:") then return true end
     if not (line:find("^Equip:") or line:find("^Chance on hit:")) then return false end
@@ -375,8 +379,9 @@ end
 -- The first effect on this item the score doesn't count, shortened, or nil.
 function G.EffectText(link)
     if not link then return end
-    if effectCache[link] == nil then G.Stats(link) end
-    return effectCache[link] or nil
+    local k = ns.ItemKey(link)
+    if effectCache:Get(k) == nil then G.Stats(link) end
+    return effectCache:Get(k) or nil
 end
 
 -- Main stats as the tooltip words them ("+6 Spirit").
@@ -389,19 +394,19 @@ local RATING_PER_PCT = { critRating = { "crit", 14 }, hitRating = { "hit", 10 },
 -- Returns stats and whether they're complete. Items whose data hasn't
 -- loaded yet aren't cached, so they get re-read instead of keeping a
 -- half-finished score (which made recommendations flicker).
-local statCache = {}
+local statCache = ns.NewCache(1000)
 -- Items whose data is still loading are re-read at most every few seconds,
 -- so a page full of them can't stall the game ("script ran too long").
-local partialCache = {}
+local partialCache = ns.NewCache(500)
 -- Items with a "Chance on hit:" effect the score couldn't value.
-local openProcCache = {}
+local openProcCache = ns.NewCache(1000)
 -- Finished comparisons, by item link (see G.Compare). Everything a comparison
 -- reads (your gear, spec, level, known weapon skills, item stats) empties it.
 -- The generation number stops a comparison that was underway when it was
 -- emptied from being kept.
-local compareCache, compareGen = {}, 0
+local compareCache, compareGen = ns.NewCache(1000), 0
 local function forgetComparisons()
-    wipe(compareCache)
+    compareCache:Wipe()
     compareGen = compareGen + 1
 end
 
@@ -421,6 +426,9 @@ end
 local ctxDirty = true
 ns:Listen("SPEC_CHANGED", function() ctxDirty = true end)
 ns:Listen("GEAR_CHANGED", function() ctxDirty = true end)
+-- (Item stats are kept by item, not by the link with your level in it; an
+-- item that scales with level reads differently after a level-up.)
+ns:Listen("LEVEL_CHANGED", function() statCache:Wipe() partialCache:Wipe() end)
 ns:On("PLAYER_EQUIPMENT_CHANGED", function() ctxDirty = true end)
 local ctxChecked = 0
 local function effectContext()
@@ -433,7 +441,7 @@ local function effectContext()
     local key = tostring(spec and spec.name) .. "|" .. tostring(spec and spec.w)
     if key == ctxSpec and mh == ctxMH then return end
     ctxSpec, ctxMH = key, mh
-    wipe(statCache) wipe(partialCache) wipe(effectCache) wipe(openProcCache)
+    statCache:Wipe() partialCache:Wipe() effectCache:Wipe() openProcCache:Wipe()
     forgetComparisons()
     ctx.class, ctx.spec, ctx.role = myClass(), spec.name, spec.w
     ctx.mhDps, ctx.mhSpeed, ctx.mhSub = nil, nil, nil
@@ -450,8 +458,10 @@ end
 function G.Stats(link)
     if not link then return {}, true end
     effectContext()
-    if statCache[link] then return statCache[link], true end
-    local p = partialCache[link]
+    local key = ns.ItemKey(link)
+    local hit = statCache:Get(key)
+    if hit then return hit, true end
+    local p = partialCache:Get(key)
     if p and GetTime() - p.t < 5 then return p.out, false end
     local out = {}
     for k, v in pairs(C.GetItemStats(link)) do
@@ -525,10 +535,10 @@ function G.Stats(link)
     for k, v in pairs(primaryText) do out[k] = v end
     -- Effects come on top ("Chance on hit: Increases Strength by 200").
     for k, v in pairs(effectText) do out[k] = (out[k] or 0) + v end
-    openProcCache[link] = openProc or false
+    openProcCache:Set(key, openProc or false)
     local complete = tipComplete and C.GetItemInfo(link) ~= nil
-    if complete then statCache[link] = out partialCache[link] = nil effectCache[link] = effect or false
-    else partialCache[link] = { out = out, t = GetTime() } end
+    if complete then statCache:Set(key, out) partialCache:Set(key, nil) effectCache:Set(key, effect or false)
+    else partialCache:Set(key, { out = out, t = GetTime() }) end
     return out, complete
 end
 
@@ -580,10 +590,11 @@ function G.EffectStats(text)
 end
 
 -- Set name, pieces equipped, total pieces and bonuses from an item's tooltip.
-local setCache = {}
+local setCache = ns.NewCache(500)
 function G.SetInfo(link)
     if not link then return end
-    local cached = setCache[link]
+    local key = ns.ItemKey(link)
+    local cached = setCache:Get(key)
     if cached ~= nil then return cached or nil end
     local lines, complete = C.TooltipLines(link)
     local info = { bonuses = {} }
@@ -594,7 +605,7 @@ function G.SetInfo(link)
         if need then info.bonuses[#info.bonuses + 1] = { need = tonumber(need), text = txt } end
     end
     if not info.name then info = false end
-    if complete then setCache[link] = info end
+    if complete then setCache:Set(key, info) end
     return info or nil
 end
 
@@ -626,7 +637,7 @@ function G.SetLoss(slot, weights, replacementLink)
     return loss, info.name, info.have, table.concat(lost, "; ")
 end
 
-ns:On("PLAYER_EQUIPMENT_CHANGED", function() wipe(setCache) end)
+ns:On("PLAYER_EQUIPMENT_CHANGED", function() setCache:Wipe() end)
 
 ----------------------------------------------------------------------
 -- Can the player use it?
@@ -831,16 +842,18 @@ end
 local function equippedLink(slot) return GetInventoryItemLink("player", slot) end
 
 -- True for items you can only equip one of ("Unique", "Unique-Equipped").
-local uniqueCache = {}
+local uniqueCache = ns.NewCache(500)
 function G.IsUnique(link)
     if not link then return false end
-    if uniqueCache[link] ~= nil then return uniqueCache[link] end
+    local key = ns.ItemKey(link)
+    local hit = uniqueCache:Get(key)
+    if hit ~= nil then return hit end
     local lines, complete = C.TooltipLines(link)
     local unique = false
     for _, l in ipairs(lines) do
         if l == (ITEM_UNIQUE or "Unique") or l:find("^Unique%-Equipped") or l:find("^Unique %(") then unique = true break end
     end
-    if complete then uniqueCache[link] = unique end
+    if complete then uniqueCache:Set(key, unique) end
     return unique
 end
 
@@ -876,7 +889,7 @@ end
 local function hasProc(link)
     if not link then return false, true end
     local _, complete = G.Stats(link)
-    return openProcCache[link] == true, complete
+    return openProcCache:Get(ns.ItemKey(link)) == true, complete
 end
 
 -- A slot's name for an item: "Two-hand" for a two-handed weapon (it takes
@@ -889,20 +902,27 @@ function G.SlotLabel(slot, link)
     return D.SlotNames[slot]
 end
 
+-- How full the item caches are (for checking the addon).
+function G.CacheCounts()
+    return { stat = statCache:Count(), partial = partialCache:Count(), effect = effectCache:Count(), proc = openProcCache:Count(),
+             compare = compareCache:Count(), unique = uniqueCache:Count(), set = setCache:Count(), info = C.InfoCache:Count() }
+end
+
 local compare
 -- Is it an upgrade? Worked out once per item link, then kept until your
 -- gear, spec, level or known weapon skills change. Unfinished answers (item
 -- details still loading) aren't kept, so they're looked at again.
 function G.Compare(link)
     if not link then return end
-    local hit = compareCache[link]
+    local key = ns.ItemKey(link)
+    local hit = compareCache:Get(key)
     if hit ~= nil then return hit or nil end
     local gen = compareGen
     local cmp = compare(link)
     -- (Only once the item's own details are in: before that it reads as
     -- "not equippable".)
     if gen == compareGen and not (cmp and cmp.partial) and C.GetItemInfo(link) then
-        compareCache[link] = cmp or false
+        compareCache:Set(key, cmp or false)
     end
     return cmp
 end
@@ -914,7 +934,43 @@ ns:On("PLAYER_EQUIPMENT_CHANGED", forgetComparisons)
 -- A weapon skill or armor proficiency learned changes what you can use.
 ns:On("LEARNED_SPELL_IN_TAB", forgetComparisons)
 ns:On("LEARNED_SPELL_IN_SKILL_LINE", forgetComparisons)
-ns:On("SPELLS_CHANGED", forgetComparisons)
+ns:Listen("SPELLBOOK_CHANGED", forgetComparisons)
+
+-- SPELLS_CHANGED fires on every stance, form or stealth change. What it can
+-- really change: which armor and weapon skills you know, and the spells in
+-- your spellbook. They're kept as a fingerprint, and SPELLBOOK_CHANGED fires
+-- only when it's different; the comparisons, class training and the bag
+-- advice (which reads the comparisons) start over together then.
+-- (Learning a new rank fires LEARNED_SPELL_IN_TAB, handled on its own.)
+local PROF_LIST
+local function spellFingerprint()
+    if not PROF_LIST then
+        PROF_LIST = { PROF_SHIELD }
+        for _, sp in pairs(PROF_ARMOR) do PROF_LIST[#PROF_LIST + 1] = sp end
+        for _, sp in pairs(PROF_WEAPON) do PROF_LIST[#PROF_LIST + 1] = sp end
+        table.sort(PROF_LIST)
+    end
+    local parts = {}
+    for i, sp in ipairs(PROF_LIST) do parts[i] = knows(sp) and "1" or "0" end
+    -- The spellbook's shape: how many spells on each of its tabs.
+    if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetSpellBookSkillLineInfo then
+        for i = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+            local line = C_SpellBook.GetSpellBookSkillLineInfo(i)
+            parts[#parts + 1] = line and tostring(line.numSpellBookItems) or "?"
+        end
+    elseif GetNumSpellTabs and GetSpellTabInfo then
+        for i = 1, GetNumSpellTabs() do parts[#parts + 1] = tostring((select(4, GetSpellTabInfo(i)))) end
+    end
+    return table.concat(parts, ",")
+end
+G.SpellFingerprint = spellFingerprint
+local lastSpellFP
+ns:On("SPELLS_CHANGED", function()
+    local ok, fp = pcall(spellFingerprint)
+    if ok and fp == lastSpellFP then return end
+    lastSpellFP = ok and fp or nil
+    ns:Fire("SPELLBOOK_CHANGED")
+end)
 
 compare = function(link)
     local usable, reason = G.CanUse(link)
@@ -1133,6 +1189,31 @@ local function fmtStat(key, d)
     return string.format("%+d %s", math.floor(d + (d >= 0 and 0.5 or -0.5)), name)
 end
 
+-- Is it an upgrade? The one answer every page, tooltip, badge and card gives
+-- (the size of it, Big / Good / Small, is G.SizeWord's).
+-- An upgrade is gear you can use, that isn't what you wear, whose details
+-- have loaded, better by more than G.UPGRADE_MIN, and not a token gain from
+-- stats your spec barely uses (under 1%).
+-- Armor below the type you should wear (cloth for a mail wearer) is fine to
+-- fill an empty slot with, but never worth going out to get:
+--   G.IsUpgrade(cmp)        an item you have (bags, a loot roll): counts
+--                           only when it fills an empty slot
+--   G.IsUpgrade(cmp, true)  worth chasing (research, recipes to learn,
+--                           crates, a tooltip for an item you don't have): never
+-- Returns true, or false and a short reason.
+G.UPGRADE_MIN = 0.5
+function G.IsUpgrade(cmp, chase)
+    if not cmp then return false, "not gear" end
+    if cmp.unusable then return false, "unusable" end
+    if not cmp.slot then return false, "not gear" end
+    if cmp.note == "equipped" then return false, "equipped" end
+    if cmp.partial then return false, "loading" end
+    if (cmp.delta or 0) <= G.UPGRADE_MIN then return false, "not better" end
+    if cmp.pct and cmp.pct < 1 then return false, "tiny" end
+    if cmp.offType and (chase or cmp.current) then return false, "off type" end
+    return true
+end
+
 -- How much better, for display: "+8%" when there's something to compare
 -- against, "Upgrade" (empty slot) otherwise. The raw score stays in tooltips.
 -- How big an upgrade is, in a word, as on the Gear page.
@@ -1236,7 +1317,7 @@ function G.BagUpgrades()
         if item.link and not seen[item.link] then
             seen[item.link] = true
             local cmp = G.Compare(item.link)
-            if cmp and not cmp.unusable and not cmp.partial and cmp.delta > 0.5 then
+            if G.IsUpgrade(cmp) then
                 out[#out + 1] = { link = item.link, cmp = cmp }
             end
         end

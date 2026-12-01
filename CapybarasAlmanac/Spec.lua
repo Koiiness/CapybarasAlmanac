@@ -8,6 +8,18 @@ ns.Spec = S
 
 local function firstWord(s) return s and s:lower():match("^(%a+)") end
 
+-- Talent builds and the "why" for each talent are kept only for your class
+-- (about 130 KB less in memory): a character's class never changes.
+function S.TrimStatic(class)
+    if not class then return end
+    for _, t in ipairs({ D.ForeverBuilds, D.TalentWhy }) do
+        if type(t) == "table" and t[class] then
+            for c in pairs(t) do if c ~= class then t[c] = nil end end
+        end
+    end
+end
+ns:Listen("READY", function() S.TrimStatic(ns.char and ns.char.class) end)
+
 -- Which of the game's trees belongs to this spec: by name, then by the
 -- talents it contains, then by tab position.
 local function treeForSpec(trees, spec, class)
@@ -365,7 +377,7 @@ end)
 
 local function nag()
     if not ns.char then return end
-    pcall(S.SaveDiagnostics)
+    if ns.dev then pcall(S.SaveDiagnostics) end   -- (developer builds only; players' saves drop it)
     local r = S.Report()
     if r.unspent and r.unspent > 0 then
         local pick = S.NextPick(r)
@@ -379,8 +391,11 @@ ns:On("PLAYER_LEVEL_UP", function()
     if ns.db.settings.celebrate ~= false then return end
     C_Timer.After(2, nag)
 end)
--- At login, just save the diagnostics quietly (no reminder in chat).
-ns:Listen("READY", function() C_Timer.After(8, function() pcall(S.SaveDiagnostics) end) end)
+-- At login, just save the diagnostics quietly (no reminder in chat). Only in
+-- developer builds: players' saves throw ns.db.diag away at logout.
+ns:Listen("READY", function()
+    if ns.dev then C_Timer.After(8, function() pcall(S.SaveDiagnostics) end) end
+end)
 
 ns:Command("spec", "show your spec, talents and what to take next", function()
     local r = S.Report()

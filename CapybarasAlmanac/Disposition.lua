@@ -332,11 +332,15 @@ end
 -- Each item's advice is stored by its link and stack size, so new loot is
 -- worked out fresh without clearing the rest (a bag change used to redo all
 -- of it, up to 200 ms after each loot).
-local evalCache = {}
+-- (At most ~500 items' advice, kept by item and stack size; see ns.ItemKey.)
+local evalCache = ns.NewCache(250)
+local function wipeEval() evalCache:Wipe() end
 -- (Your spec and level change which items are upgrades; the auction house
 -- cut and minimum gain are settings.)
-for _, msg in ipairs({ "PRICES_CHANGED", "KEEP_CHANGED", "GEAR_CHANGED", "SPEC_CHANGED", "LEVEL_CHANGED", "SETTINGS_CHANGED" }) do
-    ns:Listen(msg, function() wipe(evalCache) end)
+-- (A weapon or armor skill learned changes what you can use: SPELLBOOK_CHANGED.)
+for _, msg in ipairs({ "PRICES_CHANGED", "KEEP_CHANGED", "GEAR_CHANGED", "SPEC_CHANGED", "LEVEL_CHANGED", "SETTINGS_CHANGED",
+                       "SPELLBOOK_CHANGED" }) do
+    ns:Listen(msg, wipeEval)
 end
 -- Profession rescans follow every craft; materials to keep only change when
 -- you learn a recipe.
@@ -346,7 +350,7 @@ ns:Listen("RECIPES_CHANGED", function()
     for _, rec in pairs(ns.char and ns.char.recipes or {}) do
         for _, r in pairs(rec.list or {}) do if r.learned ~= false then n = n + 1 end end
     end
-    if n ~= learnedCount then learnedCount = n wipe(evalCache) end
+    if n ~= learnedCount then learnedCount = n wipeEval() end
 end)
 -- Ranks: only your Enchanting skill (what you can disenchant) and which
 -- professions you have (materials and patterns to keep) matter here.
@@ -356,7 +360,7 @@ ns:Listen("PROFESSIONS_CHANGED", function()
     for _, p in ipairs(ns.char and ns.char.professions or {}) do names[#names + 1] = p.name end
     table.sort(names)
     local key = table.concat(names, ",") .. "|" .. tostring((ns.Professions.Rank("Enchanting")))
-    if key ~= profKey then profKey = key wipe(evalCache) end
+    if key ~= profKey then profKey = key wipeEval() end
 end)
 -- How many slots a bag has ("16 Slot Bag" on its tooltip), or nil.
 function DS.BagSlots(link)
@@ -378,19 +382,27 @@ function DS.SmallestEquippedBag()
     return smallest, free
 end
 -- Swapping a bag changes which bags count as upgrades.
-ns:On("BAG_CONTAINER_UPDATE", function() wipe(evalCache) end)
-ns:On("PLAYERBANKBAGSLOTS_CHANGED", function() wipe(evalCache) end)
+ns:On("BAG_CONTAINER_UPDATE", wipeEval)
+ns:On("PLAYERBANKBAGSLOTS_CHANGED", wipeEval)
 
 local evaluate
--- item: { id, link, count, quality, bound, noValue }
+-- item: { id, link, count, quality, bound, noValue }, and optionally
+--   owner, ownerKey: another of your characters' item (the Money page): it's
+--     judged for them (their Enchanting skill, the enchanter to mail it to),
+--     without the upgrade check (that's only for the character you're on).
+--   notOwned: an item you don't have (a tooltip for loot or an auction).
+-- The one answer to "sell, keep or disenchant": the Bags page, bag badges,
+-- tooltips and Money's Cash in all use it.
 function DS.Evaluate(item)
     if not item then return end
-    local key = tostring(item.link or item.id) .. "#" .. tostring(item.count or 1) .. (item.bound and "b" or "") .. (item.noValue and "n" or "")
-    local hit = evalCache[key]
+    if item.owner == ns.char then item.owner, item.ownerKey = nil, nil end
+    local key = tostring(ns.ItemKey(item.link or item.id)) .. "#" .. tostring(item.count or 1) .. (item.bound and "b" or "") .. (item.noValue and "n" or "")
+        .. (item.owner and ("@" .. tostring(item.ownerKey)) or "")
+    local hit = evalCache:Get(key)
     if hit ~= nil then return hit or nil end
     local a = evaluate(item)
     -- Items still loading aren't cached, so they're looked at again later.
-    if a then evalCache[key] = a end
+    if a and not a.loading then evalCache:Set(key, a) end
     return a
 end
 
@@ -424,10 +436,12 @@ end
 
 -- Your best enchanter among your other characters: { label, rank } or nil.
 -- (Same pick as the Money page's "Mail to enchanter", so the two agree.)
-function DS.AltEnchanter()
+-- owner: whose item it is (default: the character you're on).
+function DS.AltEnchanter(owner)
+    owner = owner or ns.char
     local best
     for key, ch in pairs(ns.db.chars or {}) do
-        if type(ch) == "table" and ch ~= ns.char then
+        if type(ch) == "table" and ch ~= owner then
             for _, p in ipairs(ch.professions or {}) do
                 if p.name == "Enchanting" and (not best or (p.rank or 0) > best.rank) then
                     best = { label = ns.CharLabel(ch, key), rank = p.rank or 0 }
@@ -456,10 +470,16 @@ evaluate = function(item)
         if not item.bound then a.ah = market * count * (1 - s.ahCutPct / 100) end
     end
 
+    local owner = item.owner   -- (another character's item; nil: yours)
     local de, skill, partial, outcomes = DS.DEValue(a.link)
     if de then
         a.de, a.deSkill, a.dePartial, a.deOutcomes = de, skill, partial, outcomes
-        local rank = ns.Professions.Rank("Enchanting")
+        local rank
+        if owner then
+            for _, p in ipairs(owner.professions or {}) do if p.name == "Enchanting" then rank = p.rank or 0 end end
+        else
+            rank = ns.Professions.Rank("Enchanting")
+        end
         a.canDE = rank ~= nil and rank >= skill
     end
 
@@ -495,7 +515,7 @@ evaluate = function(item)
     if classID == 1 and (subclassID or 0) == 0 then
         local slots = DS.BagSlots(a.link)
         local smallest, free = DS.SmallestEquippedBag()
-        if slots and (free or (smallest and slots > smallest)) then
+        if slots and not owner and (free or (smallest and slots > smallest)) then
             return decide("KEEP", free and ("a " .. slots .. "-slot bag: equip it in your empty bag slot")
                 or ("a " .. slots .. "-slot bag, bigger than your " .. smallest .. "-slot one: equip it"))
         end
@@ -511,8 +531,15 @@ evaluate = function(item)
     if isGear and ns.Gear then
         local cmp = ns.Gear.Compare(a.link)
         a.cmp = cmp
-        if cmp and cmp.note == "equipped" then return decide("KEEP", "equipped") end
-        if cmp and not cmp.unusable and cmp.delta > 0.5 then
+        if cmp and cmp.note == "equipped" and not owner then return decide("KEEP", "equipped") end
+        -- Still loading its details (or what you wear there): keep it for now,
+        -- never advise selling what may be an upgrade. Not cached.
+        if cmp and cmp.partial and not owner and (cmp.delta or 0) > 0.5 then
+            a.loading = true
+            return decide("KEEP", "checking whether it's an upgrade...")
+        end
+        -- (Other characters' items aren't checked: upgrades are this character's.)
+        if not owner and ns.Gear.IsUpgrade(cmp) then
             local when = cmp.note and (" (" .. cmp.note .. ")") or ""
             return decide("KEEP", (cmp.pct and ("upgrade " .. ns.Gear.UpText(cmp)) or "an upgrade") .. when)
         end
@@ -576,7 +603,7 @@ evaluate = function(item)
     -- You don't enchant but another of your characters does: mail it to them
     -- when the materials pay clearly more (the Money page's rule).
     if a.de and not a.canDE and not item.bound and not item.notOwned then
-        local alt = DS.AltEnchanter()
+        local alt = DS.AltEnchanter(owner)
         -- (Materials are sold on the AH too: compare after its cut.)
         if alt and alt.rank >= (a.deSkill or 999) and deNet > math.max(a.ah or 0, a.vendor) + (s.ahMinGain or 1000) / 2 then
             a.mailTo = alt.label
@@ -591,7 +618,7 @@ evaluate = function(item)
         reason = (reason and reason .. "; " or "") .. "the auction house only adds ~" .. ns.Money(a.ah - a.vendor) .. " after fees"
     end
     if a.de and not a.canDE and deNet > bestVal and not item.bound then
-        local alt = DS.AltEnchanter()
+        local alt = DS.AltEnchanter(owner)
         local t
         if not alt then
             t = "you don't enchant (an enchanter could get ~" .. ns.Money(a.de) .. ")"

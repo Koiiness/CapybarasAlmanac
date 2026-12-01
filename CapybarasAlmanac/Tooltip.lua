@@ -14,7 +14,7 @@ end
 
 local adviceCache = {}
 for _, msg in ipairs({ "BAGS_CHANGED", "GEAR_CHANGED", "PRICES_CHANGED", "KEEP_CHANGED", "PROFESSIONS_CHANGED",
-                       "RECIPES_CHANGED", "SPEC_CHANGED", "LEVEL_CHANGED", "SETTINGS_CHANGED" }) do
+                       "RECIPES_CHANGED", "SPEC_CHANGED", "LEVEL_CHANGED", "SETTINGS_CHANGED", "SPELLBOOK_CHANGED" }) do
     ns:Listen(msg, function() wipe(adviceCache) end)
 end
 
@@ -50,16 +50,21 @@ local function addLines(tooltip)
     local cmp = a.cmp
     local level = UnitLevel("player")
     local req = select(5, C.GetItemInfo(link)) or 0
-    local isUpgrade = cmp and cmp.slot and not cmp.unusable and cmp.note ~= "equipped" and cmp.delta > 0.5
+    local have = bagItemFor(link) ~= nil or (ns.Research.Owned and ns.Research.Owned(C.ItemID(link)))
+    -- The one upgrade rule (Gear.IsUpgrade): an item you don't have is judged
+    -- as worth chasing (not your armor type: never), like the Gear page.
+    local isUpgrade = ns.Gear.IsUpgrade(cmp, not have)
     if cmp and cmp.unusable then
         tooltip:AddLine(NAME .. "you can't use it (" .. (cmp.note or "?") .. ")", 1, 0.45, 0.45, true)
     elseif cmp and cmp.slot and cmp.note ~= "equipped" then
         local d = cmp.delta
         local slot = (ns.Gear.SlotLabel(cmp.slot, link) or "gear"):lower()
-        if d > 0.5 then
+        if isUpgrade then
             local size = ns.Gear.SizeWord(cmp)
             -- (WoW's own red "Requires Level" line already says when.)
             tooltip:AddLine(NAME .. UP .. " " .. (size and (size .. " upgrade") or "Upgrade") .. " for your " .. slot, 0.3, 1, 0.3)
+        elseif cmp.offType and d > ns.Gear.UPGRADE_MIN then
+            tooltip:AddLine(NAME .. "Not your armor type", 0.75, 0.75, 0.75)
         elseif d < -0.5 then
             tooltip:AddLine(NAME .. "Worse than your " .. slot, 1, 0.45, 0.45)
         else
@@ -71,10 +76,9 @@ local function addLines(tooltip)
     -- The one thing to do with it, and what it gets you.
     local first = not (cmp and cmp.slot and cmp.note ~= "equipped" and not cmp.unusable)
     local action
-    local have = bagItemFor(link) ~= nil or (ns.Research.Owned and ns.Research.Owned(C.ItemID(link)))
-    -- Not your armor type: never worth going out to get.
-    if isUpgrade and cmp.offType and not have then isUpgrade = false end
     if isUpgrade and not have then
+        -- Where to get it: the Gear page's own pick for this item (read
+        -- from the last research; a tooltip never starts it).
         local where = ns.Research.WhereFor and ns.Research.WhereFor(C.ItemID(link))
         action = "Get it" .. (where and (" from " .. where) or "")
     elseif isUpgrade then

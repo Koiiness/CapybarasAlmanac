@@ -106,6 +106,8 @@ local function content(profName, recipeName)
         if s1 then
             lines[#lines + 1] = string.format("Make %d x |cff%s%s|r", s1.crafts, CHANCE_COLOR[s1.color] or "ffffff", s1.name)
             lines[#lines + 1] = gray(string.format("skill %d to %d", s1.from, s1.to))
+        elseif PR.PathPending and PR.PathPending(profName, math.min(max or rank, rank + 25)) then
+            lines[#lines + 1] = gray("Working it out...")   -- (redrawn when it's ready: PATH_READY)
         else
             lines[#lines + 1] = gray("Nothing you know gives skill points. Learn new recipes.")
         end
@@ -234,3 +236,4 @@ ns:On("TRADE_SKILL_SHOW", function() C_Timer.After(0.3, function() PP.SafeUpdate
 ns:On("TRADE_SKILL_LIST_UPDATE", function() if host() then PP.SafeUpdate(true) end end)
 ns:On("TRADE_SKILL_DATA_SOURCE_CHANGED", function() C_Timer.After(0.3, function() if host() then PP.SafeUpdate(true) watch() end end) end)
 ns:Listen("BAGS_CHANGED", function() if host() then PP.SafeUpdate(true) end end)
+ns:Listen("PATH_READY", function() if host() then PP.SafeUpdate(true) end end)

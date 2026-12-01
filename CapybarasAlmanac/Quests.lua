@@ -157,14 +157,17 @@ end
 -- do right now (QD.zones), with their Forever level band (ns.db.zoneLevels),
 -- then other zones whose level band fits. Both come from Questie's Forever
 -- quest data and use the same filters (faction, no capitals or dungeons).
--- Returns { name, lo, hi, count } list.
-function Q.ZoneList()
+-- Returns { name, lo, hi, count } list. readOnly: use what's known (the
+-- level-up card, chat), without starting a Questie read.
+function Q.ZoneList(readOnly)
     local level = UnitLevel("player")
     local zl = ns.db.zoneLevels and ns.db.zoneLevels[UnitFactionGroup("player")]
     local band = {}
     for _, z in ipairs(zl and zl.zones or {}) do band[z.name] = z end
     local out, seen = {}, {}
     local QD = ns.QuestDB
+    -- (Read from Questie the first time they're asked for; the page redraws then.)
+    if QD and QD.EnsureZones and not readOnly then QD.EnsureZones() end
     for _, z in ipairs(QD and QD.zones or {}) do
         if z.count >= 3 then
             local b = band[z.name]
@@ -219,9 +222,9 @@ function Q.ZoneList()
 end
 
 -- Short text form for chat and cards: "Westfall (Lvl 10–20)".
-function Q.Zones()
+function Q.Zones(readOnly)
     local out = {}
-    for _, z in ipairs(Q.ZoneList()) do
+    for _, z in ipairs(Q.ZoneList(readOnly)) do
         out[#out + 1] = z.lo and (z.name .. " (" .. ns.LevelRange(z.lo, z.hi) .. ")") or z.name
     end
     return out
@@ -238,7 +241,7 @@ ns:On("PLAYER_LEVEL_UP", function(_, newLevel)
         if newLevel and newLevel % 2 == 0 then tips[#tips + 1] = "new spells may be at your class trainer" end
         local ups = ns.Gear and ns.Gear.BagUpgrades() or {}
         if #ups > 0 then tips[#tips + 1] = #ups .. " gear upgrade(s) in your bags (/ca gear)" end
-        local zones = Q.Zones()
+        local zones = Q.Zones(true)
         if #zones > 0 then tips[#tips + 1] = "good zones: " .. table.concat(zones, ", ", 1, math.min(3, #zones)) end
         if #tips > 0 then ns:Print("level " .. (newLevel or UnitLevel("player")) .. "! " .. table.concat(tips, "; ") .. ".") end
     end)

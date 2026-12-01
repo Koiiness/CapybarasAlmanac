@@ -22,30 +22,24 @@ local function cut() return 1 - (ns.db.settings.ahCutPct or 5) / 100 end
 -- that plan isn't kept (it's worked out again next time).
 local loading = false
 
--- Value of an item on any character, without upgrade checks (those only
--- make sense for the character you're on).
-function MO.ItemValue(item)
+-- What to do with an item on any of your characters: the Bags page's own
+-- advice (Disposition.Evaluate), judged for the character holding it and
+-- without the upgrade check (that only makes sense for the character you're
+-- on). So Cash in never counts an auction sale the Bags page says to vendor.
+-- char, key: the character holding it (nil: the one you're on).
+function MO.ItemValue(item, char, key)
     local id = item.id
-    local name, _, quality, _, reqLevel, _, _, _, _, _, sell, classID, subclassID = C.GetItemInfo(item.link or id)
-    if not name then C.RequestLoad(id) loading = true return end
-    local count = item.count or 1
-    local v = { id = id, link = item.link, name = name, quality = quality, count = count, classID = classID,
-                vendor = item.noValue and 0 or (sell or 0) * count, bound = item.bound }
-    if classID == 12 or (ns.Crates and ns.Crates.Parse(name)) then v.keep = true end
-    if ns.Disposition.KeepReason(name, classID, subclassID, reqLevel, id) then v.keep = true end
-    -- A pattern one of your characters could learn: kept (the Bags page's rule).
-    if classID == 9 and ns.Disposition.PatternFor and ns.Disposition.PatternFor(name, subclassID) then v.keep = true end
-    -- Kept on the Bags page too: your keep list, and materials any of your
-    -- characters' recipes use (so Cash in never says to sell them).
-    if ns.Disposition.IsKept and ns.Disposition.IsKept(id) then v.keep = true end
-    for _, ch in pairs(ns.db.chars or {}) do
-        if ch.reagents and ch.reagents[id] then v.keep = true break end
-    end
-    -- The same auction price the Bags page uses, so the two pages agree.
-    local market = ns.Prices.SellPrice(id)
-    if market and not item.bound then v.ah = market * count * cut() end
-    local de, skill = ns.Disposition.DEValue(item.link or id)
-    if de then v.de, v.deSkill = de, skill end
+    local probe = { id = id, link = item.link, count = item.count or 1, quality = item.quality, bound = item.bound,
+                    noValue = item.noValue }
+    if char and char ~= ns.char then probe.owner, probe.ownerKey = char, key or tostring(char.guid or char.name) end
+    local a = ns.Disposition.Evaluate(probe)
+    if not a then loading = true return end
+    local name = C.GetItemInfo(item.link or id)
+    local v = { id = id, link = item.link or a.link, name = name, quality = a.quality, count = a.count,
+                vendor = a.vendor, bound = item.bound, ah = a.ah, de = a.de, deSkill = a.deSkill,
+                action = a.action, mailTo = a.mailTo, reason = a.reason }
+    -- Kept (the Bags page says keep it), unless it's "mail it to your enchanter".
+    v.keep = a.action == "KEEP" and not a.mailTo
     return v
 end
 
@@ -59,11 +53,26 @@ local function matCost(id)
     if sell and sell > 0 then return sell * 4, false end
 end
 
+-- A craft idea's rank: profit, less for effort, and less when buying its
+-- materials would dip into your safety net ("pricey": that depends on your
+-- gold, so it's looked at again when your gold changes, see MO.Plan).
+local function scoreCraft(cr)
+    local mp = cr.mp
+    if mp and (mp.spend or 0) > 0 then
+        local ok, why = true, nil
+        if ns.Gold then ok, why = ns.Gold.Affordable(mp.spend) end
+        mp.expensive = (not ok or mp.spend > (cr.value or 0)) or nil
+        mp.expensiveWhy = mp.expensive and (why or "costs more than it sells for") or nil
+    end
+    cr.score = cr.profit * (cr.factor or 1) * ((mp and mp.expensive) and 0.7 or 1)
+end
+
 local build
 -- The plan reads every character's bags and bank, recipes and ranks, prices,
 -- your keep list and settings, and (through the recipe plan) your gear and
 -- spec. It's worked out once and kept until one of those changes. Gold isn't
--- part of what's kept: it's read fresh each time (PLAYER_MONEY has no message).
+-- part of what's kept: it's read fresh each time, and when it changed the
+-- crafts' "pricey" flags are looked at again.
 local planCache
 local function forgetPlan() planCache = nil end
 for _, msg in ipairs({ "BAGS_CHANGED", "PRICES_CHANGED", "RECIPES_CHANGED", "PROFESSIONS_CHANGED", "KEEP_CHANGED",
@@ -75,7 +84,13 @@ function MO.Plan()
     if not plan then
         loading = false
         plan = build()
+        plan.money = GetMoney()
         if not loading then planCache = plan end
+    elseif plan.money ~= GetMoney() then
+        -- Gold changed: whether materials are pricey for you may have too.
+        plan.money = GetMoney()
+        for _, cr in ipairs(plan.crafts) do scoreCraft(cr) end
+        table.sort(plan.crafts, function(a, b) return (a.score or a.profit) > (b.score or b.profit) end)
     end
     plan.totalGold = 0
     for _, row in ipairs(plan.chars) do
@@ -99,27 +114,24 @@ build = function()
         if r and (not ench or r > ench.rank) then ench = { key = e.key, char = e.char, rank = r } end
     end
     plan.enchanter = ench
-    local minGain = ns.db.settings.ahMinGain or 1000
 
     for _, e in ipairs(list) do
         local c = e.char
         local row = { key = e.key, char = c, label = ns.CharLabel(c, e.key), gold = c.money or 0,
                       junk = 0, ah = 0, ahItems = 0, mailDE = 0, mailItems = {} }
         plan.totalGold = plan.totalGold + row.gold
-        local isEnchanter = ench and ench.char == c
         for _, where in ipairs({ "bags", "bank" }) do
             for _, item in ipairs(c[where] or {}) do
-                local v = item.id and MO.ItemValue(item)
-                if v and not v.keep then
-                    if v.quality == 0 then
+                local v = item.id and MO.ItemValue(item, c, e.key)
+                -- The Bags page's decision for each item (see MO.ItemValue).
+                if v and v.mailTo then
+                    -- (Materials sell on the AH too: counted after its cut, like Bags.)
+                    row.mailDE = row.mailDE + (v.de or 0) * cut()
+                    row.mailItems[#row.mailItems + 1] = v
+                elseif v and not v.keep then
+                    if v.quality == 0 and v.action == "VENDOR" then
                         row.junk = row.junk + v.vendor
-                    elseif v.de and not v.bound and ench and ench.rank >= (v.deSkill or 999) and not isEnchanter
-                        and not ((rank(c, "Enchanting") or -1) >= (v.deSkill or 999))
-                        and v.de * cut() > math.max(v.ah or 0, v.vendor) + minGain / 2 then
-                        -- (Materials sell on the AH too: counted after its cut, like Bags.)
-                        row.mailDE = row.mailDE + v.de * cut()
-                        row.mailItems[#row.mailItems + 1] = v
-                    elseif v.ah and v.ah >= v.vendor + minGain then
+                    elseif v.action == "AH" and v.ah then
                         row.ah = row.ah + v.ah
                         row.ahItems = row.ahItems + 1
                     end
@@ -136,10 +148,9 @@ build = function()
             for name, r in pairs(rec.list or {}) do
                 if r.learned ~= false and r.item and #ns.Professions.Mats(r) > 0 then
                     local market = ns.Prices.SellPrice(r.item)
-                    -- One price seen once may be a single odd listing: wait for more.
-                    local listings, days = ns.Prices.Demand(r.item)
-                    local trusted = days == nil or ((listings or 0) >= 3 and days >= 2)   -- days nil: TSM/Auctionator price
-                    if market and trusted then
+                    -- One price seen once may be a single odd listing: wait for more
+                    -- (the Professions page's rule).
+                    if market and ns.Professions.TrustedPrice(r.item) then
                         local cost, estimated = 0, false
                         for _, m in ipairs(ns.Professions.Mats(r)) do
                             local p, exact = matCost(m.id)
@@ -157,11 +168,12 @@ build = function()
                             local factor = 1
                             if mp then
                                 factor = ({ [0] = 1.1, [1] = 1, [2] = 1, [3] = 0.95, [4] = 0.85, [5] = 0.6, [6] = 0.35 })[mp.effort] or 1
-                                if mp.expensive then factor = factor * 0.7 end
                             end
-                            plan.crafts[#plan.crafts + 1] = { who = row.label, prof = prof, recipe = name, item = r.item,
-                                                              value = value, cost = cost, profit = value - cost, estimated = estimated,
-                                                              mp = mp, score = (value - cost) * factor }
+                            local cr = { who = row.label, prof = prof, recipe = name, item = r.item,
+                                         value = value, cost = cost, profit = value - cost, estimated = estimated,
+                                         mp = mp, factor = factor }
+                            scoreCraft(cr)
+                            plan.crafts[#plan.crafts + 1] = cr
                         end
                     end
                 end

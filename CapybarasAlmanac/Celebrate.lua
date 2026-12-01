@@ -178,7 +178,7 @@ local function judge(link)
     if not (classID == 2 or classID == 4) or not D.EquipSlots[equipLoc] then return true end
     local cmp = ns.Gear.Compare(link)
     if not cmp or cmp.partial then return false end
-    if cmp.unusable or cmp.delta <= 0.5 or cmp.note == "equipped" then return true end
+    if not ns.Gear.IsUpgrade(cmp) then return true end
     local why = ns.Gear.Why(link, cmp, 3)
     local slotName = ns.Gear.SlotLabel(cmp.slot, link) or "gear"
     local pct = ns.Gear.UpText(cmp)
@@ -240,7 +240,7 @@ ns:On("PLAYER_LEVEL_UP", function(_, newLevel)
         if #ups > 0 then
             lines[#lines + 1] = string.format("%d upgrade%s in your bags you can wear now", #ups, #ups > 1 and "s" or "")
         end
-        local zones = ns.Quests and ns.Quests.Zones() or {}
+        local zones = ns.Quests and ns.Quests.Zones(true) or {}   -- (what's known: no Questie read)
         if #zones > 0 then lines[#lines + 1] = "Good zones: " .. table.concat(zones, ", ", 1, math.min(2, #zones)) end
         CE.Push({ icon = "Interface\\Icons\\Spell_Holy_SurgeOfLight", title = "Level " .. (newLevel or UnitLevel("player")) .. "!",
                   line1 = (ns.db.settings.celebrateStyle or "chat") == "chat" and ("|cff9a9ca3" .. table.concat(lines, " · ") .. "|r") or "Nice work. Here's what's new:",

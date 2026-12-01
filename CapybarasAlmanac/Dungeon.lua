@@ -10,6 +10,9 @@ local TH = ns.Theme
 local panel, rows = nil, {}
 local wantedByBoss = {}
 local current
+-- Arrived before the gear research had run: say what's wanted once it has
+-- (never "nothing here" from half an answer).
+local announcePending
 
 local function rgb(t) return t[1], t[2], t[3], t[4] or 1 end
 local function gray(s) return "|cff9a9ca3" .. s .. "|r" end
@@ -106,8 +109,9 @@ function DG.Refresh(announce)
         return
     end
     local name = GetInstanceInfo()
-    local ok, list = pcall(ns.Research.WantedHere, name)
-    if not ok then ns:LogError("wanted here", list) list = {} end
+    local ok, list, full = pcall(ns.Research.WantedHere, name)
+    if not ok then ns:LogError("wanted here", list) list, full = {}, false end
+    if name ~= current then announcePending = nil end
     current = name
     wantedByBoss = {}
     for _, w in ipairs(list) do
@@ -117,8 +121,13 @@ function DG.Refresh(announce)
         end
     end
     -- One chat line on arrival, so it's there even with the panel closed.
-    if announce then
-        if #list == 0 then
+    -- Before the research has run (it runs while the window is open), only
+    -- what's known is said; "nothing here" waits for the full answer.
+    if announce or (announcePending == name and full) then
+        announcePending = (not full) and #list == 0 and name or nil
+        if #list == 0 and not full then
+            -- (Nothing known yet: said once the research has run.)
+        elseif #list == 0 then
             print("|cff7fd4ffCapybaras' Almanac|r " .. gray("Nothing in " .. name .. " is an upgrade for you right now. Have a good run!"))
         else
             local parts = {}
@@ -153,7 +162,10 @@ function DG.Refresh(announce)
         if q and q >= 2 and GetItemQualityColor then qr, qg, qb = GetItemQualityColor(q) end
         r.iconFrame:SetBackdropBorderColor(qr, qg, qb, 1)
         r.name:SetText(w.link or ("item " .. w.id))
-        r.sub:SetText(gray((w.boss or "?") .. "  ·  " .. rateText(w.rate) .. (w.pattern and ("  ·  " .. w.prof .. " recipe") or "")))
+        -- Where it drops, in the research's own wording (boss and drop chance here).
+        local where = w.source and ns.Research.Describe({ id = w.id, source = w.source }, "short", { here = true, plain = true })
+            or ((w.boss or "?") .. "  ·  " .. rateText(w.rate))
+        r.sub:SetText(gray(where .. (w.pattern and ("  ·  " .. w.prof .. " recipe") or "")))
         r.right:SetText(w.cmp and ("|cff7fd35a" .. ns.Gear.UpText(w.cmp) .. "|r") or "")
         r:Show()
     end
@@ -197,9 +209,15 @@ function DG.Place()
         f:SetPoint("BOTTOMRIGHT", hit, "TOPRIGHT", 0, 36)   -- clear of the Companion tab on top
     end
 end
+-- The Almanac window opening or closing (it's built the first time it opens).
+ns:Listen("UI_SHOWN", function() C_Timer.After(0, DG.Place) end)
+ns:Listen("UI_HIDDEN", function() C_Timer.After(0, DG.Place) end)
+-- The research finished: the panel shows its answer (and the arrival line,
+-- if it was waiting for it).
+ns:Listen("RESEARCH_READY", function() if current then ns:Debounce("wanted", 0.5, function() DG.Refresh(false) end) end end)
 ns:Listen("READY", function()
     C_Timer.After(1.5, function()
-        local watch = { _G.CapybarasAlmanacFrame }
+        local watch = {}
         for _, n in ipairs(BAGS) do watch[#watch + 1] = _G[n] end
         for _, b in ipairs(watch) do
             if b and b.HookScript then

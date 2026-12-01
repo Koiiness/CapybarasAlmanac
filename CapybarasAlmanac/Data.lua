@@ -1995,9 +1995,19 @@ local function expand(list)
     end
     return out
 end
-D.ForeverTraining = {
-    PRIEST = expand(PRIEST),
-}
+-- Expanded the first time a Priest needs it (a trainer visit), and only for
+-- a Priest: other classes let the list go at login (D.KeepForeverTraining).
+D.ForeverTraining = setmetatable({}, { __index = function(t, class)
+    if class == "PRIEST" and PRIEST then
+        local e = expand(PRIEST)
+        rawset(t, class, e)
+        PRIEST = nil
+        return e
+    end
+end })
+function D.KeepForeverTraining(class)
+    if class ~= "PRIEST" then PRIEST = nil end
+end
 
 ----------------------------------------------------------------------
 -- Weapon masters in WoW: Forever: who teaches which weapon skill, where and

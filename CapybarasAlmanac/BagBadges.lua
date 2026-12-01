@@ -53,7 +53,7 @@ local function kindFor(item, level)
     local ok, a = pcall(ns.Disposition.Evaluate, item)
     if not (ok and a) then return end
     local cmp = a.cmp
-    if cmp and not cmp.unusable and not cmp.partial and cmp.note ~= "equipped" and cmp.delta > 0.5 then
+    if ns.Gear.IsUpgrade(cmp) then
         local req = item.link and select(5, ns.C.GetItemInfo(item.link)) or 0
         if req <= level then return "UPGRADE" end
     end

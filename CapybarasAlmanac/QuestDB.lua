@@ -224,8 +224,12 @@ local function sliced(label, list, fn, done)
 end
 
 local scanning = false
+-- Read the first time something needs it (the gear research, the Quests
+-- page), not at login. A level-up only marks the lists out of date
+-- (QD.rewardsStale, QD.zonesStale): they're read again, in the background,
+-- the next time they're needed; the old lists stand meanwhile.
 function QD.StartScan()
-    if scanning or QD.rewards then return end
+    if scanning or (QD.rewards and not QD.rewardsStale) then return end
     if not QD.Has() then
         -- Questie can finish loading its database after us: look again a few times.
         QD.status = "not installed"
@@ -239,22 +243,24 @@ function QD.StartScan()
     scanning = true
     QD.status = "reading quests..."
     local level = UnitLevel("player")
-    local from, to = level - 10, math.min(60, level + 5)
+    -- (Rewards up to the research's Coming soon horizon: R.Bands().ahead.)
+    local ahead = ns.Research and ns.Research.Bands and ns.Research.Bands(level).ahead or 5
+    local from, to = level - 10, math.min(60, level + math.max(5, ahead))
     local cm, rm = masks()
     local I = L.Item
     local out = {}
     -- A gear item a quest rewards, at a level near yours: the quests you can take.
+    -- (Its details are loaded by the research, only for quests near your level.)
     local function consider(id)
         for _, q in ipairs(I.questRewards(id) or {}) do
             if QD.Available(q, cm, rm) then
                 out[#out + 1] = { item = id, quest = q }
-                C.RequestLoad(id)
             end
         end
     end
     local function finish()
         scanning = false
-        QD.rewards = out
+        QD.rewards, QD.rewardsStale = out, nil
         QD.status = #out .. " quest rewards near your level"
         if ns.Research then ns.Research.Invalidate() end
         if ns.RefreshUI then ns.RefreshUI("QUESTDB") end   -- (Questie's status line)
@@ -309,7 +315,7 @@ local function isLevelingZone(name)
 end
 
 function QD.StartZoneScan()
-    if zoneScanning or QD.zones or not QD.Has() then return end
+    if zoneScanning or (QD.zones and not QD.zonesStale) or not QD.Has() then return end
     local L = _G.LibQuestieDB
     local Q, N = L.Quest, L.Npc
     local ok, ids = pcall(Q.GetAllIds)
@@ -348,7 +354,7 @@ function QD.StartZoneScan()
             if a.count ~= b.count then return a.count > b.count end
             return a.name < b.name
         end)
-        QD.zones = list
+        QD.zones, QD.zonesStale = list, nil
         if ns.RefreshUI then ns.RefreshUI("QUESTDB") end
     end
     -- Forever zone level ranges come from the same pass (levels of every quest
@@ -695,18 +701,17 @@ function QD.SampleNames(zone, max)
     return out
 end
 
-ns:Listen("READY", function()
-    C_Timer.After(10, QD.StartScan)
-    C_Timer.After(20, QD.StartZoneScan)
-    -- The item name index (for pattern sources) is built the first time
-    -- something asks for a pattern's source, not at every login.
-end)
+-- Quest rewards (for the gear research) and questing zones (for the plan and
+-- the Quests page) are read the first time they're asked for, a slice per
+-- frame. The item name index (for pattern sources) likewise, the first time
+-- something asks for a pattern's source.
+function QD.Ensure() if not scanning and (not QD.rewards or QD.rewardsStale) then QD.StartScan() end end
+function QD.EnsureZones() if not zoneScanning and (not QD.zones or QD.zonesStale) then QD.StartZoneScan() end end
 ns:On("PLAYER_LEVEL_UP", function()
-    QD.rewards = nil
-    QD.zones = nil
+    -- Out of date (levels moved), read again when next needed.
+    if QD.rewards then QD.rewardsStale = true end
+    if QD.zones then QD.zonesStale = true end
     wipe(infoCache)
-    C_Timer.After(5, QD.StartScan)
-    C_Timer.After(15, QD.StartZoneScan)
 end)
 ns:On("QUEST_TURNED_IN", function() wipe(infoCache) end)
 ns:On("QUEST_ACCEPTED", function() wipe(infoCache) end)

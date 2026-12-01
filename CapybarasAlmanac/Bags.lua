@@ -42,26 +42,48 @@ end
 B.ContentsSig = contentsSig
 local lastBagSig, lastBankSig
 
+-- Which items changed between two snapshots (their count, or their link:
+-- a name that finished loading), as a set of item IDs. BAGS_CHANGED carries
+-- it, so listeners can look at just those; nil means "anything may have".
+local function changedIDs(old, new)
+    local before, after, out = {}, {}, {}
+    for _, it in ipairs(old or {}) do if it.id then before[it.id] = (before[it.id] or 0) + (it.count or 1) end end
+    for _, it in ipairs(new or {}) do if it.id then after[it.id] = (after[it.id] or 0) + (it.count or 1) end end
+    for id, n in pairs(after) do if before[id] ~= n then out[id] = true end end
+    for id in pairs(before) do if not after[id] then out[id] = true end end
+    -- (Same counts but a slot's link changed: those items too.)
+    local links = {}
+    for _, it in ipairs(old or {}) do links[it.bag .. ":" .. it.slot] = it.link end
+    for _, it in ipairs(new or {}) do
+        if it.id and links[it.bag .. ":" .. it.slot] ~= it.link then out[it.id] = true end
+    end
+    return out
+end
+B.ChangedIDs = changedIDs
+
 function B.SnapshotBags()
     if not ns.char then return end
+    local old = ns.char.bags
     ns.char.bags = scan(C.BagIDs())
     ns.char.money = GetMoney()
     local sig = contentsSig(ns.char.bags)
     if sig == lastBagSig then return end
+    local first = lastBagSig == nil
     lastBagSig = sig
-    ns:Fire("BAGS_CHANGED")
+    ns:Fire("BAGS_CHANGED", (not first) and changedIDs(old, ns.char.bags) or nil)
 end
 
 local bankOpen = false
 function B.SnapshotBank()
     if not ns.char or not bankOpen then return end
+    local old = ns.char.bank
     ns.char.bank = scan(C.BankBagIDs())
     ns.char.bankTime = time()
     ns.char.bankGuid = UnitGUID("player")
     local sig = contentsSig(ns.char.bank)
     if sig == lastBankSig then return end
     lastBankSig = sig
-    ns:Fire("BAGS_CHANGED")
+    ns:Fire("BAGS_CHANGED", changedIDs(old, ns.char.bank))
 end
 
 ns:Listen("READY", function() ns:Debounce("bags", 2, B.SnapshotBags) end)

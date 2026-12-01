@@ -103,18 +103,34 @@ function P.NoteRecipeItem(name, itemID)
     end
 end
 
+-- Priced items whose name has been looked at for a recipe pattern. Each is
+-- looked at once per session (only recipe items, known at once by their item
+-- class, need their name); a pattern whose name hadn't loaded is tried again.
+local swept = {}
+local function sweepNames()
+    local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    for itemID in pairs(ns.db.prices) do
+        if not swept[itemID] then
+            local classID = instant and select(6, instant(itemID))
+            if classID ~= nil and classID ~= 9 then
+                swept[itemID] = true
+            else
+                local n = C.GetItemInfo(itemID)
+                if n then swept[itemID] = true P.NoteRecipeItem(n, itemID) end
+            end
+        end
+    end
+end
 -- Returns the pattern's itemID and market price (either may be nil).
 function P.PatternFor(recipeName)
     if not recipeName then return end
     local map = ns.db.recipeItems or {}
     local id = map[recipeName:lower()]
     if not id and GetTime() - (P.lastNameSweep or -999) > 60 then
-        -- Fall back to names of priced items already loaded (at most once a minute).
+        -- Fall back to names of priced items already loaded (at most once a
+        -- minute, and only items not looked at yet).
         P.lastNameSweep = GetTime()
-        for itemID in pairs(ns.db.prices) do
-            local n = C.GetItemInfo(itemID)
-            if n then P.NoteRecipeItem(n, itemID) end
-        end
+        sweepNames()
         id = (ns.db.recipeItems or {})[recipeName:lower()]
     end
     if not id then return end
@@ -463,11 +479,56 @@ ns:Command("price", "<item link or ID> show vendor, AH and disenchant value", fu
 end)
 
 -- Prices for items not seen on the AH for 30 days are dropped at login.
+-- And at most MAX_PRICES items are kept: what matters stays (anything in
+-- your characters' bags and banks, reagents, recipes and their patterns,
+-- gear near your characters' levels); beyond the limit, the prices seen
+-- longest ago go first.
+P.MAX_PRICES = 1500
+function P.Prune(max)
+    max = max or P.MAX_PRICES
+    local prices = ns.db.prices or {}
+    local n = 0
+    for id, rec in pairs(prices) do
+        if type(id) ~= "number" or type(rec) ~= "table" then prices[id] = nil else n = n + 1 end
+    end
+    if n <= max then return 0 end
+    local set = P.RelevantSet()
+    for _, id in pairs(ns.db.recipeItems or {}) do if type(id) == "number" then set[id] = true end end
+    -- Your characters' levels: gear for them stays.
+    local lo, hi = UnitLevel("player"), UnitLevel("player")
+    for _, c in pairs(ns.db.chars or {}) do
+        if type(c) == "table" and tonumber(c.level) then lo, hi = math.min(lo, c.level), math.max(hi, c.level) end
+    end
+    local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    local drop = {}
+    for id, rec in pairs(prices) do
+        local keep = set[id]
+        if not keep and instant then
+            local classID = select(6, instant(id))
+            if classID == 9 then keep = true
+            elseif classID == 2 or classID == 4 then
+                local req = ns.Research and ns.Research.ReqLevel and ns.Research.ReqLevel(id)
+                keep = req ~= nil and req >= lo - 10 and req <= hi + 8
+            end
+        end
+        if not keep then drop[#drop + 1] = { id = id, t = tonumber(rec.t) or 0 } end
+    end
+    table.sort(drop, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.id < b.id end)
+    local removed = 0
+    for _, d in ipairs(drop) do
+        if n <= max then break end
+        prices[d.id] = nil
+        medianCache[d.id] = nil
+        n, removed = n - 1, removed + 1
+    end
+    return removed
+end
 ns:Listen("READY", function()
     wipe(medianCache)
     local cutoff = time() - 30 * 86400
     for id, rec in pairs(ns.db.prices or {}) do
-        if (rec.t or 0) < cutoff then ns.db.prices[id] = nil end
-        if rec.h and next(rec.h) then rec.p = nil end
+        if type(rec) ~= "table" or (rec.t or 0) < cutoff then ns.db.prices[id] = nil
+        elseif rec.h and next(rec.h) then rec.p = nil end
     end
+    pcall(P.Prune)
 end)

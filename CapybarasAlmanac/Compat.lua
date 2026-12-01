@@ -14,16 +14,19 @@ local CC = C_Container
 -- texture, sellPrice, classID, subclassID, bindType
 -- Item info is kept once seen: the game drops items from its cache and
 -- reloads them later, which made upgrade lists flicker as items vanished
--- and came back.
-local infoCache = {}
+-- and came back. Kept by item (ns.ItemKey: not your level or spec in its
+-- link), at most ~2000 items (the least used go first).
+local infoCache = ns.NewCache(1000)
+C.InfoCache = infoCache
 local function pack(...) return { n = select("#", ...), ... } end
 function C.GetItemInfo(item)
     if not item then return end
-    local hit = infoCache[item]
+    local key = ns.ItemKey(item)
+    local hit = infoCache:Get(key)
     if hit then return unpack(hit, 1, hit.n) end
     local f = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     local res = pack(f(item))
-    if res[1] then infoCache[item] = res end
+    if res[1] then infoCache:Set(key, res) end
     return unpack(res, 1, res.n)
 end
 

@@ -405,7 +405,8 @@ function PR.Plan(r)
         plan.result = a
         if a then
             local DS = ns.Disposition
-            if a.cmp and not a.cmp.unusable and not a.cmp.partial and a.cmp.delta > 0.5 then
+            -- (Something you'd make: worth chasing, as research says.)
+            if ns.Gear.IsUpgrade(a.cmp, true) then
                 plan.verdict = string.format("|cff4cff4cEquip it|r (%s for %s)", ns.Gear.UpText(a.cmp), ns:SpecLabel())
             else
                 plan.value = (a.action == "AH" and a.ah) or (a.action == "DE" and a.de) or (a.action == "VENDOR" and a.vendor) or nil
@@ -441,18 +442,24 @@ local function listSig(list)
 end
 local runner = CreateFrame("Frame")
 runner:Hide()
+PR.Runner = runner   -- (for checking the addon: the tests drive it)
 runner:SetScript("OnUpdate", function(self)
     local stopAt = ns.Now() + 3
     local done = false
     for k, b in pairs(building) do
         while ns.Now() < stopAt do
-            local ok, res = coroutine.resume(b.co)
+            local ok, res, extra = coroutine.resume(b.co)
             if not ok then
                 building[k] = nil
                 ns:LogError("recipe lists", res)
                 break
             end
-            if coroutine.status(b.co) == "dead" then
+            if coroutine.status(b.co) == "dead" and b.finish then
+                -- (A leveling path: it keeps its own answer.)
+                building[k] = nil
+                if b.finish(res, extra) then done = true end
+                break
+            elseif coroutine.status(b.co) == "dead" then
                 building[k] = nil
                 local before = listCache[k]
                 local list = res or {}
@@ -559,7 +566,7 @@ end
 function PR.Verdict(plan)
     local a = plan.result
     if not a then return "|cff9a9a9a?|r", "Crafted item not recorded yet" end
-    if a.cmp and not a.cmp.unusable and not a.cmp.partial and a.cmp.delta > 0.5 then
+    if ns.Gear.IsUpgrade(a.cmp, true) then
         local why = ns.Gear.Why(select(2, C.GetItemInfo(a.id)) or a.link, a.cmp)
         return "|cff4cff4cEquip " .. ns.Gear.UpText(a.cmp) .. "|r", "Upgrade for you" .. (why and (": " .. why) or "")
     end
@@ -606,7 +613,7 @@ toGet = function(profName)
             local a = plan.result
             local reqLevel = select(5, C.GetItemInfo(r.item)) or 0
             local levelsAway = math.max(0, reqLevel - level)
-            local upgrade = a and a.cmp and not a.cmp.unusable and not a.cmp.partial and not a.cmp.offType and a.cmp.delta > 0.5 and levelsAway <= 5
+            local upgrade = a and ns.Gear.IsUpgrade(a.cmp, true) and levelsAway <= 5
             local profit = plan.profit and plan.profit > 0 and plan.profit or nil
             local tier
             if upgrade and levelsAway <= 2 and gap <= NEAR_SKILL then tier = 1
@@ -614,27 +621,17 @@ toGet = function(profName)
             elseif upgrade and gap <= FAR_SKILL then tier = 3
             elseif profit and gap <= FAR_SKILL then tier = 4 end
             if tier then
-                local where, cost, costCopper = {}, nil, nil
-                local qdHas = ns.QuestDB and ns.QuestDB.PatternSources(name)
-                if train and (train.fromTrainer or not qdHas) then
-                    where[#where + 1] = PR.TrainText(train)
-                    if train.cost and train.cost > 0 then cost, costCopper = ns.Money(train.cost), train.cost end
-                end
-                if r.source and r.source ~= "" then where[#where + 1] = r.source end
+                -- Where to get it: Research's one answer (same order and faction rule everywhere).
+                local where = ns.Research.PatternWays(name, train, r.source)
+                local cost, costCopper = nil, nil
                 local qdText = ns.QuestDB and ns.QuestDB.PatternSourceText(name)
-                if qdText then where[#where + 1] = qdText end
+                if train and (train.fromTrainer or not qdText) and train.cost and train.cost > 0 then
+                    cost, costCopper = ns.Money(train.cost), train.cost
+                end
                 local favor = r.source and (tonumber(r.source:match("Cost:%s*(%d+)")))
                 if favor and ns.Crates and r.source and (r.source:find("Favor") or r.source:find("Cost")) then cost = favor .. " Favor" end
-                local patternID, patternPrice = ns.Prices.PatternFor(name)
-                if patternPrice then
-                    where[#where + 1] = "pattern on the AH ~" .. ns.Money(patternPrice)
-                    if not cost then cost, costCopper = "~" .. ns.Money(patternPrice), patternPrice end
-                end
-                local drop = ns.Research and ns.Research.PatternDrop(name)
-                if drop then
-                    where[#where + 1] = "drops in " .. drop.instance .. (drop.boss and (", " .. drop.boss) or "")
-                        .. (drop.rate and (" " .. ns.Research.FormatRate(drop.rate)) or "")
-                end
+                local _, patternPrice = ns.Prices.PatternFor(name)
+                if patternPrice and not cost then cost, costCopper = "~" .. ns.Money(patternPrice), patternPrice end
                 out[#out + 1] = { name = name, r = r, plan = plan, upgrade = upgrade and true or false, delta = upgrade and a.cmp.delta or 0,
                                   profit = profit, where = #where > 0 and table.concat(where, "; ") or "source unknown", wayList = where, cost = cost, costCopper = costCopper,
                                   gap = train and train.gap or gap, skill = needSkill, tier = tier, reqLevel = reqLevel, levelsAway = levelsAway }
@@ -782,7 +779,9 @@ ns:On("TRAINER_SHOW", function()
 end)
 
 -- Required skill for a recipe: from a trainer you've visited, else AtlasLoot.
+local ensureCrafting
 local function atlasSkill(itemID)
+    if ensureCrafting then ensureCrafting() end
     local AL = _G.AtlasLoot
     local P = AL and AL.Data and AL.Data.Profession
     if not (P and itemID and P.GetCraftSpellForCreatedItem) then return end
@@ -850,26 +849,31 @@ local function useForeverRanges()
     -- (What your recipes give at each skill changed, not your ranks.)
     ns:Fire("RECIPES_CHANGED")
 end
-ns:Listen("READY", function()
-    C_Timer.After(6, function()
-        if not _G.AtlasLoot then return end
-        if checkForeverRanges() then
-            -- Already loaded (by AtlasLoot or another addon): still switch over once.
-            if ns.db.profShiftSource ~= "forever" then useForeverRanges() end
-            return
-        end
-        if InCombatLockdown() then return end
-        local load = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
-        if load then pcall(load, "AtlasLootClassic_Crafting") end
-        C_Timer.After(1, function()
-            if checkForeverRanges() then useForeverRanges() end
-        end)
-    end)
-end)
+-- AtlasLoot's Crafting module is loaded the first time a recipe's skill
+-- levels are needed (a profession page, the profession window), not at
+-- every login. (Told a moment later: this can be in the middle of drawing.)
+local craftingTried = false
+ensureCrafting = function()
+    if craftingTried or not _G.AtlasLoot then return end
+    if InCombatLockdown() then return end   -- (tried again next time)
+    craftingTried = true
+    if checkForeverRanges() then
+        -- Already loaded (by AtlasLoot or another addon): still switch over once.
+        if ns.db.profShiftSource ~= "forever" then ns:Debounce("forever-ranges", 0, useForeverRanges) end
+        return
+    end
+    local load = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
+    if load then pcall(load, "AtlasLootClassic_Crafting") end
+    if checkForeverRanges() then ns:Debounce("forever-ranges", 0, useForeverRanges) return end
+    -- (Its ranges may be applied a moment after it loads.)
+    C_Timer.After(1, function() if checkForeverRanges() then useForeverRanges() end end)
+end
+PR.EnsureCrafting = ensureCrafting
 function PR.Thresholds(r)
     if not r then return end
     local key = r.spell or r.item
     if key and thresholdCache[key] ~= nil then return thresholdCache[key] or nil end
+    ensureCrafting()
     local AL = _G.AtlasLoot
     local P = AL and AL.Data and AL.Data.Profession
     local d
@@ -1189,27 +1193,69 @@ local function craftCost(r)
     return cost, sure
 end
 
--- The path is worked out once per profession and target, and kept until
--- something it reads changes: your rank or cap (PROFESSIONS_CHANGED), your
--- recipes or their colors (RECIPES_CHANGED, new colors seen), prices, or
--- what you hold (BAGS_CHANGED). A path costed with materials still loading
--- isn't kept.
+-- The path is worked out once per profession and target, in the background
+-- (a few recipes per frame, like the recipe lists), never while a page is
+-- drawn; the page shows the last one and redraws when the new one is done.
+-- It's kept until something it reads changes: your rank or cap, your recipes
+-- or their colors (PROFESSIONS_CHANGED, RECIPES_CHANGED), prices, or what you
+-- hold of one of its materials (BAGS_CHANGED says which items changed). A
+-- path costed with materials still loading isn't kept.
 local pathCache = {}
-function PR.ForgetPaths() wipe(pathCache) end
-for _, msg in ipairs({ "PROFESSIONS_CHANGED", "RECIPES_CHANGED", "PRICES_CHANGED", "BAGS_CHANGED" }) do
+function PR.ForgetPaths() for _, hit in pairs(pathCache) do hit.stale = true end end
+for _, msg in ipairs({ "PROFESSIONS_CHANGED", "RECIPES_CHANGED", "PRICES_CHANGED" }) do
     ns:Listen(msg, PR.ForgetPaths)
 end
+ns:Listen("BAGS_CHANGED", function(changed)
+    for _, hit in pairs(pathCache) do
+        if type(changed) ~= "table" then hit.stale = true
+        else
+            for id in pairs(changed) do
+                if hit.uses and hit.uses[id] then hit.stale = true break end
+            end
+        end
+    end
+end)
 
 local path
--- Returns { steps = { {name, r, from, to, crafts} }, mats = { [id] = qty }, reached, target, stuck }
+-- Returns { steps = { {name, r, from, to, crafts} }, mats = { [id] = qty }, reached, target, stuck },
+-- or the last one while a new one is worked out (nil before the first: see PR.PathPending).
 function PR.Path(profName, target)
     local rank, max = PR.Rank(profName)
-    local key = tostring(profName) .. "|" .. tostring(target)
+    local key = tostring(profName)
     local hit = pathCache[key]
-    if hit and hit.rank == rank and hit.max == max then return hit.path end
-    local res, sure = path(profName, target)
-    if sure then pathCache[key] = { rank = rank, max = max, path = res } end
-    return res
+    if hit and hit.rank == rank and hit.max == max and hit.target == target and not hit.stale then return hit.path end
+    local bk = "path|" .. key
+    if not building[bk] then
+        building[bk] = { co = coroutine.create(function() return path(profName, target) end),
+                         finish = function(res, sure)
+                             local before = pathCache[key]
+                             -- (Costed with a material still loading: shown, but worked out again next time.)
+                             local uses = {}
+                             local rec = ns.char and ns.char.recipes[profName]
+                             for _, r in pairs(rec and rec.list or {}) do
+                                 if r.learned ~= false then for _, m in ipairs(PR.Mats(r)) do uses[m.id] = true end end
+                             end
+                             pathCache[key] = { rank = rank, max = max, target = target, path = res, uses = uses, stale = not sure or nil }
+                             -- Redraw only when the path shown would be different.
+                             local function sig(p)
+                                 local parts = {}
+                                 for i, st in ipairs(p and p.steps or {}) do parts[i] = st.name .. ":" .. st.crafts .. ":" .. st.to end
+                                 return table.concat(parts, ",")
+                             end
+                             local changed = not (before and before.path) or sig(before.path) ~= sig(res)
+                             -- (The panel beside WoW's profession window shows step 1 too.)
+                             if changed then ns:Debounce("path-ready", 0, function() ns:Fire("PATH_READY") end) end
+                             return changed
+                         end }
+        runner:Show()
+    end
+    -- Meanwhile: the last path for this profession (after a skill-up it's a
+    -- point behind for a moment, rather than the page flickering), else nothing yet.
+    return hit and hit.path or nil
+end
+-- Is a path being worked out?
+function PR.PathPending(profName)
+    return building["path|" .. tostring(profName)] ~= nil
 end
 
 path = function(profName, target)
@@ -1228,7 +1274,10 @@ path = function(profName, target)
     end
     local steps, cur = {}, rank
     local last
+    local n = 0
     while cur < target do
+        n = n + 1
+        breathe(n)   -- (in the background worker: a few skill points per frame)
         local best, bestScore
         for _, c in ipairs(cands) do
             local chance = PR.Chance(c.r, cur)

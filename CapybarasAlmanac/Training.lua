@@ -22,10 +22,13 @@ local bookCache, upcomingCache = {}, {}
 local function forgetTraining() wipe(bookCache) wipe(upcomingCache) end
 T.Forget = forgetTraining
 for _, msg in ipairs({ "TRAINING_CHANGED", "LEVEL_CHANGED" }) do ns:Listen(msg, forgetTraining) end
-for _, ev in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_LEVEL_UP",
+for _, ev in ipairs({ "LEARNED_SPELL_IN_TAB", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_LEVEL_UP",
                       "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED" }) do
     ns:On(ev, forgetTraining)
 end
+-- (SPELLS_CHANGED fires on every stance or form change: only a real
+-- spellbook change counts, see Gear.lua's SPELLBOOK_CHANGED.)
+ns:Listen("SPELLBOOK_CHANGED", forgetTraining)
 
 -- The built-in Forever list (DataTraining.lua): every rank with its spell ID,
 -- level and base price. Prices you actually paid (recorded at a trainer) win;
@@ -148,14 +151,41 @@ local function plausible(class, level, cost)
 end
 local MAX_SPELLS = 400
 -- Spells already in the built-in Forever list: nothing to share or receive.
+-- (Other classes keep only their spells' names, see trimStatic below.)
 local builtinCache = {}
 local function builtin(class)
     if builtinCache[class] then return builtinCache[class] end
     local set = {}
-    for _, sp in ipairs(ns.Data.TrainingSpells and ns.Data.TrainingSpells[class] or {}) do set[sp[1]] = true end
+    local names = ns.Data.TrainingSpellNames and ns.Data.TrainingSpellNames[class]
+    if names then
+        for n in pairs(names) do set[n] = true end
+    else
+        for _, sp in ipairs(ns.Data.TrainingSpells and ns.Data.TrainingSpells[class] or {}) do set[sp[1]] = true end
+    end
     builtinCache[class] = set
     return set
 end
+
+-- At login, the built-in training lists keep only your class's in full
+-- (about 230 KB less in memory): other classes keep their spells' names,
+-- all guild sharing needs (what not to send or count). The old Priest-only
+-- price list (Data.lua ForeverTraining) is kept only for a Priest.
+local function trimStatic(class)
+    local D = ns.Data
+    if not (class and D.TrainingSpells and D.TrainingSpells[class]) then return end   -- (your class's list missing: keep all)
+    D.TrainingSpellNames = D.TrainingSpellNames or {}
+    for c, list in pairs(D.TrainingSpells) do
+        if c ~= class then
+            local names = {}
+            for _, sp in ipairs(list) do names[sp[1]] = true end
+            D.TrainingSpellNames[c] = names
+            D.TrainingSpells[c] = nil
+        end
+    end
+    if D.KeepForeverTraining then D.KeepForeverTraining(class) end
+end
+T.TrimStatic = trimStatic
+ns:Listen("READY", function() trimStatic(ns.char and ns.char.class) end)
 
 -- How many extra prices we know for a class: recorded spells the built-in
 -- list doesn't have. That's what guild sharing swaps. Remembered for 30 s.

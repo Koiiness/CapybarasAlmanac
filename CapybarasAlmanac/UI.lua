@@ -779,6 +779,7 @@ end
 -- "Not now". opts: { icon, title, sub, button, action, onSkip }
 -- Who you're playing: portrait, "Welcome back", race, class (in its color),
 -- spec, zone, progress to the next level, and gold with the safety net.
+local headerWidget, fillHeader
 function P.CharacterHeader()
     if sec.skipping then return end
     local w = acquire("charheader", function()
@@ -820,6 +821,15 @@ function P.CharacterHeader()
         f.net:SetJustifyH("RIGHT")
         return f
     end)
+    headerWidget = w
+    fillHeader(w)
+    place(w, math.max(62, 4 + w.title:GetStringHeight() + 4 + w.line:GetStringHeight() + 7 + 4 + 6))
+    y = y + 10
+end
+-- The header's words and bars: your level, progress to the next one and
+-- gold. On XP and gold changes only this is redone (ns.UpdateHeader), not
+-- the whole Overview.
+fillHeader = function(w)
     local t = TH.Get()
     SetPortraitTexture(w.portrait, "player")
     local level = UnitLevel("player")
@@ -864,8 +874,10 @@ function P.CharacterHeader()
     local rested = math.min((s.rested or 0) / math.max(s.max or 1, 1), 1 - pct)
     w.rested:SetWidth(math.max(0.01, barW * rested))
     w.rested:SetColorTexture(0.35, 0.55, 1, 0.6)
-    place(w, math.max(62, 4 + w.title:GetStringHeight() + 4 + w.line:GetStringHeight() + 7 + 4 + 6))
-    y = y + 10
+end
+-- XP or gold changed while the Overview shows: refresh its header in place.
+function ns.UpdateHeader()
+    if headerWidget and headerWidget:IsShown() then fillHeader(headerWidget) return true end
 end
 
 function P.Hero(opts)
@@ -1350,7 +1362,7 @@ pages.Overview = function()
     local function dungeonRow(d, sub)
         local bits = {}
         if d.lo then bits[#bits + 1] = ns.LevelRange(d.lo, d.hi) end
-        if d.below then bits[#bits + 1] = "quick run, below your level" end
+        if d.below then bits[#bits + 1] = "quick run, no XP" end
         return { key = "d:" .. d.name, icon = ICONS.Dungeon, title = "Run " .. d.name,
                  sub = sub or (string.format("%d upgrade%s: ", #d.items, #d.items > 1 and "s" or "") .. upgradeList(d.items, 3)
                      .. (#bits > 0 and color(GRAY, "  ·  " .. table.concat(bits, " · ")) or "") .. color(WARN, "  ·  bring a group")),
@@ -1422,7 +1434,7 @@ pages.Overview = function()
     for _, d in ipairs(ns.Research.Dungeons()) do
         if shownD >= maxD and extra >= 1 then break end
         if not d.raid and not shownNames[d.name] and (not d.faction or d.faction == faction)
-            and level >= (d.lo or 0) - 1 and level <= (d.hi or 0) then
+            and d.lo and ns.Research.DungeonNow(d.lo, d.hi, false, level) then
             local bits = { ns.LevelRange(d.lo, d.hi) }
             if d.source == "forever" then table.insert(bits, 1, "New in Forever") end
             bits[#bits + 1] = settled and "loot not recorded yet" or "checking its loot..."
@@ -1604,39 +1616,9 @@ pages.Gear = function()
         if not cmp then return "" end
         return UP_ICON .. " " .. color(GREEN, ns.Gear.UpText(cmp))
     end
-    -- Where to get it, as one plain line: "Uldaman · Ironaya · 38% · Lvl 41-51".
-    local function where(f)
-        local src = f.source or {}
-        local parts = {}
-        local function add(x) if x and x ~= "" then parts[#parts + 1] = x end end
-        if src.kind == "dungeon" then
-            add(src.instance or "Dungeon")
-            if not docked then add(src.boss) end
-            add(src.rate and (R.FormatRate(src.rate) .. " drop"))
-            add((src.lo and src.hi) and ("Lvl\194\160" .. src.lo .. "-" .. src.hi) or nil)
-            add(color("f0a040", src.raid and "raid" or "bring a group"))
-        elseif src.kind == "quest" then
-            if src.pickup then add("Quest: " .. (src.quest or "?") .. (src.qlevel and (" [" .. src.qlevel .. "]") or "")) add(src.zone)
-            else add((src.quest or "Quest") .. (src.complete and " (ready to turn in)" or " (in your log)")) end
-            if src.raid then add(color("f0a040", "raid"))
-            elseif src.dungeon or (src.group or 0) >= 5 then add(color("f0a040", "bring a group")) end
-        elseif src.kind == "ah" then
-            local price = ns.Prices.Market(f.id)
-            local _, days = ns.Prices.Demand(f.id)
-            add("Auction house") add(price and ("about " .. M(price) .. ((days and days < 2) and color(GRAY, " (seen once)") or "")))
-            if price and price > GetMoney() then add(color("f0a040", "can't afford yet (you have " .. M(GetMoney()) .. ")"))
-            elseif price and not ns.Gold.Affordable(price) then add(color(WARN, "dips into your safety net")) end
-        else
-            if src.learned then
-                add(src.prof or "Craft")
-                add(src.mine and "you know it" or ((src.who or "an alt") .. " knows it"))
-            else
-                local ok, how = pcall(R.CraftHow, src, f.id)
-                add(ok and how or (src.prof or "Craft"))
-            end
-        end
-        return table.concat(parts, "  ·  ")
-    end
+    -- Where to get it, as one plain line: "Uldaman · Ironaya · 38% · Lvl 41-51"
+    -- (Research.Describe's short form, the wording every page uses).
+    local function where(f) return R.Describe(f, "short", { noBoss = docked ~= nil }) end
 
     -- Upgrades in your bags -------------------------------------------
     local function upgradeRows()
@@ -1677,10 +1659,13 @@ pages.Gear = function()
         P.Header("Worth chasing")
     end
     local KIND_SHORT = { quest = "quest", dungeon = "dungeon", ah = "auction house", craft = "craft" }
-    local function alsoLine(finds, best)
+    -- The other ways for a slot: the best of each (Research.OptionsFor, with
+    -- the auction house only as the fallback rule).
+    local function alsoLine(finds, best, slot)
         local parts = {}
-        for _, kind in ipairs({ "quest", "dungeon", "ah", "craft" }) do
-            local f = finds[kind][1]
+        local opts = R.OptionsFor(slot, finds)
+        for _, kind in ipairs({ "quest", "dungeon", "craft", "ah" }) do
+            local f = opts[kind]
             if f and f ~= best then
                 local src = f.source
                 local extra = ""
@@ -1696,20 +1681,20 @@ pages.Gear = function()
     -- What to chase is what you can wear now, from somewhere you can go now;
     -- later gear is under Coming soon.
     -- The same pick as the slot hover in the Character window (Research.BestNow).
-    local function bestNow(finds) return R.BestNow(finds) end
+    local function bestNow(finds, slot) return R.BestNow(finds, slot) end
     local entries, seen = {}, {}
     -- Still working out the first research after login: say so, rather than
     -- "nothing found".
     local ready = not R.Settled or R.Settled()
     for _, w in ipairs(ready and ns.Gear.WeakSlots() or {}) do
         local finds = R.ForSlot(w.slot, 3)
-        entries[#entries + 1] = { slot = w.slot, best = bestNow(finds), finds = finds, w = w }
+        entries[#entries + 1] = { slot = w.slot, best = bestNow(finds, w.slot), finds = finds, w = w }
         seen[w.slot] = true
     end
     for _, slot in ipairs(ready and D.SlotOrder or {}) do
         if not seen[slot] then
             local finds = R.ForSlot(slot, 3)
-            local f = bestNow(finds)
+            local f = bestNow(finds, slot)
             if f then entries[#entries + 1] = { slot = slot, best = f, finds = finds } end
         end
     end
@@ -1796,7 +1781,7 @@ pages.Gear = function()
                     right = upWord(e.best.cmp),
                     more = function()
                         local sp = spot()
-                        return { ns.Gear.Why(link, e.best.cmp, 5), detail, sp and ns.Pins.Directions(sp) or nil, alsoLine(e.finds, e.best), now }
+                        return { ns.Gear.Why(link, e.best.cmp, 5), detail, sp and ns.Pins.Directions(sp) or nil, alsoLine(e.finds, e.best, e.slot), now }
                     end,
                     actions = function()
                         local a = {}
@@ -1826,7 +1811,7 @@ pages.Gear = function()
     -- (The list saved last session has only each slot's best find: Coming
     -- soon waits for the research to run.)
     local fromSaved = R.FromSaved and R.FromSaved()
-    local soon = (ready and not fromSaved) and R.ComingSoon(4) or {}
+    local soon = (ready and not fromSaved) and R.ComingSoon() or {}   -- (the candidates' own horizon)
     if #soon == 0 and (not ready or fromSaved) then
         P.Note("Working it out...", GRAY)
     elseif #soon == 0 then
@@ -2115,6 +2100,10 @@ pages.Professions = function()
                          sub = string.format("Skill %d to %d. %s", s1.from, s1.to,
                              s1.color == "optimal" and "Orange: every craft gives a point." or
                              (s1.color == "medium" and "Yellow: most crafts give a point." or "Green: some crafts give a point.")) })
+            elseif rank < max and not path and PR.PathPending and PR.PathPending(p.name, target) then
+                -- (Worked out in the background; the page redraws when it's ready.)
+                P.Hero({ icon = ICONS.Professions, title = "Working out what to make next...",
+                         sub = "Your leveling path shows here in a moment." })
             elseif rank < max then
                 P.Hero({ icon = ICONS.Trainer, title = "Learn new recipes to keep leveling",
                          sub = "None of your recipes give skill points at " .. rank .. ". See Recipes to get and Trainer below." })
@@ -2253,9 +2242,11 @@ pages.Professions = function()
                         wayLines[#wayLines + 1] = color(GRAY, string.format("Needs %s %d; you're %d.", p.name, g.skill, g.skill - g.gap))
                     end
                     for _, wy in ipairs(ways) do wayLines[#wayLines + 1] = color(GRAY, "Get it: ") .. wy end
+                    -- The first seller who'll sell to you (the same faction rule as
+                    -- the "where" lines), for directions and a map pin.
                     local function vendorSpot()
                         local srcs = ns.QuestDB and ns.QuestDB.PatternSources(g.name)
-                        for _, sv in ipairs(srcs or {}) do
+                        for _, sv in ipairs(srcs and srcs.vendors or {}) do
                             if sv.npc and sv.friendly then return ns.Pins.ForNpc(sv.npc) end
                         end
                     end
@@ -3146,8 +3137,19 @@ ns.PageNeeds = PAGE_NEEDS
 local function redrawIfWanted()
     if redrawWanted then ns.RenderUI() end
 end
+-- XP and gold on the Overview: only its header shows them as they tick
+-- (the rest follows on the next real change), so it's updated in place.
+-- XP only changes the header. Gold also changes the safety-net and "your
+-- bag items would cover it" cards, so it redraws the page (gathered).
+local HEADER_ONLY = { Overview = { XP = true } }
 ns.RefreshUI = function(reason)
     if not (frame and frame:IsShown()) then return end   -- drawn when it opens
+    if reason and HEADER_ONLY[current] and HEADER_ONLY[current][reason] and not redrawWanted then
+        ns:Debounce("ui-header", 0.1, function()
+            if frame:IsShown() and HEADER_ONLY[current] and not redrawWanted and ns.UpdateHeader then pcall(ns.UpdateHeader) end
+        end)
+        return
+    end
     local needs = reason and reason ~= "ITEMINFO" and PAGE_NEEDS[current]
     if needs and not needs[reason] then return end
     redrawWanted = true
@@ -3289,6 +3291,7 @@ local function navButton(parent, name, index)
 end
 
 local relayout
+local onWindowHide   -- what closing the window means for docking (defined with the docking code)
 local function build()
     applySizeVars()
     -- WoW's classic dialog window: dark marble background and gold border.
@@ -3503,7 +3506,19 @@ local function build()
     end
     relayout()
     ns.ApplyTheme()
-    frame:SetScript("OnShow", function() ns.RenderUI() end)   -- (opening draws the page once)
+    frame:SetScript("OnShow", function()
+        -- (The gear research runs only while the window is open: opening it
+        -- brings it up to date. Opening draws the page once.)
+        ns:Fire("UI_SHOWN")
+        if docked and ns.StartDockTicker then ns.StartDockTicker() end
+        ns.RenderUI()
+    end)
+    frame:HookScript("OnHide", function()
+        if ns.StopDockTicker then ns.StopDockTicker() end
+        ns:Fire("UI_HIDDEN")
+        if onWindowHide then onWindowHide() end   -- (docking: defined below)
+    end)
+    frame:HookScript("OnDragStart", function() if docked then docked = nil end end)
     frame:Hide()
 end
 
@@ -4062,6 +4077,7 @@ openDock = function(host, page, tab)
     end
     docked = host
     current = page
+    if frame:IsShown() then ns.StartDockTicker() end   -- (already open: OnShow won't start it)
     if type(tab) == "function" then tab = tab() end
     if tab then sectionState[page] = tab end
     if relayout then relayout() end
@@ -4152,15 +4168,23 @@ local function stepAsideFor(other)
 end
 -- WoW sometimes places a window after our checks run (or without
 -- ShowUIPanel): while docked, look twice a second for any WoW panel that
--- landed on the page.
-C_Timer.NewTicker(0.5, function()
-    if not (docked and frame and frame:IsShown() and GetUIPanel) then return end
-    for _, where in ipairs({ "left", "center", "right", "doublewide", "fullscreen" }) do
-        local p = GetUIPanel(where)
-        if p and p ~= docked and p ~= frame and p:IsShown() then pcall(stepAsideFor, p) end
-        if not frame:IsShown() then return end
-    end
-end)
+-- landed on the page. Only while docked and shown: it stops when the page
+-- closes or undocks, and starts again when it opens beside a window.
+local dockTicker
+function ns.StopDockTicker()
+    if dockTicker then dockTicker:Cancel() dockTicker = nil end
+end
+function ns.StartDockTicker()
+    if dockTicker then return end
+    dockTicker = C_Timer.NewTicker(0.5, function()
+        if not (docked and frame and frame:IsShown() and GetUIPanel) then ns.StopDockTicker() return end
+        for _, where in ipairs({ "left", "center", "right", "doublewide", "fullscreen" }) do
+            local p = GetUIPanel(where)
+            if p and p ~= docked and p ~= frame and p:IsShown() then pcall(stepAsideFor, p) end
+            if not frame:IsShown() then return end
+        end
+    end)
+end
 if hooksecurefunc and ShowUIPanel then
     hooksecurefunc("ShowUIPanel", function(f)
         if f then
@@ -4209,25 +4233,21 @@ ns:Listen("READY", function() C_Timer.After(1, hookHosts) end)
 ns:On("ADDON_LOADED", function(_, name)
     if name and (name:find("Professions") or name:find("TradeSkill") or name:find("Talent")) then C_Timer.After(0.1, hookHosts) end
 end)
--- Closing Capybaras' Almanac beside a WoW window keeps it closed until that window closes.
-ns:Listen("READY", function()
-    C_Timer.After(1.2, function()
-        if not frame then build() end
-        frame:HookScript("OnHide", function()
-            if pausing then return end   -- stepping aside for another window, not closed
-            for _, tb in pairs(tabs) do setTabSelected(tb, false) end
-            if docked then
-                -- Closed by you (not because WoW's window closed): remember it for that window.
-                local name = docked:GetName()
-                if name then ns.db.ui = ns.db.ui or {} ns.db.ui.dockOpen = ns.db.ui.dockOpen or {} ns.db.ui.dockOpen[name] = false end
-                dockClosed[docked] = true
-                docked = nil
-                if relayout then relayout() end
-            end
-        end)
-        frame:HookScript("OnDragStart", function() if docked then docked = nil end end)
-    end)
-end)
+-- Closing Capybaras' Almanac beside a WoW window keeps it closed until that
+-- window closes. (The window is built the first time it opens, not at
+-- login; build() hooks this to its OnHide.)
+onWindowHide = function()
+    if pausing then return end   -- stepping aside for another window, not closed
+    for _, tb in pairs(tabs) do setTabSelected(tb, false) end
+    if docked then
+        -- Closed by you (not because WoW's window closed): remember it for that window.
+        local name = docked:GetName()
+        if name then ns.db.ui = ns.db.ui or {} ns.db.ui.dockOpen = ns.db.ui.dockOpen or {} ns.db.ui.dockOpen[name] = false end
+        dockClosed[docked] = true
+        docked = nil
+        if relayout then relayout() end
+    end
+end
 
 -- Redraw the page on screen when something it shows changed (PAGE_NEEDS).
 for _, msg in ipairs({ "GEAR_CHANGED", "SPEC_CHANGED", "LEVEL_CHANGED", "BAGS_CHANGED", "PROFESSIONS_CHANGED",

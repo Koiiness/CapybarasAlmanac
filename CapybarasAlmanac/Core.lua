@@ -155,6 +155,57 @@ function ns:Debounce(key, delay, fn)
 end
 
 ----------------------------------------------------------------------
+-- Caches with a size limit. Two generations: when the newer one is full,
+-- the older one is dropped and the newer takes its place; anything read
+-- from the older one moves up. So the size stays under twice `cap`, and
+-- what's in use stays. c:Get(k), c:Set(k, v) (nil removes), c:Wipe().
+----------------------------------------------------------------------
+local CacheMT = {}
+CacheMT.__index = CacheMT
+function ns.NewCache(cap)
+    return setmetatable({ cap = cap or 1000, n = 0, new = {}, old = {} }, CacheMT)
+end
+function CacheMT:Get(k)
+    local v = self.new[k]
+    if v ~= nil then return v end
+    v = self.old[k]
+    if v ~= nil then self:Set(k, v) end
+    return v
+end
+function CacheMT:Set(k, v)
+    if v == nil then self.new[k], self.old[k] = nil, nil return end
+    if self.new[k] == nil then
+        self.n = self.n + 1
+        if self.n > self.cap then self.old, self.new, self.n = self.new, {}, 1 end
+    end
+    self.new[k] = v
+end
+function CacheMT:Wipe() self.new, self.old, self.n = {}, {}, 0 end
+function CacheMT:Count()
+    local n = 0
+    for _ in pairs(self.new) do n = n + 1 end
+    for k in pairs(self.old) do if self.new[k] == nil then n = n + 1 end end
+    return n
+end
+
+-- The same item, whoever links it: an item link or string without the parts
+-- that only say who linked it (your level and spec, and the item's unique
+-- instance number). Used as the key for item caches, so a level-up doesn't
+-- start a second copy of every entry. A number (an item ID) stays as it is.
+function ns.ItemKey(item)
+    if type(item) ~= "string" then return item end
+    local s = item:match("item:([%-%d:]*)")
+    if not s then return item end
+    -- id, enchant, 4 gems, suffix, unique ID, link level, spec, the rest
+    local head, suffix, unique, rest = s:match("^([^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*):([^:]*):([^:]*):[^:]*:[^:]*(.*)$")
+    if not head then return s end
+    -- (A negative suffix keeps its unique ID: that's where its stat factor is.)
+    local sx = tonumber(suffix)
+    if not (sx and sx < 0) then unique = "" end
+    return head .. ":" .. suffix .. ":" .. unique .. "::" .. rest
+end
+
+----------------------------------------------------------------------
 -- Formatting helpers
 ----------------------------------------------------------------------
 -- 41906 -> "41,906", as WoW writes numbers.
@@ -543,9 +594,23 @@ function ns:AddNote(text)
     ns.db.notes = ns.db.notes or {}
     local page = ns.CurrentPage and ns.CurrentPage() or nil
     table.insert(ns.db.notes, { t = date("%Y-%m-%d %H:%M"), char = ns.CharLabel(ns.char, ns:CharKey()), level = UnitLevel("player"),
-                                page = page, zone = GetZoneText and GetZoneText() or nil, text = text })
+                                page = page, zone = GetZoneText and GetZoneText() or nil, text = text:sub(1, 2000) })
+    ns.TrimNotes()
     return true
 end
+-- At most MAX_NOTES notes are kept (the oldest go first).
+ns.MAX_NOTES = 200
+function ns.TrimNotes()
+    local notes = ns.db and ns.db.notes
+    if type(notes) ~= "table" then return end
+    local dropped = 0
+    while #notes > ns.MAX_NOTES do table.remove(notes, 1) dropped = dropped + 1 end
+    if dropped > 0 then
+        ns:Print(string.format("kept your newest %d notes; %d older one%s removed (/ca share copies them first).",
+            ns.MAX_NOTES, dropped, dropped == 1 and " was" or "s were"))
+    end
+end
+ns:Listen("READY", function() ns.TrimNotes() end)
 
 ns:Command("note", "<text> leave a note (saved when you /reload or log out)", function(arg)
     if ns:AddNote(arg) then

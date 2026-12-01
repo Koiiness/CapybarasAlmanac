@@ -11,6 +11,15 @@ local R = {}
 ns.Research = R
 
 local KINDS = { "quest", "dungeon", "ah", "craft" }
+
+-- Rebuilding is done in the background (a few ms a frame) when something
+-- changes; until it's done the last answer is used. breathe() hands the
+-- frame back when the slice is used up (only inside the background worker;
+-- anywhere else it does nothing).
+local sliceEnd = math.huge
+local function breathe()
+    if ns.Now() > sliceEnd and coroutine.running() then coroutine.yield() end
+end
 R.KindLabel = { quest = "|cffffff00Quest|r", dungeon = "|cffff8040Dungeon|r", ah = "|cffffd700Auction house|r", craft = "|cff40c0ffCraft|r" }
 
 ----------------------------------------------------------------------
@@ -169,8 +178,9 @@ end
 ----------------------------------------------------------------------
 -- AtlasLoot Classic Forever (optional). Its dungeon module holds every
 -- dungeon and raid with bosses, items, Forever level ranges and drop rates.
--- Read into memory once per session; only the pattern-drop index (pattern
--- name hash -> item ID) is saved, see R.PatternDrop.
+-- Read into memory once per session, by the research worker (a slice per
+-- frame), the first time the window is open; only the pattern-drop index
+-- (pattern name hash -> item ID) is saved, see R.PatternDrop.
 ----------------------------------------------------------------------
 local AL_MODULE = "AtlasLootClassic_DungeonsAndRaids"
 R.atlas = nil       -- list of { id, instance, boss, lo, hi, rate, raid }
@@ -217,6 +227,7 @@ function R.ScanAtlasLoot()
             local raid = key:find("Raid") ~= nil or RAIDS[instance] == true
             if lo then dungeons[#dungeons + 1] = { name = instance, enter = lr[1], lo = lo, hi = hi, raid = raid, source = "atlasloot" } end
             for _, boss in ipairs(content.items) do
+                breathe()   -- (read in slices inside the research worker: ~1 MB of data)
                 if type(boss) == "table" then
                     local npc = boss.npcID
                     if type(npc) == "table" then npc = npc[1] end
@@ -334,7 +345,19 @@ end
 
 local journalTried = false
 local function ensureJournal()
-    if not R.atlas then pcall(R.ScanAtlasLoot) end
+    if not R.atlas then
+        -- Inside the research worker the scan pauses between slices, and
+        -- Lua 5.1 can't pause across a pcall: call it directly there (the
+        -- worker catches errors). Elsewhere it runs in one go, guarded.
+        local ok
+        if coroutine.running() then
+            R.ScanAtlasLoot()
+            ok = true
+        else
+            ok = pcall(R.ScanAtlasLoot)
+        end
+        if ok then R.atlasTried = true end
+    end
     if journalTried then return end
     journalTried = true
     -- Read once per class and game build. (Instances but no loot: the
@@ -344,6 +367,10 @@ local function ensureJournal()
         and (#e.loot > 0 or (tonumber(e.instances) or 0) == 0) then return end
     pcall(R.ScanJournal)
 end
+
+-- (Reads the dungeon loot sources now, in one go: for checking the addon.
+-- The research worker does this itself, in slices.)
+function R.ReadSources() ensureJournal() end
 
 -- Remember equippable items that drop in dungeons (yours or your group's).
 local function rememberDrop(link, who)
@@ -405,6 +432,8 @@ local savedShown = false   -- R.memo is the last answer saved at logout (see bel
 local trySaved             -- shows the saved answer when it still fits (below)
 local refresh   -- marks the research out of date (defined below)
 local kick      -- starts the background rebuild if it's out of date (below)
+-- Is the window (or its docked panel) open? Research only runs then.
+local function windowOpen() return ns.UIShown ~= nil and ns.UIShown() end
 local waiting = 0
 -- How many items' details are still loading (the gear lists settle once this is 0).
 function R.Waiting() return waiting end
@@ -420,6 +449,56 @@ end
 -- Items we asked the game to load, and how many index builds have waited on
 -- each. Items that never load (bad IDs) are given up on after 3 tries.
 local pending = {}
+local wantLoad   -- (below)
+
+-- Ask the game for an item's details (the research is looked at again
+-- when they arrive; see GET_ITEM_INFO_RECEIVED below).
+wantLoad = function(itemID)
+    local tries = (pending[itemID] or 0) + 1
+    if tries <= 3 then
+        pending[itemID] = tries
+        if waiting < 1500 then C.RequestLoad(itemID) end  -- load in batches
+        waiting = waiting + 1
+    end
+end
+
+-- An item's required level: a fact that never changes, so it's saved once
+-- (ns.db.itemReq, by item ID, at most REQ_MAX items) for the auction house
+-- and crafted gear, which are judged by it before their details load.
+-- nil while unknown.
+local REQ_VERSION, REQ_MAX = 1, 5000
+local function reqStore()
+    local t = ns.db.itemReq
+    if type(t) ~= "table" or t.v ~= REQ_VERSION or type(t.ids) ~= "table" then
+        t = { v = REQ_VERSION, ids = {}, n = 0 }
+        ns.db.itemReq = t
+    end
+    return t
+end
+function R.ReqLevel(itemID)
+    if type(itemID) ~= "number" then return end
+    local _, _, _, _, rl = C.GetItemInfo(itemID)
+    if not (ns.db) then return rl end
+    local t = reqStore()
+    if type(rl) == "number" then
+        if t.ids[itemID] ~= rl then
+            if t.ids[itemID] == nil then t.n = (tonumber(t.n) or 0) + 1 end
+            t.ids[itemID] = rl
+            if t.n > REQ_MAX then
+                -- Full: keep the items that still have a price (the rest come back when seen again).
+                local n = 0
+                for id in pairs(t.ids) do
+                    if ns.db.prices[id] then n = n + 1 else t.ids[id] = nil end
+                end
+                t.n = n
+                if n > REQ_MAX then t.ids, t.n = {}, 0 end
+            end
+        end
+        return rl
+    end
+    local v = t.ids[itemID]
+    if type(v) == "number" and v >= 0 and v <= 100 then return v end
+end
 
 local instantInfo = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 local function slotsFor(itemID)
@@ -430,15 +509,7 @@ local function slotsFor(itemID)
         if loc ~= nil and not D.EquipSlots[loc] then return end
     end
     local _, _, _, _, _, _, _, _, equipLoc = C.GetItemInfo(itemID)
-    if equipLoc == nil then
-        local tries = (pending[itemID] or 0) + 1
-        if tries <= 3 then
-            pending[itemID] = tries
-            if waiting < 1500 then C.RequestLoad(itemID) end  -- load in batches
-            waiting = waiting + 1
-        end
-        return
-    end
+    if equipLoc == nil then wantLoad(itemID) return end
     return D.EquipSlots[equipLoc]
 end
 
@@ -456,35 +527,104 @@ end
 R.Counts = { quest = 0, dungeon = 0, ah = 0, craft = 0 }
 R.memo = {}
 
--- Rebuilding is done in the background (a few ms a frame) when something
--- changes; until it's done the last answer is used. breathe() hands the
--- frame back when the slice is used up (only inside the background worker).
-local sliceEnd = math.huge
-local function breathe()
-    if ns.Now() > sliceEnd and coroutine.running() then coroutine.yield() end
+----------------------------------------------------------------------
+-- Candidates: what you can do at your level. The owner's rule is to
+-- encourage playing (dungeons, quests, crafting) over buying, so each kind
+-- is judged by whether you can really go and get it (WoW: Forever numbers;
+-- f = floor(level / 10), so the bands narrow as you level):
+--   dungeons  "now": from 2 levels below its recommended range to 2 above;
+--             a quick run below (up to 5 above) only for a Big upgrade
+--             ("quick run, no XP"); a wide range (more than 8 levels, like
+--             Maraudon) only for items you can wear within level-7..level+2;
+--             no raids below 55. "Coming soon": the next 2 dungeons that
+--             open within max(4, 8 - f) levels, and always the very next one.
+--   quests    in your log always; others: you meet the required level and
+--             the quest is level-(4+f) to level+3 now, up to level+max(4, 8-f)
+--             soon; a dungeon quest only if its dungeon is one for "now"
+--   crafting  recipes your characters know, or can learn within 15 skill
+--             now (25 soon), never past a trainer rank their level can't
+--             train yet; the item's required level from level-(3+f) to
+--             level+max(4, 8-f)
+--   auction   gear needing level-(3+f) to level+2 (+3 from level 40); an
+--             item whose required level isn't known yet isn't a candidate
+--             (it's asked for, and saved once known: R.ReqLevel)
+-- R.ComingSoon and the plan's "soon" use the same horizon (R.Bands().ahead).
+-- What's judged without loading the item (a dungeon's range, a quest's
+-- level) is filtered here; what needs the item (its required level) again
+-- in forSlot, once it's loaded.
+----------------------------------------------------------------------
+function R.Bands(level)
+    level = level or UnitLevel("player")
+    local f = math.floor(level / 10)
+    return { level = level, f = f, ahead = math.max(4, 8 - f), questBelow = 4 + f, craftBelow = 3 + f,
+             ahBelow = 3 + f, ahAbove = level < 40 and 2 or 3, craftNow = 15, craftSoon = 25 }
+end
+-- A dungeon you can run now (its range, from 2 below to 2 above).
+function R.DungeonNow(lo, hi, raid, level)
+    level = level or UnitLevel("player")
+    if raid and level < 55 then return false end
+    if not lo then return raid and level >= 55 or false end   -- (a raid or world boss without a range)
+    return level >= lo - 2 and level <= (hi or lo) + 2
+end
+-- Below its range, but close enough for a quick run (for a Big upgrade only).
+local function dungeonQuick(lo, hi, raid, level)
+    return not raid and hi ~= nil and level > hi + 2 and level <= hi + 5
+end
+-- The next dungeons to open up ("Coming soon"): by name (norm), each with
+-- the levels until it opens. Your faction's, not raids before 55.
+local function soonDungeons(level)
+    local b = R.Bands(level)
+    local faction = UnitFactionGroup("player")
+    local out, n = {}, 0
+    for _, d in ipairs(R.Dungeons()) do
+        if d.lo and d.lo - 2 > level and not (d.raid and level < 55) and not (d.faction and faction and d.faction ~= faction) then
+            n = n + 1
+            -- The very next one always; up to 2 within the horizon.
+            if n == 1 or (n <= 2 and d.lo - 2 <= level + b.ahead) then out[norm(d.name)] = d.lo - 2 - level end
+            if n >= 2 then break end
+        end
+    end
+    return out
+end
+R.SoonDungeons = soonDungeons
+-- Is this dungeon a candidate, and how: "now", "quick" or "soon" (nil: no).
+local function dungeonCandidate(name, lo, hi, raid, level, soon)
+    if R.DungeonNow(lo, hi, raid, level) then return "now" end
+    if dungeonQuick(lo, hi, raid, level) then return "quick" end
+    if name and soon[norm(name)] then return "soon" end
+end
+-- The highest skill a character can train at their level (Data.lua
+-- ProfessionTiers: Journeyman at 10, Expert at 20, Artisan at 35).
+local function skillCap(level)
+    local cap = 75
+    for _, t in ipairs(D.ProfessionTiers or {}) do
+        if (level or 0) >= t.level then cap = math.max(cap, t.max + 75) end
+    end
+    return cap
+end
+R.SkillCap = skillCap
+local function profRank(char, prof)
+    for _, p in ipairs(char and char.professions or {}) do
+        if p.name == prof then return p.rank or 0 end
+    end
+end
+-- A recipe a character doesn't know yet: the skill it needs and how far
+-- off it is for them (nil, nil when not known).
+local function recipeGap(char, prof, name, itemID)
+    local train = ns.Professions.TrainInfo(name, itemID, prof)
+    local skill = train and train.skill
+    if not skill then return end
+    local have = profRank(char, prof) or 0
+    return skill, math.max(0, skill - have)
 end
 
--- Only candidates near your level are looked at, judged by what's known
--- without loading the item: a dungeon's level range, a quest's level, an
--- item's level when the game has it. (Everything AtlasLoot lists is ~3800
--- items; loading them all made the first answer take a minute.) The band
--- covers what the pages show: now, Coming soon (4-6 levels ahead), and the
--- plan's dungeons "soon" (up to 8 levels ahead). It moves when you level.
-local BAND_BELOW, BAND_ABOVE = 10, 8
-R.Band = { below = BAND_BELOW, above = BAND_ABOVE }
-local function dungeonInBand(lo, hi, raid, level)
-    if lo and lo > level + BAND_ABOVE then return false end
-    if hi and hi < level - BAND_BELOW then return false end
-    -- Raids aren't somewhere to go before level 55 (see R.Reachable).
-    if raid and level < 55 then return false end
-    return true
-end
-R.DungeonInBand = dungeonInBand
 local function buildIndex()
     waiting = 0
     local counts = { quest = 0, dungeon = 0, ah = 0, craft = 0 }
     local bySlot = {}
     local level = UnitLevel("player")
+    local b = R.Bands(level)
+    local soon = soonDungeons(level)
     local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
     for _, q in ipairs(ns.Quests and ns.Quests.RewardItems() or {}) do
         if q.id then
@@ -494,6 +634,7 @@ local function buildIndex()
                 local ok, i = pcall(ns.QuestDB.Info, q.questID)
                 info = ok and i or nil
             end
+            -- (In your log: always a candidate.)
             local kind, size, where = ns.Quests.GroupInfo(q.questID, q.zone, q.group)
             add(bySlot, q.id, { kind = "quest", quest = q.title or q.quest, choice = q.choice, complete = q.complete,
                                  group = size or q.group, questID = q.questID, qlevel = q.level or (info and info.level),
@@ -501,16 +642,23 @@ local function buildIndex()
             counts.quest = counts.quest + 1
         end
     end
-    -- Quests you haven't picked up yet (QuestieDB).
+    -- Quests you haven't picked up yet (QuestieDB): near your level, and a
+    -- dungeon quest only when its dungeon is one to run now.
     for _, rw in ipairs(ns.QuestDB and ns.QuestDB.rewards or {}) do
+        breathe()
         local ok, info = pcall(ns.QuestDB.Info, rw.quest)
         local ql = ok and info and tonumber(info.level)
-        if ok and info and not info.inLog and not (ql and (ql < level - BAND_BELOW or ql > level + BAND_ABOVE)) then
-            add(bySlot, rw.item, { kind = "quest", quest = info.name, questID = rw.quest, pickup = true, starter = info.starter,
-                                   zone = info.zone, needs = info.needs, qlevel = info.level, req = info.req,
-                                   dungeon = (function() local k, _, w = ns.Quests.GroupInfo(rw.quest) return k == "dungeon" and (w or "a dungeon") or nil end)(),
-                                   raid = info.raid })
-            counts.quest = counts.quest + 1
+        if ok and info and not info.inLog and not (ql and (ql < level - b.questBelow or ql > level + b.ahead))
+            and not (info.raid and level < 55) then
+            local k, _, w = ns.Quests.GroupInfo(rw.quest)
+            local dungeon = k == "dungeon" and (w or "a dungeon") or nil
+            local dlo, dhi = dungeonLevels(w)
+            if not (dungeon and dlo and not R.DungeonNow(dlo, dhi, false, level)) then
+                add(bySlot, rw.item, { kind = "quest", quest = info.name, questID = rw.quest, pickup = true, starter = info.starter,
+                                       zone = info.zone, needs = info.needs, qlevel = info.level, req = info.req,
+                                       dungeon = dungeon, raid = info.raid })
+                counts.quest = counts.quest + 1
+            end
         end
     end
     -- AtlasLoot lists faction quests as "Quest Name (Alliance Quest)": skip the other side's.
@@ -521,19 +669,22 @@ local function buildIndex()
         local home = D.DungeonFaction[e.instance]
         if home and myFaction and home ~= myFaction then side = home end
         -- (AtlasLoot gives every dungeon a range: one without is a raid or world boss.)
-        if not (side and myFaction and (side == "Alliance" or side == "Horde") and side ~= myFaction)
-            and dungeonInBand(e.lo, e.hi, e.raid or not e.lo, level) then
+        local how = not (side and myFaction and (side == "Alliance" or side == "Horde") and side ~= myFaction)
+            and dungeonCandidate(e.instance, e.lo, e.hi, e.raid or not e.lo, level, soon)
+        if how then
             add(bySlot, e.id, { kind = "dungeon", instance = e.instance, boss = e.boss, lo = e.lo, hi = e.hi, rate = e.rate,
-                                raid = e.raid, atlas = true })
+                                raid = e.raid, atlas = true, quick = how == "quick" or nil, soon = how == "soon" or nil })
             counts.dungeon = counts.dungeon + 1
         end
     end
     -- Forever's new dungeons (not loaded by AtlasLoot; see Data.lua).
     for _, d in ipairs(D.ForeverDungeons) do
-        for _, b in ipairs(dungeonInBand(d.lo, d.hi, d.raid, level) and d.loot or {}) do
-            for _, id in ipairs(b[2]) do
+        local how = dungeonCandidate(d.name, d.lo, d.hi, d.raid, level, soon)
+        for _, bb in ipairs(how and d.loot or {}) do
+            for _, id in ipairs(bb[2]) do
                 if not R.atlasByItem[id] then
-                    add(bySlot, id, { kind = "dungeon", instance = d.name, boss = b[1], lo = d.lo, hi = d.hi, raid = d.raid, atlas = true })
+                    add(bySlot, id, { kind = "dungeon", instance = d.name, boss = bb[1], lo = d.lo, hi = d.hi, raid = d.raid, atlas = true,
+                                      quick = how == "quick" or nil, soon = how == "soon" or nil })
                     counts.dungeon = counts.dungeon + 1
                 end
             end
@@ -542,47 +693,64 @@ local function buildIndex()
     for _, l in ipairs(journalLoot() or {}) do
         local lo, hi
         if type(l) == "table" then lo, hi = dungeonLevels(l.instance) end
-        if type(l) == "table" and type(l.id) == "number" and dungeonInBand(lo, hi, false, level) then
-            add(bySlot, l.id, { kind = "dungeon", instance = l.instance, boss = l.boss, lo = lo, hi = hi })
+        local how = type(l) == "table" and type(l.id) == "number" and dungeonCandidate(l.instance, lo, hi, false, level, soon)
+        if how then
+            add(bySlot, l.id, { kind = "dungeon", instance = l.instance, boss = l.boss, lo = lo, hi = hi,
+                                quick = how == "quick" or nil, soon = how == "soon" or nil })
             counts.dungeon = counts.dungeon + 1
         end
     end
     for id, rec in pairs(ns.db.seenLoot or {}) do
         local lo, hi = dungeonLevels(rec.instance)
-        if dungeonInBand(lo, hi, false, level) then
-        local kills = rec.boss and ns.db.seenKills and ns.db.seenKills[rec.boss]
-        local observed = (kills and kills >= 3) and math.min(100, rec.n / kills * 100) or nil
-        add(bySlot, id, { kind = "dungeon", instance = rec.instance, boss = rec.boss, lo = lo, hi = hi, seen = rec.n,
-                          rate = observed, observed = observed ~= nil, kills = kills })
-        counts.dungeon = counts.dungeon + 1
+        local how = dungeonCandidate(rec.instance, lo, hi, false, level, soon)
+        if how then
+            local kills = rec.boss and ns.db.seenKills and ns.db.seenKills[rec.boss]
+            local observed = (kills and kills >= 3) and math.min(100, rec.n / kills * 100) or nil
+            add(bySlot, id, { kind = "dungeon", instance = rec.instance, boss = rec.boss, lo = lo, hi = hi, seen = rec.n,
+                              rate = observed, observed = observed ~= nil, kills = kills,
+                              quick = how == "quick" or nil, soon = how == "soon" or nil })
+            counts.dungeon = counts.dungeon + 1
         end
     end
+    -- Crafting: what your characters know, or can learn soon at their level.
     for key, char in pairs(ns.db.chars) do
+        local cap = skillCap(tonumber(char.level) or level)
         for prof, rec in pairs(char.recipes or {}) do
             for name, r in pairs(rec.list or {}) do
                 breathe()
                 if r.item then
-                    add(bySlot, r.item, { kind = "craft", prof = prof, recipe = name, learned = r.learned ~= false,
-                                          source = r.source, who = ns.CharLabel(char, key), mine = (char == ns.char) })
-                    counts.craft = counts.craft + 1
+                    local learned = r.learned ~= false
+                    local ok = true
+                    if not learned then
+                        local skill, gap = recipeGap(char, prof, name, r.item)
+                        -- (Skill not known: kept, as before; its "where" says so.)
+                        if skill and (gap > b.craftSoon or skill > cap) then ok = false end
+                    end
+                    -- Required level in the band (checked again in forSlot once loaded).
+                    local req = ok and R.ReqLevel(r.item)
+                    if req and (req < level - b.craftBelow or req > level + b.ahead) then ok = false end
+                    if ok then
+                        add(bySlot, r.item, { kind = "craft", prof = prof, recipe = name, learned = learned,
+                                              source = r.source, who = ns.CharLabel(char, key), mine = (char == ns.char) })
+                        counts.craft = counts.craft + 1
+                    end
                 end
             end
         end
     end
+    -- The auction house: gear for your level band only, judged by its
+    -- required level (saved once known; until then it's asked for and left out).
     for itemID in pairs(ns.db.prices) do
         breathe()
-        -- Gear only (known without loading the item), and when its level is
-        -- known, near yours.
         local classID = instant and select(6, instant(itemID))
-        local reqLevel
         if classID == nil or classID == 2 or classID == 4 then
-            local _, _, _, _, rl, _, _, _, _, _, _, cid = C.GetItemInfo(itemID)
-            classID, reqLevel = cid or classID, rl
-        end
-        if (classID == nil or classID == 2 or classID == 4)
-            and not (reqLevel and (reqLevel > level + 6 or reqLevel < level - 15)) then
-            add(bySlot, itemID, { kind = "ah" })
-            counts.ah = counts.ah + 1
+            local req = R.ReqLevel(itemID)
+            if req == nil then
+                wantLoad(itemID)
+            elseif req >= level - b.ahBelow and req <= level + b.ahAbove then
+                add(bySlot, itemID, { kind = "ah" })
+                counts.ah = counts.ah + 1
+            end
         end
     end
     return bySlot, counts
@@ -592,7 +760,8 @@ end
 -- answer "nothing yet" meanwhile, so the first page open doesn't freeze.
 local EMPTY = {}
 function R.BuildIndex()
-    -- Something asked for research: bring it up to date in the background.
+    -- A page asked for research: bring it up to date in the background
+    -- (only while the window is open; see kick).
     if kick then kick() end
     if index then return index end
     return EMPTY
@@ -616,6 +785,45 @@ function R.FromSaved()
     return savedShown
 end
 
+-- Where a recipe's pattern comes from: Research owns the answer.
+--   R.PatternWay(recipe, train)            the easiest way, in a few words
+--   R.PatternWays(recipe, train, source)   every way, one line each (details)
+-- Both apply the same faction rule: a vendor who won't sell to you, or a
+-- dungeon deep in the other faction's land (The Deadmines for the Horde),
+-- isn't a way for you.
+local function myDungeon(instance)
+    local home = instance and D.DungeonFaction[instance]
+    return not (home and home ~= UnitFactionGroup("player"))
+end
+-- The AtlasLoot drop for a pattern, when it's somewhere you'd go.
+local function patternDropForYou(recipe)
+    local drop = R.PatternDrop(recipe)
+    if drop and myDungeon(drop.instance) then return drop end
+end
+R.PatternDropForYou = patternDropForYou
+
+-- Every way to get a recipe, one readable line each, easiest first: your
+-- trainer, where the pattern is sold or drops (Questie), a dungeon drop
+-- (AtlasLoot), the auction house. source: the profession window's own
+-- source text for the recipe, if any.
+function R.PatternWays(recipe, train, source)
+    local out = {}
+    local QD = ns.QuestDB
+    local qdText = QD and QD.PatternSourceText and QD.PatternSourceText(recipe)
+    if train and (train.fromTrainer or not qdText) then out[#out + 1] = ns.Professions.TrainText(train) end
+    if source and source ~= "" then out[#out + 1] = source end
+    if qdText then out[#out + 1] = qdText end
+    local drop = patternDropForYou(recipe)
+    if drop then
+        out[#out + 1] = "drops in " .. drop.instance .. (drop.boss and (", " .. drop.boss) or "")
+            .. (drop.rate and (" " .. R.FormatRate(drop.rate)) or "")
+    end
+    local patternID, price = ns.Prices.PatternFor(recipe)
+    if price then out[#out + 1] = "pattern on the AH ~" .. ns.Money(price)
+    elseif patternID then out[#out + 1] = "pattern seen on the AH" end
+    return out
+end
+
 -- The easiest way to get a recipe, in a few words ("trainer",
 -- "pattern sold by Gor'mak (The Barrens)", "pattern: world drop"), or nil.
 function R.PatternWay(recipe, train)
@@ -637,9 +845,8 @@ function R.PatternWay(recipe, train)
         end
         if s.quests[1] then return "pattern from the quest " .. s.quests[1] end
     end
-    local drop = R.PatternDrop(recipe)
-    local home = drop and D.DungeonFaction[drop.instance]
-    if drop and not (home and home ~= UnitFactionGroup("player")) then return "pattern drops in " .. drop.instance end
+    local drop = patternDropForYou(recipe)
+    if drop then return "pattern drops in " .. drop.instance end
     if s and #s.drops > 0 then
         if #s.drops > 3 then
             -- A world drop is luck: where to try, and the auction house price.
@@ -679,40 +886,49 @@ function R.CraftHow(src, itemID)
     return table.concat(parts, " · "), train and src.mine and train.gap or 0
 end
 
--- Where to get an item, in one short line ("City of Dalaran · Arcane Anomaly · 39%").
+-- Where to get an item, in one short line, for its tooltip ("Get it from
+-- ..."). Only reads the last answer (it never starts the research): the
+-- same pick R.BestNow makes for the item, worded by R.Describe's short form.
+-- Returns the text, or nil when the research hasn't seen the item.
 function R.WhereFor(itemID)
-    if kick then kick() end   -- a tooltip asked: bring the research up to date
-    if not (index and itemID) then return end
-    for _, slots in pairs(index) do
-        local e = slots[itemID]
-        if e and e.sources and e.sources[1] then
-            -- The easiest way to get it: a recipe you know, then a quest,
-            -- a dungeon, the auction house, and last a recipe to learn.
-            local function rank(x)
-                if x.kind == "craft" and x.learned and x.mine then return 1 end
-                if x.kind == "quest" then return 2 end
-                if x.kind == "dungeon" then return 3 end
-                -- A recipe for your own profession, within reach: make it.
-                if x.kind == "craft" and x.mine and not x.learned then
-                    local ok, _, gap = pcall(R.CraftHow, x, itemID)
-                    if ok and (gap or 0) <= 15 then return 3.5 end
+    if not itemID then return end
+    -- Every way the research found it (any slot it fits).
+    local finds = { quest = {}, dungeon = {}, ah = {}, craft = {} }
+    local any = false
+    for key, out in pairs(R.memo) do
+        if key:find(":3$") then
+            for kind, list in pairs(out) do
+                for _, f in ipairs(list) do
+                    if f.id == itemID and finds[kind] then finds[kind][#finds[kind] + 1] = f any = true end
                 end
-                if x.kind == "ah" then return 4 end
-                if x.kind == "craft" and x.learned then return 5 end
-                return 6
             end
-            local s = e.sources[1]
-            for _, x in ipairs(e.sources) do if rank(x) < rank(s) then s = x end end
-            local parts = {}
-            local function add(x) if x and x ~= "" then parts[#parts + 1] = x end end
-            if s.kind == "dungeon" then add(s.instance) add(s.boss) add(s.rate and R.FormatRate(s.rate))
-            elseif s.kind == "quest" then add("quest " .. (s.quest or "?")) add(s.zone)
-            elseif s.kind == "ah" then add("the auction house")
-            elseif s.learned then add((s.prof or "a profession") .. (s.mine and " (you know it)" or (" (" .. (s.who or "an alt") .. " knows it)")))
-            else add((R.CraftHow(s, itemID))) end
-            return table.concat(parts, " · ")
         end
     end
+    -- Not in the lists (not among a slot's best few): its sources in the index.
+    if not any and index then
+        local _, link, _, _, reqLevel = C.GetItemInfo(itemID)
+        local cmp = link and ns.Gear.Compare(link)
+        for _, slots in pairs(index) do
+            local e = slots[itemID]
+            if e and cmp then
+                for _, src in ipairs(e.sources or {}) do
+                    local list = finds[src.kind]
+                    if list then list[#list + 1] = { id = itemID, link = link, cmp = cmp, source = src, reqLevel = reqLevel or 0 } any = true end
+                end
+                break
+            end
+        end
+    end
+    if not any then return end
+    -- The same choice as the Gear page; something for later (none reachable
+    -- now): a quest or dungeon first, the auction house last.
+    local best = R.BestNow(finds)
+    if not best then
+        for _, kind in ipairs({ "quest", "dungeon", "craft", "ah" }) do
+            if finds[kind][1] then best = finds[kind][1] break end
+        end
+    end
+    return best and R.Describe(best, "short", { plain = true })
 end
 
 local PAIRED = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
@@ -747,44 +963,104 @@ local function owned(itemID)
 end
 R.Owned = owned
 -- Looting doesn't rebuild the research, so when something it lists is now in
--- your bags (you won the roll), redo the lists.
-ns:Listen("BAGS_CHANGED", function()
+-- your bags (you won the roll), redo the lists. The memo keeps each slot's
+-- lists at several sizes (the same finds again), so the check uses one set
+-- of the items found (and their names: Forever has some items twice under
+-- one name). Bags says which items changed; only those are looked at. With
+-- the window closed it's left until the window opens (once, over the set).
+local findIDs, findNames, findsOf
+local function findSet()
+    if findsOf == R.memo and findIDs then return findIDs, findNames end
+    findIDs, findNames, findsOf = {}, {}, R.memo
     for _, out in pairs(R.memo) do
         for _, list in pairs(out) do
             for _, f in ipairs(list) do
-                if owned(f.id) then refresh() return end
+                local id = rawget(f, "id")
+                if id then
+                    findIDs[id] = true
+                    local n = type(f.link) == "string" and f.link:match("%[(.-)%]")
+                    if n then findNames[n] = true end
+                end
             end
         end
     end
+    return findIDs, findNames
+end
+R.FindSet = findSet
+local ownCheckPending = false
+local function checkOwned(changed)
+    local ids, names = findSet()
+    if changed then
+        for id in pairs(changed) do
+            local n = C.GetItemInfo(id)
+            if (ids[id] or (n and names[n])) then
+                -- (The find itself, or one sharing its name.)
+                for fid in pairs(ids) do
+                    if (fid == id or (n and C.GetItemInfo(fid) == n)) and owned(fid) then refresh() return end
+                end
+            end
+        end
+        return
+    end
+    for id in pairs(ids) do
+        if owned(id) then refresh() return end
+    end
+end
+ns:Listen("BAGS_CHANGED", function(changed)
+    if not next(R.memo) then return end
+    if not windowOpen() then ownCheckPending = true return end
+    checkOwned(type(changed) == "table" and changed or nil)
+end)
+-- The window opened: bring the research up to date (it only runs while
+-- the window is open), and catch up on loot picked up meanwhile.
+ns:Listen("UI_SHOWN", function()
+    if ownCheckPending then ownCheckPending = false pcall(checkOwned, nil) end
+    kick()
 end)
 function R.Worth(itemID, link, reqLevel, cmp)
     if not (link and cmp) then return false end
-    if (reqLevel or 0) > UnitLevel("player") + 5 then return false end
-    if cmp.unusable or cmp.partial or cmp.note == "equipped" then return false end
-    -- Not your armor type: don't send you hunting for it.
-    if cmp.offType then return false end
-    if cmp.delta <= 0.5 then return false end
-    -- Tiny gains from stats your spec barely uses don't count.
-    if cmp.pct and cmp.pct < 1 then return false end
+    local level = UnitLevel("player")
+    if (reqLevel or 0) > level + R.Bands(level).ahead then return false end
+    -- The one upgrade rule, as worth chasing (not your armor type: never).
+    if not ns.Gear.IsUpgrade(cmp, true) then return false end
     if owned(itemID) then return false end
     return true
 end
 
+-- The candidate rules that need the item's required level (see R.Bands):
+-- crafted and auction gear in their bands, and a wide-range dungeon's
+-- drops only near your level.
+local function sourceFits(src, req, level, b)
+    if src.kind == "craft" then return req >= level - b.craftBelow and req <= level + b.ahead end
+    if src.kind == "ah" then return req >= level - b.ahBelow and req <= level + b.ahAbove end
+    if src.kind == "dungeon" and src.lo and src.hi and src.hi - src.lo > 8 and not src.soon then
+        return req >= level - 7 and req <= level + 2
+    end
+    return true
+end
+-- Of two sources of one kind, the more useful: a recipe you know, a
+-- dungeon for your level (not a quick run or one for later).
+local function better(s, prev)
+    if not prev then return true end
+    if s.kind == "craft" then return s.mine and s.learned and not (prev.mine and prev.learned) end
+    if s.kind == "dungeon" then return not (s.quick or s.soon) and (prev.quick or prev.soon) end
+    return false
+end
 local function forSlot(idx, slot, perKind)
     local level = UnitLevel("player")
+    local b = R.Bands(level)
     local out = { quest = {}, dungeon = {}, ah = {}, craft = {} }
     for itemID, e in pairs(idx[slot] or {}) do
         breathe()
         local _, link, _, _, reqLevel = C.GetItemInfo(itemID)
-        if link and (reqLevel or 0) <= level + 5 then
+        if link and (reqLevel or 0) <= level + b.ahead then
             local cmp = ns.Gear.Compare(link)
             if cmp and cmp.partial then waiting = waiting + 1 end
             if R.Worth(itemID, link, reqLevel, cmp) and (cmp.slot == slot or PAIRED[slot] == cmp.slot) then
                 local seenKind = {}
                 for _, s in ipairs(e.sources) do
-                    -- Keep the most useful source of each kind (a recipe you know beats one you don't).
-                    local prev = seenKind[s.kind]
-                    if not prev or (s.kind == "craft" and s.mine and s.learned) then seenKind[s.kind] = s end
+                    -- Keep the most useful source of each kind that fits the rules.
+                    if sourceFits(s, reqLevel or 0, level, b) and better(s, seenKind[s.kind]) then seenKind[s.kind] = s end
                 end
                 -- You can make it yourself: that's the way to get it (no AH or drop runs).
                 local own = seenKind.craft and seenKind.craft.mine and seenKind.craft.learned
@@ -810,7 +1086,6 @@ end
 -- shows); a shorter list is the first entries of those.
 local PER_KIND = 3
 function R.ForSlot(slot, perKind)
-    ensureJournal()
     trySaved()
     perKind = perKind or 2
     local idx = R.BuildIndex()
@@ -863,6 +1138,11 @@ worker:SetScript("OnUpdate", function(self)
         dirty = false
         rebuildSig = R.GearSig()
         rebuild = coroutine.create(function()
+            -- Dungeon loot (AtlasLoot, the journal) is read here the first
+            -- time, a slice per frame; Questie's quest rewards are read the
+            -- first time research needs them (they arrive a moment later).
+            ensureJournal()
+            if ns.QuestDB and ns.QuestDB.Ensure then ns.QuestDB.Ensure() end
             local idx, counts = buildIndex()
             local memo = {}
             for _, slot in ipairs(D.SlotOrder) do
@@ -896,10 +1176,12 @@ worker:SetScript("OnUpdate", function(self)
             index, R.Counts, R.memo = idx, counts, memo
             provisional = loading
             savedShown = false
-            -- A settled answer: saved for the next login (Phase 3).
+            -- A settled answer: saved for the next login (Phase 3), and
+            -- told to those waiting for it (the dungeon you're in).
             if not loading then
                 local sig = rebuildSig
                 ns:Debounce("research-save", 1, function() saveLastGear(sig) end)
+                ns:Debounce("research-ready", 0, function() ns:Fire("RESEARCH_READY") end)
             end
         end
         if loading then
@@ -917,13 +1199,15 @@ worker:SetScript("OnUpdate", function(self)
     end
 end)
 -- Something changed: mark it out of date. It's redone in the background
--- only while the window is open, or the next time something asks for it
--- (a page, a tooltip), so nothing runs while you just play.
+-- only while the window (or its docked panel) is open; opening it brings
+-- the research up to date. Tooltips, the Character window's slot hover and
+-- dungeon arrival only read the last answer, so nothing runs while you just play.
 refresh = function()
     dirty = true
-    if ns.UIShown and ns.UIShown() then worker:Show() end
+    if windowOpen() then worker:Show() end
 end
 kick = function()
+    if not windowOpen() then return end
     -- (After an error, wait a minute before trying again.)
     if failedAt and GetTime() - failedAt < 60 then return end
     -- (The answer saved last session stands until something it depends on changes.)
@@ -1070,33 +1354,60 @@ function R.Reachable(f)
     local level = UnitLevel("player")
     if not f or (f.reqLevel or 0) > level then return false end
     local src = f.source or {}
-    -- Same rule as Coming soon: a dungeon is "now" from 2 levels below its minimum.
-    if src.kind == "dungeon" and src.lo and src.lo > level + 2 then return false end
-    -- Raids aren't somewhere you can go until the level cap.
-    if src.kind == "dungeon" and (src.raid or not src.lo) and level < 55 then return false end
+    if src.kind == "dungeon" then
+        -- Raids aren't somewhere you can go until 55.
+        if (src.raid or not src.lo) and level < 55 then return false end
+        -- "Now": from 2 levels below its range (the same rule as Coming soon).
+        if src.lo and level < src.lo - 2 then return false end
+        -- Below its range: a quick run (no XP) only for a Big upgrade.
+        if src.hi and level > src.hi + 2 then
+            if level > src.hi + 5 or ns.Gear.SizeWord(f.cmp) ~= "Big" then return false end
+        end
+        -- A wide range (Maraudon, SM Cathedral): only what you can wear near your level.
+        if src.lo and src.hi and src.hi - src.lo > 8 and ((f.reqLevel or 0) < level - 7 or (f.reqLevel or 0) > level + 2) then return false end
+    end
     -- A quest you can't pick up yet, or well above you, belongs to later.
     if src.kind == "quest" and ((src.req and src.req > level) or (src.qlevel and src.qlevel > level + 3)) then return false end
     -- A recipe you'd need a lot more skill for isn't a "now" upgrade.
     if src.kind == "craft" and not src.learned then
         local ok, _, gap = pcall(R.CraftHow, src, f.id)
-        if ok and (gap or 0) > 15 then return false end
+        if ok and (gap or 0) > R.Bands(level).craftNow then return false end
     end
     return true
 end
 
+-- Slots dungeons rarely fill early on (necklaces and trinkets drop late,
+-- head pieces below 25): there the auction house may fill an empty or
+-- clearly weak slot (an item 5 or more levels behind) even when a smaller
+-- upgrade from elsewhere exists.
+local AH_SLOTS = { [2] = true, [13] = true, [14] = true }
+local function ahSlotException(slot, level)
+    if not slot then return false end
+    if not (AH_SLOTS[slot] or (slot == 1 and level < 25)) then return false end
+    local link = GetInventoryItemLink("player", slot)
+    if not link then return true end
+    local _, _, _, ilvl, req = C.GetItemInfo(link)
+    if req and req > 0 then return req <= level - 5 end
+    return ilvl ~= nil and ilvl < level - 5
+end
+R.AHSlotException = ahSlotException
+
 -- The one best thing to chase for a slot, the same everywhere (the Gear
--- page, the slot's hover in the Character window): the biggest upgrade you
--- can get now. When one of your professions can make it (or an alt already
+-- page, the slot's hover in the Character window, an item's tooltip): the
+-- biggest upgrade you can get now. Ties go to a quest or dungeon, then
+-- crafting. When one of your professions can make it (or an alt already
 -- knows how), making it beats buying it.
 -- The auction house is the exception, not the plan: it costs gold that's
 -- better spent on training and repairs, and dungeons and quests are the fun
 -- part. It's suggested only when nothing else is within reach for the
 -- slot, or it's clearly better (half again) and you can afford it without
--- touching your safety net. The same item from a dungeon or quest shows as
--- that, not the auction house.
+-- touching your safety net (and see ahSlotException). The same item from a
+-- dungeon or quest shows as that, not the auction house.
+-- R.BestNow(slot), or R.BestNow(finds, slot) for lists already in hand.
 local AH_MUCH_BETTER = 1.5
-function R.BestNow(slotOrFinds)
+function R.BestNow(slotOrFinds, slot)
     local finds = type(slotOrFinds) == "table" and slotOrFinds or R.ForSlot(slotOrFinds, 3)
+    slot = slot or (type(slotOrFinds) == "number" and slotOrFinds) or nil
     local function bestOf(kinds)
         local b
         for _, kind in ipairs(kinds) do
@@ -1121,7 +1432,8 @@ function R.BestNow(slotOrFinds)
     if ah then
         local price = ns.Prices.Market(ah.id)
         local affordable = not price or not ns.Gold or not ns.Gold.Affordable or ns.Gold.Affordable(price)
-        if not other or (affordable and ah.cmp.delta >= other.cmp.delta * AH_MUCH_BETTER) then best = ah end
+        local factor = ahSlotException(slot, UnitLevel("player")) and 1 or AH_MUCH_BETTER
+        if not other or (affordable and ah.cmp.delta >= other.cmp.delta * factor and ah.cmp.delta > other.cmp.delta) then best = ah end
     end
     if best and (best.source or {}).kind ~= "craft" then
         for _, f in ipairs(finds.craft or {}) do
@@ -1131,37 +1443,67 @@ function R.BestNow(slotOrFinds)
     end
     return best
 end
+-- The best of each way for a slot, for the Gear page's "other ways" line:
+-- { quest = f, dungeon = f, craft = f, ah = f } (what you can get now). The
+-- auction house is there only by the same rule as BestNow: when nothing
+-- else is within reach, or BestNow picked it.
+function R.OptionsFor(slot, finds)
+    finds = finds or R.ForSlot(slot, 3)
+    local out = {}
+    for _, kind in ipairs(KINDS) do
+        for _, f in ipairs(finds[kind] or {}) do
+            if R.Reachable(f) and (not out[kind] or f.cmp.delta > out[kind].cmp.delta) then out[kind] = f end
+        end
+    end
+    if out.ah and (out.quest or out.dungeon or out.craft) then
+        local best = R.BestNow(finds, slot)
+        if not (best and best.source and best.source.kind == "ah") then out.ah = nil end
+    end
+    return out
+end
 R.Best = R.BestNow
 
--- Coming soon: upgrades you can't wear yet but will within `levels` levels,
--- soonest first. Each entry is a ForSlot entry plus .slot.
 -- What you'd want from one dungeon: upgrades for your spec and recipe
 -- patterns you haven't learned, each with its boss and drop chance.
--- Returns a list of { link, id, boss, rate, cmp (gear), pattern (true), prof }.
+-- Returns a list of { link, id, boss, rate, cmp (gear), pattern (true), prof,
+-- source }, and whether it's the full answer (the research has run this
+-- session). It only reads what the research found, never starts it: before
+-- that only the saved lists' finds are known, so "nothing here" can't be said.
 function R.WantedHere(instance)
-    if not instance or instance == "" then return {} end
-    ensureJournal()
+    if not instance or instance == "" then return {}, false end
     local key = norm(instance)
     local function here(name)
         local k = norm(name)
         return k ~= "" and (k == key or (#k > 5 and #key > 5 and (k:find(key, 1, true) or key:find(k, 1, true))))
     end
     local out, seen = {}, {}
-    local level = UnitLevel("player")
     -- Gear upgrades.
-    for _, slots in pairs(R.BuildIndex()) do
-        for itemID, e in pairs(slots) do
-            if not seen[itemID] then
-                for _, src in ipairs(e.sources) do
-                    if src.kind == "dungeon" and here(src.instance) then
-                        local _, link, _, _, reqLevel = C.GetItemInfo(itemID)
-                        local cmp = link and ns.Gear.Compare(link)
-                        if R.Worth(itemID, link, reqLevel, cmp) then
-                            seen[itemID] = true
-                            out[#out + 1] = { id = itemID, link = link, boss = src.boss, rate = src.rate, cmp = cmp }
+    if index then
+        for _, slots in pairs(index) do
+            for itemID, e in pairs(slots) do
+                if not seen[itemID] then
+                    for _, src in ipairs(e.sources) do
+                        if src.kind == "dungeon" and here(src.instance) then
+                            local _, link, _, _, reqLevel = C.GetItemInfo(itemID)
+                            local cmp = link and ns.Gear.Compare(link)
+                            if R.Worth(itemID, link, reqLevel, cmp) then
+                                seen[itemID] = true
+                                out[#out + 1] = { id = itemID, link = link, boss = src.boss, rate = src.rate, cmp = cmp, source = src }
+                            end
+                            break
                         end
-                        break
                     end
+                end
+            end
+        end
+    else
+        -- (Only the lists saved last session: each slot's best finds.)
+        for _, o in pairs(R.memo) do
+            for _, f in ipairs(o.dungeon or {}) do
+                local src = f.source or {}
+                if not seen[f.id] and here(src.instance) and f.cmp then
+                    seen[f.id] = true
+                    out[#out + 1] = { id = f.id, link = f.link, boss = src.boss, rate = src.rate, cmp = f.cmp, source = src }
                 end
             end
         end
@@ -1181,7 +1523,8 @@ function R.WantedHere(instance)
             local prof = short and unlearned[short:lower()]
             if prof and not owned(e.id) then
                 seen[e.id] = true
-                out[#out + 1] = { id = e.id, link = link, boss = e.boss, rate = e.rate, pattern = true, prof = prof }
+                out[#out + 1] = { id = e.id, link = link, boss = e.boss, rate = e.rate, pattern = true, prof = prof,
+                                  source = { kind = "dungeon", instance = e.instance, boss = e.boss, rate = e.rate } }
             end
         end
     end
@@ -1190,12 +1533,18 @@ function R.WantedHere(instance)
         if a.cmp and b.cmp and a.cmp.delta ~= b.cmp.delta then return a.cmp.delta > b.cmp.delta end
         return (a.rate or 0) > (b.rate or 0)
     end)
-    return out
+    -- Full: the research ran (and settled), with the dungeon loot read.
+    local full = index ~= nil and not provisional and (R.atlas ~= nil or R.atlasTried or not R.HasAtlasLoot())
+    return out, full
 end
 
+-- Coming soon: upgrades you can't wear yet but will within `levels` levels,
+-- soonest first. Each entry is a ForSlot entry plus .slot.
+-- (levels: how far ahead; by default the candidates' own horizon, R.Bands().ahead.)
 function R.ComingSoon(levels)
     local level = UnitLevel("player")
-    levels = levels or 4
+    local b = R.Bands(level)
+    levels = levels or b.ahead
     local out, seen = {}, {}
     for _, slot in ipairs(D.SlotOrder) do
         for _, list in pairs(R.ForSlot(slot, 3)) do
@@ -1206,14 +1555,15 @@ function R.ComingSoon(levels)
                 local when = math.max(e.reqLevel, (src.kind == "dungeon" and src.lo and src.lo - 2) or 0,
                     (src.kind == "quest" and src.req) or 0, (src.kind == "quest" and src.qlevel and src.qlevel - 3) or 0)
                 e.when = when
-                -- A recipe you'd need much more skill (and the pattern) for isn't "level N brings".
-                -- Only a recipe your trainer teaches (one you've visited), within 15 skill.
+                -- A recipe you'd need much more skill (and the pattern) for isn't
+                -- "level N brings": only one your trainer teaches, within 25 skill.
                 local farCraft = false
                 if src.kind == "craft" and not src.learned then
                     local train = ns.Professions.TrainInfo(src.recipe, e.id, src.prof)
-                    farCraft = not (train and train.fromTrainer and (train.gap or 0) <= 15)
+                    farCraft = not (train and train.fromTrainer and (train.gap or 0) <= b.craftSoon)
                 end
-                if when > level and when <= level + levels and not seen[e.id] and not raidLater and not farCraft then
+                -- (A quick run below your level is for now, not later.)
+                if when > level and when <= level + levels and not seen[e.id] and not raidLater and not farCraft and not src.quick then
                     seen[e.id] = true
                     e.slot = slot
                     out[#out + 1] = e
@@ -1259,8 +1609,54 @@ function R.NextLevel()
     return out
 end
 
--- One line saying where to get it and what it costs.
-function R.Describe(entry)
+-- Where to get it: the one wording every page uses.
+--   R.Describe(f)                 the long form: one line and a detail line
+--                                 ("How to learn it: ...") for the Gear page's rows
+--   R.Describe(f, "short", opts)  one plain line: "Uldaman · Ironaya · 38% drop ·
+--                                 Lvl 41-51 · bring a group" (rows, tooltips, cards)
+-- opts (short form): noBoss (narrow docked page), here (the dungeon you're in:
+-- just boss and drop chance), plain (no colors, for item tooltips).
+local function hue(hex, text, opts) if opts and opts.plain then return text end return "|cff" .. hex .. text .. "|r" end
+local function shortForm(f, opts)
+    opts = opts or {}
+    local src = f.source or {}
+    local parts = {}
+    local function add(x) if x and x ~= "" then parts[#parts + 1] = x end end
+    if src.kind == "dungeon" then
+        if not opts.here then add(src.instance or "Dungeon") end
+        if not opts.noBoss then add(src.boss) end
+        add(src.rate and (R.FormatRate(src.rate) .. " drop") or (opts.here and "drop chance unknown" or nil))
+        if not opts.here then
+            add((src.lo and src.hi) and ("Lvl\194\160" .. src.lo .. "-" .. src.hi) or nil)
+            add(hue("f0a040", src.raid and "raid" or "bring a group", opts))
+        end
+    elseif src.kind == "quest" then
+        if src.pickup then add("Quest: " .. (src.quest or "?") .. (src.qlevel and (" [" .. src.qlevel .. "]") or "")) add(src.zone)
+        else add((src.quest or "Quest") .. (src.complete and " (ready to turn in)" or " (in your log)")) end
+        if src.raid then add(hue("f0a040", "raid", opts))
+        elseif src.dungeon or (src.group or 0) >= 5 then add(hue("f0a040", "bring a group", opts)) end
+    elseif src.kind == "ah" then
+        local price = ns.Prices.Market(f.id)
+        local _, days = ns.Prices.Demand(f.id)
+        add("Auction house")
+        add(price and ("about " .. ns.Money(price) .. ((days and days < 2) and hue("9a9ca3", " (seen once)", opts) or "")))
+        if price and price > GetMoney() then add(hue("f0a040", "can't afford yet (you have " .. ns.Money(GetMoney()) .. ")", opts))
+        elseif price and ns.Gold and not ns.Gold.Affordable(price) then add(hue("f0a040", "dips into your safety net", opts)) end
+    else
+        if src.learned then
+            add(src.prof or "Craft")
+            add(src.mine and "you know it" or ((src.who or "an alt") .. " knows it"))
+        else
+            local ok, how = pcall(R.CraftHow, src, f.id)
+            add(ok and how or (src.prof or "Craft"))
+        end
+    end
+    local text = table.concat(parts, "  ·  ")
+    if opts.plain then text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
+    return text
+end
+function R.Describe(entry, form, opts)
+    if form == "short" then return shortForm(entry, opts) end
     local s = entry.source
     local text
     local detail
@@ -1292,20 +1688,8 @@ function R.Describe(entry)
             text = s.prof .. ": " .. who .. (s.mine and " know" or " knows") .. " this recipe"
         else
             text = s.prof .. ": " .. (s.mine and "learn" or (s.who .. " could learn")) .. " " .. s.recipe
-            local parts = {}
-            if s.source and s.source ~= "" then parts[#parts + 1] = s.source end
-            local qdText = ns.QuestDB and ns.QuestDB.PatternSourceText(s.recipe)
-            if qdText then parts[#parts + 1] = "pattern " .. qdText end
             local train = ns.Professions.TrainInfo(s.recipe, entry.id, s.prof)
-            if train and (train.fromTrainer or not qdText) then table.insert(parts, 1, ns.Professions.TrainText(train)) end
-            local drop = R.PatternDrop(s.recipe)
-            if drop then
-                parts[#parts + 1] = "pattern drops in " .. drop.instance .. (drop.boss and (", " .. drop.boss) or "")
-                    .. (drop.rate and (" " .. R.FormatRate(drop.rate)) or "")
-            end
-            local patternID, price = ns.Prices.PatternFor(s.recipe)
-            if price then parts[#parts + 1] = "pattern on AH ~" .. ns.Money(price)
-            elseif patternID then parts[#parts + 1] = "pattern seen on AH" end
+            local parts = R.PatternWays(s.recipe, train, s.source)
             if #parts > 0 then
                 detail = "|cffffd100How to learn it:|r " .. table.concat(parts, "; ")
             elseif ns.QuestDB and ns.QuestDB.Has() and not ns.QuestDB.nameIndexReady and not ns.QuestDB.PatternKnown(s.recipe) then
@@ -1340,7 +1724,7 @@ function R.MissingData()
         do
             local level, faction, list = UnitLevel("player"), UnitFactionGroup("player"), {}
             for _, d in ipairs(R.Dungeons()) do
-                if not d.raid and (not d.faction or d.faction == faction) and level >= d.lo - 2 and level <= d.hi then
+                if not d.raid and (not d.faction or d.faction == faction) and R.DungeonNow(d.lo, d.hi, false, level) then
                     list[#list + 1] = string.format("%s (%d-%d)", d.name, d.lo, d.hi)
                 end
             end
@@ -1388,6 +1772,7 @@ ns:On("EJ_LOOT_DATA_RECIEVED", function() refresh() end)
 ns:Listen("PRICES_CHANGED", function() refresh() end)
 ns:Listen("GEAR_CHANGED", function() refresh() end)
 ns:Listen("SPEC_CHANGED", function() refresh() end)
+ns:Listen("SPELLBOOK_CHANGED", function() refresh() end)   -- (a weapon or armor skill learned)
 function R.Invalidate() refresh() end
 -- Profession rescans happen after every craft; crafting sources only change
 -- when you learn a recipe (on any of your characters).
@@ -1408,6 +1793,7 @@ end)
 ----------------------------------------------------------------------
 function R.Plan()
     local level = UnitLevel("player")
+    local b = R.Bands(level)
     local dungeons, quests = {}, {}
     local seenItem = {}
     for _, slot in ipairs(D.SlotOrder) do
@@ -1415,12 +1801,14 @@ function R.Plan()
         for _, f in ipairs(finds.dungeon) do
             local s = f.source
             local key = s.instance or "?"
-            -- When it fits: now (in range or a quick run below you), soon (within
-            -- 6 levels), or not at all. Raids only from level 55.
+            -- When it fits (the candidate rules, see R.Bands): now, soon (one of
+            -- the next dungeons to open), or a quick run below your level (no
+            -- XP) for a Big upgrade only. Raids only from level 55.
             local when, inLevels, below = "now", nil, false
             if s.lo and level < s.lo - 2 then when, inLevels = "soon", s.lo - 2 - level end   -- same rule as Gear and Coming soon
-            if s.hi and level > s.hi + 4 then below = true end
-            local skip = (inLevels and inLevels > 6) or (s.raid and level < 55)
+            if s.hi and level > s.hi + 2 then below = true end
+            local skip = (inLevels and not s.soon and inLevels > b.ahead) or (s.raid and level < 55)
+                or (below and (level > s.hi + 5 or ns.Gear.SizeWord(f.cmp) ~= "Big"))
             if not skip then
                 local d = dungeons[key]
                 if not d then
@@ -1468,6 +1856,13 @@ function R.Plan()
         ql[#ql + 1] = q
     end
     table.sort(dl, function(a, b) if a.score ~= b.score then return a.score > b.score end return a.name < b.name end)
+    -- One quick run below your level at most (the best), for its Big upgrade.
+    local kept, quick = {}, false
+    for _, d in ipairs(dl) do
+        if not d.below then kept[#kept + 1] = d
+        elseif not quick then quick = true kept[#kept + 1] = d end
+    end
+    dl = kept
     table.sort(ql, function(a, b) if a.score ~= b.score then return a.score > b.score end return a.name < b.name end)
     return { dungeons = dl, quests = ql }
 end
