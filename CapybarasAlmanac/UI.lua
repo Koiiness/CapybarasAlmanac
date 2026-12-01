@@ -1415,7 +1415,9 @@ pages.Overview = function()
                     if skill and not need[skill] then
                         need[skill] = true
                         local sub = select(13, ns.C.GetItemInfo(f.link))
-                        why[#why + 1] = { skill = skill, link = f.link, master = sub and ns.Gear.WeaponMastersFor(sub)[1] }
+                        local where, cost = nil, nil
+                        if sub then where, cost = ns.Gear.WeaponWhere(sub) end
+                        why[#why + 1] = { skill = skill, link = f.link, where = where, cost = cost }
                     end
                 end
             end
@@ -1425,9 +1427,8 @@ pages.Overview = function()
             for _, w in ipairs(why) do names[#names + 1] = w.skill end
             town[#town + 1] = { icon = ICONS.Trainer, title = "Learn " .. table.concat(names, " and ") .. " at a weapon master",
                                 sub = "So you can use " .. ((why[1].link or ""):gsub("%[(.-)%]", "%1")) .. (#why > 1 and " and other upgrades" or "") .. ". "
-                                    .. (why[1].master and ("Learn it from " .. why[1].master.npc .. (why[1].master.zone and (" in " .. why[1].master.zone) or "") .. ".")
-                                        or "Weapon masters are in capital cities."),
-                                right = why[1].master and why[1].master.cost and why[1].master.cost > 0 and M(why[1].master.cost) or nil,
+                                    .. (why[1].where and ("Learn it from " .. why[1].where .. ".") or "Weapon masters in capital cities teach it."),
+                                right = why[1].cost and why[1].cost > 0 and M(why[1].cost) or nil,
                                 onClick = go("Gear", "Spec") }
         end
     end
@@ -1802,18 +1803,15 @@ pages.Gear = function()
         if ka ~= kb then return not ka end
         return names[a] < names[b]
     end)
-    local anyRecorded = next(ns.db.weaponMasters or {}) ~= nil
     for _, sub in ipairs(list) do
         if ns.Gear.KnowsWeapon(sub) then
             P.Row({ title = color(GRAY, names[sub]), right = color(GRAY, "trained") })
         else
-            local m = ns.Gear.WeaponMastersFor(sub)[1]
-            local where = m and (m.npc .. (m.zone and (", " .. m.zone) or "") .. (m.x and string.format(" (%.0f, %.0f)", m.x, m.y) or ""))
+            local where, cost, lvl = ns.Gear.WeaponWhere(sub)
             P.Row({ icon = ICONS.Trainer, title = names[sub],
-                    sub = m and ("Learn from " .. where .. ((m.level or 0) > 1 and (", from level " .. m.level) or ""))
-                        or (anyRecorded and "Not taught by the weapon masters you've visited; try another capital city's."
-                        or "Visit any weapon master once (in capital cities) to see who teaches it and the cost."),
-                    right = m and (m.cost and m.cost > 0 and M(m.cost) or "free") or nil })
+                    sub = where and ("Learn from " .. where .. ((lvl or 0) > 1 and (", from level " .. lvl) or ""))
+                        or "Weapon masters in your capital cities teach it (the list of them is still loading).",
+                    right = cost and (cost > 0 and M(cost) or "free") or nil })
         end
     end
 end

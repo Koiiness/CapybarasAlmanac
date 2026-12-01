@@ -157,10 +157,13 @@ local function scanFlightMasters()
     if not FM then return end
     local faction = UnitFactionGroup("player")
     ns.db.flightMasters = ns.db.flightMasters or {}
+    ns.db.weaponMasterList = ns.db.weaponMasterList or {}
     local have = ns.db.flightMasters[faction]
+    local haveWM = ns.db.weaponMasterList[faction]
     local ok, ids = pcall(L.Npc.GetAllIds)
     if not ok or type(ids) ~= "table" then return end
-    if have and have.n == #ids then return end
+    if have and have.n == #ids and haveWM and haveWM.n == #ids then return end
+    local wm = {}   -- weapon masters (same pass: "Weapon Master" under their name)
     fmScanning = true
     local mine = faction == "Horde" and "H" or "A"
     local N, list, i = L.Npc, {}, 0
@@ -172,6 +175,14 @@ local function scanFlightMasters()
         while i < #ids and n < 150 and ns.Now() < stopAt do
             i, n = i + 1, n + 1
             local id = ids[i]
+            local okS, subName = pcall(N.subName, id)
+            if okS and subName == "Weapon Master" then
+                local f = N.friendlyToFaction and N.friendlyToFaction(id)
+                if not f or f:find(mine, 1, true) then
+                    local s = PN.ForNpc(id)
+                    if s then wm[#wm + 1] = { npc = id, area = s.area, x = s.x, y = s.y, name = N.name(id) } end
+                end
+            end
             local okF, flags = pcall(N.npcFlags, id)
             if okF and flags and bit.band(flags, FM) ~= 0 then
                 local f = N.friendlyToFaction and N.friendlyToFaction(id)
@@ -185,6 +196,7 @@ local function scanFlightMasters()
             ticker:Cancel()
             fmScanning = false
             ns.db.flightMasters[faction] = { n = #ids, list = list }
+            ns.db.weaponMasterList[faction] = { n = #ids, list = wm }
             ns:Recorded("flight", string.format("%d %s flight masters, for map directions (done once).", #list, faction))
         end
     end))

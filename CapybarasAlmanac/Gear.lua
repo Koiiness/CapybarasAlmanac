@@ -486,6 +486,33 @@ function G.WeaponMastersFor(sub)
     return out
 end
 
+-- Where to learn a weapon skill, as one line, plus the cost if known.
+-- 1. A weapon master you've visited teaches it: "Sayoc in Orgrimmar (81, 19)".
+-- 2. Otherwise the cities whose weapon masters you haven't asked yet (from
+--    Forever's Questie data): "a weapon master in Thunder Bluff or Undercity".
+function G.WeaponWhere(sub)
+    local m = G.WeaponMastersFor(sub)[1]
+    if m then
+        return m.npc .. (m.zone and (" in " .. m.zone) or "") .. (m.x and string.format(" (%.0f, %.0f)", m.x, m.y) or ""), m.cost, m.level
+    end
+    local known = ns.db.weaponMasterList and ns.db.weaponMasterList[UnitFactionGroup("player")]
+    local visited = ns.db.weaponMasters or {}
+    local cities, order = {}, {}
+    for _, w in ipairs(known and known.list or {}) do
+        if not visited[w.name] then
+            local city = (C_Map and C_Map.GetAreaInfo and w.area and C_Map.GetAreaInfo(w.area)) or "?"
+            if not cities[city] then cities[city] = {} order[#order + 1] = city end
+            table.insert(cities[city], w.name)
+        end
+    end
+    if #order == 0 then return nil end
+    table.sort(order)
+    local parts = {}
+    for _, city in ipairs(order) do parts[#parts + 1] = city .. " (" .. table.concat(cities[city], ", ") .. ")" end
+    local lead = next(visited) and "a weapon master you haven't asked yet: " or "a weapon master: "
+    return lead .. table.concat(parts, ", ")
+end
+
 -- A weapon your class can use but you haven't trained yet: its type name
 -- ("Two-Handed Axes"), or nil. Weapon masters in capital cities teach them.
 function G.NeedsWeaponTraining(link)
