@@ -642,3 +642,36 @@ end
 D.ForeverTraining = {
     PRIEST = expand(PRIEST),
 }
+
+----------------------------------------------------------------------
+-- Weapon masters in WoW: Forever: who teaches which weapon skill, where and
+-- for how much. From Wowhead's Forever NPC pages (Teaches lists and map pins)
+-- and its Forever weapon-trainer guide, looked up 2026-11-30. Every skill is
+-- 10s; Polearms are 1g from level 20. Reputation discounts lower the price.
+-- What you see at a weapon master in game is recorded too and wins over this.
+----------------------------------------------------------------------
+D.WeaponSkillSub = {
+    ["One-Handed Axes"] = 0, ["Two-Handed Axes"] = 1, ["Bows"] = 2, ["Guns"] = 3,
+    ["One-Handed Maces"] = 4, ["Two-Handed Maces"] = 5, ["Polearms"] = 6, ["One-Handed Swords"] = 7,
+    ["Two-Handed Swords"] = 8, ["Staves"] = 10, ["Fist Weapons"] = 13, ["Daggers"] = 15,
+    ["Thrown"] = 16, ["Crossbows"] = 18,
+}
+D.WeaponSkillCost = { default = { cost = 1000 }, ["Polearms"] = { cost = 10000, level = 20 } }
+D.WeaponMasterData = {
+    ["Woo Ping"] = { faction = "Alliance", city = "Stormwind City", x = 63.8, y = 69.0, npcID = 11867,
+        teaches = { "Crossbows", "Daggers", "One-Handed Swords", "Polearms", "Staves", "Two-Handed Swords" } },
+    ["Buliwyf Stonehand"] = { faction = "Alliance", city = "Ironforge", x = 61.5, y = 89.4, npcID = 11865,
+        teaches = { "One-Handed Axes", "Two-Handed Axes", "One-Handed Maces", "Two-Handed Maces", "Guns", "Fist Weapons" } },
+    ["Bixi Wobblebonk"] = { faction = "Alliance", city = "Ironforge", x = 62.0, y = 89.6, npcID = 13084,
+        teaches = { "Crossbows", "Daggers", "Thrown" } },
+    ["Ilyenia Moonfire"] = { faction = "Alliance", city = "Darnassus", x = 57.6, y = 46.4, npcID = 11866,
+        teaches = { "Bows", "Daggers", "Fist Weapons", "Staves", "Thrown" } },
+    ["Sayoc"] = { faction = "Horde", city = "Orgrimmar", x = 81.5, y = 19.5, npcID = 11868,
+        teaches = { "One-Handed Axes", "Two-Handed Axes", "Bows", "Daggers", "Thrown", "Fist Weapons" } },
+    ["Hanashi"] = { faction = "Horde", city = "Orgrimmar", x = 81.5, y = 19.6, npcID = 2704,
+        teaches = { "Bows", "One-Handed Axes", "Two-Handed Axes", "Staves", "Thrown" } },
+    ["Ansekhwa"] = { faction = "Horde", city = "Thunder Bluff", x = 40.5, y = 62.5, npcID = 11869,
+        teaches = { "One-Handed Maces", "Two-Handed Maces", "Staves", "Guns" } },
+    ["Archibald"] = { faction = "Horde", city = "Undercity", x = 57.3, y = 32.8, npcID = 11870,
+        teaches = { "Crossbows", "Daggers", "One-Handed Swords", "Polearms", "Two-Handed Swords" } },
+}

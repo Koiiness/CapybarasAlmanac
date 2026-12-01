@@ -474,15 +474,30 @@ function G.RecordWeaponSkill(npc, zone, name, cost, level)
     m.skills[sub] = { cost = cost or 0, level = level or 0 }
 end
 -- Where your faction can learn a weapon skill: { { npc, zone, x, y, cost, level } }.
+-- Forever's weapon masters (Data.lua), with what you've seen in game winning.
 function G.WeaponMastersFor(sub)
-    local out, faction = {}, UnitFactionGroup("player")
+    local out, faction, seen = {}, UnitFactionGroup("player"), {}
     for npc, m in pairs(ns.db.weaponMasters or {}) do
+        seen[npc] = true
         local sk = m.skills and m.skills[sub]
         if sk and (not m.faction or m.faction == faction) then
             out[#out + 1] = { npc = npc, zone = m.zone, x = m.x, y = m.y, cost = sk.cost, level = sk.level }
         end
     end
-    table.sort(out, function(a, b) return (a.cost or 0) < (b.cost or 0) end)
+    for npc, m in pairs(D.WeaponMasterData or {}) do
+        if not seen[npc] and (m.faction == faction or m.faction == "Both") then
+            for _, skill in ipairs(m.teaches) do
+                if D.WeaponSkillSub[skill] == sub then
+                    local c = D.WeaponSkillCost[skill] or D.WeaponSkillCost.default
+                    out[#out + 1] = { npc = npc, zone = m.city, x = m.x, y = m.y, cost = c.cost, level = c.level }
+                end
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        if (a.cost or 0) ~= (b.cost or 0) then return (a.cost or 0) < (b.cost or 0) end
+        return a.npc < b.npc
+    end)
     return out
 end
 
