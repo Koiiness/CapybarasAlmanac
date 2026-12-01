@@ -438,6 +438,17 @@ local function knows(spell)
     return false
 end
 G.KnowsProficiency = knows
+-- A weapon your class can use but you haven't trained yet: its type name
+-- ("Two-Handed Axes"), or nil. Weapon masters in capital cities teach them.
+function G.NeedsWeaponTraining(link)
+    local _, _, _, _, _, _, _, _, _, _, _, classID, subclassID = C.GetItemInfo(link)
+    if classID ~= 2 or not PROF_WEAPON[subclassID] or knows(PROF_WEAPON[subclassID]) then return end
+    local class = ns.char and ns.char.class or select(2, UnitClass("player"))
+    if not (D.WeaponSkills[class] and D.WeaponSkills[class][subclassID]) then return end
+    local name = (C_Item and C_Item.GetItemSubClassInfo and C_Item.GetItemSubClassInfo(2, subclassID))
+        or (GetItemSubClassInfo and GetItemSubClassInfo(2, subclassID))
+    return name or "this weapon type"
+end
 
 local function maxArmorType(class, level)
     local best = 1

@@ -1403,6 +1403,27 @@ pages.Overview = function()
                                 sub = "Disenchanting it is worth more than selling", onClick = go("Money", "Mail") }
         end
     end
+    -- Weapon training: a weapon upgrade worth chasing needs a skill you
+    -- haven't trained yet (e.g. Two-Handed Axes).
+    do
+        local need, why = {}, {}
+        for _, slot in ipairs({ 16, 17, 18 }) do
+            local finds = ns.Research.ForSlot(slot, 3)
+            for _, kind in ipairs({ "quest", "dungeon", "ah", "craft" }) do
+                for _, f in ipairs(finds[kind] or {}) do
+                    local skill = f.link and ns.Gear.NeedsWeaponTraining and ns.Gear.NeedsWeaponTraining(f.link)
+                    if skill and not need[skill] then need[skill] = true why[#why + 1] = { skill = skill, link = f.link } end
+                end
+            end
+        end
+        if #why > 0 then
+            local names = {}
+            for _, w in ipairs(why) do names[#names + 1] = w.skill end
+            town[#town + 1] = { icon = ICONS.Trainer, title = "Learn " .. table.concat(names, " and ") .. " at a weapon master",
+                                sub = "So you can use " .. ((why[1].link or ""):gsub("%[(.-)%]", "%1")) .. (#why > 1 and " and other upgrades" or "") .. ". Weapon masters are in capital cities.",
+                                onClick = go("Gear", "Chase") }
+        end
+    end
     -- (Skipped when the safety-net row above already says to sell them.)
     if totals.AH + totals.DE + totals.VENDOR > 0 and not (GetMoney() < ns.Gold.Reserve()) then
         local parts = {}
