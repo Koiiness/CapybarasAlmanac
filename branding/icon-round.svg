@@ -62,8 +62,8 @@
     <path d="M256 176Q268 186 280 176" stroke-width="8"/>
     <path d="M351 240Q344 247 333 246" stroke-width="6"/>
   </g>
-  <ellipse cx="357" cy="165" rx="12.5" ry="15" fill="#2A170C" transform="rotate(-15 357 165)"/>
-  <ellipse cx="353" cy="159" rx="4" ry="3.5" fill="#7A5A48" opacity="0.8"/>
+  <ellipse cx="359" cy="171" rx="12.5" ry="15" fill="#2A170C" transform="rotate(-15 359 171)"/>
+  <ellipse cx="355" cy="165" rx="4" ry="3.5" fill="#7A5A48" opacity="0.8"/>
 
   <!-- Peach (for Peaches, the guild's paladin) -->
   <g transform="translate(6 0)">
