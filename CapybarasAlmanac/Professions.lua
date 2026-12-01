@@ -973,7 +973,10 @@ end)
 -- change, so they're saved once for the account in ns.db.recipeBook; each
 -- character saves only what's theirs:
 --   char.recipes[prof] = { t, rank, k = { [name] = "diff:num" }  -- known
---                                   x = { [name] = true } }       -- not in their window
+--                                   x = { [name] = true }         -- not in their window
+--                                   f = { [name] = facts } }      -- their own facts, when
+--                                       they differ from the book's (Forever lists some
+--                                       recipes twice under one name)
 -- At load the full per-character lists are rebuilt in memory, exactly as
 -- before, so nothing else changes. (Most of the saved data was recipes.)
 ----------------------------------------------------------------------
@@ -986,8 +989,12 @@ function PR.UnpackAll()
     for _, char in pairs(ns.db.chars or {}) do
         for prof, rec in pairs(type(char) == "table" and char.recipes or {}) do
             if type(rec) == "table" and rec.k and not rec.list then
+                -- No facts for this profession (a hand-edited or merged save):
+                -- keep the packed lists to save again unchanged.
+                if not book[prof] then rec.held = { k = rec.k, x = rec.x, f = rec.f } end
                 local list = {}
-                for name, f in pairs(book[prof] or {}) do
+                for name, bf in pairs(book[prof] or {}) do
+                    local f = (rec.f and rec.f[name]) or bf
                     local known = rec.k[name]
                     if known then
                         local diff, num = known:match("^([^:]*):(%d*)$")
@@ -1004,7 +1011,7 @@ function PR.UnpackAll()
                         list[name] = { diff = (diff ~= "" and diff) or "?", num = tonumber(num) or 0 }
                     end
                 end
-                rec.list, rec.k, rec.x = list, nil, nil
+                rec.list, rec.k, rec.x, rec.f = list, nil, nil, nil
             end
         end
     end
@@ -1037,16 +1044,29 @@ function PR.PackAll()
     end
     -- (Saved first, so the book is there even if a step below fails.)
     ns.db.recipeBook = book
-    -- 2. Each character keeps only what's theirs.
+    -- 2. Each character keeps only what's theirs, plus its own facts where
+    -- they differ from the book's (another version of the same recipe).
+    local function same(a, b) return a.spell == b.spell and a.item == b.item and a.mats == b.mats end
     for _, o in ipairs(order) do
-        local k, x = {}, {}
-        for name, r in pairs(o.rec.list) do
-            if r.learned ~= false then k[name] = (r.diff or "?") .. ":" .. (r.num or 0) end
+        local held = o.rec.held
+        local scanned = false
+        for _, r in pairs(o.rec.list) do if r.spell or r.item or r.mats then scanned = true break end end
+        if held and not scanned then
+            -- Never rescanned since loading without facts: save it as it came.
+            o.rec.list, o.rec.k, o.rec.x, o.rec.f = nil, held.k, held.x, held.f
+        else
+            local k, x, f = {}, {}, {}
+            for name, r in pairs(o.rec.list) do
+                if r.learned ~= false then k[name] = (r.diff or "?") .. ":" .. (r.num or 0) end
+                local bf = book[o.prof][name]
+                if bf and not same(facts(r), bf) then f[name] = facts(r) end
+            end
+            for name in pairs(book[o.prof]) do
+                if not o.rec.list[name] then x[name] = true end
+            end
+            o.rec.list, o.rec.k, o.rec.x, o.rec.f = nil, k, next(x) and x or nil, next(f) and f or nil
         end
-        for name in pairs(book[o.prof]) do
-            if not o.rec.list[name] then x[name] = true end
-        end
-        o.rec.list, o.rec.k, o.rec.x = nil, k, next(x) and x or nil
+        o.rec.held = nil
     end
 end
 
@@ -1056,7 +1076,11 @@ end
 ns:On("ADDON_LOADED", function(_, name)
     if name ~= ADDON or not ns.db then return end
     local ok, err = pcall(PR.UnpackAll)
-    if not ok then ns.unpackError = err end
+    if not ok then
+        ns.db.diag = ns.db.diag or {}
+        ns.db.diag.unpackError = tostring(err)
+        C_Timer.After(5, function() ns:LogError("loading saved recipes", err) end)
+    end
 end)
 ns:On("PLAYER_LOGOUT", function()
     if not ns.db then return end

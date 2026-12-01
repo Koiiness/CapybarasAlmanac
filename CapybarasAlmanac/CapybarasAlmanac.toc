@@ -11,7 +11,6 @@
 ## AddonCompartmentFuncOnEnter: CapybarasAlmanac_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: CapybarasAlmanac_OnAddonCompartmentLeave
 ## X-License: MIT
-## X-Category: Bags & Inventory, Professions, Quests & Leveling, Auction & Economy
 
 Data.lua
 DataAtlasLoot.lua

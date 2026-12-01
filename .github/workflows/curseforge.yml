@@ -36,10 +36,12 @@ jobs:
 
       - name: Read version, project and game version
         id: meta
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          set -eu
+          set -euo pipefail
           toc=CapybarasAlmanac/CapybarasAlmanac.toc
-          tag="${{ github.event.inputs.tag || github.ref_name }}"
+          tag="$TAG"
           version=$(sed -n 's/^## Version:[[:space:]]*//p' "$toc" | tr -d '\r')
           if [ "v$version" != "$tag" ]; then
             echo "::error::Tag $tag doesn't match the TOC version $version"; exit 1
@@ -62,12 +64,12 @@ jobs:
 
       - name: Build the zip
         run: |
-          set -eu
+          set -euo pipefail
           git archive --format=zip --prefix=CapybarasAlmanac/ \
             -o "CapybarasAlmanac-${{ steps.meta.outputs.version }}.zip" HEAD:CapybarasAlmanac
           # This version's section of CHANGELOG.md (up to the next "## ").
           awk -v v="${{ steps.meta.outputs.version }}" '
-            $0 ~ "^## " { if (found) exit; if (index($0, v)) { found = 1; next } }
+            /^## / { if (found) exit; if ($2 == v) { found = 1; next } }
             found { print }' CHANGELOG.md > changelog.md
           [ -s changelog.md ] || echo "Capybaras' Almanac ${{ steps.meta.outputs.version }}" > changelog.md
           cat changelog.md
@@ -81,7 +83,7 @@ jobs:
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
-          set -eu
+          set -euo pipefail
           project="${{ steps.meta.outputs.project }}"
           if [ -z "${CF_API_TOKEN:-}" ] || [ -z "$project" ]; then
             echo "::notice::No CF_API_TOKEN secret or X-Curse-Project-ID yet: built the zip, skipped the upload."
@@ -90,7 +92,7 @@ jobs:
           api=https://wow.curseforge.com/api
           game="${{ steps.meta.outputs.game }}"
           # Every WoW game version with this name (WoW Forever's is the only 1.60.x).
-          ids=$(curl -sf -H "X-Api-Token: $CF_API_TOKEN" "$api/game/versions" \
+          ids=$(curl -sS --fail-with-body -H "X-Api-Token: $CF_API_TOKEN" "$api/game/versions" \
             | jq -c --arg n "$game" '[.[] | select(.name == $n) | .id]')
           if [ "$ids" = "[]" ]; then
             echo "::error::CurseForge has no game version named $game"; exit 1
@@ -102,7 +104,7 @@ jobs:
             --argjson versions "$ids" \
             '{changelog: $changelog, changelogType: "markdown", displayName: $name,
               gameVersions: $versions, releaseType: $type}')
-          curl -sf -H "X-Api-Token: $CF_API_TOKEN" \
+          curl -sS --fail-with-body -H "X-Api-Token: $CF_API_TOKEN" \
             --form-string "metadata=$metadata" \
             -F "file=@CapybarasAlmanac-${{ steps.meta.outputs.version }}.zip" \
             "$api/projects/$project/upload-file"

@@ -30,6 +30,12 @@ The first public beta of Capybaras' Almanac (formerly Forever Companion). Everyt
 - Rare spawns are never suggested for farming.
 - Vendors in your zone or a capital come first.
 
+**Lighter and calmer**
+- Recipes are saved once for your account, so each new crafter adds a few KB instead of about 100.
+- Browsing the auction house only keeps prices for items that matter to you. Full scans no longer freeze the game, and the automatic scan runs at most twice a day.
+- Gear research runs only when you look. The gear lists wait until item details have loaded, so nothing reshuffles while you read.
+- After updating, don't go back to an older version: it can't read the new recipe format until you reopen each profession window.
+
 **Guild sharing** (class training prices only) is safer: your own data always wins, shared prices must look like real Forever prices, and requests are rate-limited.
 
 ## 0.4.2

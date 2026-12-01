@@ -172,6 +172,7 @@ end)
 -- Full scan
 ----------------------------------------------------------------------
 local scanning = false
+local ahVisit = 0   -- counts auction house closes (a scan stops if it closes)
 local scanButton
 
 function P.ScanCooldown()
@@ -341,7 +342,14 @@ ns:On("REPLICATE_ITEM_LIST_UPDATE", function()
     local byItem = {}
     local n = C_AuctionHouse.GetNumReplicateItems()
     local i = 0
+    local visit = ahVisit
     local function slice()
+        -- The auction house closed partway: don't save half a market.
+        if visit ~= ahVisit then
+            ns.db.lastFullScan = nil
+            updateButton()
+            return
+        end
         local stop = math.min(n, i + SLICE)
         while i < stop do
             local name, _, count, quality, usable, level, _, _, _, buyout, _, _, _, _, _, _, itemID = C_AuctionHouse.GetReplicateItemInfo(i)
@@ -402,7 +410,11 @@ ns:On("AUCTION_HOUSE_SHOW", function()
         if ns.db.settings.autoScan and not TSM_API and not auctionator and not recent then P.StartScan(true) end
     end)
 end)
-ns:On("AUCTION_HOUSE_CLOSED", function() scanning = false ns:Fire("PRICES_CHANGED") end)
+ns:On("AUCTION_HOUSE_CLOSED", function()
+    scanning = false
+    ahVisit = ahVisit + 1
+    ns:Fire("PRICES_CHANGED")
+end)
 
 ns:Command("scan", "full AH price scan now (stand at the auctioneer)", function() P.StartScan(false) end)
 

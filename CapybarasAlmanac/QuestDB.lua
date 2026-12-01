@@ -316,6 +316,8 @@ QD.nameIndexReady = false
 -- Builds QuestieDB's item name index in small steps so there's no freeze.
 function QD.BuildNameIndex()
     if QD.nameIndexReady or QD.nameIndexBuilding or not QD.Has() then return end
+    -- A failed build waits five minutes before trying again.
+    if QD.nameIndexFailedAt and GetTime() - QD.nameIndexFailedAt < 300 then return end
     local I = _G.LibQuestieDB.Item
     if not I.BuildNameIndexAsync then
         QD.nameIndexReady = I.IdsByName ~= nil
@@ -331,6 +333,7 @@ function QD.BuildNameIndex()
             ticker:Cancel()
             QD.nameIndexBuilding = false
             QD.nameIndexReady = ok
+            if not ok then QD.nameIndexFailedAt = GetTime() end
             if ns.Research then ns.Research.Invalidate() end
             if ns.RefreshUI then ns.RefreshUI() end
         end

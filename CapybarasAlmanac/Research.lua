@@ -515,6 +515,7 @@ end
 
 -- Where to get an item, in one short line ("City of Dalaran · Arcane Anomaly · 39%").
 function R.WhereFor(itemID)
+    if kick then kick() end   -- a tooltip asked: bring the research up to date
     if not (index and itemID) then return end
     for _, slots in pairs(index) do
         local e = slots[itemID]
@@ -646,7 +647,7 @@ function R.ForSlot(slot, perKind)
 end
 
 -- Background rebuild: the new index and every slot's lists, then swapped in.
-local rebuild, dirty
+local rebuild, dirty, failedAt
 local worker = CreateFrame("Frame")
 worker:Hide()
 worker:SetScript("OnUpdate", function(self)
@@ -666,6 +667,7 @@ worker:SetScript("OnUpdate", function(self)
     sliceEnd = math.huge
     if not ok then
         rebuild = nil
+        failedAt = GetTime()
         self:Hide()
         ns:LogError("gear research", idx)
         index = nil
@@ -698,6 +700,8 @@ refresh = function()
     if ns.UIShown and ns.UIShown() then worker:Show() end
 end
 kick = function()
+    -- (After an error, wait a minute before trying again.)
+    if failedAt and GetTime() - failedAt < 60 then return end
     if (dirty or not index) and not worker:IsShown() then
         dirty = true
         worker:Show()
