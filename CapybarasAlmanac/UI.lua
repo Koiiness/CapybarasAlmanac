@@ -3627,6 +3627,10 @@ openDock = function(host, page, tab)
     if not frame then build() end
     -- Opened on its own already: leave it where it is.
     if frame:IsShown() and not docked then return end
+    -- At the auction house there's no room beside your bags (and the AH has
+    -- its own window): don't open the bag panel there.
+    local ah = _G.AuctionHouseFrame or _G.AuctionFrame
+    if ah and ah:IsShown() and (host:GetName() or ""):find("^ContainerFrame") then return end
     -- At a vendor, stay beside the vendor window when your bags open too
     -- (selling is what you're there for, and the bags sit on the other side).
     if docked and docked ~= host and docked == _G.MerchantFrame and docked:IsShown() and frame:IsShown()
@@ -4038,6 +4042,26 @@ ns:On("PLAYER_REGEN_ENABLED", function()
     local host = hiddenForCombat or ns.dockBackAfterCombat
     hiddenForCombat, ns.dockBackAfterCombat = nil, nil
     if host and host:IsShown() and docked == host and frame and not frame:IsShown() then
+        placeDocked(host)
+        frame:Show()
+        ns.RenderUI()
+    end
+end)
+-- Opening the auction house: put away the panel beside your bags (it would
+-- sit over them); it comes back when the auction house closes.
+local hiddenForAH
+ns:On("AUCTION_HOUSE_SHOW", function()
+    if frame and frame:IsShown() and docked and (docked:GetName() or ""):find("^ContainerFrame") then
+        hiddenForAH = docked
+        pausing = true
+        frame:Hide()
+        pausing = false
+    end
+end)
+ns:On("AUCTION_HOUSE_CLOSED", function()
+    local host = hiddenForAH
+    hiddenForAH = nil
+    if host and host:IsShown() and docked == host and frame and not frame:IsShown() and not InCombatLockdown() then
         placeDocked(host)
         frame:Show()
         ns.RenderUI()
