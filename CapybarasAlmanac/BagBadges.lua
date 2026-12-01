@@ -267,12 +267,15 @@ slotLines = function(self)
     end
     -- WoW rebuilds this tooltip several times a second: look it up once
     -- per slot until the badges are repainted.
-    local okB, best = true, slotBest[id]
-    if best == nil then
+    local okB, best = true, nil
+    local c = slotBest[id]
+    if c and (c.best or GetTime() - c.t < 2) then
+        best = c.best
+    else
         okB, best = pcall(ns.Research.Best, id)
-        slotBest[id] = okB and best or false
+        -- "Nothing yet" is only kept briefly: item info may still be loading.
+        slotBest[id] = { best = okB and best or nil, t = GetTime() }
     end
-    best = best or nil
     if okB and best then
         local main = ns.Research.Describe(best)
         GameTooltip:AddLine(" ")

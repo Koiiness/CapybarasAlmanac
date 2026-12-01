@@ -129,13 +129,17 @@ function applyGuide(r, class)
             local alt = altName and have[altName:lower()]
             local viaAlt = alt and alt.rank >= target[key] and rank < target[key]
             if viaAlt then rank = target[key] end
-            -- Locked: how many more points that tree needs first.
-            local open = t == nil or t.available ~= false
+            -- Locked: how many more points that tree needs first (row N opens
+            -- after (N-1) x 5 points in that tree).
             local needPts
-            if t and not open and rowOf[t] and treeOf[t] then
+            if t and rowOf[t] and treeOf[t] then
                 needPts = (rowOf[t] - 1) * 5 - (treeOf[t].points or 0)
                 if needPts <= 0 then needPts = nil end
             end
+            local open
+            if t == nil then open = true
+            elseif t.available ~= nil then open = t.available
+            else open = needPts == nil end   -- the game didn't say: use the row rule
             steps[#steps + 1] = { name = name, target = target[key], from = math.max(from, rank + 1), rank = rank, max = t and t.max or target[key],
                                   viaAlt = viaAlt and altName or nil, found = t ~= nil, open = open, tree = lookup[key],
                                   needPts = needPts, treeName = t and treeOf[t] and treeOf[t].name,
@@ -146,34 +150,33 @@ function applyGuide(r, class)
     -- "Filler" picks only open the next row. If you already have the points
     -- (you took things in another order), go straight to the next real pick.
     local function filler(st) return st.note and st.note:find("^Filler") ~= nil end
-    local function firstOpen(list, inTree)
-        for _, st in ipairs(list) do
-            if st.open and not filler(st) and (not inTree or st.tree == r.spec.tree) then return st end
-        end
-        for _, st in ipairs(list) do
-            if st.open and (not inTree or st.tree == r.spec.tree) then return st end
-        end
-    end
     for _, st in ipairs(steps) do
         if st.found and st.rank < st.target then g.remaining[#g.remaining + 1] = st end
     end
-    -- The build order, but a filler only leads when nothing after it is open.
-    local lead
-    for i, st in ipairs(g.remaining) do
-        if st.open then
-            if filler(st) then
-                local rest = {}
-                for j = i + 1, #g.remaining do rest[#rest + 1] = g.remaining[j] end
-                local later = firstOpen(rest)
-                lead = (later and not filler(later)) and later or st
-            else
-                lead = st
+    -- The first open step in build order. A filler is skipped only when the
+    -- real pick right after it (the one it was there to open) is open already.
+    local function leadOf(inTree)
+        local list = {}
+        for _, st in ipairs(g.remaining) do
+            if not inTree or st.tree == r.spec.tree then list[#list + 1] = st end
+        end
+        for i, st in ipairs(list) do
+            if st.open then
+                if filler(st) then
+                    for j = i + 1, #list do
+                        local nxt = list[j]
+                        if not filler(nxt) then
+                            if nxt.open then return nxt end
+                            break
+                        end
+                    end
+                end
+                return st
             end
-            break
         end
     end
-    g.best = lead
-    g.bestInTree = firstOpen(g.remaining, true)
+    g.best = leadOf(false)
+    g.bestInTree = leadOf(true)
     -- You chose your spec yourself: lead with that tree's pick (the build's
     -- own pick is kept). Play style already picked the right build.
     local _, chosen = ns:GetSpec()
@@ -228,9 +231,10 @@ function S.TalentAdvice(name)
     for i, s in ipairs(g.remaining) do
         if s.name:lower() == key then
             if g.guidePick == s and g.best ~= s then
-                return "The leveling guide takes this for soloing; in groups your " .. r.spec.name .. " pick comes first.", 0.85, 0.85, 0.85
+                return "Your build's own next pick; you chose " .. r.spec.name .. ", so that tree's pick comes first.", 0.85, 0.85, 0.85
             end
-            return "Later in your build (" .. (s.target) .. " points in it).", 0.85, 0.85, 0.85
+            local why = s.note and (" " .. s.note .. ".") or ""
+            return "Later in your build (" .. s.target .. " point" .. (s.target == 1 and "" or "s") .. " in it)." .. why, 0.85, 0.85, 0.85
         end
     end
     for _, s in ipairs(g.steps) do

@@ -136,15 +136,23 @@ end
 
 -- How many extra prices we know for a class: recorded spells the built-in
 -- list doesn't have. That's what guild sharing swaps. Remembered for 30 s.
+-- ownOnly: just what you recorded yourself (what you'd actually send).
 local counted = {}
-local function count(class)
+local function count(class, ownOnly)
     local c = counted[class]
-    if c and GetTime() - c.t < 30 then return c.n end
-    local db = ns.db.trainingDB and ns.db.trainingDB[class]
-    local known, n = builtin(class), 0
-    for _, r in pairs(db and db.spells or {}) do if not known[r.name or ""] then n = n + 1 end end
-    counted[class] = { t = GetTime(), n = n }
-    return n
+    if not (c and GetTime() - c.t < 30) then
+        local db = ns.db.trainingDB and ns.db.trainingDB[class]
+        local known, n, own = builtin(class), 0, 0
+        for _, r in pairs(db and db.spells or {}) do
+            if not known[r.name or ""] then
+                n = n + 1
+                if r.src ~= "guild" then own = own + 1 end
+            end
+        end
+        c = { t = GetTime(), n = n, own = own }
+        counted[class] = c
+    end
+    return ownOnly and c.own or c.n
 end
 
 -- Your own trainer visits (by == "you") always win: they add or correct
@@ -499,7 +507,7 @@ end
 function T.Summary()
     local out = {}
     for c in pairs(RAID_CLASS_COLORS or {}) do
-        local n = count(c)
+        local n = count(c, true)   -- only what we'd send
         if n > 0 then out[c] = n end
     end
     return out
@@ -634,7 +642,7 @@ local function onMessage(_, prefix, msg, channel, sender)
     elseif kind == "W" then
         local to, c = rest:match("^(%d+) (%u+)$")
         if not c or not (RAID_CLASS_COLORS and RAID_CLASS_COLORS[c]) then return end
-        if to == nonce and count(c) > 0 then sendBook(c) end
+        if to == nonce and count(c, true) > 0 then sendBook(c) end
         -- Someone already asked for it: everyone gets the answer, so don't ask again.
         if c then asked[c] = GetTime() end
     elseif kind == "D" then

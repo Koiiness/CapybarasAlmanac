@@ -56,14 +56,14 @@ local function addLines(tooltip)
         local slot = (ns.Data.SlotNames[cmp.slot] or "gear"):lower()
         if d > 0.5 then
             local size = ns.Gear.SizeWord(cmp)
-            tooltip:AddDoubleLine(NAME .. UP .. " " .. (size and (size .. " upgrade") or "Upgrade") .. " for your " .. slot,
-                req > level and ("Usable at " .. req) or "", 0.3, 1, 0.3, 1, 0.5, 0.25)
+            -- (WoW's own red "Requires Level" line already says when.)
+            tooltip:AddLine(NAME .. UP .. " " .. (size and (size .. " upgrade") or "Upgrade") .. " for your " .. slot, 0.3, 1, 0.3)
         elseif d < -0.5 then
             tooltip:AddLine(NAME .. "Worse than your " .. slot, 1, 0.45, 0.45)
         else
             tooltip:AddLine(NAME .. "About the same as your " .. slot, 0.75, 0.75, 0.75)
         end
-        if cmp.note then tooltip:AddLine(cmp.note, GRAY[1], GRAY[2], GRAY[3], true) end
+        if cmp.note and not cmp.note:find("^requires level") then tooltip:AddLine(cmp.note, GRAY[1], GRAY[2], GRAY[3], true) end
     end
 
     -- The one thing to do with it, and what it gets you.

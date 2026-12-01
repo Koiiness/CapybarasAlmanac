@@ -170,7 +170,7 @@ local function placeComparisons()
         local t = _G[name]
         if t and t:IsShown() then shown[#shown + 1] = t end
     end
-    if #shown == 0 then return end
+    if #shown == 0 or not (GameTooltip:GetRight() and GameTooltip:GetLeft()) then return end
     -- Room beside the tooltip (away from the window)? Measured in screen
     -- pixels, since tooltips and the screen can have different scales.
     local us = UIParent:GetEffectiveScale()
@@ -196,13 +196,14 @@ local function placeComparisons()
     -- No room beside it: stack them under the tooltip (or above it, if
     -- they'd run off the bottom of the screen), never over it.
     local height = 0
-    for _, t in ipairs(shown) do height = height + (t:GetHeight() + 2) * t:GetEffectiveScale() end
+    for _, t in ipairs(shown) do height = height + (t:GetHeight() + 18) * t:GetEffectiveScale() end
     local below = (GameTooltip:GetBottom() or 0) * gs - height >= 0
     for _, t in ipairs(shown) do
         t:ClearAllPoints()
         local edge = besideSide == "right" and "LEFT" or "RIGHT"
-        if below then t:SetPoint("TOP" .. edge, prev, "BOTTOM" .. edge, 0, -2)
-        else t:SetPoint("BOTTOM" .. edge, prev, "TOP" .. edge, 0, 2) end
+        -- Leave room for the "Equipped" label WoW draws above each one.
+        if below then t:SetPoint("TOP" .. edge, prev, "BOTTOM" .. edge, 0, -18)
+        else t:SetPoint("BOTTOM" .. edge, prev, "TOP" .. edge, 0, 18) end
         prev = t
     end
 end
@@ -2499,7 +2500,7 @@ pages.Settings = function()
     local spec, manual = ns:GetSpec()
     P.Row({ icon = ICONS.Talents, title = "Spec for gear: " .. ns:SpecLabel(),
             sub = (manual and "Chosen by you" or "Detected from your talents") .. ", just for this character",
-            right = color(GRAY, "change"), onClick = go("Gear") })
+            right = color(GRAY, "Change"), onClick = go("Gear") })
     P.Choices("Slow farming of low-level mobs:", {
         { label = "Skip it", active = onOff("noGrind", true), onClick = set("noGrind", true) },
         { label = "Show everything", active = not onOff("noGrind", true), onClick = set("noGrind", false) },
@@ -2686,7 +2687,12 @@ pages.Talents = function()
             local b, other = g.best, (g.guidePick and g.guidePick ~= g.best) and g.guidePick or nil
             local free = r.unspent or (UnitCharacterPoints and UnitCharacterPoints("player")) or 0
             local lead = free > 0 and "Take " or ("At level " .. (UnitLevel("player") + 1) .. ": take ")
-            P.Hero({ icon = ICONS.Talents, title = lead .. b.name .. ranks(b), sub = why(b) })
+            -- One point per level: name the rank you take now; the rest of
+            -- this step follows over the next levels.
+            local more = b.target - (b.rank + 1)
+            local after = more > 0 and string.format(" Then %d more over the next %d levels.", more, more) or ""
+            P.Hero({ icon = ICONS.Talents, title = lead .. b.name .. string.format(", rank %d of %d", b.rank + 1, b.max),
+                     sub = (why(b) or "") .. after })
             if other then
                 local s = other
                 P.Row({ title = "The build's own pick: " .. s.name .. ranks(s),
@@ -2703,12 +2709,32 @@ pages.Talents = function()
         if #g.remaining > 1 then
             P.SubHeader("Then")
             local shown, rest = 0, {}
+            -- Filler picks that were skipped (you already have the points they
+            -- were there for) go last.
+            local skipped, beforeBest = {}, true
             for _, s in ipairs(g.remaining) do
+                if s == g.best then beforeBest = false end
+                if beforeBest and s.note and s.note:find("^Filler") then skipped[s.name] = true end
+            end
+            local ordered, fillers = {}, {}
+            for _, s in ipairs(g.remaining) do
+                if skipped[s.name] then fillers[#fillers + 1] = s else ordered[#ordered + 1] = s end
+            end
+            for _, s in ipairs(fillers) do ordered[#ordered + 1] = s end
+            -- Points the picks above add to each tree: a row they open isn't
+            -- "locked" for you (you'll get there by following the list).
+            local added = {}
+            local function add(s, pts) if s.treeName then added[s.treeName] = (added[s.treeName] or 0) + pts end end
+            if g.best then add(g.best, g.best.target - g.best.rank) end
+            for _, s in ipairs(ordered) do
                 if s ~= g.best then
+                    local onTheWay = not s.open and s.needPts and (added[s.treeName or ""] or 0) >= s.needPts
+                    local locked = not s.open and not onTheWay
+                    add(s, s.target - ((s.from or (s.rank + 1)) - 1))
                     if shown < 4 then
                         shown = shown + 1
-                        P.Row({ title = s.name .. color(GRAY, ranks(s)), sub = why(s), sub2 = lockedWhy(s),
-                                right = not s.open and color(GRAY, "locked") or nil })
+                        P.Row({ title = s.name .. color(GRAY, ranks(s)), sub = why(s), sub2 = locked and lockedWhy(s) or nil,
+                                right = locked and color(GRAY, "locked") or nil })
                     else
                         rest[#rest + 1] = s.name .. color(GRAY, ranks(s))
                     end
