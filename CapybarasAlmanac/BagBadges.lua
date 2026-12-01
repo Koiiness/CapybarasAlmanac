@@ -78,8 +78,21 @@ end
 -- gold ring behind the icon.
 local function badge(button)
     if button.fcBadge then return button.fcBadge end
-    local f = CreateFrame("Frame", nil, button)
+    -- A button: tap it for the full Bags page (hover for what it means).
+    local f = CreateFrame("Button", nil, button)
     f:SetFrameLevel(button:GetFrameLevel() + 5)
+    f:RegisterForClicks("LeftButtonUp")
+    f:SetScript("OnClick", function(self)
+        if ns.OpenFull then ns.OpenFull(self.page or "Bags", self.tab) end
+    end)
+    f:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Capybaras' Almanac", 1, 1, 1)
+        if self.tip then GameTooltip:AddLine(self.tip, 0.85, 0.85, 0.85, true) end
+        GameTooltip:AddLine("Tap for the full " .. (self.page or "Bags") .. " page", 0.6, 0.6, 0.6)
+        GameTooltip:Show()
+    end)
+    f:SetScript("OnLeave", GameTooltip_Hide)
     local touch = ns.db.settings.touch
     local size = touch and 20 or 16
     f:SetSize(size + 2, size + 2)
@@ -117,6 +130,10 @@ paint = function(button, bag, slot)
     if not kind then if t then t:Hide() end return end
     t = badge(button)
     t.icon:SetTexture(ICON[kind])
+    local TIP = { UPGRADE = "An upgrade for you: equip it.", VENDOR = "Sell this to a vendor.",
+                  AH = "Sell this on the auction house.", DE = "Worth more disenchanted.", KEPT = "On your keep list." }
+    local TAB = { VENDOR = "VENDOR", AH = "AH", DE = "DE", KEPT = "KeepList" }
+    t.tip, t.page, t.tab = TIP[kind], (kind == "UPGRADE") and "Gear" or "Bags", TAB[kind]
     t:Show()
 end
 
@@ -208,6 +225,7 @@ local function paintSlots()
             if u then
                 local t = badge(b)
                 t.icon:SetTexture(ICON.UPGRADE)
+                t.tip, t.page, t.tab = "An upgrade for this slot is in your bags.", "Gear", nil
                 t:Show()
             elseif b.fcBadge then
                 b.fcBadge:Hide()

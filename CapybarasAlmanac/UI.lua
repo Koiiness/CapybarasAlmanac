@@ -3155,6 +3155,16 @@ StaticPopupDialogs["CAPYBARASALMANAC_SELL"] = {
 }
 
 -- Open the window on a page (used by the level-up card).
+-- The full window on a page (and tab), even when it's docked beside a window.
+function ns.OpenFull(page, tab)
+    if not frame then build() end
+    if tab then sectionState[page] = tab end
+    if docked and ns.Undock then ns.Undock() end
+    current = page
+    frame:Show()
+    ns.RenderUI()
+end
+
 function ns:OpenPage(page)
     if not frame then build() end
     current = page or current
@@ -3620,6 +3630,10 @@ local function dockTo(host, page, tab)
     ns.db.diag.dock.last.tabShown = tb and tb:IsShown() or false
     ns.db.diag.dock.last.tabVisible = tb and tb:IsVisible() or false
     -- Only opens by itself if you left it open beside this window last time.
+    -- Beside your bags it never opens by itself: the badges on your items say
+    -- it at a glance (tap one for the full Bags page), and at a vendor it
+    -- opens beside the vendor window instead. The capybara button opens it.
+    if name:find("^ContainerFrame") then return end
     local remembered = ns.db.ui and ns.db.ui.dockOpen and ns.db.ui.dockOpen[name]
     if remembered then openDock(host, page, tab) end
 end
