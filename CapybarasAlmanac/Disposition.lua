@@ -29,48 +29,105 @@ local DE_MIN = 5
 local function deBucket(classID, quality, ilvl)
     return (classID == 2 and "weapon" or "armor") .. ":" .. quality .. ":" .. (math.floor((ilvl or 0) / 5) * 5)
 end
+-- Which item: the name the cast reports when there is one, else the piece
+-- of gear that left your bags (this client often reports no target).
 local pendingDE
-ns:On("UNIT_SPELLCAST_SENT", function(_, unit, ...)
-    if unit ~= "player" then return end
-    -- Modern clients: target, castGUID, spellID. Older: spellName, rank, target.
-    local a, b, c = ...
-    local isDE = (c == DE_SPELL) or (type(a) == "string" and GetSpellInfo and a == GetSpellInfo(DE_SPELL))
-    if not isDE then return end
-    local target = (c == DE_SPELL) and a or c
-    for _, item in ipairs(ns.char and ns.char.bags or {}) do
-        local name = item.link and C.GetItemInfo(item.link)
-        if name and name == target then pendingDE = { link = item.link, t = GetTime() } return end
+local deName
+local function isDisenchant(spellID, name)
+    if spellID == DE_SPELL then return true end
+    deName = deName or (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(DE_SPELL))
+        or (GetSpellInfo and GetSpellInfo(DE_SPELL)) or "Disenchant"
+    local n = name
+    if type(spellID) == "number" then
+        n = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spellID)) or (GetSpellInfo and GetSpellInfo(spellID)) or n
     end
-end)
-ns:On("LOOT_READY", function()
-    local p = pendingDE
-    if not p or GetTime() - p.t > 10 or not GetNumLootItems then return end
-    pendingDE = nil
-    local _, _, quality, ilvl, _, _, _, _, _, _, _, classID = C.GetItemInfo(p.link)
+    return n == deName
+end
+local function gearInBags()
+    local out = {}
+    for _, bag in ipairs(C.BagIDs()) do
+        for slot = 1, C.NumSlots(bag) do
+            local i = C.SlotInfo(bag, slot)
+            if i and i.link and (i.quality or 0) >= 2 and (i.quality or 0) <= 4 then
+                local classID = select(12, C.GetItemInfo(i.link))
+                if classID == 2 or classID == 4 then out[i.link] = (out[i.link] or 0) + (i.count or 1) end
+            end
+        end
+    end
+    return out
+end
+local function finishDE(p)
+    if p.done or not p.loot then return end
+    local link = p.link
+    if not link and p.before then
+        local now, gone = gearInBags(), {}
+        for l, n in pairs(p.before) do
+            if (now[l] or 0) < n then gone[#gone + 1] = l end
+        end
+        if #gone == 1 then link = gone[1] end
+    end
+    if not link then return end
+    p.done = true
+    local _, _, quality, ilvl, _, _, _, _, _, _, _, classID = C.GetItemInfo(link)
     if not quality then return end
-    ilvl = C.EffectiveILvl and C.EffectiveILvl(p.link) or ilvl
+    ilvl = C.EffectiveILvl and C.EffectiveILvl(link) or ilvl
     local key = deBucket(classID, quality, ilvl)
     ns.db.deLog = ns.db.deLog or {}
     local rec = ns.db.deLog[key] or { n = 0, mats = {} }
     ns.db.deLog[key] = rec
     rec.n = rec.n + 1
     local got = {}
+    for _, l in ipairs(p.loot) do
+        local id, qty = l[1], l[2]
+        local m = rec.mats[id] or { 0, 0, qty, qty }
+        m[1], m[2] = m[1] + 1, m[2] + qty
+        m[3], m[4] = math.min(m[3], qty), math.max(m[4], qty)
+        rec.mats[id] = m
+        got[#got + 1] = qty .. " " .. DS.MatName(id)
+    end
+    ns:Recorded("de", string.format("%s disenchanted into %s (%d disenchant%s of this kind recorded%s).",
+        link, #got > 0 and table.concat(got, ", ") or "nothing", rec.n, rec.n > 1 and "s" or "",
+        rec.n < DE_MIN and (", odds use your results from " .. DE_MIN) or ", the odds now use your results"))
+end
+ns:On("UNIT_SPELLCAST_SENT", function(_, unit, ...)
+    if unit ~= "player" then return end
+    -- Modern clients: target, castGUID, spellID. Older: spellName, rank, target.
+    local a, b, c = ...
+    local modern = type(c) == "number"
+    if not isDisenchant(modern and c or nil, not modern and a or nil) then return end
+    local target = modern and a or c
+    local p = { t = GetTime(), before = gearInBags() }
+    if type(target) == "string" and target ~= "" then
+        for l in pairs(p.before) do
+            if C.GetItemInfo(l) == target then p.link = l break end
+        end
+    end
+    pendingDE = p
+end)
+local function onLoot()
+    local p = pendingDE
+    if not p or p.loot or GetTime() - p.t > 10 or not GetNumLootItems then return end
+    -- Only loot that came out of an item (not a mob you looted meanwhile).
+    if GetLootSourceInfo then
+        local guid = GetLootSourceInfo(1)
+        if guid and not guid:find("^Item") then return end
+    end
+    local loot = {}
     for i = 1, GetNumLootItems() do
         local id = C.ItemID(GetLootSlotLink(i))
         local _, _, qty = GetLootSlotInfo(i)
-        if id then
-            qty = qty or 1
-            local m = rec.mats[id] or { 0, 0, qty, qty }
-            m[1], m[2] = m[1] + 1, m[2] + qty
-            m[3], m[4] = math.min(m[3], qty), math.max(m[4], qty)
-            rec.mats[id] = m
-            got[#got + 1] = qty .. " " .. DS.MatName(id)
-        end
+        if id then loot[#loot + 1] = { id, qty or 1 } end
     end
-    ns:Recorded("de", string.format("%s disenchanted into %s (%d disenchant%s of this kind recorded%s).",
-        p.link, #got > 0 and table.concat(got, ", ") or "nothing", rec.n, rec.n > 1 and "s" or "",
-        rec.n < DE_MIN and (", odds use your results from " .. DE_MIN) or ", the odds now use your results"))
-end)
+    if #loot == 0 then return end
+    p.loot = loot
+    pendingDE = nil
+    if p.link then finishDE(p) return end
+    -- Wait for the item to leave your bags.
+    C_Timer.After(0.5, function() finishDE(p) end)
+    C_Timer.After(2, function() finishDE(p) end)
+end
+ns:On("LOOT_READY", onLoot)
+ns:On("LOOT_OPENED", onLoot)
 
 -- Recorded odds for an item, when there are enough disenchants of its kind.
 local function recordedOutcomes(classID, quality, ilvl)
@@ -160,7 +217,7 @@ function DS.OddsLines(a)
     if a.deOutcomes.recordedN then
         out[#out + 1] = "|cff9a9ca3(from your " .. a.deOutcomes.recordedN .. " Forever disenchants of this kind)|r"
     else
-        out[#out + 1] = "|cff9a9ca3(estimate until you've disenchanted " .. DE_MIN .. " of this kind)|r"
+        out[#out + 1] = "|cff9a9ca3(a guess until you've disenchanted " .. DE_MIN .. " like it yourself)|r"
     end
     return out
 end

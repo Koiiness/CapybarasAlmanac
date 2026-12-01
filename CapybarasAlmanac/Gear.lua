@@ -594,6 +594,41 @@ local function maxArmorType(class, level)
     return best
 end
 
+-- The armor type you should be wearing now: the best one your character has
+-- learned. Right after you learn a new type (plate at 40) the one below still
+-- counts for 10 levels, while gear of the new type is scarce.
+local ARMOR_FALLBACK = { [1] = 1, [2] = 1, [3] = 1, [4] = 1 }
+local function armorNow(class, level)
+    local best
+    if knows(PROF_ARMOR[1]) then
+        best = 1
+        for sub, spell in pairs(PROF_ARMOR) do
+            if sub > best and knows(spell) then best = sub end
+        end
+    else
+        best = maxArmorType(class, level)
+    end
+    local got = (D.ArmorBest[class] or ARMOR_FALLBACK)[best]
+    local floor = best
+    if best > 1 and got and got > 1 and level < got + 10 then floor = best - 1 end
+    return best, floor
+end
+
+local function armorName(sub)
+    return (C_Item and C_Item.GetItemSubClassInfo and C_Item.GetItemSubClassInfo(4, sub))
+        or (GetItemSubClassInfo and GetItemSubClassInfo(4, sub))
+        or ({ "Cloth", "Leather", "Mail", "Plate" })[sub]
+end
+
+-- For armor below the type you should wear: its type name and yours, else nil.
+function G.OffArmorType(link)
+    local _, _, _, _, _, _, _, _, equipLoc, _, _, classID, subclassID = C.GetItemInfo(link)
+    if classID ~= 4 or not subclassID or subclassID < 1 or subclassID > 4 or equipLoc == "INVTYPE_CLOAK" then return end
+    local class = ns.char and ns.char.class or select(2, UnitClass("player"))
+    local best, floor = armorNow(class, UnitLevel("player"))
+    if subclassID < floor then return armorName(subclassID), armorName(best) end
+end
+
 -- Returns usable (bool), reason (string or nil), levelRequired
 function G.CanUse(link)
     local _, _, _, _, reqLevel, _, _, _, equipLoc, _, _, classID, subclassID = C.GetItemInfo(link)
@@ -751,6 +786,13 @@ function G.Compare(link)
     local base = math.max(cur or 0, avg or 0)
     local size = base > 0 and (delta / base * 100) or pct
     local note = reason
+    -- Cloth or leather for a class that wears mail: fine to fill an empty
+    -- slot, but never more than a small upgrade, and not worth hunting for.
+    local offType, yourType = G.OffArmorType(link)
+    if offType and delta > 0 then
+        local t = offType .. ": look for " .. yourType .. " instead"
+        note = note and (note .. "; " .. t) or t
+    end
     if enchLoss > 0 and enchText then
         local t = "you'd lose its enchant (" .. enchText .. ")"
         note = note and (note .. "; " .. t) or t
@@ -776,7 +818,7 @@ function G.Compare(link)
     end
     -- An empty slot is sized against your average slot too.
     return { delta = delta, pct = pct, size = (base > 0) and size or nil, slot = slot, current = curLink, note = note, partial = not complete,
-             setLoss = loss, setName = setName, lostBonus = lostText }
+             setLoss = loss, setName = setName, lostBonus = lostText, offType = offType }
 end
 
 ----------------------------------------------------------------------
@@ -831,6 +873,7 @@ end
 function G.SizeWord(cmp)
     local p = cmp and (cmp.size or cmp.pct)
     if not p or p <= 0 then return nil end
+    if cmp.offType then return "Small" end
     return (p >= 60 and "Big") or (p >= 20 and "Good") or "Small"
 end
 
@@ -932,6 +975,7 @@ function G.BagUpgrades()
         end
     end
     table.sort(out, function(a, b)
+        if (a.cmp.offType ~= nil) ~= (b.cmp.offType ~= nil) then return b.cmp.offType ~= nil end
         if a.cmp.delta ~= b.cmp.delta then return a.cmp.delta > b.cmp.delta end
         return a.link < b.link
     end)

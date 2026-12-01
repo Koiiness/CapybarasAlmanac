@@ -22,8 +22,9 @@ D.ProfessionTiers = {
 }
 
 ----------------------------------------------------------------------
--- Disenchanting (Classic table). Probabilities for armor; weapons swap
--- dust and essence odds.
+-- Disenchanting: a first guess only (the old Classic table), shown as a
+-- guess until your own Forever disenchants replace it (Disposition.lua).
+-- Probabilities for armor; weapons swap dust and essence odds.
 ----------------------------------------------------------------------
 local STRANGE, SOUL, VISION, DREAM, ILLUSION = 10940, 11083, 11137, 11176, 16204
 local LMAGIC, GMAGIC, LASTRAL, GASTRAL = 10938, 10939, 10998, 11082

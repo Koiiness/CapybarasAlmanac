@@ -581,6 +581,8 @@ function R.Worth(itemID, link, reqLevel, cmp)
     if not (link and cmp) then return false end
     if (reqLevel or 0) > UnitLevel("player") + 5 then return false end
     if cmp.unusable or cmp.partial or cmp.note == "equipped" then return false end
+    -- Not your armor type: don't send you hunting for it.
+    if cmp.offType then return false end
     if cmp.delta <= 0.5 then return false end
     -- Tiny gains from stats your spec barely uses don't count.
     if cmp.pct and cmp.pct < 1 then return false end
