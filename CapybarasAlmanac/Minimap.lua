@@ -70,7 +70,7 @@ local function makeOwnButton()
     bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
     bg:SetPoint("TOPLEFT", 7, -5)
     local icon = button:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(20, 20)
+    icon:SetSize(21, 21)
     icon:SetTexture(MINIMAP_ICON)
     icon:SetPoint("CENTER", bg, "CENTER")
     if icon.SetMask then pcall(icon.SetMask, icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask") end
@@ -120,12 +120,22 @@ ns:Listen("READY", function()
         usingLib = true
         -- Clip the icon to a circle ourselves, so it's round whatever the
         -- library (or another addon) does to its texture.
+        -- It also fills the ring's opening: the library draws icons at 17 px
+        -- in a 21 px hole, and puts that back after every click.
         local b = DBIcon.GetMinimapButton and DBIcon:GetMinimapButton(ADDON)
         local icon = b and b.icon
         if icon then
-            icon:SetTexture(MINIMAP_ICON)
-            icon:SetTexCoord(0, 1, 0, 1)
+            local function fit()
+                icon:SetTexture(MINIMAP_ICON)
+                icon:SetTexCoord(0, 1, 0, 1)
+                icon:ClearAllPoints()
+                icon:SetSize(21, 21)
+                icon:SetPoint("CENTER", b, "TOPLEFT", 17, -15)
+            end
+            fit()
             if icon.SetMask then pcall(icon.SetMask, icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask") end
+            b:HookScript("OnMouseUp", fit)
+            b:HookScript("OnDragStop", fit)
         end
     else
         makeOwnButton()
