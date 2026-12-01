@@ -70,6 +70,17 @@ function ns:Debug(...)
     end
 end
 
+-- What happened when, for chasing a bug from the saved file (developer
+-- builds only): ns.db.diag.trace, the last 400 entries.
+function ns.Trace(what, a, b, c, d)
+    if not (ns.dev and ns.db) then return end
+    ns.db.diag = ns.db.diag or {}
+    local t = ns.db.diag.trace
+    if type(t) ~= "table" then t = {} ns.db.diag.trace = t end
+    t[#t + 1] = string.format("%.1f %s %s %s %s %s", GetTime(), what, tostring(a or ""), tostring(b or ""), tostring(c or ""), tostring(d or ""))
+    if #t > 400 then table.remove(t, 1) end
+end
+
 ----------------------------------------------------------------------
 -- Events (safe registration: unknown events on this client are skipped)
 ----------------------------------------------------------------------

@@ -435,6 +435,9 @@ local kick      -- starts the background rebuild if it's out of date (below)
 -- Is the window (or its docked panel) open? Research only runs then.
 local function windowOpen() return ns.UIShown ~= nil and ns.UIShown() end
 local waiting = 0
+-- Items still not in after a settled answer (they may never load): only a
+-- new burst on top of these holds the lists back.
+local stuckWaiting = 0
 -- How many items' details are still loading (the gear lists settle once this is 0).
 function R.Waiting() return waiting end
 -- For showing: only counts down while a check is running (each rebuild
@@ -442,18 +445,23 @@ function R.Waiting() return waiting end
 -- number jumped up and down). Starts over once the answer has settled.
 local shownWaiting
 function R.WaitingShown()
-    if R.Settled and R.Settled() then shownWaiting = nil return waiting end
-    if waiting > 0 then shownWaiting = math.min(shownWaiting or waiting, waiting) end
-    return shownWaiting or waiting
+    local n = math.max(0, waiting - stuckWaiting)
+    if R.Settled and R.Settled() then shownWaiting = nil return n end
+    if n > 0 then shownWaiting = math.min(shownWaiting or n, n) end
+    return shownWaiting or n
 end
 -- Items we asked the game to load, and how many index builds have waited on
 -- each. Items that never load (bad IDs) are given up on after 3 tries.
 local pending = {}
+-- Items the game says don't exist (IDs from addon data that Forever doesn't
+-- have): never asked for again this session.
+local missing = {}
 local wantLoad   -- (below)
 
 -- Ask the game for an item's details (the research is looked at again
 -- when they arrive; see GET_ITEM_INFO_RECEIVED below).
 wantLoad = function(itemID)
+    if missing[itemID] then return end
     local tries = (pending[itemID] or 0) + 1
     if tries <= 3 then
         pending[itemID] = tries
@@ -996,14 +1004,14 @@ local function checkOwned(changed)
             if (ids[id] or (n and names[n])) then
                 -- (The find itself, or one sharing its name.)
                 for fid in pairs(ids) do
-                    if (fid == id or (n and C.GetItemInfo(fid) == n)) and owned(fid) then refresh() return end
+                    if (fid == id or (n and C.GetItemInfo(fid) == n)) and owned(fid) then refresh("owned " .. fid) return end
                 end
             end
         end
         return
     end
     for id in pairs(ids) do
-        if owned(id) then refresh() return end
+        if owned(id) then refresh("owned " .. id) return end
     end
 end
 ns:Listen("BAGS_CHANGED", function(changed)
@@ -1111,7 +1119,8 @@ end
 -- The research's answer as one string, to tell whether a rebuild changed
 -- anything the pages show (and skip the redraw when it didn't).
 local function answerSig(memo, counts)
-    local parts = { provisional and "p" or "s", tostring(waiting) }
+    -- (The count of items loading only while it's shown: "Checking N items".)
+    local parts = { provisional and "p" or "s", provisional and tostring(waiting) or "" }
     for _, kind in ipairs(KINDS) do parts[#parts + 1] = tostring(counts and counts[kind]) end
     for _, slot in ipairs(D.SlotOrder) do
         local out = memo and memo[slot .. ":" .. PER_KIND]
@@ -1166,7 +1175,12 @@ worker:SetScript("OnUpdate", function(self)
         rebuild = nil
         -- Still loading lots of items: keep showing the last settled answer
         -- (no reshuffling); with none yet, the pages say "Checking...".
-        if waiting > LOADING then loadSince = loadSince or GetTime() else loadSince = nil end
+        -- (Only items beyond those that were stuck last time count: after the
+        -- one-minute give-up the lists stay held back for a later burst, as
+        -- the game forgets items and they reload, instead of showing a pass
+        -- with every unloaded dungeon drop missing.)
+        stuckWaiting = math.min(stuckWaiting, waiting)
+        if waiting - stuckWaiting > LOADING then loadSince = loadSince or GetTime() else loadSince = nil end
         local loading = loadSince ~= nil and (GetTime() - loadSince) < LOAD_GIVE_UP
         if loading and (savedShown or (index and not provisional)) then
             -- Keep the settled (or saved) lists on screen; the new candidates
@@ -1175,6 +1189,7 @@ worker:SetScript("OnUpdate", function(self)
         else
             index, R.Counts, R.memo = idx, counts, memo
             provisional = loading
+            if not loading then stuckWaiting, loadSince = waiting, nil end
             savedShown = false
             -- A settled answer: saved for the next login (Phase 3), and
             -- told to those waiting for it (the dungeon you're in).
@@ -1187,11 +1202,17 @@ worker:SetScript("OnUpdate", function(self)
         if loading then
             -- Look again soon (items keep arriving), rather than waiting
             -- for the 20-second arrival rebuild.
-            ns:Debounce("research-settle", 3, function() refresh() end)
+            ns:Debounce("research-settle", 3, function() refresh("settle") end)
         end
         if not dirty then self:Hide() end
         -- Redraw only when the answer is different from the one on screen.
         local sig = answerSig(R.memo, R.Counts)
+        if ns.dev then
+            local n = { quest = 0, dungeon = 0, ah = 0, craft = 0 }
+            for _, out in pairs(R.memo or {}) do for k, l in pairs(out) do n[k] = (n[k] or 0) + #l end end
+            ns.Trace("pass", (R.memo == memo) and "shown" or "kept", "waiting " .. waiting .. (loading and " loading" or "") .. (provisional and " prov" or "") .. (savedShown and " saved" or ""),
+                string.format("q%d d%d ah%d c%d", n.quest, n.dungeon, n.ah, n.craft), sig ~= lastAnswer and "CHANGED" or "same")
+        end
         if sig ~= lastAnswer then
             lastAnswer = sig
             if ns.RefreshUI then ns.RefreshUI("RESEARCH") end
@@ -1202,7 +1223,8 @@ end)
 -- only while the window (or its docked panel) is open; opening it brings
 -- the research up to date. Tooltips, the Character window's slot hover and
 -- dungeon arrival only read the last answer, so nothing runs while you just play.
-refresh = function()
+refresh = function(why)
+    if ns.dev then ns.Trace("refresh", why) end
     dirty = true
     if windowOpen() then worker:Show() end
 end
@@ -1310,6 +1332,7 @@ trySaved = function()
         end
     end
     R.memo, savedShown, savedSig, lastAnswer = memo, true, sig, nil
+    if ns.dev then ns.Trace("saved answer shown") end
 end
 -- Saved after a fresh answer settles, for the signature it was worked out for.
 saveLastGear = function(sig)
@@ -1744,7 +1767,7 @@ function R.MissingData()
     if #missing > 0 then
         hints[#hints + 1] = "Crafting: open your " .. table.concat(missing, " and ") .. " window once so craftable gear can be suggested."
     end
-    if waiting > 0 then hints[#hints + 1] = "Checking " .. R.WaitingShown() .. " items; this page fills in as they load." end
+    if waiting - stuckWaiting > 0 then hints[#hints + 1] = "Checking " .. R.WaitingShown() .. " items; this page fills in as they load." end
     return hints
 end
 
@@ -1754,26 +1777,29 @@ end
 -- at most every 20 seconds once settled (each rebuild redoes every slot's
 -- research), and every 5 while lots are still loading after login.
 local lastArrivalRebuild = 0
-ns:On("GET_ITEM_INFO_RECEIVED", function(_, itemID)
+ns:On("GET_ITEM_INFO_RECEIVED", function(_, itemID, success)
+    -- (An item the game doesn't have: drop it, and don't redo the research
+    -- for it. Clearing it here made it asked for again every 5 seconds.)
+    if itemID and success == false and pending[itemID] then missing[itemID] = true return end
     if itemID and pending[itemID] then
         pending[itemID] = nil
-        local gap = (waiting > LOADING) and 5 or 20
+        local gap = (waiting - stuckWaiting > LOADING) and 5 or 20
         local wait = math.max(2, gap - (GetTime() - lastArrivalRebuild))
         ns:Debounce("research", wait, function()
             lastArrivalRebuild = GetTime()
-            refresh()   -- (the page redraws when the rebuild finishes, if anything changed)
+            refresh("arrived")   -- (the page redraws when the rebuild finishes, if anything changed)
         end)
     end
 end)
-ns:On("EJ_LOOT_DATA_RECIEVED", function() refresh() end)
+ns:On("EJ_LOOT_DATA_RECIEVED", function() refresh("journal") end)
 -- What the research reads: candidates (above), your gear and level, spec,
 -- prices, recipes learned and the quest log (Quests.lua calls Invalidate
 -- when its quests change).
-ns:Listen("PRICES_CHANGED", function() refresh() end)
-ns:Listen("GEAR_CHANGED", function() refresh() end)
-ns:Listen("SPEC_CHANGED", function() refresh() end)
-ns:Listen("SPELLBOOK_CHANGED", function() refresh() end)   -- (a weapon or armor skill learned)
-function R.Invalidate() refresh() end
+ns:Listen("PRICES_CHANGED", function() refresh("prices") end)
+ns:Listen("GEAR_CHANGED", function() refresh("gear") end)
+ns:Listen("SPEC_CHANGED", function() refresh("spec") end)
+ns:Listen("SPELLBOOK_CHANGED", function() refresh("spellbook") end)   -- (a weapon or armor skill learned)
+function R.Invalidate(why) refresh(why or "invalidate") end
 -- Profession rescans happen after every craft; crafting sources only change
 -- when you learn a recipe (on any of your characters).
 local lastLearned
@@ -1784,7 +1810,7 @@ ns:Listen("RECIPES_CHANGED", function()
             for _, r in pairs(rec.list or {}) do if r.learned ~= false then n = n + 1 end end
         end
     end
-    if n ~= lastLearned then lastLearned = n refresh() end
+    if n ~= lastLearned then lastLearned = n refresh("recipes") end
 end)
 
 ----------------------------------------------------------------------

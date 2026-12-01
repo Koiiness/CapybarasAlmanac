@@ -405,7 +405,8 @@ local openProcCache = ns.NewCache(ns.ITEM_CACHE)
 -- The generation number stops a comparison that was underway when it was
 -- emptied from being kept.
 local compareCache, compareGen = ns.NewCache(ns.ITEM_CACHE), 0
-local function forgetComparisons()
+local function forgetComparisons(why)
+    if ns.dev then ns.Trace("comparisons wiped", type(why) == "string" and why or "") end
     compareCache:Wipe()
     compareGen = compareGen + 1
 end
@@ -441,8 +442,9 @@ local function effectContext()
     local key = tostring(spec and spec.name) .. "|" .. tostring(spec and spec.w)
     if key == ctxSpec and mh == ctxMH then return end
     ctxSpec, ctxMH = key, mh
+    if ns.dev then ns.Trace("item stats wiped", key, mh) end
     statCache:Wipe() partialCache:Wipe() effectCache:Wipe() openProcCache:Wipe()
-    forgetComparisons()
+    forgetComparisons("context")
     ctx.class, ctx.spec, ctx.role = myClass(), spec.name, spec.w
     ctx.mhDps, ctx.mhSpeed, ctx.mhSub = nil, nil, nil
     if mh then
@@ -926,15 +928,15 @@ function G.Compare(link)
     end
     return cmp
 end
-ns:Listen("GEAR_CHANGED", forgetComparisons)
-ns:Listen("SPEC_CHANGED", forgetComparisons)
-ns:Listen("LEVEL_CHANGED", forgetComparisons)
+ns:Listen("GEAR_CHANGED", function() forgetComparisons("GEAR_CHANGED") end)
+ns:Listen("SPEC_CHANGED", function() forgetComparisons("SPEC_CHANGED") end)
+ns:Listen("LEVEL_CHANGED", function() forgetComparisons("LEVEL_CHANGED") end)
 -- Right away when you swap an item (GEAR_CHANGED follows half a second later).
-ns:On("PLAYER_EQUIPMENT_CHANGED", forgetComparisons)
+ns:On("PLAYER_EQUIPMENT_CHANGED", function() forgetComparisons("PLAYER_EQUIPMENT_CHANGED") end)
 -- A weapon skill or armor proficiency learned changes what you can use.
-ns:On("LEARNED_SPELL_IN_TAB", forgetComparisons)
-ns:On("LEARNED_SPELL_IN_SKILL_LINE", forgetComparisons)
-ns:Listen("SPELLBOOK_CHANGED", forgetComparisons)
+ns:On("LEARNED_SPELL_IN_TAB", function() forgetComparisons("LEARNED_SPELL_IN_TAB") end)
+ns:On("LEARNED_SPELL_IN_SKILL_LINE", function() forgetComparisons("LEARNED_SPELL_IN_SKILL_LINE") end)
+ns:Listen("SPELLBOOK_CHANGED", function() forgetComparisons("SPELLBOOK_CHANGED") end)
 
 -- SPELLS_CHANGED fires on every stance, form or stealth change. What it can
 -- really change: which armor and weapon skills you know, and the spells in
