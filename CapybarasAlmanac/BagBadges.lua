@@ -120,7 +120,7 @@ local function badge(button)
     local touch = ns.db.settings.touch
     local size = touch and 18 or 14
     f:SetSize(size, size)
-    f:SetPoint("TOPRIGHT", 2, 0)   -- the glyphs have see-through padding on their right
+    f:SetPoint("TOPRIGHT", 2, -2)   -- the glyphs have see-through padding on their right
     local shadow = f:CreateTexture(nil, "BORDER")
     shadow:SetSize(size, size)
     shadow:SetPoint("CENTER", 1, -1)

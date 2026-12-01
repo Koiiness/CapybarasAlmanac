@@ -423,8 +423,11 @@ end
 -- the row shows them underneath; tapping again closes it.
 local rowIndex = 0
 local openRows = {}
+local noteLink   -- (defined below, before any page is drawn)
 function P.Row(opts)
     if sec.skipping then return end
+    if noteLink then noteLink(opts.link) noteLink(opts.title) noteLink(opts.sub) end
+
     local expandable = opts.key and (opts.more or opts.actions or opts.moreTable) and true or false
     if expandable then
         local key = current .. ":" .. opts.key
@@ -3024,8 +3027,22 @@ end
 
 -- A redraw has been asked for (see ns.RefreshUI); drawing the page answers it.
 local redrawWanted = false
+-- Items drawn before the game had their details (a garbled or empty name):
+-- the page redraws once they arrive (see GET_ITEM_INFO_RECEIVED below).
+local sawUnloaded = false
+noteLink = function(link)
+    if type(link) ~= "string" then return end
+    for id, name in link:gmatch("|Hitem:(%d+)[^|]*|h%[(.-)%]|h") do
+        if name == "" or not ns.C.GetItemInfo(tonumber(id)) then
+            sawUnloaded = true
+            ns.C.RequestLoad(tonumber(id))
+        end
+    end
+end
+ns.NoteLink = noteLink
 local renderPage
 renderPage = function()
+    sawUnloaded = false
     if not (frame and frame:IsShown() and ns.char) then return end
     redrawWanted = false
     resetPools()
@@ -3108,11 +3125,19 @@ local function redrawIfWanted()
 end
 ns.RefreshUI = function(reason)
     if not (frame and frame:IsShown()) then return end   -- drawn when it opens
-    local needs = reason and PAGE_NEEDS[current]
+    local needs = reason and reason ~= "ITEMINFO" and PAGE_NEEDS[current]
     if needs and not needs[reason] then return end
     redrawWanted = true
     ns:Debounce("ui", 0.1, redrawIfWanted)
 end
+
+-- An item the page showed half-loaded just arrived: redraw (gathered, at
+-- most twice a second while many arrive).
+ns:On("GET_ITEM_INFO_RECEIVED", function()
+    if sawUnloaded and frame and frame:IsShown() then
+        ns:Debounce("ui-iteminfo", 0.5, function() if sawUnloaded then ns.RefreshUI("ITEMINFO") end end)
+    end
+end)
 
 -- Shows the window and draws its page, once: opening it draws it (OnShow);
 -- when it's already open, it's drawn here.
