@@ -1,11 +1,14 @@
 -- QuestDB: quests you haven't picked up yet whose rewards are gear, from
 -- QuestieDB (installed with Questie). Read through its public API
--- (_G.LibQuestieDB); nothing is copied into saved data.
+-- (_G.LibQuestieDB). Only a compact index of IDs is saved (ns.db.questIndex,
+-- ns.db.patternNames); names and details are read from QuestieDB when shown.
 --
--- Once per session, in small batches so the game doesn't stutter, it walks
--- QuestieDB's items, keeps armor and weapons near your level that a quest
--- rewards, and keeps the quests your race and class can take and haven't
--- completed. Gear research then scores those items like any other source.
+-- Once per QuestieDB version (and when you reach levels it hasn't covered),
+-- in small batches so the game doesn't stutter, it walks QuestieDB's items,
+-- keeps armor and weapons a quest rewards, and saves them by required
+-- level. After that, a login or level-up only filters that list: the quests
+-- your race and class can take and haven't completed, near your level. Gear
+-- research then scores those items like any other source.
 local _, ns = ...
 local C = ns.C
 local QD = {}
@@ -94,6 +97,132 @@ function QD.Info(qid)
     return info
 end
 
+----------------------------------------------------------------------
+-- Saved quest index (ns.db.questIndex): what never changes in QuestieDB,
+-- so a level-up (or the next login) only filters it again instead of
+-- reading all of QuestieDB:
+--   rewards: armor and weapons a quest rewards, by required level
+--   zones[faction]: quests your faction can take, with level, zone and
+--            required level
+-- Only levels within reach of your characters are kept (lo..hi); a level
+-- outside that window reads QuestieDB again once and widens it. Keyed by
+-- QuestieDB's version and size.
+----------------------------------------------------------------------
+local INDEX_VERSION = 1
+local B36 = function(n) return ns.B36(n) end
+local function dbKey(n) return ns.AddOnVersion("QuestieDB") .. ":" .. tostring(n) end
+local function questIndex()
+    local t = ns.db.questIndex
+    if type(t) ~= "table" or t.v ~= INDEX_VERSION then
+        t = { v = INDEX_VERSION }
+        ns.db.questIndex = t
+    end
+    return t
+end
+-- A saved part, if it's for this QuestieDB and covers levels lo..hi.
+local function savedPart(part, key, lo, hi)
+    if type(part) ~= "table" or part.key ~= key or type(part.data) ~= "string" then return end
+    local plo, phi = tonumber(part.lo), tonumber(part.hi)
+    if not (plo and phi) or plo > lo or phi < hi then return end
+    return part
+end
+-- The levels your characters (of this faction, when given) are at.
+local function charLevels(faction)
+    local lo, hi = UnitLevel("player"), UnitLevel("player")
+    for _, c in pairs(ns.db.chars or {}) do
+        if type(c) == "table" and tonumber(c.level) and (not faction or c.faction == faction) then
+            lo, hi = math.min(lo, c.level), math.max(hi, c.level)
+        end
+    end
+    return lo, hi
+end
+QD.CharLevels = charLevels
+
+-- rewards.data: "rl=id,id|rl=id,id" (base 36). Item IDs with required level in [from, to].
+local function unpackRewards(data, from, to)
+    local out = {}
+    for rl, list in data:gmatch("([%w]+)=([^|]*)") do
+        local l = tonumber(rl, 36)
+        if l and l >= from and l <= to then
+            for id in list:gmatch("[%w]+") do out[#out + 1] = tonumber(id, 36) end
+        end
+    end
+    return out
+end
+local function packRewards(byLevel)
+    local levels, parts = {}, {}
+    for rl in pairs(byLevel) do levels[#levels + 1] = rl end
+    table.sort(levels)
+    for _, rl in ipairs(levels) do
+        local ids = byLevel[rl]
+        table.sort(ids)
+        local enc = {}
+        for i, id in ipairs(ids) do enc[i] = B36(id) end
+        parts[#parts + 1] = B36(rl) .. "=" .. table.concat(enc, ",")
+    end
+    return table.concat(parts, "|")
+end
+-- zones data: "ql=zone:q,q.req;zone:q|ql=..." (base 36). The required level
+-- is kept only when it can matter (above the quest's level - 3).
+local function unpackZones(data, from, to, each)
+    for ql, rest in data:gmatch("([%w]+)=([^|]*)") do
+        local l = tonumber(ql, 36)
+        if l and l >= from and l <= to then
+            for zone, list in rest:gmatch("([%w]+):([^;]*)") do
+                local z = tonumber(zone, 36)
+                for q, req in list:gmatch("([%w]+)%.?([%w]*)") do
+                    each(tonumber(q, 36), l, req ~= "" and tonumber(req, 36) or 0, z)
+                end
+            end
+        end
+    end
+end
+local function packZones(entries)
+    local byLevel = {}
+    for _, e in ipairs(entries) do
+        local q, ql, req, zone = e[1], e[2], e[3], e[4]
+        local zs = byLevel[ql] or {}
+        byLevel[ql] = zs
+        zs[zone] = zs[zone] or {}
+        table.insert(zs[zone], { q, req })
+    end
+    local levels, parts = {}, {}
+    for ql in pairs(byLevel) do levels[#levels + 1] = ql end
+    table.sort(levels)
+    for _, ql in ipairs(levels) do
+        local zones, zparts = {}, {}
+        for z in pairs(byLevel[ql]) do zones[#zones + 1] = z end
+        table.sort(zones)
+        for _, z in ipairs(zones) do
+            local list = byLevel[ql][z]
+            table.sort(list, function(a, b) return a[1] < b[1] end)
+            local enc = {}
+            for i, x in ipairs(list) do enc[i] = B36(x[1]) .. ((x[2] > ql - 3) and ("." .. B36(x[2])) or "") end
+            zparts[#zparts + 1] = B36(z) .. ":" .. table.concat(enc, ",")
+        end
+        parts[#parts + 1] = B36(ql) .. "=" .. table.concat(zparts, ";")
+    end
+    return table.concat(parts, "|")
+end
+QD.PackRewards, QD.UnpackRewards, QD.PackZones, QD.UnpackZones = packRewards, unpackRewards, packZones, unpackZones
+
+-- Runs fn(item) over a list a slice per frame (at most ~2 ms), then done().
+local function sliced(label, list, fn, done)
+    local i, ticker = 0, nil
+    ticker = C_Timer.NewTicker(0.05, ns.Timed(label, function()
+        if InCombatLockdown() then return end
+        local n, stopAt = 0, ns.Now() + 2
+        while i < #list and n < 150 and ns.Now() < stopAt do
+            i, n = i + 1, n + 1
+            pcall(fn, list[i])
+        end
+        if i >= #list then
+            ticker:Cancel()
+            done()
+        end
+    end))
+end
+
 local scanning = false
 function QD.StartScan()
     if scanning or QD.rewards then return end
@@ -110,42 +239,50 @@ function QD.StartScan()
     scanning = true
     QD.status = "reading quests..."
     local level = UnitLevel("player")
+    local from, to = level - 10, math.min(60, level + 5)
     local cm, rm = masks()
     local I = L.Item
-    local out, i = {}, 0
-    local ticker
-    ticker = C_Timer.NewTicker(0.05, ns.Timed("background scan: quest rewards", function()
-        if InCombatLockdown() then return end
-        local n = 0
-        local stopAt = ns.Now() + 2   -- at most ~2 ms per frame
-        while i < #ids and n < 150 and ns.Now() < stopAt do
-            i, n = i + 1, n + 1
-            local id = ids[i]
-            pcall(function()
-                local cls = I.class(id)
-                if cls == 2 or cls == 4 then
-                    local rl = I.requiredLevel(id) or 0
-                    if rl <= level + 5 and rl >= level - 10 then
-                        local quests = I.questRewards(id)
-                        for _, q in ipairs(quests or {}) do
-                            if QD.Available(q, cm, rm) then
-                                out[#out + 1] = { item = id, quest = q }
-                                C.RequestLoad(id)
-                            end
-                        end
-                    end
-                end
-            end)
+    local out = {}
+    -- A gear item a quest rewards, at a level near yours: the quests you can take.
+    local function consider(id)
+        for _, q in ipairs(I.questRewards(id) or {}) do
+            if QD.Available(q, cm, rm) then
+                out[#out + 1] = { item = id, quest = q }
+                C.RequestLoad(id)
+            end
         end
-        if i >= #ids then
-            ticker:Cancel()
-            scanning = false
-            QD.rewards = out
-            QD.status = #out .. " quest rewards near your level"
-            if ns.Research then ns.Research.Invalidate() end
-            if ns.RefreshUI then ns.RefreshUI("QUESTDB") end   -- (Questie's status line)
+    end
+    local function finish()
+        scanning = false
+        QD.rewards = out
+        QD.status = #out .. " quest rewards near your level"
+        if ns.Research then ns.Research.Invalidate() end
+        if ns.RefreshUI then ns.RefreshUI("QUESTDB") end   -- (Questie's status line)
+    end
+    local key = dbKey(#ids)
+    local saved = savedPart(questIndex().rewards, key, math.max(0, from), to)
+    if saved then
+        sliced("background scan: quest rewards (saved)", unpackRewards(saved.data, from, to), consider, finish)
+        return
+    end
+    -- Read every QuestieDB item once; keep the ones for your characters' levels.
+    local cLo, cHi = charLevels()
+    local lo, hi = math.max(0, math.min(cLo, level) - 10), math.min(60, math.max(cHi, level) + 15)
+    local byLevel = {}
+    sliced("background scan: quest rewards", ids, function(id)
+        local cls = I.class(id)
+        if cls == 2 or cls == 4 then
+            local rl = I.requiredLevel(id) or 0
+            if rl >= lo and rl <= hi and I.questRewards(id) then
+                byLevel[rl] = byLevel[rl] or {}
+                table.insert(byLevel[rl], id)
+                if rl <= to and rl >= from then consider(id) end
+            end
         end
-    end))
+    end, function()
+        questIndex().rewards = { key = key, lo = lo, hi = hi, t = time(), data = packRewards(byLevel) }
+        finish()
+    end)
 end
 
 -- Start a little after login; rescan when you level up or finish a quest.
@@ -182,13 +319,58 @@ function QD.StartZoneScan()
     local faction = UnitFactionGroup("player")
     local myFaction = faction == "Horde" and "H" or "A"
     local cm, rm = masks()
-    local byZone, i = {}, 0
+    local byZone = {}
+    -- Worth doing now: not gray, not more than 3 levels above you, one you
+    -- can take and haven't done, and not already in your log.
+    local function consider(q, ql, req, zone)
+        if not (ql >= level - 3 and ql <= level + 3 and req <= level) then return end
+        if QD.Available(q, cm, rm) then
+            local inLog = C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(q)
+            if not inLog then
+                local z = byZone[zone]
+                if not z then z = { area = zone, quests = {} } byZone[zone] = z end
+                z.quests[#z.quests + 1] = q
+            end
+        end
+    end
+    local function finish()
+        zoneScanning = false
+        local list = {}
+        local hostileZones = ns.db.zoneLevels and ns.db.zoneLevels[faction] and ns.db.zoneLevels[faction].hostile or {}
+        for area, z in pairs(byZone) do
+            z.name = areaName(area) or ("Zone " .. area)
+            if not hostileZones[area] and isLevelingZone(z.name) then
+                z.count = #z.quests
+                list[#list + 1] = z
+            end
+        end
+        table.sort(list, function(a, b)
+            if a.count ~= b.count then return a.count > b.count end
+            return a.name < b.name
+        end)
+        QD.zones = list
+        if ns.RefreshUI then ns.RefreshUI("QUESTDB") end
+    end
     -- Forever zone level ranges come from the same pass (levels of every quest
     -- in each zone). Quests don't change, so this is worked out once per
     -- Questie database and kept (ns.db.zoneLevels).
     local zl = ns.db.zoneLevels and ns.db.zoneLevels[faction]
     local ZONE_VERSION = 4   -- bump to work zone levels out again
-    local levelsByZone = (not zl or zl.n ~= #ids or zl.v ~= ZONE_VERSION) and {} or nil
+    local levelsByZone = (type(zl) ~= "table" or zl.n ~= #ids or zl.v ~= ZONE_VERSION) and {} or nil
+    -- The saved quest index answers when it covers your level.
+    local key = dbKey(#ids)
+    local zones = questIndex().zones
+    local saved = not levelsByZone and type(zones) == "table" and savedPart(zones[faction], key, math.max(1, level - 3), level + 3)
+    if saved then
+        local list = {}
+        unpackZones(saved.data, level - 3, level + 3, function(q, ql, req, zone) list[#list + 1] = { q, ql, req, zone } end)
+        sliced("background scan: zones (saved)", list, function(e) consider(e[1], e[2], e[3], e[4]) end, finish)
+        return
+    end
+    -- Read every QuestieDB quest; keep the ones for your characters' levels.
+    local cLo, cHi = charLevels(faction)
+    local lo, hi = math.max(1, math.min(cLo, level) - 3), math.min(63, math.max(cHi, level) + 13)
+    local static = {}
     -- Which faction each zone's quests are for, to leave out the other
     -- faction's zones (Elwynn Forest for the Horde, Durotar for the Alliance).
     local sides = levelsByZone and {} or nil
@@ -204,105 +386,74 @@ function QD.StartZoneScan()
         local f = npc and N.friendlyToFaction and N.friendlyToFaction(npc)
         if f == "A" or f == "H" then return f end
     end
-    local ticker
-    ticker = C_Timer.NewTicker(0.05, ns.Timed("background scan: zones", function()
-        if InCombatLockdown() then return end
-        local n = 0
-        local stopAt = ns.Now() + 2   -- at most ~2 ms per frame
-        while i < #ids and n < 120 and ns.Now() < stopAt do
-            i, n = i + 1, n + 1
-            local q = ids[i]
-            pcall(function()
-                local ql, req = Q.questLevel(q), Q.requiredLevel(q) or 0
-                if not ql or ql <= 0 then return end
-                local nowish = ql >= level - 3 and ql <= level + 3 and req <= level
-                if not (nowish or levelsByZone) then return end
-                local starters = Q.startedBy(q)
-                local npc = starters and starters[1] and starters[1][1]
-                -- Skip quests given by NPCs hostile to your faction.
-                local friendly = not npc or not N.friendlyToFaction or (N.friendlyToFaction(npc) or "AH"):find(myFaction, 1, true)
-                -- Where the quest takes place; the quest giver's zone only when unknown
-                -- (class quests from city trainers would otherwise land in the city).
-                local where = Q.zoneOrSort(q)
-                local zone = (where and where > 0 and where) or (npc and N.zoneID(npc))
-                if not (zone and zone > 0) then return end
-                local side = questSide(q, npc)
-                if sides and side then
-                    local z = sides[zone] or { A = 0, H = 0 }
-                    z[side] = z[side] + 1
-                    sides[zone] = z
-                end
-                if not friendly or side == otherFaction then return end
-                if levelsByZone and ql <= 60 and not (Q.requiredClasses and (Q.requiredClasses(q) or 0) > 0)
-                    and not (Q.requiredSkill and Q.requiredSkill(q)) then
-                    local t = levelsByZone[zone] or {}
-                    t[#t + 1] = ql
-                    levelsByZone[zone] = t
-                end
-                -- Worth doing now: not gray, not more than 3 levels above you.
-                if nowish and QD.Available(q, cm, rm) then
-                    local inLog = C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(q)
-                    if not inLog then
-                        local z = byZone[zone]
-                        if not z then z = { area = zone, quests = {} } byZone[zone] = z end
-                        z.quests[#z.quests + 1] = q
-                    end
-                end
-            end)
+    sliced("background scan: zones", ids, function(q)
+        local ql, req = Q.questLevel(q), Q.requiredLevel(q) or 0
+        if not ql or ql <= 0 then return end
+        local keep = ql >= lo and ql <= hi
+        if not (keep or levelsByZone) then return end
+        local starters = Q.startedBy(q)
+        local npc = starters and starters[1] and starters[1][1]
+        -- Skip quests given by NPCs hostile to your faction.
+        local friendly = not npc or not N.friendlyToFaction or (N.friendlyToFaction(npc) or "AH"):find(myFaction, 1, true)
+        -- Where the quest takes place; the quest giver's zone only when unknown
+        -- (class quests from city trainers would otherwise land in the city).
+        local where = Q.zoneOrSort(q)
+        local zone = (where and where > 0 and where) or (npc and N.zoneID(npc))
+        if not (zone and zone > 0) then return end
+        local side = questSide(q, npc)
+        if sides and side then
+            local z = sides[zone] or { A = 0, H = 0 }
+            z[side] = z[side] + 1
+            sides[zone] = z
         end
-        if i >= #ids then
-            ticker:Cancel()
-            zoneScanning = false
-            if levelsByZone then
-                local zones, hostile = {}, {}
-                for area, z in pairs(sides) do
-                    -- Mostly the other faction's quests: their territory.
-                    if z[otherFaction] >= 5 and z[myFaction] < z[otherFaction] * 0.25 then hostile[area] = true end
-                end
-                for area, t in pairs(levelsByZone) do
-                    local name = areaName(area) or ("Zone " .. area)
-                    if #t >= 10 and not hostile[area] and isLevelingZone(name) then
-                        table.sort(t)
-                        -- The zone's core band: the narrowest level range holding 60% of
-                        -- its quests. Big zones like The Barrens also have a few quests
-                        -- for much higher levels; those don't stretch the range.
-                        local need = math.max(1, math.ceil(#t * 0.6))
-                        local lo, hi = t[1], t[#t]
-                        for i = 1, #t - need + 1 do
-                            local j = i + need - 1
-                            if t[j] - t[i] < hi - lo then lo, hi = t[i], t[j] end
-                        end
-                        -- Quests spread over every level: a hub, not a leveling zone.
-                        if hi - lo <= 15 then
-                            zones[#zones + 1] = { name = name, lo = lo, hi = math.max(hi, lo + 2), quests = #t }
-                        end
+        if not friendly or side == otherFaction then return end
+        if levelsByZone and ql <= 60 and not (Q.requiredClasses and (Q.requiredClasses(q) or 0) > 0)
+            and not (Q.requiredSkill and Q.requiredSkill(q)) then
+            local t = levelsByZone[zone] or {}
+            t[#t + 1] = ql
+            levelsByZone[zone] = t
+        end
+        if keep then static[#static + 1] = { q, ql, req, zone } end
+        consider(q, ql, req, zone)
+    end, function()
+        if levelsByZone then
+            local zones, hostile = {}, {}
+            for area, z in pairs(sides) do
+                -- Mostly the other faction's quests: their territory.
+                if z[otherFaction] >= 5 and z[myFaction] < z[otherFaction] * 0.25 then hostile[area] = true end
+            end
+            for area, t in pairs(levelsByZone) do
+                local name = areaName(area) or ("Zone " .. area)
+                if #t >= 10 and not hostile[area] and isLevelingZone(name) then
+                    table.sort(t)
+                    -- The zone's core band: the narrowest level range holding 60% of
+                    -- its quests. Big zones like The Barrens also have a few quests
+                    -- for much higher levels; those don't stretch the range.
+                    local need = math.max(1, math.ceil(#t * 0.6))
+                    local zlo, zhi = t[1], t[#t]
+                    for i = 1, #t - need + 1 do
+                        local j = i + need - 1
+                        if t[j] - t[i] < zhi - zlo then zlo, zhi = t[i], t[j] end
+                    end
+                    -- Quests spread over every level: a hub, not a leveling zone.
+                    if zhi - zlo <= 15 then
+                        zones[#zones + 1] = { name = name, lo = zlo, hi = math.max(zhi, zlo + 2), quests = #t }
                     end
                 end
-                table.sort(zones, function(a, b)
-                    if a.lo ~= b.lo then return a.lo < b.lo end
-                    return a.name < b.name
-                end)
-                ns.db.zoneLevels = ns.db.zoneLevels or {}
-                ns.db.zoneLevels[faction] = { n = #ids, v = ZONE_VERSION, t = time(), zones = zones, hostile = hostile }
-                ns:Recorded("zones", string.format("WoW: Forever level ranges for %d %s questing zones, from Questie's quests (done once).", #zones, faction))
             end
-            local list = {}
-            local hostileZones = ns.db.zoneLevels and ns.db.zoneLevels[faction] and ns.db.zoneLevels[faction].hostile or {}
-            for area, z in pairs(byZone) do
-                z.name = areaName(area) or ("Zone " .. area)
-                if not hostileZones[area] and isLevelingZone(z.name) then
-                    z.count = #z.quests
-                    list[#list + 1] = z
-                end
-            end
-            table.sort(list, function(a, b)
-                if a.count ~= b.count then return a.count > b.count end
+            table.sort(zones, function(a, b)
+                if a.lo ~= b.lo then return a.lo < b.lo end
                 return a.name < b.name
             end)
-            QD.zones = list
-            if ns.RefreshUI then ns.RefreshUI("QUESTDB") end
+            ns.db.zoneLevels = ns.db.zoneLevels or {}
+            ns.db.zoneLevels[faction] = { n = #ids, v = ZONE_VERSION, t = time(), zones = zones, hostile = hostile }
+            ns:Recorded("zones", string.format("WoW: Forever level ranges for %d %s questing zones, from Questie's quests (done once).", #zones, faction))
         end
-    end))
+        local qi = questIndex()
+        if type(qi.zones) ~= "table" then qi.zones = {} end
+        qi.zones[faction] = { key = key, lo = lo, hi = hi, t = time(), data = packZones(static) }
+        finish()
+    end)
 end
 
 ----------------------------------------------------------------------
@@ -345,20 +496,96 @@ function QD.BuildNameIndex()
     end))
 end
 
+-- Which pattern items teach a recipe is looked up by name, which needs
+-- QuestieDB's name index (slow to build). Each answer is saved
+-- (ns.db.patternNames, keyed by QuestieDB's version and size): the recipe
+-- name's hash -> the pattern item IDs, or "none". Later sessions answer from
+-- it without the index; vendors and drops are read by item ID, which is quick.
+local PATTERN_NAMES_VERSION = 1
+local savedNames   -- { pos = { hash = "id,id" }, neg = { hash = true } }, or false
+local function itemsKey()
+    local L = _G.LibQuestieDB
+    local ok, ids = pcall(L.Item.GetAllIds)
+    return (ok and type(ids) == "table") and dbKey(#ids) or nil
+end
+local function patternNames()
+    if savedNames ~= nil then return savedNames end
+    local key = itemsKey()
+    if not key then savedNames = false return false end
+    local t = ns.SavedCache("patternNames", PATTERN_NAMES_VERSION, key)
+    savedNames = { pos = ns.UnpackMap(t.pos), neg = {} }
+    if type(t.neg) == "string" then
+        for h in t.neg:gmatch("[%w]+") do savedNames.neg[h] = true end
+    end
+    return savedNames
+end
+-- Written back once, at logout (a few thousand short entries at most).
+local namesChanged = false
+ns:On("PLAYER_LOGOUT", function()
+    if not (namesChanged and savedNames) then return end
+    local t = ns.SavedCache("patternNames", PATTERN_NAMES_VERSION, itemsKey())
+    t.pos = ns.PackMap(savedNames.pos)
+    local neg = {}
+    for h in pairs(savedNames.neg) do neg[#neg + 1] = h end
+    table.sort(neg)
+    t.neg = table.concat(neg, ",")
+end)
+-- The saved pattern item IDs for a recipe: ids (or nil for "none"), and
+-- whether the saved answers knew.
+local function savedPatternIds(recipeName)
+    local sv = patternNames()
+    if not sv then return nil, false end
+    local h = ns.Hash36(recipeName)
+    local pos = sv.pos[h]
+    if pos then
+        local ids = {}
+        for id in pos:gmatch("[%w]+") do ids[#ids + 1] = tonumber(id, 36) end
+        -- (Checked against the pattern's name: a hash can be shared.)
+        local ok, name = pcall(_G.LibQuestieDB.Item.name, ids[1])
+        if ok and type(name) == "string" and name:sub(-#recipeName - 2) == ": " .. recipeName then return ids, true end
+        return nil, false
+    end
+    if sv.neg[h] then return nil, true end
+    return nil, false
+end
+local function rememberPatternIds(recipeName, ids)
+    local sv = patternNames()
+    if not sv then return end
+    local h = ns.Hash36(recipeName)
+    if ids then
+        local enc = {}
+        for i, id in ipairs(ids) do enc[i] = ns.B36(id) end
+        sv.pos[h], sv.neg[h] = table.concat(enc, ","), nil
+    elseif not sv.pos[h] then
+        sv.neg[h] = true
+    end
+    namesChanged = true
+end
+
 local sourceCache = {}
 function QD.ClearSourceCache() wipe(sourceCache) end
+-- Is where to get this recipe's pattern known without QuestieDB's name index?
+function QD.PatternKnown(recipeName)
+    if not (recipeName and QD.Has()) then return false end
+    if QD.nameIndexReady or sourceCache[recipeName] ~= nil then return true end
+    local _, known = savedPatternIds(recipeName)
+    return known
+end
 -- Returns { itemID, vendors = {..}, drops = {..}, quests = {..}, objects = {..}, favor = bool } or nil.
 function QD.PatternSources(recipeName)
     if not (recipeName and QD.Has()) then return end
-    if not QD.nameIndexReady then QD.BuildNameIndex() return end
     local cached = sourceCache[recipeName]
     if cached ~= nil then return cached or nil end
     local L = _G.LibQuestieDB
     local I, N, Q, O = L.Item, L.Npc, L.Quest, L.Object
-    local ids
-    for _, pre in ipairs(RECIPE_PREFIXES) do
-        local ok, r = pcall(I.IdsByName, pre .. recipeName)
-        if ok and r and #r > 0 then ids = r break end
+    local ids, known = savedPatternIds(recipeName)
+    if not known then
+        if not QD.nameIndexReady then QD.BuildNameIndex() return end
+        for _, pre in ipairs(RECIPE_PREFIXES) do
+            local ok, r = pcall(I.IdsByName, pre .. recipeName)
+            if ok and r and #r > 0 then ids = r break end
+        end
+        rememberPatternIds(recipeName, ids)
     end
     if not ids then sourceCache[recipeName] = false return end
     local myFaction = UnitFactionGroup("player") == "Horde" and "H" or "A"

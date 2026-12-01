@@ -229,6 +229,64 @@ local function applyDefaults(dst, src)
     end
 end
 
+----------------------------------------------------------------------
+-- Saved caches: facts the game data never changes (which quests reward
+-- gear, where a pattern comes from...), worked out once and kept for the
+-- account in ns.db.<name>. Each has our format version and a key naming the
+-- data it came from (QuestieDB's size, AtlasLoot's version); when either
+-- differs it starts over. They're small: numbers packed into short strings
+-- (base 36), and recipe names as a short hash.
+----------------------------------------------------------------------
+local B36 = "0123456789abcdefghijklmnopqrstuvwxyz"
+function ns.B36(n)
+    n = math.floor(tonumber(n) or 0)
+    if n < 0 then return "-" .. ns.B36(-n) end
+    local s = ""
+    repeat
+        local d = n % 36
+        s = B36:sub(d + 1, d + 1) .. s
+        n = (n - d) / 36
+    until n == 0
+    return s
+end
+-- A name as six base-36 characters (djb2 hash). Answers looked up by it are
+-- checked against the name where they can be.
+function ns.Hash36(s)
+    local h = 5381
+    for i = 1, #s do h = (h * 33 + s:byte(i)) % 2176782336 end   -- (36^6)
+    return ns.B36(h)
+end
+-- ns.db[name], started over unless it has this version and key.
+function ns.SavedCache(name, version, key)
+    local t = ns.db and ns.db[name]
+    if type(t) ~= "table" or t.v ~= version or t.key ~= key then
+        t = { v = version, key = key }
+        if ns.db then ns.db[name] = t end
+    end
+    return t
+end
+-- Another addon's version string ("v1.5.0"), or "?".
+function ns.AddOnVersion(addon)
+    local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    local ok, v = pcall(meta or error, addon, "Version")
+    return (ok and type(v) == "string" and v ~= "") and v or "?"
+end
+-- "k=v;k=v" <-> { k = v } (keys and values are short strings).
+function ns.UnpackMap(s)
+    local out = {}
+    if type(s) ~= "string" then return out end
+    for k, v in s:gmatch("([^=;]+)=([^;]*)") do out[k] = v end
+    return out
+end
+function ns.PackMap(t)
+    local keys = {}
+    for k in pairs(t) do keys[#keys + 1] = k end
+    table.sort(keys)
+    local parts = {}
+    for i, k in ipairs(keys) do parts[i] = k .. "=" .. tostring(t[k]) end
+    return table.concat(parts, ";")
+end
+
 local function realmName()
     local r = GetRealmName and GetRealmName()
     if not r or r == "" then r = GetNormalizedRealmName and GetNormalizedRealmName() end

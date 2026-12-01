@@ -30,6 +30,28 @@ The cost isn't one slow calculation. It's doing everything far more often than a
 4. **Pages only draw.** They read results that are already worked out. Heavy work runs in the background, a little per frame, and only when its inputs changed *and* someone will see it: the window is open, or a tooltip asked.
 5. **One redraw per change.** Changes are gathered for a moment (0.1 s) and the visible page redraws once, and only if something it shows changed.
 
+6. **Load late what isn't needed yet.** Big data tables, page frames, and work for tooltips and bag badges are loaded or built the first time something needs them, not at login. Candidates:
+   - the talent builds and explanations, class training data and AtlasLoot-derived tables, possibly as a load-on-demand part of the addon;
+   - each page's frames and lists;
+   - Questie and AtlasLoot lookups.
+
+   This rule applies only where measurement shows a real gain in login time, memory or smoothness.
+
+## Budgets
+
+"Lightweight" means these, checked with `/ca perf` (developer build) and a simulated session in the tests:
+
+| What | Budget |
+|---|---|
+| Idle, window closed | no timers, scans or tickers; only cheap event bookkeeping |
+| Login | under 50 ms of our own work before you open anything |
+| Opening a page | drawn once, under 16 ms |
+| Each game event (loot, bag change, XP) | under 1 ms, and only when it changes something shown |
+| Saved file | grows only with real facts; each saved table has a size cap |
+| Memory | every cache has a size limit or a clear end |
+
+Every timer, background scan, event handler and cache must have a stated reason, its staleness trigger, and its fetch scope (e.g. only near your level, only what's shown), or it goes.
+
 ## The change messages
 
 | Message | Fires only when | Fingerprint |

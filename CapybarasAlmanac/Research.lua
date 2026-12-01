@@ -102,6 +102,36 @@ function R.HasJournal()
         and C_EncounterJournal and C_EncounterJournal.GetLootInfoByIndex and true or false
 end
 
+-- Dungeon journal loot, saved per class: ns.db.journal = { v = 2, [classID] =
+-- { t, build, loot, instances } }. Read once per class and kept until the
+-- game's build changes (loot doesn't change otherwise).
+local JOURNAL_VERSION = 2
+local function gameBuild()
+    return GetBuildInfo and tostring((select(4, GetBuildInfo()))) or "?"
+end
+local function journalStore()
+    local j = ns.db.journal
+    if type(j) ~= "table" or j.v ~= JOURNAL_VERSION then
+        local old = type(j) == "table" and j or {}
+        j = { v = JOURNAL_VERSION }
+        -- Before: one class only, read again every 7 days. It moves into its
+        -- class's slot (counted as this build's if it was still fresh).
+        if type(old.loot) == "table" and type(old.class) == "number" then
+            local fresh = type(old.t) == "number" and time() - old.t < 7 * 86400
+            j[old.class] = { t = old.t, loot = old.loot, instances = old.instances, build = fresh and gameBuild() or nil }
+        end
+        ns.db.journal = j
+    end
+    return j
+end
+R.JournalStore = journalStore
+ns:Listen("READY", function() journalStore() end)   -- (moves an old save over at login)
+-- This class's journal loot (a list of { id, instance, boss }), or nil.
+local function journalLoot()
+    local e = journalStore()[select(3, UnitClass("player"))]
+    return type(e) == "table" and type(e.loot) == "table" and e.loot or nil
+end
+
 -- Reads every dungeon's loot for your class into ns.db.journal. Skipped
 -- while the journal window is open so it doesn't change what you're viewing.
 function R.ScanJournal()
@@ -129,14 +159,18 @@ function R.ScanJournal()
             i = i + 1
         end
     end
-    ns.db.journal = { t = time(), loot = loot, class = classID, instances = instances }
+    -- (Found nothing, e.g. the journal hadn't loaded yet: keep what we had.)
+    local old = journalStore()[classID]
+    if #loot == 0 and type(old) == "table" and type(old.loot) == "table" and #old.loot > 0 then return true end
+    journalStore()[classID] = { t = time(), build = gameBuild(), loot = loot, instances = instances }
     return true
 end
 
 ----------------------------------------------------------------------
 -- AtlasLoot Classic Forever (optional). Its dungeon module holds every
 -- dungeon and raid with bosses, items, Forever level ranges and drop rates.
--- Read into memory once per session; nothing is copied into saved data.
+-- Read into memory once per session; only the pattern-drop index (pattern
+-- name hash -> item ID) is saved, see R.PatternDrop.
 ----------------------------------------------------------------------
 local AL_MODULE = "AtlasLootClassic_DungeonsAndRaids"
 R.atlas = nil       -- list of { id, instance, boss, lo, hi, rate, raid }
@@ -223,10 +257,49 @@ function R.ScanAtlasLoot()
 end
 
 -- Where a pattern for this recipe drops, from AtlasLoot ("Pattern: X" items).
-local patternIndex
+-- Building the index needs every pattern's name, which loads slowly, so
+-- once complete it's saved (ns.db.patternDrops: recipe name hash -> pattern
+-- item ID, keyed by AtlasLoot's version and drop count) and later sessions
+-- answer from it without loading any names.
+local PATTERN_DROPS_VERSION = 1
+local patternIndex, savedDrops
+local function dropsKey() return ns.AddOnVersion("AtlasLootClassic") .. ":" .. #(R.atlas or {}) end
+local function savedDropMap()
+    if savedDrops then return savedDrops end
+    local t = ns.db.patternDrops
+    if type(t) == "table" and t.v == PATTERN_DROPS_VERSION and t.key == dropsKey() and type(t.map) == "string" then
+        savedDrops = ns.UnpackMap(t.map)
+    else
+        savedDrops = false
+    end
+    return savedDrops
+end
+local function saveDropIndex(index)
+    local map = {}
+    for short, e in pairs(index) do
+        if type(e) == "table" and e.id then map[ns.Hash36(short)] = ns.B36(e.id) end
+    end
+    local t = ns.SavedCache("patternDrops", PATTERN_DROPS_VERSION, dropsKey())
+    t.map = ns.PackMap(map)
+    t.t = time()
+    savedDrops = map
+end
 function R.PatternDrop(recipeName)
     if not recipeName or not R.atlas then return end
+    local key = recipeName:lower()
     if not patternIndex then
+        local saved = savedDropMap()
+        if saved then
+            local id = saved[ns.Hash36(key)]
+            id = id and tonumber(id, 36)
+            local e = id and R.atlasByItem[id]
+            if not e then return end
+            -- (Checked against the pattern's name when it's loaded.)
+            local name = C.GetItemInfo(id)
+            local short = name and name:match("^[^:]+: (.+)$")
+            if short and short:lower() ~= key then return end
+            return e
+        end
         patternIndex = {}
         local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
         for _, e in ipairs(R.atlas) do
@@ -242,8 +315,9 @@ function R.PatternDrop(recipeName)
                 end
             end
         end
+        if not patternIndex.__incomplete then saveDropIndex(patternIndex) end
     end
-    return patternIndex[recipeName:lower()]
+    return patternIndex[key]
 end
 -- Pattern names still loading: rebuild the pattern index once they've arrived.
 ns:On("GET_ITEM_INFO_RECEIVED", function()
@@ -263,9 +337,11 @@ local function ensureJournal()
     if not R.atlas then pcall(R.ScanAtlasLoot) end
     if journalTried then return end
     journalTried = true
-    local j = ns.db.journal
-    local classID = select(3, UnitClass("player"))
-    if j and j.class == classID and time() - (j.t or 0) < 7 * 86400 and #j.loot > 0 then return end
+    -- Read once per class and game build. (Instances but no loot: the
+    -- journal hadn't loaded yet, so it's read again next session.)
+    local e = journalStore()[select(3, UnitClass("player"))]
+    if type(e) == "table" and type(e.loot) == "table" and e.build == gameBuild()
+        and (#e.loot > 0 or (tonumber(e.instances) or 0) == 0) then return end
     pcall(R.ScanJournal)
 end
 
@@ -325,6 +401,8 @@ end)
 -- Candidate index: slot -> itemID -> { sources }
 ----------------------------------------------------------------------
 local index
+local savedShown = false   -- R.memo is the last answer saved at logout (see below)
+local trySaved             -- shows the saved answer when it still fits (below)
 local refresh   -- marks the research out of date (defined below)
 local kick      -- starts the background rebuild if it's out of date (below)
 local waiting = 0
@@ -334,13 +412,20 @@ function R.Waiting() return waiting end
 -- each. Items that never load (bad IDs) are given up on after 3 tries.
 local pending = {}
 
+local instantInfo = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 local function slotsFor(itemID)
+    -- Not something you wear (a potion from a recipe, a bag): skipped without
+    -- loading it. (The game knows this at once.)
+    if instantInfo then
+        local _, _, _, loc = instantInfo(itemID)
+        if loc ~= nil and not D.EquipSlots[loc] then return end
+    end
     local _, _, _, _, _, _, _, _, equipLoc = C.GetItemInfo(itemID)
     if equipLoc == nil then
         local tries = (pending[itemID] or 0) + 1
         if tries <= 3 then
             pending[itemID] = tries
-            if waiting < 300 then C.RequestLoad(itemID) end  -- load in batches
+            if waiting < 1500 then C.RequestLoad(itemID) end  -- load in batches
             waiting = waiting + 1
         end
         return
@@ -370,10 +455,28 @@ local function breathe()
     if ns.Now() > sliceEnd and coroutine.running() then coroutine.yield() end
 end
 
+-- Only candidates near your level are looked at, judged by what's known
+-- without loading the item: a dungeon's level range, a quest's level, an
+-- item's level when the game has it. (Everything AtlasLoot lists is ~3800
+-- items; loading them all made the first answer take a minute.) The band
+-- covers what the pages show: now, Coming soon (4-6 levels ahead), and the
+-- plan's dungeons "soon" (up to 8 levels ahead). It moves when you level.
+local BAND_BELOW, BAND_ABOVE = 10, 8
+R.Band = { below = BAND_BELOW, above = BAND_ABOVE }
+local function dungeonInBand(lo, hi, raid, level)
+    if lo and lo > level + BAND_ABOVE then return false end
+    if hi and hi < level - BAND_BELOW then return false end
+    -- Raids aren't somewhere to go before level 55 (see R.Reachable).
+    if raid and level < 55 then return false end
+    return true
+end
+R.DungeonInBand = dungeonInBand
 local function buildIndex()
     waiting = 0
     local counts = { quest = 0, dungeon = 0, ah = 0, craft = 0 }
     local bySlot = {}
+    local level = UnitLevel("player")
+    local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
     for _, q in ipairs(ns.Quests and ns.Quests.RewardItems() or {}) do
         if q.id then
             -- QuestieDB knows the quest's level and whether it's done in a dungeon.
@@ -392,7 +495,8 @@ local function buildIndex()
     -- Quests you haven't picked up yet (QuestieDB).
     for _, rw in ipairs(ns.QuestDB and ns.QuestDB.rewards or {}) do
         local ok, info = pcall(ns.QuestDB.Info, rw.quest)
-        if ok and info and not info.inLog then
+        local ql = ok and info and tonumber(info.level)
+        if ok and info and not info.inLog and not (ql and (ql < level - BAND_BELOW or ql > level + BAND_ABOVE)) then
             add(bySlot, rw.item, { kind = "quest", quest = info.name, questID = rw.quest, pickup = true, starter = info.starter,
                                    zone = info.zone, needs = info.needs, qlevel = info.level, req = info.req,
                                    dungeon = (function() local k, _, w = ns.Quests.GroupInfo(rw.quest) return k == "dungeon" and (w or "a dungeon") or nil end)(),
@@ -407,7 +511,9 @@ local function buildIndex()
         -- Dungeons deep in the other faction's land (The Deadmines for Horde).
         local home = D.DungeonFaction[e.instance]
         if home and myFaction and home ~= myFaction then side = home end
-        if not (side and myFaction and (side == "Alliance" or side == "Horde") and side ~= myFaction) then
+        -- (AtlasLoot gives every dungeon a range: one without is a raid or world boss.)
+        if not (side and myFaction and (side == "Alliance" or side == "Horde") and side ~= myFaction)
+            and dungeonInBand(e.lo, e.hi, e.raid or not e.lo, level) then
             add(bySlot, e.id, { kind = "dungeon", instance = e.instance, boss = e.boss, lo = e.lo, hi = e.hi, rate = e.rate,
                                 raid = e.raid, atlas = true })
             counts.dungeon = counts.dungeon + 1
@@ -415,7 +521,7 @@ local function buildIndex()
     end
     -- Forever's new dungeons (not loaded by AtlasLoot; see Data.lua).
     for _, d in ipairs(D.ForeverDungeons) do
-        for _, b in ipairs(d.loot or {}) do
+        for _, b in ipairs(dungeonInBand(d.lo, d.hi, d.raid, level) and d.loot or {}) do
             for _, id in ipairs(b[2]) do
                 if not R.atlasByItem[id] then
                     add(bySlot, id, { kind = "dungeon", instance = d.name, boss = b[1], lo = d.lo, hi = d.hi, raid = d.raid, atlas = true })
@@ -424,19 +530,23 @@ local function buildIndex()
             end
         end
     end
-    local j = ns.db.journal
-    for _, l in ipairs(j and j.loot or {}) do
-        local lo, hi = dungeonLevels(l.instance)
-        add(bySlot, l.id, { kind = "dungeon", instance = l.instance, boss = l.boss, lo = lo, hi = hi })
-        counts.dungeon = counts.dungeon + 1
+    for _, l in ipairs(journalLoot() or {}) do
+        local lo, hi
+        if type(l) == "table" then lo, hi = dungeonLevels(l.instance) end
+        if type(l) == "table" and type(l.id) == "number" and dungeonInBand(lo, hi, false, level) then
+            add(bySlot, l.id, { kind = "dungeon", instance = l.instance, boss = l.boss, lo = lo, hi = hi })
+            counts.dungeon = counts.dungeon + 1
+        end
     end
     for id, rec in pairs(ns.db.seenLoot or {}) do
         local lo, hi = dungeonLevels(rec.instance)
+        if dungeonInBand(lo, hi, false, level) then
         local kills = rec.boss and ns.db.seenKills and ns.db.seenKills[rec.boss]
         local observed = (kills and kills >= 3) and math.min(100, rec.n / kills * 100) or nil
         add(bySlot, id, { kind = "dungeon", instance = rec.instance, boss = rec.boss, lo = lo, hi = hi, seen = rec.n,
                           rate = observed, observed = observed ~= nil, kills = kills })
         counts.dungeon = counts.dungeon + 1
+        end
     end
     for key, char in pairs(ns.db.chars) do
         for prof, rec in pairs(char.recipes or {}) do
@@ -452,8 +562,16 @@ local function buildIndex()
     end
     for itemID in pairs(ns.db.prices) do
         breathe()
-        local classID = select(12, C.GetItemInfo(itemID))
+        -- Gear only (known without loading the item), and when its level is
+        -- known, near yours.
+        local classID = instant and select(6, instant(itemID))
+        local reqLevel
         if classID == nil or classID == 2 or classID == 4 then
+            local _, _, _, _, rl, _, _, _, _, _, _, cid = C.GetItemInfo(itemID)
+            classID, reqLevel = cid or classID, rl
+        end
+        if (classID == nil or classID == 2 or classID == 4)
+            and not (reqLevel and (reqLevel > level + 6 or reqLevel < level - 15)) then
             add(bySlot, itemID, { kind = "ah" })
             counts.ah = counts.ah + 1
         end
@@ -472,11 +590,22 @@ function R.BuildIndex()
 end
 function R.Ready() return index ~= nil end
 -- Settled: built, and not still waiting on lots of item details (which would
--- reshuffle the lists as they arrive). Gives up waiting after 15 seconds:
--- some items never load.
+-- reshuffle the lists as they arrive, and leave most slots empty). Gives up
+-- waiting after a minute: some items never load. Meanwhile the answer saved
+-- last session is shown when it still fits (see trySaved).
 local provisional, loadSince = false, nil
 local LOADING = 20
-function R.Settled() return index ~= nil and not provisional end
+local LOAD_GIVE_UP = 60
+function R.Settled()
+    if trySaved then trySaved() end
+    return savedShown or (index ~= nil and not provisional)
+end
+-- True while the pages show the answer saved last session (only the best
+-- find per slot; the full lists follow once the research has run).
+function R.FromSaved()
+    if trySaved then trySaved() end
+    return savedShown
+end
 
 -- The easiest way to get a recipe, in a few words ("trainer",
 -- "pattern sold by Gor'mak (The Barrens)", "pattern: world drop"), or nil.
@@ -485,7 +614,8 @@ function R.PatternWay(recipe, train)
     local QD = ns.QuestDB
     -- Still reading QuestieDB's item names: say nothing yet rather than a
     -- second-best answer that changes a minute later.
-    if QD and QD.Has and QD.Has() and not QD.nameIndexReady then
+    -- (Answers saved in an earlier session don't need the index.)
+    if QD and QD.Has and QD.Has() and not QD.nameIndexReady and not (QD.PatternKnown and QD.PatternKnown(recipe)) then
         if QD.BuildNameIndex then QD.BuildNameIndex() end   -- (starts it; the page redraws when it's ready)
         return nil
     end
@@ -672,6 +802,7 @@ end
 local PER_KIND = 3
 function R.ForSlot(slot, perKind)
     ensureJournal()
+    trySaved()
     perKind = perKind or 2
     local idx = R.BuildIndex()
     local key = slot .. ":" .. perKind
@@ -714,12 +845,14 @@ end
 local lastAnswer
 
 -- Background rebuild: the new index and every slot's lists, then swapped in.
-local rebuild, dirty, failedAt
+local rebuild, dirty, failedAt, rebuildSig
+local saveLastGear   -- (below)
 local worker = CreateFrame("Frame")
 worker:Hide()
 worker:SetScript("OnUpdate", function(self)
     if not rebuild then
         dirty = false
+        rebuildSig = R.GearSig()
         rebuild = coroutine.create(function()
             local idx, counts = buildIndex()
             local memo = {}
@@ -745,10 +878,20 @@ worker:SetScript("OnUpdate", function(self)
         -- Still loading lots of items: keep showing the last settled answer
         -- (no reshuffling); with none yet, the pages say "Checking...".
         if waiting > LOADING then loadSince = loadSince or GetTime() else loadSince = nil end
-        local loading = loadSince ~= nil and (GetTime() - loadSince) < 15
-        if not (loading and index and not provisional) then
+        local loading = loadSince ~= nil and (GetTime() - loadSince) < LOAD_GIVE_UP
+        if loading and (savedShown or (index and not provisional)) then
+            -- Keep the settled (or saved) lists on screen; the new candidates
+            -- already answer tooltips.
+            if savedShown or not index then index, R.Counts = idx, counts provisional = true end
+        else
             index, R.Counts, R.memo = idx, counts, memo
             provisional = loading
+            savedShown = false
+            -- A settled answer: saved for the next login (Phase 3).
+            if not loading then
+                local sig = rebuildSig
+                ns:Debounce("research-save", 1, function() saveLastGear(sig) end)
+            end
         end
         if loading then
             -- Look again soon (items keep arriving), rather than waiting
@@ -774,11 +917,143 @@ end
 kick = function()
     -- (After an error, wait a minute before trying again.)
     if failedAt and GetTime() - failedAt < 60 then return end
-    if (dirty or not index) and not worker:IsShown() then
+    -- (The answer saved last session stands until something it depends on changes.)
+    if (dirty or not (index or savedShown)) and not worker:IsShown() then
         dirty = true
         worker:Show()
     end
 end
+
+----------------------------------------------------------------------
+-- The last gear list, saved per character (ns.db.lastGear), so What to
+-- chase shows at once after login instead of "Checking your options...".
+-- It's the best find per slot with where to get it, kept with a signature
+-- of your level, spec and equipped items. It's shown only while those are
+-- the same, and replaced as soon as a fresh answer settles.
+----------------------------------------------------------------------
+local LASTGEAR_VERSION = 1
+local sigCache, sigAt
+-- Level, spec and the 19 equipped items (their item strings, so a name
+-- still loading doesn't change it).
+function R.GearSig()
+    local now = GetTime()
+    if sigCache and sigAt == now then return sigCache end
+    local parts = { tostring(UnitLevel("player")) }
+    local ok, s, _, _, guess = pcall(ns.GetSpec, ns)
+    parts[#parts + 1] = ok and s and (tostring(s.name) .. "/" .. tostring(s.role) .. "/" .. tostring(s.w) .. (guess and "?" or "")) or "?"
+    for _, slot in ipairs(D.SlotOrder) do
+        local link = GetInventoryItemLink("player", slot)
+        parts[#parts + 1] = link and (link:match("item:[%-%d:]+") or link) or ""
+    end
+    -- (Saved as a short hash with the length: it's only ever compared.)
+    local full = table.concat(parts, "|")
+    sigCache, sigAt = ns.Hash36(full) .. ":" .. #full, now
+    return sigCache
+end
+local function lastGearStore()
+    local t = ns.db.lastGear
+    if type(t) ~= "table" or t.v ~= LASTGEAR_VERSION then
+        t = { v = LASTGEAR_VERSION }
+        ns.db.lastGear = t
+    end
+    return t
+end
+-- A saved find's comparison: worked out again for just this item (cheap),
+-- or the saved numbers while its details are still loading.
+-- Each saved find: { n = "slot,itemID,reqLevel,delta,size,pct,cmpSlot", link, src }.
+local function savedNums(s)
+    local t = {}
+    for x in (type(s.n) == "string" and s.n or ""):gmatch("([^,]*),?") do t[#t + 1] = tonumber(x) or false end
+    return t[1] or nil, t[2] or nil, t[3] or 0, t[4] or 0, t[5] or nil, t[6] or nil, t[7] or nil
+end
+local function savedCmp(s)
+    local cmp = s.link and ns.Gear.Compare(s.link)
+    if cmp and not cmp.partial and not cmp.unusable and (cmp.delta or 0) > 0 then return cmp end
+    local _, _, _, delta, size, pct, slot = savedNums(s)
+    return { delta = delta, size = size, pct = pct, slot = slot,
+             current = slot and GetInventoryItemLink("player", slot) or nil, saved = true }
+end
+local SAVED_MT = { __index = function(f, k)
+    if k == "cmp" then
+        local cmp = savedCmp(rawget(f, "saved"))
+        rawset(f, "cmp", cmp)
+        return cmp
+    end
+end }
+local savedSig, savedCheckedAt
+trySaved = function()
+    if savedShown then
+        -- Gear, spec or level changed since: never show it for those.
+        if R.GearSig() ~= savedSig then
+            savedShown, R.memo, lastAnswer = false, {}, nil
+            if ns.RefreshUI then ns.RefreshUI("RESEARCH") end
+        end
+        return
+    end
+    -- (Also while the first research is still loading items: the saved
+    -- answer beats "Checking your options...".)
+    if (index and not provisional) or not ns.char then return end
+    -- (Looked at once a second at most, until the research has run.)
+    local now = GetTime()
+    if savedCheckedAt and now - savedCheckedAt < 1 then return end
+    savedCheckedAt = now
+    local store = ns.db.lastGear
+    local e = type(store) == "table" and store.v == LASTGEAR_VERSION and store[ns:CharKey()]
+    if type(e) ~= "table" or type(e.list) ~= "table" or type(e.sig) ~= "string" then return end
+    local sig = R.GearSig()
+    if e.sig ~= sig then return end
+    local memo = {}
+    for _, slot in ipairs(D.SlotOrder) do memo[slot .. ":" .. PER_KIND] = { quest = {}, dungeon = {}, ah = {}, craft = {} } end
+    for _, s in ipairs(e.list) do
+        local slot, id, req
+        if type(s) == "table" then slot, id, req = savedNums(s) end
+        local lists = slot and memo[slot .. ":" .. PER_KIND]
+        local kind = lists and type(s.src) == "table" and s.src.kind
+        if kind and lists[kind] and id and type(s.link) == "string" then
+            local src = {}
+            for k, v in pairs(s.src) do src[k] = v end
+            local list = lists[kind]
+            list[#list + 1] = setmetatable({ id = id, link = s.link, reqLevel = req, source = src, saved = s }, SAVED_MT)
+        end
+    end
+    R.memo, savedShown, savedSig, lastAnswer = memo, true, sig, nil
+end
+-- Saved after a fresh answer settles, for the signature it was worked out for.
+saveLastGear = function(sig)
+    if not (sig and index and not provisional and not savedShown and ns.char) then return end
+    if rebuild or R.GearSig() ~= sig then return end   -- (worked out for gear you no longer wear)
+    local list = {}
+    for _, slot in ipairs(D.SlotOrder) do
+        local ok, f = pcall(R.BestNow, slot)
+        local cmp = ok and f and rawget(f, "cmp")
+        if cmp and type(f.id) == "number" and f.link then
+            local src = {}
+            for k, v in pairs(f.source or {}) do
+                local t = type(v)
+                if t == "string" or t == "number" or t == "boolean" then src[k] = v end
+            end
+            local n = { slot, f.id, f.reqLevel or 0, math.floor((cmp.delta or 0) * 100 + 0.5) / 100,
+                        cmp.size and math.floor(cmp.size + 0.5) or "", cmp.pct and math.floor(cmp.pct * 10 + 0.5) / 10 or "", cmp.slot or "" }
+            for i = 1, 7 do n[i] = tostring(n[i]) end
+            list[#list + 1] = { n = table.concat(n, ","), link = f.link, src = src }
+        end
+    end
+    lastGearStore()[ns:CharKey()] = { sig = sig, t = time(), list = list }
+end
+R.SaveLastGear = saveLastGear
+-- Gear, spec or level changed: the saved answer goes if it no longer fits
+-- (the first look at your gear after login fires these too, unchanged).
+for _, msg in ipairs({ "GEAR_CHANGED", "SPEC_CHANGED", "LEVEL_CHANGED" }) do
+    ns:Listen(msg, function() if savedShown then trySaved() end end)
+end
+-- Characters that were deleted (Settings > reset) don't keep a saved list.
+ns:Listen("READY", function()
+    local t = ns.db.lastGear
+    if type(t) ~= "table" then return end
+    for key in pairs(t) do
+        if key ~= "v" and not (ns.db.chars and ns.db.chars[key]) then t[key] = nil end
+    end
+end)
 
 -- Can you go and get this now? (Level, dungeon range, a quest you can pick
 -- up, a recipe within reach of your skill.)
@@ -997,7 +1272,7 @@ function R.Describe(entry)
             elseif patternID then parts[#parts + 1] = "pattern seen on AH" end
             if #parts > 0 then
                 detail = "|cffffd100How to learn it:|r " .. table.concat(parts, "; ")
-            elseif ns.QuestDB and ns.QuestDB.Has() and not ns.QuestDB.nameIndexReady then
+            elseif ns.QuestDB and ns.QuestDB.Has() and not ns.QuestDB.nameIndexReady and not ns.QuestDB.PatternKnown(s.recipe) then
                 detail = "|cff9a9a9aLooking up where to get the pattern...|r"
             else
                 detail = "|cff9a9a9aNo vendor or drop known for this pattern; it's probably taught by your trainer.|r"
@@ -1056,12 +1331,14 @@ end
 -- Rebuild only when an item we're waiting for arrives (not for every item
 -- any addon loads).
 -- Items keep arriving for a while (Questie asks for thousands), so this is
--- at most every 20 seconds: each rebuild redoes every slot's research.
+-- at most every 20 seconds once settled (each rebuild redoes every slot's
+-- research), and every 5 while lots are still loading after login.
 local lastArrivalRebuild = 0
 ns:On("GET_ITEM_INFO_RECEIVED", function(_, itemID)
     if itemID and pending[itemID] then
         pending[itemID] = nil
-        local wait = math.max(2, 20 - (GetTime() - lastArrivalRebuild))
+        local gap = (waiting > LOADING) and 5 or 20
+        local wait = math.max(2, gap - (GetTime() - lastArrivalRebuild))
         ns:Debounce("research", wait, function()
             lastArrivalRebuild = GetTime()
             refresh()   -- (the page redraws when the rebuild finishes, if anything changed)

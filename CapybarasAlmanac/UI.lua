@@ -1294,6 +1294,9 @@ pages.Overview = function()
     --   Coming up  what the next level brings, and what opens up soon
     -- Upgrade-based ideas wait until the gear check has settled (no flicker).
     local settled = not ns.Research.Settled or ns.Research.Settled()
+    -- Opened first after login: ask for the gear research (it only runs
+    -- when something asks), so the dungeon and quest ideas fill in.
+    if not settled and ns.Research.BuildIndex then ns.Research.BuildIndex() end
     local plan = settled and ns.Research.Plan() or { dungeons = {}, quests = {} }
     local tri = ns.Quests.Triage()
     local QD = ns.QuestDB
@@ -1422,7 +1425,7 @@ pages.Overview = function()
             and level >= (d.lo or 0) - 1 and level <= (d.hi or 0) then
             local bits = { ns.LevelRange(d.lo, d.hi) }
             if d.source == "forever" then table.insert(bits, 1, "New in Forever") end
-            bits[#bits + 1] = "loot not recorded yet"
+            bits[#bits + 1] = settled and "loot not recorded yet" or "checking its loot..."
             adv[#adv + 1] = dungeonRow(d, table.concat(bits, "  ·  ") .. color(WARN, "  ·  bring a group"))
             if shownD >= maxD then extra = extra + 1 else shownD = shownD + 1 end
         end
@@ -1820,8 +1823,11 @@ pages.Gear = function()
 
     -- Coming soon -------------------------------------------------------
     P.Section("Soon", "Coming soon", 1.5)
-    local soon = ready and R.ComingSoon(4) or {}
-    if #soon == 0 and not ready then
+    -- (The list saved last session has only each slot's best find: Coming
+    -- soon waits for the research to run.)
+    local fromSaved = R.FromSaved and R.FromSaved()
+    local soon = (ready and not fromSaved) and R.ComingSoon(4) or {}
+    if #soon == 0 and (not ready or fromSaved) then
         P.Note("Working it out...", GRAY)
     elseif #soon == 0 then
         P.Note("Nothing new unlocks in the next few levels yet. Quest rewards and dungeon drops show up here as the addon finds them.", GRAY)
@@ -2233,8 +2239,13 @@ pages.Professions = function()
                         end
                     end
                     if first and #first > 48 then first = first:sub(1, 45):gsub("%s+%S*$", "") .. "..." end
-                    bits[#bits + 1] = first and color(GRAY, first) or color(GRAY, "finding where to get it...")
-                    local why = table.concat(bits, color(GRAY, "  ·  "))
+                    -- Two lines: what it's for and the skill, then where to get it.
+                    local QDx = ns.QuestDB
+                    local stillLooking = QDx and QDx.Has and QDx.Has() and not QDx.nameIndexReady
+                        and not (QDx.PatternKnown and QDx.PatternKnown(g.name))
+                    local whereLine = first and color(GRAY, first)
+                        or color(GRAY, stillLooking and "finding where to get it..." or "where to get it isn't known yet")
+                    local why = table.concat(bits, color(GRAY, "  ·  ")) .. "\n" .. whereLine
                     local link = select(2, ns.C.GetItemInfo(g.r.item))
                     local wayLines = {}
                     if statLine then wayLines[#wayLines + 1] = statLine end
@@ -2249,9 +2260,15 @@ pages.Professions = function()
                         end
                     end
                     P.Row({ key = "toget:" .. g.name, link = link, title = g.name, sub = why,
-                            right = g.cost and (ns.Gold.Affordable(g.costCopper) and g.cost or color(WARN, g.cost .. " · dips into your safety net")) or nil,
+                            -- Just the price (orange when it dips into your safety
+                            -- net; that's said in the details): a long note here
+                            -- ran over the recipe's name.
+                            right = g.cost and (ns.Gold.Affordable(g.costCopper) and g.cost or color(WARN, g.cost)) or nil,
                             more = function()
                                 local lines = { unpack(wayLines) }
+                                if g.cost and g.costCopper and not ns.Gold.Affordable(g.costCopper) then
+                                    lines[#lines + 1] = color(WARN, g.cost .. " would dip into your safety net.")
+                                end
                                 if #ways == 0 then lines[#lines + 1] = color(GRAY, "Where to get it isn't known yet.") end
                                 local sp = vendorSpot()
                                 if sp then lines[#lines + 1] = (sp.label or "Seller") .. ": " .. ns.Pins.Directions(sp) end
@@ -3030,12 +3047,17 @@ local redrawWanted = false
 -- Items drawn before the game had their details (a garbled or empty name):
 -- the page redraws once they arrive (see GET_ITEM_INFO_RECEIVED below).
 local sawUnloaded = false
+local waitingFor = {}    -- item ID -> true: shown before it loaded
+local askedFor = {}      -- item ID -> times asked this session (at most 3)
 noteLink = function(link)
     if type(link) ~= "string" then return end
-    for id, name in link:gmatch("|Hitem:(%d+)[^|]*|h%[(.-)%]|h") do
-        if name == "" or not ns.C.GetItemInfo(tonumber(id)) then
+    for id in link:gmatch("|Hitem:(%d+)") do
+        id = tonumber(id)
+        if id and not ns.C.GetItemInfo(id) and (askedFor[id] or 0) < 3 then
+            askedFor[id] = (askedFor[id] or 0) + 1
+            waitingFor[id] = true
             sawUnloaded = true
-            ns.C.RequestLoad(tonumber(id))
+            ns.C.RequestLoad(id)
         end
     end
 end
@@ -3043,6 +3065,7 @@ ns.NoteLink = noteLink
 local renderPage
 renderPage = function()
     sawUnloaded = false
+    wipe(waitingFor)
     if not (frame and frame:IsShown() and ns.char) then return end
     redrawWanted = false
     resetPools()
@@ -3133,7 +3156,11 @@ end
 
 -- An item the page showed half-loaded just arrived: redraw (gathered, at
 -- most twice a second while many arrive).
-ns:On("GET_ITEM_INFO_RECEIVED", function()
+ns:On("GET_ITEM_INFO_RECEIVED", function(_, itemID, success)
+    -- Only for an item this page showed half-loaded, and only once it loaded
+    -- (an item that never loads would otherwise redraw the page forever).
+    if not (itemID and waitingFor[itemID] and success ~= false) then return end
+    waitingFor[itemID] = nil
     if sawUnloaded and frame and frame:IsShown() then
         ns:Debounce("ui-iteminfo", 0.5, function() if sawUnloaded then ns.RefreshUI("ITEMINFO") end end)
     end
@@ -3152,32 +3179,64 @@ local SIDE_TAB = "Interface\\SpellBook\\SpellBook-SkillLineTab"
 -- copies): the tab frame, the icon trimmed by the tab's own rounded mask,
 -- and its selected and hover glows.
 local MODERN_TAB = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("common-sidetab") ~= nil
+-- The icon and its rounded mask sit where WoW puts them in its own tab
+-- (learned from the Character window's tab, ns.db.ui.tabIcon / tabMask);
+-- until then, the icon fills the tab, centered.
+local tabButtons = {}
+local function validGeom(g)
+    return type(g) == "table" and type(g.x) == "number" and type(g.y) == "number"
+        and type(g.w) == "number" and type(g.h) == "number" and g.w > 0 and g.h > 0 and g.w < 3 and g.h < 3
+end
+local function place(b, region, g, fallback)
+    if not region then return end
+    local w, h = b:GetWidth(), b:GetHeight()
+    region:ClearAllPoints()
+    if validGeom(g) then
+        region:SetSize(g.w * w, g.h * h)
+        region:SetPoint("TOPLEFT", b, "TOPLEFT", g.x * w, -g.y * h)
+    else
+        fallback(region, w, h)
+    end
+end
+local function all(r) r:SetAllPoints() end
+local function fitTabIcon(b)
+    local geo = ns.db and ns.db.ui and ns.db.ui.tabGeom
+    if type(geo) ~= "table" then geo = {} end
+    place(b, b.tab, geo.bg, all)
+    place(b, b.checked, geo.selected, all)
+    place(b, b.hover, geo.hover, all)
+    place(b, b.mask, geo.mask, all)
+    place(b, b.icon, geo.icon, function(r, w, h) r:SetSize(w * 50 / 55, h * 50 / 60) r:SetPoint("CENTER") end)
+end
+function ns.FitTabIcons() for _, b in ipairs(tabButtons) do fitTabIcon(b) end end
 local function navButton(parent, name, index)
     local b = CreateFrame("Button", nil, parent)
     if MODERN_TAB then
         -- 55 x 60 in WoW's own windows; a little smaller here, same shape.
         b:SetSize(44, 48)
-        b:SetPoint("TOPLEFT", parent, "TOPRIGHT", -6, -44 - (index - 1) * 50)
+        -- At the window's edge (further in, its glow spilled onto the border).
+        b:SetPoint("TOPLEFT", parent, "TOPRIGHT", -1, -44 - (index - 1) * 50)
         b.tab = b:CreateTexture(nil, "BACKGROUND")
         b.tab:SetAllPoints()
         b.tab:SetAtlas("common-sidetab")
         b.icon = b:CreateTexture(nil, "ARTWORK")
-        b.icon:SetSize(40, 40)
-        b.icon:SetPoint("CENTER")
         b.icon:SetTexture(ICONS[name])
         b.icon:SetTexCoord(0.04, 0.96, 0.04, 0.96)   -- (the item icon's dark border trimmed)
         if b.CreateMaskTexture and b.icon.AddMaskTexture then
-            local m = b:CreateMaskTexture()
-            m:SetAtlas("common-sidetab-mask")
-            m:SetAllPoints()
-            b.icon:AddMaskTexture(m)
+            b.mask = b:CreateMaskTexture()
+            b.mask:SetAtlas("common-sidetab-mask")
+            b.icon:AddMaskTexture(b.mask)
         end
+        tabButtons[#tabButtons + 1] = b
         b.checked = b:CreateTexture(nil, "OVERLAY")
-        b.checked:SetAllPoints()
         b.checked:SetAtlas("common-sidetab-selected")
+        b.checked:Hide()   -- (only the current page's tab; the note tab never)
         local hl = b:CreateTexture(nil, "HIGHLIGHT")
-        hl:SetAllPoints()
         hl:SetAtlas("common-sidetab-hover")
+        b.hover = hl
+        -- On a touch screen the pointer stays where you tapped: no hover glow
+        -- (it looked like a second selected tab).
+        if ns.db and ns.db.settings.touch then hl:Hide() end
         b.label = b:CreateFontString(nil, "OVERLAY")
         b.label:Hide()
         b:SetScript("OnEnter", function(self)
@@ -3188,6 +3247,7 @@ local function navButton(parent, name, index)
         b:SetScript("OnLeave", GameTooltip_Hide)
         function b:SetActive(on) self.checked:SetShown(on) end
         b:SetScript("OnClick", function() current = name scroll:SetVerticalScroll(0) ns.RenderUI() end)
+        fitTabIcon(b)
         return b
     end
     b:SetSize(32, 32)
@@ -3716,6 +3776,19 @@ local function sideTab(like)
             local isIcon = r == like.Icon or r == like.icon or (type(path) == "string" and path:lower():find("icons"))
             regions[#regions + 1] = string.format("%s %s %s %dx%d %s", tostring(layer), tostring(atlas), tostring(path),
                 math.floor((r:GetWidth() or 0) + 0.5), math.floor((r:GetHeight() or 0) + 0.5), r:IsShown() and "shown" or "hidden")
+            -- Remember where each piece of WoW's tab sits (as shares of the
+            -- tab), so the main window's tabs are laid out exactly the same.
+            do
+                local rl, rt = r:GetLeft(), r:GetTop()
+                local key = (r == like.Icon or r == like.icon or isIcon) and "icon"
+                    or (type(atlas) == "string" and ((atlas:find("mask") and "mask") or (atlas:find("selected") and "selected")
+                        or (atlas:find("hover") and "hover") or (atlas == "common-sidetab" and "bg")))
+                if key and rl and bl and w > 0 and h > 0 and ns.db then
+                    ns.db.ui = ns.db.ui or {}
+                    ns.db.ui.tabGeom = ns.db.ui.tabGeom or {}
+                    ns.db.ui.tabGeom[key] = { x = (rl - bl) / w, y = (bt - rt) / h, w = r:GetWidth() / w, h = r:GetHeight() / h }
+                end
+            end
             -- Not the "selected" frame: WoW's own tab stays the selected one.
             local selected = type(atlas) == "string" and atlas:find("selected")
             -- The icon's rounding mask: used to clip our icon, not drawn.
@@ -3761,6 +3834,8 @@ local function sideTab(like)
             end
         end
     end
+    -- Learned WoW's tab layout: lay out the main window's tabs the same.
+    if ns.FitTabIcons then ns.FitTabIcons() end
     if ns.dev then   -- (for checking the look; developer builds only)
         ns.db.diag = ns.db.diag or {}
         ns.db.diag.sideTabLook = { like = like:GetName() or "?", copied = copied, regions = regions }
