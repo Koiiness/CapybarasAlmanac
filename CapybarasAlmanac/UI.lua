@@ -1703,8 +1703,17 @@ pages.Gear = function()
     -- Next up: the single best thing to chase, with a map pin when there's a place.
     local start = 1
     local top = entries[1] and entries[1].best
-    -- Still loading item details: the best pick can change, so don't name one yet.
-    if top and R.Waiting and R.Waiting() > 20 then
+    -- Still loading item details: the best pick can change, so don't name one
+    -- yet. But only for a short while: some items never finish loading, and
+    -- after ~12 seconds the best pick so far is shown.
+    local waitingNow = R.Waiting and R.Waiting() or 0
+    if waitingNow > 20 then ns.gearWaitSince = ns.gearWaitSince or GetTime() else ns.gearWaitSince = nil end
+    local stillEarly = ns.gearWaitSince and (GetTime() - ns.gearWaitSince) < 12
+    if stillEarly and not ns.gearWaitTimer then
+        ns.gearWaitTimer = true
+        C_Timer.After(12.5, function() ns.gearWaitTimer = nil if ns.RefreshUI then ns.RefreshUI() end end)
+    end
+    if top and stillEarly then
         P.Hero({ icon = ICONS.Gear, title = "Still checking your options...",
                  sub = string.format("Looking through %d more items; the best pick shows here in a moment.", R.Waiting()) })
         top = nil
@@ -2134,13 +2143,16 @@ pages.Professions = function()
                 if n > 0 then return n .. word end
                 return PR.ListPending and PR.ListPending(kind, p.name) and "checking..." or "none yet"
             end
-            if P.Fold(p.name .. "-money", "Make money", count(#money, " recipes", "profit")) then
+            -- Empty sections are left out (no "none yet" bars to tap for nothing).
+            local moneyPending = PR.ListPending and PR.ListPending("profit", p.name)
+            if (#money > 0 or moneyPending) and P.Fold(p.name .. "-money", "Make money", count(#money, " recipes", "profit")) then
                 if #money == 0 and PR.ListPending and PR.ListPending("profit", p.name) then P.Note("Working it out...", GRAY)
                 elseif #money == 0 then P.Note("No recipe you know sells for more than its materials yet (with the prices known so far).", GRAY) end
                 for _, m in ipairs(money) do recipeRow(m.name, m.r) end
             end
             local toGet = PR.ToGet(p.name, 5)
-            if P.Fold(p.name .. "-toget", "Recipes to get", count(#toGet, " worth learning", "toget")) then
+            local togetPending = PR.ListPending and PR.ListPending("toget", p.name)
+            if (#toGet > 0 or togetPending) and P.Fold(p.name .. "-toget", "Recipes to get", count(#toGet, " worth learning", "toget")) then
                 P.Note(color(GRAY, "Upgrades you can wear soon first, then money makers. Tap one to see where to get it."))
                 if #toGet == 0 and PR.ListPending and PR.ListPending("toget", p.name) then
                     P.Note("Working it out...", GRAY)
