@@ -356,18 +356,131 @@ function PR.SkillUps(profName)
     return out
 end
 
--- Trainer reminder when you are capped at a tier.
-function PR.TrainerHint(p)
+-- Who teaches your next rank, nearest first. A trainer you've talked to is
+-- the truth: one that taught the rank wins, and one that didn't is skipped
+-- (the Undercity blacksmith stops at Journeyman). Otherwise DataTrainers.lua.
+local SIDE = { Horde = "H", Alliance = "A" }
+local function tierNeeds(profName, tier)
+    local rule = D.ProfessionTierRules and D.ProfessionTierRules[profName]
+    local level = rule and rule.level and rule.level[tier.rank]
+    local skill = rule and rule.skill and rule.skill[tier.rank]
+    return level or tier.level, skill or tier.skill
+end
+PR.TierNeeds = tierNeeds
+
+local function areaName(area) return area and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(area) or nil end
+local function spotFor(e)
+    if e.dungeon then
+        local s = ns.Pins.ForDungeon(e.dungeon)
+        if s then s.label = e[1] .. " (inside " .. e.dungeon .. ")" end
+        return s
+    end
+    if e[3] then return { area = e[3], x = e[4], y = e[5], label = e[1] } end
+end
+local function placeText(e)
+    if e.dungeon then return "inside " .. e.dungeon .. (e[6] and (" (" .. e[6]:gsub("^" .. e.dungeon .. ",%s*", "") .. ")") or "") end
+    local zone = areaName(e[3])
+    if zone and e[6] and e[6] ~= zone then return zone .. ", " .. e[6] end
+    return zone or e[6]
+end
+-- World position of a map spot: continent and yards, for "nearest".
+local function worldPos(map, x, y)
+    if not (map and C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D) then return end
+    local ok, cont, pos = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(x, y))
+    if ok and cont and pos then local wx, wy = pos:GetXY() return cont, wx, wy end
+end
+local function playerPos()
+    local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local pos = map and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(map, "player")
+    if not pos then return end
+    return worldPos(map, pos:GetXY())
+end
+local function nearest(list)
+    local me = SIDE[UnitFactionGroup("player") or ""]
+    local hc, hx, hy = playerPos()
+    local best, bestScore
+    for i, e in ipairs(list or {}) do
+        if not me or (e[2] or ""):find(me, 1, true) then
+            local score = 1e9 + i  -- no position: keep the list's order (capitals first)
+            local s = hc and spotFor(e)
+            local c, x, y
+            if s then c, x, y = worldPos(ns.Pins.UiMap(s.area), s.x / 100, s.y / 100) end
+            if c and c == hc then score = math.sqrt((x - hx) ^ 2 + (y - hy) ^ 2)
+            elseif c then score = 1e8 + i end
+            if not bestScore or score < bestScore then best, bestScore = e, score end
+        end
+    end
+    return best
+end
+
+-- { text, spot } for your next rank of a profession, or nil when unknown.
+function PR.NextTrainer(profName, tier)
+    local data = D.RankTrainers and D.RankTrainers[profName]
+    local byRank = data and (data.all or data[tier.rank])
+    -- What the trainers you've talked to taught.
+    local taught, seen = nil, {}
+    for name, t in pairs(ns.db.trainer or {}) do
+        if t.prof == profName and t.npc then
+            seen[t.npc] = true
+            if name:find(tier.rank, 1, true) and (t.skill or 0) > 0 then taught = t end
+        end
+    end
+    local function find(npc)
+        for _, list in pairs(data or {}) do
+            for _, e in ipairs(list.from or list) do if e[1] == npc then return e end end
+        end
+    end
+    if taught then
+        local e = find(taught.npc)
+        if e then return { text = e[1] .. " teaches it: " .. (placeText(e) or taught.zone or "?") .. ".", spot = spotFor(e) } end
+        return { text = taught.npc .. " teaches it" .. (taught.zone and (": " .. taught.zone) or "") .. "." }
+    end
+    if not byRank then return end
+    if byRank.book or byRank.quest then
+        local e = nearest(byRank.from)
+        if not e then return end
+        local where = placeText(e)
+        local text = byRank.book and string.format("Buy the book \"%s\" (1 gold) from %s", byRank.book, e[1])
+                     or string.format("Do the %s quest from %s", byRank.quest, e[1])
+        return { text = text .. (where and (": " .. where) or "") .. ".", spot = spotFor(e) }
+    end
+    local left = {}
+    for _, e in ipairs(byRank) do
+        if not seen[e[1]] then left[#left + 1] = e end
+    end
+    local e = nearest(left)
+    if not e then return end
+    local where = placeText(e)
+    return { text = e[1] .. " teaches it" .. (where and (": " .. where) or "") .. ".", spot = spotFor(e) }
+end
+
+-- Trainer reminder when you are capped at a tier: { head, sub, spot, ready }.
+function PR.TrainerAdvice(p)
     if not p.max or not p.rank then return end
     local level = UnitLevel("player")
     for _, tier in ipairs(D.ProfessionTiers) do
         if p.max == tier.max and p.rank >= p.max - 10 then
-            if level >= tier.level then
-                return "Ready for " .. tier.next .. ": a trainer raises your cap."
+            local needLevel, needSkill = tierNeeds(p.name, tier)
+            local who = PR.NextTrainer(p.name, tier)
+            local out = { spot = who and who.spot, sub = who and who.text }
+            if level < needLevel then
+                out.head = tier.next .. " unlocks at level " .. needLevel .. "."
+            elseif p.rank < needSkill then
+                out.head = tier.next .. " needs " .. p.name .. " " .. needSkill .. "; you're " .. p.rank .. "."
+            else
+                out.ready = true
+                out.head = "Ready for " .. tier.next .. (who and "." or ": a trainer raises your cap.")
             end
-            return tier.next .. " unlocks at level " .. tier.level .. "."
+            return out
         end
     end
+end
+
+-- The same as one line (chat, the Overview).
+function PR.TrainerHint(p)
+    local a = PR.TrainerAdvice(p)
+    if not a then return end
+    return a.sub and (a.head .. " " .. a.sub) or a.head
 end
 
 ----------------------------------------------------------------------

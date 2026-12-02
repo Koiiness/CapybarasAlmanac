@@ -14,11 +14,23 @@ D.ProfessionNames = {
     ["Tailoring"] = true, ["Cooking"] = true, ["Fishing"] = true, ["First Aid"] = true,
 }
 
--- Trainer tiers: max skill -> character level needed for the next tier.
+-- Trainer tiers: max skill -> the next rank, the character level and the
+-- skill it needs (WoW Forever's rank tables; DataTrainers.lua says who teaches it).
 D.ProfessionTiers = {
-    { max = 75,  next = "Journeyman (150)", level = 10 },
-    { max = 150, next = "Expert (225)",     level = 20 },
-    { max = 225, next = "Artisan (300)",    level = 35 },
+    { max = 75,  rank = "Journeyman", next = "Journeyman (150)", level = 10, skill = 50 },
+    { max = 150, rank = "Expert",     next = "Expert (225)",     level = 20, skill = 125 },
+    { max = 225, rank = "Artisan",    next = "Artisan (300)",    level = 35, skill = 200 },
+}
+-- Where Forever differs from the table above, by rank: gathering has no level
+-- limit; Cooking and First Aid need none until Artisan; the secondary
+-- professions' Artisan quests need 225.
+D.ProfessionTierRules = {
+    Herbalism = { level = { Journeyman = 0, Expert = 0, Artisan = 0 } },
+    Mining    = { level = { Journeyman = 0, Expert = 0, Artisan = 0 } },
+    Skinning  = { level = { Journeyman = 0, Expert = 0, Artisan = 0 } },
+    Cooking     = { level = { Journeyman = 0, Expert = 0 }, skill = { Artisan = 225 } },
+    ["First Aid"] = { level = { Journeyman = 0, Expert = 0 }, skill = { Artisan = 225 } },
+    Fishing     = { skill = { Artisan = 225 } },
 }
 
 ----------------------------------------------------------------------

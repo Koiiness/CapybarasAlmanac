@@ -17,6 +17,7 @@ Dev.lua
 Data.lua
 DataAtlasLoot.lua
 DataTraining.lua
+DataTrainers.lua
 Core.lua
 Compat.lua
 Prices.lua

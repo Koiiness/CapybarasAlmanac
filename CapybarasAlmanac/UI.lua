@@ -2077,7 +2077,15 @@ pages.Professions = function()
         end
         local rec = c.recipes[p.name]
         local gathering = p.name == "Herbalism" or p.name == "Mining" or p.name == "Skinning" or p.name == "Fishing"
-        local hint = PR.TrainerHint(p)
+        local advice = PR.TrainerAdvice(p)
+        local hint = advice and advice.head
+        -- Your next rank: who teaches it and where, with a map pin.
+        local function trainerRow()
+            if not advice then return end
+            P.Row({ key = "rank:" .. p.name, icon = ICONS.Trainer, title = advice.head, sub = advice.sub,
+                    more = advice.spot and function() return ns.Pins.Directions(advice.spot) end or nil,
+                    actions = advice.spot and function() return { ns.Pins.Action(advice.spot) } end or nil })
+        end
 
         if rec then
             -- The path: what to make, how many, to reach the next milestone.
@@ -2275,7 +2283,7 @@ pages.Professions = function()
             local now, nowCost = PR.TrainableNow(p.name)
             local trainerNote = (#now > 0 and (#now .. " to learn now")) or (hint and "rank up") or nil
             if P.Fold(p.name .. "-trainer", "Trainer", trainerNote) then
-                if hint then P.Row({ icon = ICONS.Trainer, title = hint }) end
+                trainerRow()
                 for _, t in ipairs(tiers) do
                     local done = (t.skill or 0) <= max - 75 and max > 75
                     P.Row({ icon = ICONS.Trainer, title = t.name, sub = string.format("Needs %s %d%s", p.name, t.skill or 0,
@@ -2293,10 +2301,10 @@ pages.Professions = function()
                 end
             end
         elseif not gathering then
-            if hint then P.Row({ icon = ICONS.Trainer, title = hint }) end
+            trainerRow()
             P.Tip("open-" .. p.name, "Open your " .. p.name .. " window once so its recipes are recorded; then this tab shows your path and shopping list.")
         else
-            if hint then P.Row({ icon = ICONS.Trainer, title = hint }) end
+            trainerRow()
             P.Note(p.name .. " levels as you gather. The Money page shows what's most valuable to gather at your skill.", GRAY)
         end
     end
