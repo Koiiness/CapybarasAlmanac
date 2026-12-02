@@ -74,19 +74,24 @@ local build
 -- part of what's kept: it's read fresh each time, and when it changed the
 -- crafts' "pricey" flags are looked at again.
 local planCache
-local function forgetPlan() planCache = nil end
+-- Pages that can wait a moment (Overview's "In town" rows) get the plan
+-- worked out in the background, a few ms a frame: the first one after login
+-- reads every character's bags and bank, up to ~130 ms in one go.
+local bg, bgGen, stale, retryAt   -- the background build, the version it started at; its last answer; when to try again
+local gen = 0              -- bumped when the plan goes out of date
+local function forgetPlan() planCache = nil gen = gen + 1 end
 for _, msg in ipairs({ "BAGS_CHANGED", "PRICES_CHANGED", "RECIPES_CHANGED", "PROFESSIONS_CHANGED", "KEEP_CHANGED",
                        "SETTINGS_CHANGED", "GEAR_CHANGED", "SPEC_CHANGED", "LEVEL_CHANGED", "PATTERN_SOURCES_READY" }) do
     ns:Listen(msg, forgetPlan)
 end
-function MO.Plan()
-    local plan = planCache
-    if not plan then
-        loading = false
-        plan = build()
-        plan.money = GetMoney()
-        if not loading then planCache = plan end
-    elseif plan.money ~= GetMoney() then
+local sliceEnd = math.huge
+-- Inside the background build: hand the frame back when the slice is used up.
+local function breathe()
+    if ns.Now() > sliceEnd and coroutine.running() then coroutine.yield() end
+end
+-- Gold isn't part of what's kept: totals and "pricey" flags follow it.
+local function withGold(plan)
+    if plan.money ~= GetMoney() then
         -- Gold changed: whether materials are pricey for you may have too.
         plan.money = GetMoney()
         for _, cr in ipairs(plan.crafts) do scoreCraft(cr) end
@@ -98,6 +103,65 @@ function MO.Plan()
         plan.totalGold = plan.totalGold + row.gold
     end
     return plan
+end
+function MO.Plan()
+    local plan = planCache
+    if not plan then
+        bg = nil   -- (worked out here and now: the background one isn't needed)
+        loading = false
+        plan = build()
+        plan.money = GetMoney()
+        if not loading then planCache = plan end
+        stale = plan
+    end
+    return withGold(plan)
+end
+local worker = CreateFrame("Frame")
+worker:Hide()
+MO.Worker = worker   -- (for checking the addon: the tests drive it)
+worker:SetScript("OnUpdate", function(self)
+    local co = bg
+    if not co then self:Hide() return end
+    local started = ns.Now()
+    sliceEnd = started + 3
+    local ok, plan, wasLoading = coroutine.resume(co)
+    sliceEnd = math.huge
+    if ns.dev then ns.Measure("job money-plan", started) end
+    if not ok then
+        bg = nil self:Hide()
+        retryAt = GetTime() + 60
+        ns:LogError("money plan", plan)
+        return
+    end
+    if coroutine.status(co) ~= "dead" then return end
+    bg = nil self:Hide()
+    plan.money = GetMoney()
+    local before = stale
+    stale = plan
+    -- (Items still loading: shown, but worked out again in a few seconds.)
+    if wasLoading then retryAt = GetTime() + 5
+    elseif bgGen == gen and not planCache then planCache = plan end
+    -- Redrawn only when what Overview shows from it changed.
+    local function sig(p)
+        local c = p and p.crafts and p.crafts[1]
+        return p and ((c and (c.recipe .. ":" .. math.floor(c.profit)) or "") .. "|" .. #p.mail) or ""
+    end
+    if sig(before) ~= sig(plan) and ns.RefreshUI then ns.RefreshUI("MONEY_PLAN") end
+end)
+-- The plan if it's ready (or the last one, while a fresh one is worked out
+-- in the background); nil the first time.
+function MO.Peek()
+    if planCache then return withGold(planCache) end
+    if not bg and not (retryAt and GetTime() < retryAt) then
+        retryAt, bgGen = nil, gen
+        bg = coroutine.create(function()
+            loading = false
+            local plan = build()
+            return plan, loading
+        end)
+        worker:Show()
+    end
+    return stale and withGold(stale) or nil
 end
 
 build = function()
@@ -122,6 +186,7 @@ build = function()
         plan.totalGold = plan.totalGold + row.gold
         for _, where in ipairs({ "bags", "bank" }) do
             for _, item in ipairs(c[where] or {}) do
+                breathe()
                 local v = item.id and MO.ItemValue(item, c, e.key)
                 -- The Bags page's decision for each item (see MO.ItemValue).
                 if v and v.mailTo then
@@ -146,6 +211,7 @@ build = function()
         -- Crafts: learned recipes whose product sells for more than its materials.
         for prof, rec in pairs(c.recipes or {}) do
             for name, r in pairs(rec.list or {}) do
+                breathe()
                 if r.learned ~= false and r.item and #ns.Professions.Mats(r) > 0 then
                     local market = ns.Prices.SellPrice(r.item)
                     -- One price seen once may be a single odd listing: wait for more

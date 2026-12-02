@@ -528,7 +528,9 @@ evaluate = function(item)
     if keep then return decide("KEEP", keep) end
 
     local isGear = equipLoc and equipLoc ~= "" and (classID == 2 or classID == 4)
-    if isGear and ns.Gear then
+    -- (Upgrades are this character's: another character's gear isn't compared
+    -- with what you wear. That read two tooltips per item for nothing.)
+    if isGear and ns.Gear and not owner then
         local cmp = ns.Gear.Compare(a.link)
         a.cmp = cmp
         if cmp and cmp.note == "equipped" and not owner then return decide("KEEP", "equipped") end

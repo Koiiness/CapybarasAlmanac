@@ -320,7 +320,7 @@ function P.Section(name, label, order)
     local st = ns.sectionTimer
     if st then
         ns.Measure("render " .. tostring(current) .. " > " .. st.name, st.t)
-        st.name, st.t = name, ns.Now()
+        st.name, st.section, st.t = name, name, ns.Now()
     end
     if (docked and DOCK_HIDE[current] and DOCK_HIDE[current][name]) or (ALWAYS_HIDE[current] and ALWAYS_HIDE[current][name]) then
         sec.skipping = true
@@ -977,6 +977,13 @@ end
 -- when it's open (draw its contents after it). Remembered per page.
 function P.Fold(key, title, right, defaultOpen)
     if sec.skipping then return false end
+    -- (Developer builds: each fold of a section is timed on its own too,
+    -- "render Professions > Tailoring / Make money".)
+    local st = ns.sectionTimer
+    if st and st.section then
+        ns.Measure("render " .. tostring(current) .. " > " .. st.name, st.t)
+        st.name, st.t = st.section .. " / " .. tostring(title), ns.Now()
+    end
     ns.db.ui = ns.db.ui or {}
     ns.db.ui.fold = ns.db.ui.fold or {}
     local id = current .. ":" .. key
@@ -1506,7 +1513,8 @@ pages.Overview = function()
                             onClick = go("Professions", "Favor") }
     end
     do
-        local ok, mp = pcall(ns.MoneyPlan.Plan)
+        -- (Worked out in the background the first time: these rows can wait a moment.)
+        local ok, mp = pcall(ns.MoneyPlan.Peek)
         if ok and mp and mp.crafts and mp.crafts[1] then
             town[#town + 1] = { icon = ICONS.Money, title = "Craft " .. mp.crafts[1].recipe .. " to sell",
                                 sub = "About " .. M(mp.crafts[1].profit) .. " profit each", onClick = go("Money", "Craft") }
@@ -1732,8 +1740,10 @@ pages.Gear = function()
         if src.kind == "dungeon" and (ns:PlayStyle() == "solo") then return (e.best.cmp.size or 0) * 0.4 end
         return e.best.cmp.size or 0
     end
+    -- (Worked out once per slot: a sort asks for it hundreds of times.)
+    for _, e in ipairs(entries) do e.rank = size(e) end
     table.sort(entries, function(a, b)
-        if size(a) ~= size(b) then return size(a) > size(b) end
+        if a.rank ~= b.rank then return a.rank > b.rank end
         return a.slot < b.slot
     end)
     -- The same find for both rings or both trinkets: list it once.
@@ -4309,6 +4319,7 @@ do
         wrap(ns.Quests, "Triage", "Quests.Triage")
         wrap(ns.Research, "Plan", "Research.Plan")
         wrap(ns.MoneyPlan, "Plan", "MoneyPlan.Plan")
+        wrap(ns.MoneyPlan, "Peek", "MoneyPlan.Peek")
         wrap(ns.Gold, "Reserve", "Gold.Reserve")
         wrap(ns.Gold, "Training", "Gold.Training")
         wrap(ns.Professions, "ToGet", "Professions.ToGet")
@@ -4316,6 +4327,9 @@ do
         wrap(ns.Professions, "Path", "Professions.Path")
         wrap(ns.Professions, "Plan", "Professions.Plan")
         wrap(ns.Professions, "TrainerHint", "Professions.TrainerHint")
+        wrap(ns.Professions, "TrainerAdvice", "Professions.TrainerAdvice")
+        wrap(ns.Mats, "Source", "Mats.Source")
+        wrap(ns.QuestDB, "PatternSources", "QuestDB.PatternSources")
         wrap(ns.Professions, "Verdict", "Professions.Verdict")
         wrap(ns.Professions, "TrainerTiers", "Professions.TrainerTiers")
         wrap(ns.ProfessionPanel, "SelectedText", "ProfessionPanel.SelectedText")

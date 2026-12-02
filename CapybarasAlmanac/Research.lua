@@ -1273,19 +1273,19 @@ local function lastGearStore()
     end
     return t
 end
--- A saved find's comparison: worked out again for just this item (cheap),
--- or the saved numbers while its details are still loading.
--- Each saved find: { n = "slot,itemID,reqLevel,delta,size,pct,cmpSlot", link, src }.
+-- A saved find's comparison: the saved numbers. They were worked out for
+-- the same level, spec and equipped items (the saved list shows only while
+-- those match), so they're still right; working them out again meant
+-- reading every item's tooltip on the first draw after login, a hitch.
+-- Each saved find: { n = "slot,itemID,reqLevel,delta,size,pct,cmpSlot,offType", link, src }.
 local function savedNums(s)
     local t = {}
     for x in (type(s.n) == "string" and s.n or ""):gmatch("([^,]*),?") do t[#t + 1] = tonumber(x) or false end
-    return t[1] or nil, t[2] or nil, t[3] or 0, t[4] or 0, t[5] or nil, t[6] or nil, t[7] or nil
+    return t[1] or nil, t[2] or nil, t[3] or 0, t[4] or 0, t[5] or nil, t[6] or nil, t[7] or nil, t[8] == 1
 end
 local function savedCmp(s)
-    local cmp = s.link and ns.Gear.Compare(s.link)
-    if cmp and not cmp.partial and not cmp.unusable and (cmp.delta or 0) > 0 then return cmp end
-    local _, _, _, delta, size, pct, slot = savedNums(s)
-    return { delta = delta, size = size, pct = pct, slot = slot,
+    local _, _, _, delta, size, pct, slot, offType = savedNums(s)
+    return { delta = delta, size = size, pct = pct, slot = slot, offType = offType or nil,
              current = slot and GetInventoryItemLink("player", slot) or nil, saved = true }
 end
 local SAVED_MT = { __index = function(f, k)
@@ -1349,8 +1349,9 @@ saveLastGear = function(sig)
                 if t == "string" or t == "number" or t == "boolean" then src[k] = v end
             end
             local n = { slot, f.id, f.reqLevel or 0, math.floor((cmp.delta or 0) * 100 + 0.5) / 100,
-                        cmp.size and math.floor(cmp.size + 0.5) or "", cmp.pct and math.floor(cmp.pct * 10 + 0.5) / 10 or "", cmp.slot or "" }
-            for i = 1, 7 do n[i] = tostring(n[i]) end
+                        cmp.size and math.floor(cmp.size + 0.5) or "", cmp.pct and math.floor(cmp.pct * 10 + 0.5) / 10 or "", cmp.slot or "",
+                        cmp.offType and 1 or "" }
+            for i = 1, 8 do n[i] = tostring(n[i]) end
             list[#list + 1] = { n = table.concat(n, ","), link = f.link, src = src }
         end
     end

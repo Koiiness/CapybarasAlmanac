@@ -9,6 +9,11 @@
 **Gear**
 - Lighter: when the game briefly forgets your weapon's name (it does after loading screens), the addon no longer re-reads every item's stats.
 - The Gear page works out an upgrade's stat details when you open its row, not for every row while drawing.
+- No stutter on the Gear page right after logging in or switching characters: "What to chase" shows last session's list with the numbers saved with it, instead of re-reading every item's tooltip (up to 160 ms in one frame).
+
+**Overview and Money**
+- No stutter when Overview first opens: the "Craft to sell" and "Mail to your enchanter" rows are worked out in the background and appear a moment later (it used to take up to 130 ms in one frame).
+- Lighter: your other characters' gear is no longer compared with what you're wearing. Upgrades only count for the character you're on, so those tooltip reads were wasted.
 
 ## 0.6.0-beta.2
 
