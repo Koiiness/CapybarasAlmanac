@@ -440,8 +440,12 @@ local function effectContext()
     local spec = ns:GetSpec()
     local mh = GetInventoryItemLink("player", 16)
     local key = tostring(spec and spec.name) .. "|" .. tostring(spec and spec.w)
-    if key == ctxSpec and mh == ctxMH then return end
-    ctxSpec, ctxMH = key, mh
+    -- The weapon by item, not by its link: the game sometimes hands back the
+    -- same weapon's link without its name for a moment, and that wiped every
+    -- item's stats twice.
+    local mhKey = mh and ns.ItemKey(mh)
+    if key == ctxSpec and mhKey == ctxMH then return end
+    ctxSpec, ctxMH = key, mhKey
     if ns.dev then ns.Trace("item stats wiped", key, mh) end
     statCache:Wipe() partialCache:Wipe() effectCache:Wipe() openProcCache:Wipe()
     forgetComparisons("context")

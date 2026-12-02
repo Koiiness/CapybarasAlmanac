@@ -615,7 +615,17 @@ ns:Command("perf", "show what the addon spends its time on (to track down lag)",
     for _, l in ipairs(lines) do print("  " .. l) end
 end)
 -- Saved at logout too, so it can be read outside the game.
-ns:On("PLAYER_LOGOUT", function() if ns.dev then pcall(ns.PerfReport, 20) end end)   -- (developer builds only)
+-- (Developer builds only.) The last few sessions are kept, not just the latest:
+-- switching characters is a new session, and one short login would hide the rest.
+ns:On("PLAYER_LOGOUT", function()
+    if not ns.dev then return end
+    if not pcall(ns.PerfReport, 30) then return end
+    local d = ns.db.diag
+    if type(d.perfHistory) ~= "table" then d.perfHistory = {} end
+    d.perf.char = UnitName("player")
+    table.insert(d.perfHistory, 1, d.perf)
+    for i = #d.perfHistory, 6, -1 do d.perfHistory[i] = nil end
+end)
 
 ns:Command("errors", "show errors the addon has caught", function()
     local list = ns.db.errors or {}

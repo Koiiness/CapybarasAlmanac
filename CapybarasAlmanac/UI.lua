@@ -315,6 +315,13 @@ local DOCK_HIDE = { Gear = { Equipped = true, Spec = true }, Bags = { KEEP = tru
 local ALWAYS_HIDE = { Gear = { Equipped = true }, Talents = { Taken = true } }
 
 function P.Section(name, label, order)
+    -- Developer builds: time each section of a page ("render Gear > Chase"),
+    -- to find which part of a slow draw costs the most.
+    local st = ns.sectionTimer
+    if st then
+        ns.Measure("render " .. tostring(current) .. " > " .. st.name, st.t)
+        st.name, st.t = name, ns.Now()
+    end
     if (docked and DOCK_HIDE[current] and DOCK_HIDE[current][name]) or (ALWAYS_HIDE[current] and ALWAYS_HIDE[current][name]) then
         sec.skipping = true
         return
@@ -1638,7 +1645,9 @@ pages.Gear = function()
                 sub = color(GRAY, (ns.Gear.SlotLabel(u.cmp.slot, u.link) or "") .. "  ·  ") .. (canNow and color(GRAY, "replaces " .. (u.cmp.current and plain(u.cmp.current) or "an empty slot"))
                     or color("f0a040", "wear it at level " .. req)),
                 right = upWord(u.cmp),
-                more = { ns.Gear.Why(u.link, u.cmp, 5), u.cmp.note and color(GRAY, u.cmp.note) or nil }, actions = actions })
+                -- Worked out when opened: reading an item's stats can mean a
+                -- tooltip read, too slow to do for every row in one draw.
+                more = function() return { ns.Gear.Why(u.link, u.cmp, 5), u.cmp.note and color(GRAY, u.cmp.note) or nil } end, actions = actions })
     end
     end
     -- Beside the Character window, upgrades already show as green arrows on
@@ -1830,7 +1839,7 @@ pages.Gear = function()
         local main, detail = R.Describe(f)
         P.Row({ key = "soon:" .. tostring(f.id or f.link), link = f.link, title = plain(f.link),
                 sub = color(GRAY, (ns.Gear.SlotLabel(f.slot, f.link) or "") .. "  ·  " .. where(f)), right = upWord(f.cmp),
-                more = { ns.Gear.Why(f.link, f.cmp), detail },
+                more = function() return { ns.Gear.Why(f.link, f.cmp), detail } end,
                 actions = { { label = "Item details", kind = "secondary", onClick = function() showItem(f.link) end } } })
     end
 
@@ -4345,8 +4354,11 @@ do
         local outer = memo == nil
         if outer then memo = {} end
         local started = ns.dev and ns.Now()
+        if ns.dev and outer then ns.sectionTimer = { name = "top", t = started } end
         local ok, err = pcall(render, ...)
         if ns.dev then ns.Measure("render " .. tostring(current), started) end
+        local st = outer and ns.sectionTimer
+        if st then ns.Measure("render " .. tostring(current) .. " > " .. st.name, st.t) ns.sectionTimer = nil end
         if outer then memo = nil end
         if not ok then ns:LogError("render", err) end
     end
