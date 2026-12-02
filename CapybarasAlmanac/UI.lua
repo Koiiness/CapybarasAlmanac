@@ -4330,6 +4330,7 @@ do
         wrap(ns.Professions, "TrainerAdvice", "Professions.TrainerAdvice")
         wrap(ns.Mats, "Source", "Mats.Source")
         wrap(ns.QuestDB, "PatternSources", "QuestDB.PatternSources")
+        wrap(ns.QuestDB, "PatternFavor", "QuestDB.PatternFavor")
         wrap(ns.Professions, "Verdict", "Professions.Verdict")
         wrap(ns.Professions, "TrainerTiers", "Professions.TrainerTiers")
         wrap(ns.ProfessionPanel, "SelectedText", "ProfessionPanel.SelectedText")

@@ -13,6 +13,7 @@
 
 **Professions**
 - No stutter the first time a recipe's skill level is needed (a profession's section, a "craft it" find in What to chase, the money plan): AtlasLoot's crafting data now loads during the loading screen when any of your characters has a crafting profession, instead of in the middle of drawing a page (about 100 ms).
+- Lighter Professions page: which recipes Merchant's Favor vendors sell is now a quick vendor check, saved for good, instead of a full "where to get it" lookup for every recipe you haven't learned (up to 80 ms on the first draw of a session).
 
 **Overview and Money**
 - No stutter when Overview first opens: the "Craft to sell" and "Mail to your enchanter" rows are worked out in the background and appear a moment later (it used to take up to 130 ms in one frame).

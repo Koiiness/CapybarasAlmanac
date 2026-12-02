@@ -635,6 +635,63 @@ function QD.PatternSources(recipeName)
     return out
 end
 
+-- Does a Merchant's Favor vendor sell this recipe's pattern? true/false, or
+-- nil while QuestieDB's item names are still being read. The light version
+-- of PatternSources(...).favor: only the pattern's vendors, not every enemy
+-- that drops it. That's fixed game data, so each answer is saved for good
+-- (the Professions page asks it for every recipe you haven't learned: the
+-- full lookup for ~160 recipes took ~80 ms on the first draw of a session).
+local FAVOR_VERSION = 1
+local favorSaved, favorChanged
+local function favorStore()
+    if favorSaved == nil then
+        local t = ns.SavedCache("patternFavor", FAVOR_VERSION, itemsKey())
+        favorSaved = {}
+        for h in (type(t.yes) == "string" and t.yes or ""):gmatch("[%w]+") do favorSaved[h] = true end
+        for h in (type(t.no) == "string" and t.no or ""):gmatch("[%w]+") do favorSaved[h] = false end
+    end
+    return favorSaved
+end
+function QD.PatternFavor(recipeName)
+    if not (recipeName and QD.Has()) then return end
+    local cached = sourceCache[recipeName]
+    if cached ~= nil then return cached and cached.favor or false end
+    local store = favorStore()
+    local h = ns.Hash36(recipeName)
+    if store[h] ~= nil then return store[h] end
+    local L = _G.LibQuestieDB
+    local ids, known = savedPatternIds(recipeName)
+    if not known then
+        if not QD.nameIndexReady then QD.BuildNameIndex() return end
+        for _, pre in ipairs(RECIPE_PREFIXES) do
+            local ok, r = pcall(L.Item.IdsByName, pre .. recipeName)
+            if ok and r and #r > 0 then ids = r break end
+        end
+        rememberPatternIds(recipeName, ids)
+    end
+    local favorVendors = {}
+    for _, v in ipairs(ns.Crates and ns.Crates.Vendors or {}) do favorVendors[v] = true end
+    local favor = false
+    for _, id in ipairs(ids or {}) do
+        local ok, vendors = pcall(L.Item.vendors, id)
+        for _, npc in ipairs(ok and vendors or {}) do
+            local okN, name = pcall(L.Npc.name, npc)
+            if okN and name and favorVendors[name] then favor = true end
+        end
+    end
+    store[h], favorChanged = favor, true
+    return favor
+end
+-- Written back once, at logout.
+ns:On("PLAYER_LOGOUT", function()
+    if not (favorChanged and favorSaved) then return end
+    local t = ns.SavedCache("patternFavor", FAVOR_VERSION, itemsKey())
+    local yes, no = {}, {}
+    for h, v in pairs(favorSaved) do if v then yes[#yes + 1] = h else no[#no + 1] = h end end
+    table.sort(yes) table.sort(no)
+    t.yes, t.no = table.concat(yes, ","), table.concat(no, ",")
+end)
+
 -- A world drop (many kinds of enemies): where to look. The zone with the
 -- most of them near your level, and their levels:
 -- "level 30-35 enemies in Arathi Highlands". nil when there's no zone.
