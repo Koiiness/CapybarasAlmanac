@@ -982,6 +982,20 @@ ensureCrafting = function()
     C_Timer.After(1, function() if checkForeverRanges() then useForeverRanges() end end)
 end
 PR.EnsureCrafting = ensureCrafting
+-- Loading it takes ~100 ms in one frame. Behind the loading screen nobody
+-- sees that; on first use it landed in the middle of drawing a page (a
+-- "craft it" find in What to chase, a profession's section, the money plan).
+-- So it's loaded there, when any of your characters has a crafting profession.
+local CRAFTS = { Alchemy = true, Blacksmithing = true, Enchanting = true, Engineering = true, Leatherworking = true,
+                 Tailoring = true, Cooking = true, ["First Aid"] = true, Jewelcrafting = true }
+ns:On("PLAYER_ENTERING_WORLD", function(_, isLogin, isReload)
+    if not (isLogin or isReload) or craftingTried then return end
+    for _, ch in pairs(ns.db and ns.db.chars or {}) do
+        for _, p in ipairs(type(ch) == "table" and ch.professions or {}) do
+            if CRAFTS[p.name] then ensureCrafting() return end
+        end
+    end
+end)
 function PR.Thresholds(r)
     if not r then return end
     local key = r.spell or r.item
