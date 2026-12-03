@@ -281,10 +281,27 @@ local function recordFlightPaths()
         end
     end
     if #nodes == 0 then return end
-    c.flightNodes, c.flightSeen = nodes, time()
+    -- A flight map shows only the continent you're on: saved per continent,
+    -- so opening one in Kalimdor doesn't forget what you have elsewhere.
+    local by = PN.FlightNodesByContinent(c)
+    by[nodes[1].cont] = nodes
+    c.flightPaths, c.flightNodes, c.flightSeen = by, nil, time()
     if ns.RefreshUI then ns.RefreshUI("FLIGHTS") end
 end
 PN.RecordFlightPaths = recordFlightPaths
+-- A character's known flight path spots by continent: { [continent] = nodes }
+-- (char.flightPaths). Saves from before kept one list for whichever
+-- continent (char.flightNodes): grouped the same way.
+function PN.FlightNodesByContinent(c)
+    if not c then return {} end
+    if type(c.flightPaths) == "table" then return c.flightPaths end
+    local by = {}
+    for _, n in ipairs(type(c.flightNodes) == "table" and c.flightNodes or {}) do
+        if n.cont then by[n.cont] = by[n.cont] or {} table.insert(by[n.cont], n) end
+    end
+    return by
+end
+local CONTINENT_NAMES = { [0] = "Eastern Kingdoms", [1] = "Kalimdor" }
 ns:On("TAXIMAP_OPENED", function() C_Timer.After(0.2, function() pcall(recordFlightPaths) end) end)
 
 -- { list = { { name, zone, spot, lo, hi, dist, otherContinent, rank } },
@@ -297,27 +314,30 @@ function PN.FlightPaths()
     local fms = ns.db.flightMasters and ns.db.flightMasters[faction]
     if not (fms and fms.list) then return end
     local c = ns.char
-    local nodes = c and c.flightNodes
+    local byCont = PN.FlightNodesByContinent(c)
     local level, here = UnitLevel("player"), GetZoneText and GetZoneText() or nil
     local zl = ns.db.zoneLevels and ns.db.zoneLevels[faction]
     local band = {}
     for _, z in ipairs(zl and zl.zones or {}) do band[z.name] = z end
     local pc, px, py = PN.PlayerWorldPos()
-    local list, known, total = {}, 0, 0
+    -- Continents with no flight map opened yet: not "missing", just unchecked.
+    local list, known, total, unchecked = {}, 0, 0, {}
     for _, f in ipairs(fms.list) do
         if not (DRUID_ONLY[f.name] and not (c and c.class == "DRUID")) then
-            total = total + 1
             local spot = { area = f.area, x = f.x, y = f.y, label = "Flight master " .. f.name }
             local cont, wx, wy = PN.SpotWorldPos(spot)
+            local nodes = cont and byCont[cont]
             local isKnown = false
-            if nodes and cont then
-                for _, n in ipairs(nodes) do
-                    if n.cont == cont and (n.x - wx) ^ 2 + (n.y - wy) ^ 2 < KNOWN_YARDS ^ 2 then isKnown = true break end
-                end
+            for _, n in ipairs(nodes or {}) do
+                if (n.x - wx) ^ 2 + (n.y - wy) ^ 2 < KNOWN_YARDS ^ 2 then isKnown = true break end
             end
-            if isKnown then
-                known = known + 1
+            if next(byCont) and cont and not nodes then
+                local name = CONTINENT_NAMES[cont] or ("continent " .. cont)
+                unchecked[name] = (unchecked[name] or 0) + 1
+            elseif isKnown then
+                total, known = total + 1, known + 1
             else
+                total = total + 1
                 local zone = areaName(f.area)
                 local z = zone and band[zone]
                 local e = { name = f.name, zone = zone, spot = spot, lo = z and z.lo, hi = z and z.hi }
@@ -336,7 +356,10 @@ function PN.FlightPaths()
         if (a.lo or 0) ~= (b.lo or 0) then return (a.lo or 0) < (b.lo or 0) end
         return a.name < b.name
     end)
-    return { list = list, known = known, total = total, seen = nodes ~= nil }
+    local uncheckedList = {}
+    for name, n in pairs(unchecked) do uncheckedList[#uncheckedList + 1] = { name = name, count = n } end
+    table.sort(uncheckedList, function(a, b) return a.name < b.name end)
+    return { list = list, known = known, total = total, seen = next(byCont) ~= nil, unchecked = uncheckedList }
 end
 
 ----------------------------------------------------------------------
