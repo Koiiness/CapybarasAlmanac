@@ -3,6 +3,7 @@
 ## Unreleased
 
 **Dungeons and Adventure**
+- Nalpak (Deviate Hides) and Ebru (Deviate Eradication): their pin's directions say how to reach the cave high above the Wailing Caverns entrance. The pin sat on the entrance, where there's nobody.
 - A low-level quest (gray for you) says its "!" is hidden unless low-level quests are turned on (minimap tracking, and Questie's options). Deviate Hides at level 30: the pin was right, but Nalpak showed nothing to pick up.
 - Scarlet Monastery's quests (Vorrel's Revenge, Hearts of Zeal and the rest) show for its wings. They were never found: QuestieDB files them under "Scarlet Monastery", and only the wings' names counted as dungeons.
 - Dungeons for your level (Quests, Worth doing): each dungeon's quests are in its details (tap the row), and it says how many you've done ("2 to pick up · 3 done", or "you've done its 3 quests") instead of "no quests known".

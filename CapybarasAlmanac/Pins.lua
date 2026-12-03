@@ -82,7 +82,11 @@ function PN.ForNpc(npc)
     local ok, spawns = pcall(N.spawns, npc)
     if not ok then return end
     local s = firstSpawn(spawns, N.zoneID and N.zoneID(npc))
-    if s then s.label = N.name(npc) end
+    if s then
+        s.label = N.name(npc)
+        -- (How to reach them, when the map spot doesn't say: Data NpcHints.)
+        s.hint = ns.Data.NpcHints and ns.Data.NpcHints[npc] or nil
+    end
     return s
 end
 
@@ -397,8 +401,15 @@ local function rough(yd)
     return string.format(" about %d yards", math.floor(yd / 50 + 0.5) * 50)
 end
 
--- One line: how to get from where you are to the spot.
+-- One line: how to get from where you are to the spot (and how to reach it,
+-- when the map spot doesn't say: spot.hint).
+local directions
 function PN.Directions(spot)
+    local text = directions(spot)
+    if text and spot.hint then text = text .. " " .. spot.hint end
+    return text
+end
+directions = function(spot)
     if not spot then return end
     local zone = areaName(spot.area) or "?"
     local where = string.format("%s, %d %d", zone, spot.x, spot.y)

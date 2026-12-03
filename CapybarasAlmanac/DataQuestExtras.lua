@@ -41,6 +41,15 @@ D.BookHints = {
     [84398] = "at Light's Hope Chapel",                      -- A Study of the Light
     [84400] = "by Blackwood Lake",                           -- The Knight and the Lady
 }
+-- Quest givers whose map spot doesn't show how to reach them (a map pin has
+-- no height): where they really stand. NPC ID -> note, added to their pin's
+-- directions. From WoW: Forever guides (Icy Veins, outof.games, r/wowforever)
+-- unless marked "in game".
+local DISCIPLES = "In a small cave high above the Wailing Caverns entrance: climb the mountain behind it, walk out over the cave mouth and drop into the opening on the right (the skull's left eye, seen from below)."
+D.NpcHints = {
+    [5767] = DISCIPLES,   -- Nalpak (Deviate Hides)
+    [5768] = DISCIPLES,   -- Ebru (Deviate Eradication)
+}
 -- Where Questie's spot for a book is wrong on WoW: Forever: the real map
 -- spot (zone coordinates, 0-100). Book quest ID -> { x, y }.
 D.BookSpots = {
