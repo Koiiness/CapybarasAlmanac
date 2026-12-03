@@ -149,7 +149,21 @@ L.execute("_NS.SetPageSection('Quests', 'Worth') _NS.RenderUI()")
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 for d in drawn[-8:]: print("   row:", d[:160])
 check("Quests page, Worth doing: the bag quest", any("Stronger than Steel" in d for d in drawn))
-check("Quests page, Worth doing: the dungeon's chain quest", any("Mortality Wanes" in d and "A Visit to Mother" in d for d in drawn))
+check("Quests page, Worth doing: the dungeon says how many quests to pick up", any(d.startswith("Razorfen Kraul ||") and "2 quests to pick up" in d for d in drawn))
+check("its quests are folded away at first", not any("Mortality Wanes" in d for d in drawn))
+L.execute("_NS.db.ui.fold['Quests:wdq:Razorfen Kraul'] = true _DRAWN = {} _NS.RenderUI()")
+drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
+check("opened: the dungeon's chain quest", any("Mortality Wanes" in d and "A Visit to Mother" in d for d in drawn))
+L.execute("_DONE[700] = true _NS.QuestDB.ClearQuestCaches() _DRAWN = {} _NS.RenderUI()")
+drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
+rk = [d for d in drawn if d.startswith("Razorfen Kraul ||")]
+print("   ", rk[:1])
+check("one done: '1 quest to pick up', '1 done'", rk and "1 quest to pick up" in rk[0] and "1 done" in rk[0])
+L.execute("_DONE[701] = true _NS.QuestDB.ClearQuestCaches() _DRAWN = {} _NS.RenderUI()")
+drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
+rk = [d for d in drawn if d.startswith("Razorfen Kraul ||")]
+check("all done: 'you've done its 2 quests', not 'no quests known'", rk and "done its 2 quests" in rk[0] and "no quests known" not in rk[0])
+L.execute("_DONE[700] = nil _DONE[701] = nil _NS.QuestDB.ClearQuestCaches()")
 L.execute("_DRAWN = {}")
 ns.OpenPage(ns, "Overview"); T.advance(0.3)
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
@@ -164,6 +178,34 @@ drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 rk = [d for d in drawn if d.startswith("Run Razorfen Kraul")]
 print("   ", rk[:1])
 check("a dungeon suggested now says how many quests to pick up first", rk and "2 quests for it" in rk[0])
+# Scarlet Monastery: QuestieDB files its quests under the dungeon's own
+# name; the research knows its wings. A zone that's the end of a dungeon's
+# name isn't one ("Wetlands", "Excavation Site: Wetlands").
+L.execute("table.insert(_NS.Data.ForeverDungeons, { name = 'Scarlet Monastery - Graveyard', lo = 26, hi = 36 }) table.insert(_NS.Data.ForeverDungeons, { name = 'Excavation Site: Wetlands', lo = 24, hi = 29 }) _NS.Research.atlasDungeons = {}")
+check("'Scarlet Monastery' is a dungeon (its wings are)", ns.Research.IsDungeon("Scarlet Monastery") == True)
+check("'Wetlands' isn't ('Excavation Site: Wetlands' is)", ns.Research.IsDungeon("Wetlands") == False)
+# Next up and Adventure's zone row: never the same zone, even when QuestDB's
+# scan order and the zone list Adventure uses disagree.
+L.execute('''
+local hb = { name = "Hillsbrad Foothills", count = 4, quests = {} }
+local tn = { name = "Thousand Needles", count = 22, quests = {} }
+_NS.QuestDB.zones = { hb, tn }
+_NS.Quests.ZoneList = function() return { { name = "Thousand Needles", count = 22, qz = tn, lo = 28, hi = 37 }, { name = "Hillsbrad Foothills", count = 4, qz = hb, lo = 24, hi = 33 } } end
+_NS.Quests.Triage = function() return { complete = {}, active = {}, completeXP = 0 } end
+_NS.Gear.BagUpgrades = function() return {} end
+_HERO = nil
+local P = _NS.PageKit
+local hero = P.Hero
+P.Hero = function(o, ...) _HERO = o.title return hero(o, ...) end
+_DRAWN = {}
+''')
+ns.OpenPage(ns, "Overview"); T.advance(0.3)
+drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
+zrows = [d.split(" ||")[0] for d in drawn if d.startswith("Quest in ")]
+print("   next up:", G._HERO, "| zone row:", zrows)
+heroZone = (G._HERO or "").replace("Good place to quest: ", "")
+check("Next up and the zone row name different zones", G._HERO and zrows and ("Quest in " + heroZone) not in zrows)
+check("Next up is the zone list's first (Thousand Needles)", G._HERO == "Good place to quest: Thousand Needles")
 L.execute('''
 _GO = nil
 local P = _NS.PageKit
