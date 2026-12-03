@@ -149,6 +149,56 @@ L.execute("_HAVE[209843] = 0 _DRAWN = {}")
 ns.OpenPage(ns, "Quests"); T.advance(0.3); ns.OpenPage(ns, "Overview"); T.advance(0.3)
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 print("   overview rows:", [d.split(" || ")[0] for d in drawn][:8])
+# Where a book really is: recorded when you click it (its quest is offered),
+# used for its row and pin from then on; and a checked-in-game note.
+L.execute("""
+_NS.db.bookSpots = nil
+_NS.Pins.UiMap = function(area) return 1413 end
+C_Map.GetPlayerMapPosition = function(map, unit) return { GetXY = function() return 0.4612, 0.3577 end } end
+GetSubZoneText = function() return "Wailing Caverns" end
+IsIndoors = function() return true end
+""")
+ns.QuestDB.RecordBookSpot(78142)
+rec = ns.db.bookSpots[78142] if ns.db.bookSpots else None
+check("clicking a book records where you stood, on its zone's map", rec is not None and abs(rec.x - 46.1) < 0.01 and abs(rec.y - 35.8) < 0.01 and rec.sub == "Wailing Caverns" and rec.indoors)
+lib = ns.QuestDB.LibraryBooks()
+b = [lib.books[i] for i in range(1, len(lib.books)+1) if lib.books[i].id == 78142]
+check("the recorded spot wins over Questie's, and says you were inside", b and b[0].spot.x == rec.x and b[0].spot.recorded and "inside" in (b[0].hint or "") and "Wailing Caverns" in b[0].hint)
+L.execute("C_Map.GetPlayerMapPosition = function() return { GetXY = function() return 0.9, 0.9 end } end")
+ns.QuestDB.RecordBookSpot(78142)
+check("recorded once: a second click doesn't move it", abs(ns.db.bookSpots[78142].x - 46.1) < 0.01)
+ns.QuestDB.RecordBookSpot(96260)
+check("only library books are recorded", ns.db.bookSpots[96260] is None)
+# A library book's tooltip and bag advice say what it's for.
+a = ns.Disposition.Evaluate(L.table_from(dict(id=209848, link="|cffffffff|Hitem:209848::|h[Goaz Scrolls]|h|r", count=1, bound=True)))
+print("   advice:", a and a.action, a and a.reason)
+check("a library book's advice: bring it to the librarian, and how many more", a and a.action == "KEEP" and "library book" in a.reason and "Owen Thadd" in a.reason and "more for" in a.reason)
+# Alliance: the same book goes to Garion Wendell in Stormwind.
+L.execute("""
+_OLD_FG, _OLD_NN, _OLD_NS, _OLD_GA = UnitFactionGroup, LibQuestieDB.Npc.name, LibQuestieDB.Npc.spawns, C_Map.GetAreaInfo
+UnitFactionGroup = function() return "Alliance", "Alliance" end
+LibQuestieDB.Npc.name = function(n) if n == 211033 then return "Garion Wendell" end return _OLD_NN(n) end
+LibQuestieDB.Npc.spawns = function(n) if n == 211033 then return { [1519] = { { 48.9, 86.5 } } } end return _OLD_NS(n) end
+C_Map.GetAreaInfo = function(a) if a == 1519 then return "Stormwind City" end return _OLD_GA(a) end
+""")
+adv = ns.QuestDB.BookAdvice()
+print("   alliance:", adv)
+check("Alliance: bring books to Garion Wendell in Stormwind City", adv and "Garion Wendell in Stormwind City" in adv)
+L.execute("UnitFactionGroup, LibQuestieDB.Npc.name, LibQuestieDB.Npc.spawns, C_Map.GetAreaInfo = _OLD_FG, _OLD_NN, _OLD_NS, _OLD_GA")
+# On WoW: Forever you loot the book itself: that records it too.
+L.execute("LOOT_ITEM_SELF = 'You receive loot: %s.' C_Map.GetPlayerMapPosition = function() return { GetXY = function() return 0.596, 0.222 end } end")
+T.fire("CHAT_MSG_LOOT", "You receive loot: |cffffffff|Hitem:209843::::::::30:::::::|h[Nar'thalas Almanac, Vol. 74]|h|r.")
+check("looting a book records where you stood", ns.db.bookSpots[78124] is not None and abs(ns.db.bookSpots[78124].x - 59.6) < 0.01)
+T.fire("CHAT_MSG_LOOT", "Someone receives loot: |cffffffff|Hitem:209844::::::::30:::::::|h[The Dalaran Digest]|h|r.")
+check("someone else's loot isn't recorded", ns.db.bookSpots[78127] is None)
+L.execute("_NS.db.bookSpots = nil _NS.Data.BookHints = { [78124] = 'in the cave at the entrance to Wailing Caverns' }")
+lib = ns.QuestDB.LibraryBooks()
+b = [lib.books[i] for i in range(1, len(lib.books)+1) if lib.books[i].id == 78124]
+check("a checked-in-game note shows on the book", b and b[0].hint == "in the cave at the entrance to Wailing Caverns")
+L.execute("_NS.Data.BookSpots = { [78124] = { 46.0, 36.5 } }")
+lib = ns.QuestDB.LibraryBooks()
+b = [lib.books[i] for i in range(1, len(lib.books)+1) if lib.books[i].id == 78124]
+check("a corrected spot replaces Questie's where it's wrong", b and b[0].spot.x == 46.0 and b[0].spot.y == 36.5)
 e = ns.db.errors
 errs = [str(e[i].where) + ": " + str(e[i].msg)[:200] for i in range(nErr0 + 1, len(e)+1)] if e else []
 check("no errors", not errs)

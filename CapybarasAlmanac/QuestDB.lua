@@ -114,6 +114,30 @@ local function libraryStatic()
     return out
 end
 
+-- The library book an item is (its quest's book), or nil: { id, name, item }.
+function QD.BookForItem(itemID)
+    if not (itemID and QD.Has()) then return end
+    for _, b in ipairs(libraryStatic() or {}) do
+        if b.item == itemID then return b end
+    end
+end
+
+-- What to do with a library book in your bags, in a few words: "bring it to
+-- Owen Thadd in Undercity (6 more for Friend of the Library)".
+function QD.BookAdvice()
+    local lib = QD.LibraryBooks()
+    if not lib then return end
+    local who = lib.librarian
+    local city = who and who.spot and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(who.spot.area)
+    local text = "bring it to " .. (who and who.name or "your librarian") .. (city and (" in " .. city) or "")
+    for _, st in ipairs(QD.LIBRARY_STEPS) do
+        if lib.handed < st[1] then
+            return text .. " (" .. (st[1] - lib.handed) .. " more for " .. st[3] .. ", " .. st[4] .. ")"
+        end
+    end
+    return text
+end
+
 -- How many library books this character has handed in (nil: unknown).
 function QD.LibraryHanded()
     if not QD.Has() then return nil end
@@ -123,6 +147,47 @@ function QD.LibraryHanded()
     for _, b in ipairs(static) do if completed(b.id) then n = n + 1 end end
     return n
 end
+
+-- Where you really found a book: recorded when you click one (its quest is
+-- offered), once for your account, and used for its row and map pin from
+-- then on (Questie's spot can be a hill above a cave). On the book's own
+-- zone map, so it lines up with the pins; the sub-zone and whether you were
+-- indoors (a cave) say the rest.
+--   ns.db.bookSpots[questID] = { x, y, sub, indoors, t }
+-- qid: the book's quest; or itemID: the book itself (on WoW: Forever you
+-- loot the book from where it lies; its quest comes from the librarian).
+local function recordBookSpot(qid, itemID)
+    if not ((qid or itemID) and QD.Has()) then return end
+    local static = libraryStatic()
+    local book
+    for _, b in ipairs(static or {}) do
+        if (qid and b.id == qid) or (itemID and b.item == itemID) then book = b break end
+    end
+    if not book then return end
+    ns.db.bookSpots = ns.db.bookSpots or {}
+    qid = book.id
+    if ns.db.bookSpots[qid] then return end   -- (gathered once)
+    local map = book.spot and ns.Pins and ns.Pins.UiMap(book.spot.area)
+    map = map or (C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player"))
+    local pos = map and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(map, "player")
+    if not pos then return end
+    local x, y = pos:GetXY()
+    if not (x and y) or (x == 0 and y == 0) then return end
+    local sub = GetSubZoneText and GetSubZoneText() or nil
+    ns.db.bookSpots[qid] = { x = math.floor(x * 1000 + 0.5) / 10, y = math.floor(y * 1000 + 0.5) / 10,
+                             sub = (sub and sub ~= "") and sub or nil, indoors = (IsIndoors and IsIndoors()) or nil, t = time() }
+    if ns.Recorded then ns:Recorded("book", "where " .. book.name .. " really is (for your other characters' map pins).") end
+end
+QD.RecordBookSpot = recordBookSpot
+-- Looting a book ("You receive loot: [Secrets of the Dreamers]"), or a
+-- book's quest offered (QUEST_DETAIL) or accepted (QUEST_ACCEPTED).
+ns:On("CHAT_MSG_LOOT", function(_, msg)
+    local own = LOOT_ITEM_SELF and msg and msg:find(LOOT_ITEM_SELF:match("^(.-)%%s") or "\0", 1, true) == 1
+    local id = own and msg:match("|Hitem:(%d+)")
+    if id then recordBookSpot(nil, tonumber(id)) end
+end)
+ns:On("QUEST_DETAIL", function() if GetQuestID then recordBookSpot(GetQuestID()) end end)
+ns:On("QUEST_ACCEPTED", function(_, a, b) recordBookSpot(type(b) == "number" and b or a) end)
 
 function QD.LibraryBooks()
     if not QD.Has() then return nil end
@@ -141,7 +206,19 @@ function QD.LibraryBooks()
         local capital = b.zone and ENEMY_CAPITALS[faction] and ENEMY_CAPITALS[faction][b.zone]
         if not done and b.spot and not capital then
             local z = b.zone and band[b.zone]
-            local e = { id = b.id, name = b.name, item = b.item, spot = b.spot, zone = b.zone,
+            -- Where you (or another of your characters) really found it wins.
+            local rec = ns.db.bookSpots and ns.db.bookSpots[b.id]
+            local fix = ns.Data.BookSpots and ns.Data.BookSpots[b.id]
+            local spot = b.spot
+            if rec and b.spot then
+                spot = { area = b.spot.area, x = rec.x, y = rec.y, label = b.name, recorded = true }
+            elseif fix and b.spot then
+                spot = { area = b.spot.area, x = fix[1], y = fix[2], label = b.name }
+            end
+            local e = { id = b.id, name = b.name, item = b.item, spot = spot, zone = b.zone,
+                        hint = (ns.Data.BookHints and ns.Data.BookHints[b.id])
+                            or (rec and ((rec.indoors and "inside" or "") .. ((rec.indoors and rec.sub) and ", " or "") .. (rec.sub or ""))) or nil,
+                        recorded = rec ~= nil,
                         enemy = b.spot and hostile[b.spot.area] or nil,
                         here = here ~= nil and b.zone == here,
                         lo = z and z.lo, hi = z and z.hi,

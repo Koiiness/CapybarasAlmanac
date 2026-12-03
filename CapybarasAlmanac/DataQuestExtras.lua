@@ -22,3 +22,27 @@ D.QuestExtras = {
         211527,   -- Cozy Sleeping Bag ("This Must Be The Place")
     },
 }
+
+-- Library books whose spot Questie's map coordinates don't make clear:
+-- where exactly it is (a cave, a tower, outside a dungeon), shown on its row.
+-- Book quest ID -> note. From warcraft.wiki.gg's Library book page (which
+-- covers WoW: Forever) unless marked "in game". (Books you pick up are also
+-- recorded in game, ns.db.bookSpots, and that spot wins.)
+D.BookHints = {
+    [78143] = "in the cave at the entrance to Wailing Caverns, below the hill",   -- Secrets of the Dreamers (in game, 2026-12-03)
+    [79092] = "in the Tower of Azora",                       -- Archmage Theocritus' Research Journal
+    [79091] = "in the Hall of Explorers",                    -- Archmage Antonidas: The Unabridged Autobiography
+    [78147] = "in the Dawning Wood Catacombs",               -- Crimes Against Anatomy
+    [79947] = "up on Darkcloud Pinnacle",                    -- Geomancy: The Stone-Cold Truth
+    [81947] = "outside the Temple of Atal'Hakkar",           -- Sanguine Sorcery
+    [81953] = "in Forgewright's Tomb, Blackrock Mountain",   -- Stonewrought Design
+    [84396] = "in the Grinding Quarry, Blackrock Mountain",  -- Magma or Lava?
+    [84401] = "outside Stratholme",                          -- Scourge: Undead Menace or Misunderstood?
+    [84398] = "at Light's Hope Chapel",                      -- A Study of the Light
+    [84400] = "by Blackwood Lake",                           -- The Knight and the Lady
+}
+-- Where Questie's spot for a book is wrong on WoW: Forever: the real map
+-- spot (zone coordinates, 0-100). Book quest ID -> { x, y }.
+D.BookSpots = {
+    [78143] = { 46.0, 36.5 },   -- Secrets of the Dreamers: Questie says 49.3, 33.0 (the hill above); found in game at the Wailing Caverns entrance, as the wiki says
+}

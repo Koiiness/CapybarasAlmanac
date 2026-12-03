@@ -1324,6 +1324,7 @@ local function bookRow(b, lib)
                  actions = function() return who and who.spot and { ns.Pins.Action(who.spot) } or nil end }
     end
     local where = (b.zone or "?") .. string.format(" (%.0f, %.0f)", b.spot.x, b.spot.y)
+        .. ((b.hint and b.hint ~= "") and (": " .. b.hint) or "")
     return { key = "book:" .. b.id, icon = BOOK_ICON, title = "Library book: " .. b.name,
              sub = color(GRAY, where .. (b.enemy and "  ·  enemy territory" or "")),
              right = b.here and color(GREEN, "in this zone") or (b.lo and color(GRAY, ns.LevelRange(b.lo, b.hi))) or nil,
