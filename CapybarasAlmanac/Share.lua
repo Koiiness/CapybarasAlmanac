@@ -89,6 +89,7 @@ local function build()
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 14, -12)
     title:SetText("Share notes")
+    f.title = title
     local help = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     help:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
     help:SetPoint("RIGHT", -14, 0)
@@ -136,13 +137,69 @@ local function build()
     return f
 end
 
-function SH.Open()
+-- A short report on what the addon sees, for the author to debug with
+-- ("/ca report", pasted into Discord): your class and spec, which data
+-- sources it has, what the gear research found, What to chase's picks,
+-- and recent errors. No gold, bags or other characters.
+function SH.ReportText()
+    local c = ns.char or {}
+    local R, QD = ns.Research, ns.QuestDB
+    local s = ns.db.settings or {}
+    local function yes(b) return b and "yes" or "no" end
+    local lines = {}
+    local function add(x) lines[#lines + 1] = x end
+    add(string.format("**Capybaras' Almanac %s report** from %s, %s", version(),
+        ns.CharLabel(c, ns:CharKey()), date("%Y-%m-%d %H:%M")))
+    local okSpec, spec = pcall(ns.SpecLabel, ns)
+    add(string.format("Char: %s %s %s, spec %s, style %s, avg ilvl %.1f", tostring(UnitFactionGroup("player")),
+        tostring(c.class), tostring(UnitLevel("player")), okSpec and tostring(spec) or "?",
+        tostring(ns:PlayStyle()), c.avgIlvl or 0))
+    local tips = 0
+    for _ in pairs(ns.db.tipsSeen or {}) do tips = tips + 1 end
+    add(string.format("Settings: I know WoW %s, tips dismissed %d, tooltip %s", yes(s.knowWoW), tips, yes(s.tooltip)))
+    local prices = TSM_API and "TSM" or (Auctionator and "Auctionator") or "own scan"
+    local nPrices = 0
+    for _ in pairs(ns.db.prices or {}) do nPrices = nPrices + 1 end
+    add(string.format("Sources: AtlasLoot %s (%s), Questie %s (%s, %s quest rewards), prices %s (%d)",
+        yes(R.HasAtlasLoot()), R.atlas and (#R.atlas .. " drops") or tostring(R.atlasStatus),
+        yes(QD and QD.Has()), QD and tostring(QD.status) or "-", QD and QD.rewards and #QD.rewards or "-", prices, nPrices))
+    local n = R.Counts or {}
+    add(string.format("Research: settled %s, from last session %s, finds quest %d dungeon %d ah %d craft %d",
+        yes(not R.Settled or R.Settled()), yes(R.FromSaved and R.FromSaved()), n.quest or 0, n.dungeon or 0, n.ah or 0, n.craft or 0))
+    local picks = {}
+    for _, slot in ipairs(ns.Data.SlotOrder) do
+        local ok, f = pcall(R.BestNow, slot)
+        if ok and f and f.cmp and ns.Gear.IsUpgrade(f.cmp, true) then
+            local name = f.link and f.link:match("%[(.-)%]") or tostring(f.id)
+            picks[#picks + 1] = string.format("%s: %s (%s, %s)", ns.Data.SlotNames[slot] or slot, name,
+                f.source and f.source.kind or "?", ns.Gear.UpText(f.cmp))
+        end
+        if #picks >= 6 then break end
+    end
+    add("What to chase: " .. (#picks > 0 and table.concat(picks, "; ") or "nothing"))
+    local okW, weak = pcall(ns.Gear.WeakSlots)
+    add("Weak slots: " .. (okW and #weak or "?"))
+    local errors = ns.db.errors or {}
+    for i = #errors, math.max(1, #errors - 2), -1 do
+        local e = errors[i]
+        add(string.format("Error [%s] %s: %s", e.t or "?", e.where or "?", shortError(e.msg)))
+    end
+    local text = table.concat(lines, "\n")
+    if #text > LIMIT then text = text:sub(1, LIMIT) .. "..." end
+    return text
+end
+
+function SH.Open(report)
     win = win or build()
-    local text, nNotes, nErrors = SH.Text()
+    local text, nNotes, nErrors
+    if report then text = SH.ReportText() else text, nNotes, nErrors = SH.Text() end
     win.text = text
     win.box:SetText(text)
-    win.count:SetText(string.format("%d note%s, %d error%s, %d characters", nNotes, nNotes == 1 and "" or "s",
-        nErrors, nErrors == 1 and "" or "s", #text))
+    win.title:SetText(report and "Report for the author" or "Share notes")
+    win.clear:SetShown(not report)
+    win.count:SetText(report and (#text .. " characters")
+        or string.format("%d note%s, %d error%s, %d characters", nNotes, nNotes == 1 and "" or "s",
+            nErrors, nErrors == 1 and "" or "s", #text))
     win:Show()
     win.box:SetFocus()
     win.box:HighlightText()
@@ -161,3 +218,5 @@ StaticPopupDialogs["CAPYBARASALMANAC_CLEARNOTES"] = {
 }
 
 ns:Command("share", "copy your notes and recent errors to paste into Discord", function() SH.Open() end)
+-- (Unlisted: the author asks a tester to run it.)
+ns:Command("report", "copy a report on what the addon sees, for the author", function() SH.Open(true) end)

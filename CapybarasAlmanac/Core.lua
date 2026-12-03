@@ -500,11 +500,14 @@ function ns:Command(name, help, fn) commands[name] = { help = help, fn = fn } en
 -- Commands for checking the addon itself: only in developer installs (Dev.lua),
 -- listed under /ca dev, not /ca help.
 local DEV = { talentdebug = true, testcard = true, tour = true, shots = true, perf = true, debug = true }
+-- Commands that work everywhere but aren't listed in /ca help: things the
+-- author asks a tester to run ("/ca report").
+local UNLISTED = { report = true }
 
 local function printHelp()
     ns:Print("commands:")
     local names = {}
-    for k in pairs(commands) do if not DEV[k] then names[#names + 1] = k end end
+    for k in pairs(commands) do if not DEV[k] and not UNLISTED[k] then names[#names + 1] = k end end
     table.sort(names)
     for _, k in ipairs(names) do
         print("  |cffffff00/ca " .. k .. "|r  " .. commands[k].help)
