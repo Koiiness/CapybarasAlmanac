@@ -204,25 +204,6 @@ local function haveItem(id)
     return false
 end
 
--- Where something is in the world (continent, x, y in yards), from a map
--- position; nil when the game can't say (inside an instance, old client).
-local function worldPos(map, x, y)
-    if not (map and C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D) then return end
-    local ok, cont, wp = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(x, y))
-    if not (ok and cont and wp) then return end
-    local wx, wy
-    if wp.GetXY then wx, wy = wp:GetXY() else wx, wy = wp.x, wp.y end
-    if not (wx and wy) then return end
-    return cont, wx, wy
-end
-local function playerWorldPos()
-    local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
-    local pos = map and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(map, "player")
-    if not pos then return end
-    local x, y = pos:GetXY()
-    return worldPos(map, x, y)
-end
-
 function QD.LibraryBooks()
     if not QD.Has() then return nil end
     local static = libraryStatic()
@@ -235,7 +216,7 @@ function QD.LibraryBooks()
     for _, z in ipairs(zl and zl.zones or {}) do band[z.name] = z end
     local books, handed, handedNames = {}, 0, {}
     -- How far each book is from you: each group lists the nearest first.
-    local pCont, pX, pY = playerWorldPos()
+    local pCont, pX, pY = ns.Pins.PlayerWorldPos()
     for _, b in ipairs(static) do
         local done = completed(b.id)
         if done then handed = handed + 1 handedNames[#handedNames + 1] = b.name end
@@ -262,7 +243,7 @@ function QD.LibraryBooks()
                         have = b.item ~= nil and haveItem(b.item) }
             -- 1 carrying it, 2 in this zone, 3 a zone for your level, 4 the rest.
             if pCont and spot and ns.Pins then
-                local cont, wx, wy = worldPos(ns.Pins.UiMap(spot.area), spot.x / 100, spot.y / 100)
+                local cont, wx, wy = ns.Pins.SpotWorldPos(spot)
                 if cont == pCont then e.dist = math.sqrt((wx - pX) ^ 2 + (wy - pY) ^ 2)
                 elseif cont then e.otherContinent = true end
             end
