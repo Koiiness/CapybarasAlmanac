@@ -111,7 +111,8 @@ local function startHow(qid)
             local name, zone = N.name(dropper), areaName(N.zoneID(dropper))
             local spot = Pins and Pins.ForNpc(dropper)
             if not spot and zone and Pins then spot = Pins.ForDungeon(zone) end
-            return "loot " .. article .. itemName .. " from " .. (name and ("the " .. name) or "an enemy")
+            -- (No "the": many droppers are named bosses, "Charlga Razorflank".)
+            return "loot " .. article .. itemName .. " from " .. (name or "an enemy")
                 .. (zone and (" in " .. zone) or "") .. " (it starts the quest)", spot
         end
         local okV, vendors = pcall(I.vendors, item)
@@ -136,7 +137,9 @@ function QD.FirstStep(qid)
         id = p
     end
     local how, spot = startHow(id)
-    return { id = id, name = L.Quest.name(id) or ("quest " .. id), how = how, spot = spot }
+    local name = L.Quest.name(id) or ("quest " .. id)
+    if id ~= qid and name == L.Quest.name(qid) then name = name .. " (first part)" end
+    return { id = id, name = name, how = how, spot = spot }
 end
 
 -- Is the quest's giver friendly to you (or not an NPC)?
@@ -263,6 +266,8 @@ function QD.Info(qid)
     local missing = QD.MissingPrereq(qid)
     if missing then
         info.needs = Q.name(missing)
+        -- Two parts with one name (An Unholy Alliance): "its first part".
+        if info.needs == info.name then info.needs = "its first part" end
         -- Where the chain really starts: the earlier quest may begin from an
         -- item that drops somewhere else (Elder Knowledge starts from a
         -- Titan Relic in Excavation Site: Wetlands, not in Thunder Bluff).
