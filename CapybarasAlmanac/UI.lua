@@ -1901,9 +1901,10 @@ pages.Gear = function()
         local missing = R.MissingSources and R.MissingSources() or {}
         if #missing > 0 then
             saidMissing = true
-            P.Note("Nothing to chase found, but the addon can't see " .. table.concat(missing, " or ")
-                .. ". Install " .. (#missing > 1 and "them" or "it") .. ", then /reload, to see upgrades from "
-                .. (#missing > 1 and "dungeons and quests" or (missing[1]:find("^dungeon") and "dungeons" or "quests")) .. ".", WARN)
+            local whats, fixes = {}, {}
+            for _, m in ipairs(missing) do whats[#whats + 1] = m.what fixes[#fixes + 1] = m.fix end
+            P.Note("Nothing to chase found, but the addon can't see " .. table.concat(whats, " or ") .. ". To fix it: "
+                .. table.concat(fixes, "; ") .. ". Then /reload.", WARN)
         else
             P.Note("Nothing better for your level from dungeons, quests, crafting or the auction house right now.", GRAY)
         end
@@ -1969,7 +1970,7 @@ pages.Gear = function()
         -- Items still loading is a passing state, not advice to dismiss.
         -- A missing add-on (no dungeon drops or quests at all) always shows:
         -- it's what the list can't see, not a tutorial tip.
-        if hint:find("install ") then
+        if hint:find("install ") or hint:find("^AtlasLoot:") or hint:find("^Questie: couldn't") then
             if not saidMissing then P.Note(hint, GRAY) end
         elseif hint:find("^Checking") or hint:find("^Questie: reading") then P.Note(hint, GRAY)
         else P.Tip("gear-" .. hint:sub(1, 24), hint) end
