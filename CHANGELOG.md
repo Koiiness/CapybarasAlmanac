@@ -2,8 +2,12 @@
 
 ## Unreleased
 
-**Quests after a reload**
-- Overview's quest rows show right after a reload or login. They could be missing for half a minute while WoW loaded the reward items (Heart of Disruption's Battle Spaulders, for one): the list saved for next login now keeps each slot's best quest reward and dungeon drop too, and rewards that load in the first minute and a half are looked at again within 5 seconds instead of 20.
+**Steadier pages after a reload**
+- Overview, What to chase and Coming up no longer flicker or lose rows while WoW loads items after a reload. Quest chains (Heart of Disruption, for one) used to vanish a few seconds after login and come back later.
+- The list saved for next login keeps each slot's best find of every kind, and those finds stand in for items still loading, so a row only goes away for a real reason (you did the quest, equipped the item, outgrew it).
+- Rows keep their order unless one is clearly better (15%): small changes no longer swap them around.
+- Items still loading are asked for every 2 seconds, 3 times, instead of being given up on within 2 seconds of login.
+- Once the lists have settled, an item that arrives later only works out its own slot again (not all 19), within about a second.
 
 **Safety**
 - "Show on map" during combat waits until combat ends before pinning, so it can't set off WoW's "Interface action failed" on its own map.

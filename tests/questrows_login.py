@@ -4,7 +4,7 @@
 #      best for its slot, so Overview's quest rows show at once. (It used to
 #      keep only the best find per slot: here an auction house robe.)
 #   2. A reward item that loads just after a rebuild is looked at again within
-#      seconds in the first minute and a half, not 20 seconds later.
+#      seconds, not 20 seconds later (see also steadyresearch.py).
 # Fails on 0f46c78 (main before this fix): the saved list has no quest, and
 # the late item is still missing 9 seconds after it loaded.
 import sys

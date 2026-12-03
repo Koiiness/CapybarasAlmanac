@@ -450,9 +450,13 @@ function R.WaitingShown()
     if n > 0 then shownWaiting = math.min(shownWaiting or n, n) end
     return shownWaiting or n
 end
--- Items we asked the game to load, and how many index builds have waited on
--- each. Items that never load (bad IDs) are given up on after 3 tries.
+-- Items we asked the game to load: { n = times asked, at = when last }.
+-- Asked again at most every 2 seconds, up to 3 times; an item counts as
+-- loading until 5 seconds after the last ask. (By time, not by pass: right
+-- after login the research runs several passes a second, and counting
+-- passes gave up on quest rewards within 2 seconds.)
 local pending = {}
+local ASK_EVERY, ASK_TIMES, ASK_WAIT = 2, 3, 5
 -- Items the game says don't exist (IDs from addon data that Forever doesn't
 -- have): never asked for again this session.
 local missing = {}
@@ -462,12 +466,15 @@ local wantLoad   -- (below)
 -- when they arrive; see GET_ITEM_INFO_RECEIVED below).
 wantLoad = function(itemID)
     if missing[itemID] then return end
-    local tries = (pending[itemID] or 0) + 1
-    if tries <= 3 then
-        pending[itemID] = tries
-        if waiting < 1500 then C.RequestLoad(itemID) end  -- load in batches
-        waiting = waiting + 1
+    local now = GetTime()
+    local p = pending[itemID]
+    if not p then p = { n = 0, at = -math.huge } pending[itemID] = p end
+    -- (In batches: at most 1500 asked for at once.)
+    if p.n < ASK_TIMES and now - p.at >= ASK_EVERY and waiting < 1500 then
+        p.n, p.at = p.n + 1, now
+        C.RequestLoad(itemID)
     end
+    if p.n < ASK_TIMES or now - p.at < ASK_WAIT then waiting = waiting + 1 end
 end
 
 -- An item's required level: a fact that never changes, so it's saved once
@@ -512,9 +519,12 @@ local instantInfo = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 local function slotsFor(itemID)
     -- Not something you wear (a potion from a recipe, a bag): skipped without
     -- loading it. (The game knows this at once.)
+    -- Gear goes in its slot at once too, loaded or not: when its details
+    -- arrive only that slot is worked out again (see GET_ITEM_INFO_RECEIVED).
     if instantInfo then
         local _, _, _, loc = instantInfo(itemID)
         if loc ~= nil and not D.EquipSlots[loc] then return end
+        if loc ~= nil then return D.EquipSlots[loc] end
     end
     local _, _, _, _, _, _, _, _, equipLoc = C.GetItemInfo(itemID)
     if equipLoc == nil then wantLoad(itemID) return end
@@ -782,7 +792,6 @@ function R.Ready() return index ~= nil end
 -- waiting after a minute: some items never load. Meanwhile the answer saved
 -- last session is shown when it still fits (see trySaved).
 local provisional, loadSince = false, nil
-local firstAnswerAt   -- when this session's first research pass finished
 local LOADING = 20
 local LOAD_GIVE_UP = 60
 function R.Settled()
@@ -1065,6 +1074,7 @@ local function better(s, prev)
     if s.kind == "dungeon" then return not (s.quick or s.soon) and (prev.quick or prev.soon) end
     return false
 end
+local standInsFor   -- (below, with the saved list)
 local function forSlot(idx, slot, perKind)
     local level = UnitLevel("player")
     local b = R.Bands(level)
@@ -1072,6 +1082,7 @@ local function forSlot(idx, slot, perKind)
     for itemID, e in pairs(idx[slot] or {}) do
         breathe()
         local _, link, _, _, reqLevel = C.GetItemInfo(itemID)
+        if not link then wantLoad(itemID) end   -- (placed by its slot; details still loading)
         if link and (reqLevel or 0) <= level + b.ahead then
             local cmp = ns.Gear.Compare(link)
             if cmp and cmp.partial then waiting = waiting + 1 end
@@ -1089,6 +1100,18 @@ local function forSlot(idx, slot, perKind)
                     end
                 end
             end
+        end
+    end
+    -- Finds from the saved list whose items haven't loaded yet this session
+    -- stand in for them (worked out for the same gear, spec and level), so a
+    -- row never goes away just because its item is still loading.
+    for _, f in ipairs(standInsFor and standInsFor(slot) or {}) do
+        local list = out[f.source.kind]
+        local dup = false
+        for _, x in ipairs(list or {}) do if x.id == f.id then dup = true break end end
+        if list and not dup then
+            wantLoad(f.id)
+            list[#list + 1] = f
         end
     end
     for _, kind in ipairs(KINDS) do
@@ -1184,7 +1207,6 @@ worker:SetScript("OnUpdate", function(self)
     end
     if coroutine.status(rebuild) == "dead" then
         rebuild = nil
-        firstAnswerAt = firstAnswerAt or GetTime()
         -- Still loading lots of items: keep showing the last settled answer
         -- (no reshuffling); with none yet, the pages say "Checking...".
         -- (Only items beyond those that were stuck last time count: after the
@@ -1260,7 +1282,7 @@ end
 -- The last gear list, saved per character (ns.db.lastGear), so What to
 -- chase shows at once after login instead of "Checking your options...".
 -- It's the best find per slot with where to get it (and the slot's best
--- quest reward and dungeon drop, for Overview), kept with a signature
+-- find of each kind), kept with a signature
 -- of your level, spec and equipped items. It's shown only while those are
 -- the same, and replaced as soon as a fresh answer settles.
 ----------------------------------------------------------------------
@@ -1317,6 +1339,40 @@ local SAVED_MT = { __index = function(f, k)
         return cmp
     end
 end }
+-- The saved finds as stand-ins, by slot: only those whose item hasn't
+-- loaded yet, only for the gear, spec and level they were worked out for,
+-- and never a quest you've done since.
+local standCache
+standInsFor = function(slot)
+    local store = ns.db and ns.db.lastGear
+    local e = type(store) == "table" and store.v == LASTGEAR_VERSION and ns.char and store[ns:CharKey()]
+    if type(e) ~= "table" or type(e.list) ~= "table" or type(e.sig) ~= "string" then return nil end
+    if e.sig ~= R.GearSig() then return nil end
+    if not (standCache and standCache.e == e and standCache.t == e.t) then
+        standCache = { e = e, t = e.t, bySlot = {} }
+        for _, sv in ipairs(e.list) do
+            local sl, id, req
+            if type(sv) == "table" then sl, id, req = savedNums(sv) end
+            local kind = type(sv) == "table" and type(sv.src) == "table" and sv.src.kind
+            if sl and id and kind and type(sv.link) == "string" then
+                local t = standCache.bySlot[sl] or {}
+                standCache.bySlot[sl] = t
+                t[#t + 1] = { id = id, req = req, sv = sv, kind = kind }
+            end
+        end
+    end
+    local out = {}
+    local done = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted
+    for _, x in ipairs(standCache.bySlot[slot] or {}) do
+        local qid = x.sv.src.questID
+        if not C.GetItemInfo(x.id) and not (x.kind == "quest" and qid and done and done(qid)) then
+            local src = {}
+            for k, v in pairs(x.sv.src) do src[k] = v end
+            out[#out + 1] = setmetatable({ id = x.id, link = x.sv.link, reqLevel = x.req, source = src, saved = x.sv, standIn = true }, SAVED_MT)
+        end
+    end
+    return out
+end
 local savedSig, savedCheckedAt
 trySaved = function()
     if savedShown then
@@ -1361,9 +1417,14 @@ saveLastGear = function(sig)
     if not (sig and index and not provisional and not savedShown and ns.char) then return end
     if rebuild or R.GearSig() ~= sig then return end   -- (worked out for gear you no longer wear)
     local list = {}
+    local kept = {}
     local function keep(slot, f)
-        local cmp = f and rawget(f, "cmp")
+        -- (f.cmp: a stand-in's saved numbers come through its metatable.)
+        local cmp = f and f.cmp
         if not (cmp and type(f.id) == "number" and f.link) then return end
+        local k = slot .. ":" .. f.id .. ":" .. tostring((f.source or {}).kind)
+        if kept[k] then return end
+        kept[k] = true
         local src = {}
         for k, v in pairs(f.source or {}) do
             local t = type(v)
@@ -1379,18 +1440,19 @@ saveLastGear = function(sig)
         local ok, best = pcall(R.BestNow, slot)
         best = ok and best or nil
         keep(slot, best)
-        -- Also each slot's best quest reward and dungeon drop (the best you can
-        -- get now, and the best for later when that's another): Overview's
-        -- quest and dungeon rows and Coming up are made from these, so they
-        -- show right after login too. (They never change the best find: it
-        -- was picked with them in the list.)
+        -- Also each slot's best find of every kind (the best you can get now,
+        -- and the best for later when that's another): Overview's rows, Coming
+        -- up and the Gear page's other ways are made from these, so they show
+        -- right after login, and they stand in for items still loading (see
+        -- standInsFor). They never change the best find: it was picked with
+        -- them in the list.
         local okF, finds = pcall(R.ForSlot, slot, 3)
-        for _, kind in ipairs({ "quest", "dungeon" }) do
-            local list = okF and finds and finds[kind] or {}
+        for _, kind in ipairs(KINDS) do
+            local found = okF and finds and finds[kind] or {}
             local now
-            for _, f in ipairs(list) do if R.Reachable(f) then now = f break end end
-            if now and now ~= best then keep(slot, now) end
-            if list[1] and list[1] ~= now and list[1] ~= best then keep(slot, list[1]) end
+            for _, f in ipairs(found) do if R.Reachable(f) then now = f break end end
+            if now then keep(slot, now) end
+            if found[1] then keep(slot, found[1]) end
         end
     end
     -- (Nothing found isn't worth showing next login: it would read as
@@ -1857,25 +1919,74 @@ function R.MissingData()
     return hints
 end
 
--- Rebuild only when an item we're waiting for arrives (not for every item
--- any addon loads).
--- Items keep arriving for a while (Questie asks for thousands), so this is
--- at most every 20 seconds once settled (each rebuild redoes every slot's
--- research), and every 5 while lots are still loading or in the first
--- 90 seconds after the first answer: quest rewards the game hasn't loaded
--- yet (most of them, after a reload) arrive then, and waiting 20 seconds
--- for each burst left quest rows missing for half a minute.
+-- An item we're waiting for arrives (not every item any addon loads):
+--   * once an answer has settled: only the slots holding it are worked out
+--     again, the arrivals of a second batched together (a whole rebuild
+--     redoes all 19 slots);
+--   * before that (just logged in, lots still loading): a whole rebuild, at
+--     most every 5 seconds.
 local lastArrivalRebuild = 0
-local FIRST_MINUTE = 90
+local arrived = {}
+local function patchArrived()
+    if not next(arrived) then return end
+    -- (Not settled, or a rebuild running: the whole research goes again.)
+    if not (index and not provisional and not savedShown) or rebuild or not windowOpen() then
+        wipe(arrived)
+        refresh("arrived")
+        return
+    end
+    local slots, unplaced = {}, false
+    for id in pairs(arrived) do
+        local placed = false
+        for _, slot in ipairs(D.SlotOrder) do
+            if index[slot] and index[slot][id] then slots[slot], placed = true, true end
+        end
+        -- (A saved find standing in for it: its slot too.)
+        for slot, list in pairs(standCache and standCache.bySlot or {}) do
+            for _, x in ipairs(list) do if x.id == id then slots[slot], placed = true, true end end
+        end
+        -- (One the game couldn't place without loading it: it isn't in the
+        -- research yet, so the whole research goes again.)
+        if not placed then unplaced = true end
+    end
+    wipe(arrived)
+    if unplaced then refresh("arrived") return end
+    if not next(slots) then return end
+    local before = waiting   -- (a patch doesn't recount what's still loading)
+    for slot in pairs(slots) do
+        local prefix = slot .. ":"
+        for k in pairs(R.memo) do
+            if type(k) == "string" and k:sub(1, #prefix) == prefix then R.memo[k] = nil end
+        end
+        R.memo[slot .. ":" .. PER_KIND] = forSlot(index, slot, PER_KIND)
+    end
+    waiting = before
+    local sig = answerSig(R.memo, R.Counts)
+    if ns.dev then
+        local n = 0
+        for _ in pairs(slots) do n = n + 1 end
+        ns.Trace("patch", n .. " slot(s)", sig ~= lastAnswer and "CHANGED" or "same")
+    end
+    if sig ~= lastAnswer then
+        lastAnswer = sig
+        local saveSig = R.GearSig()
+        ns:Debounce("research-save", 1, function() saveLastGear(saveSig) end)
+        if ns.RefreshUI then ns.RefreshUI("RESEARCH") end
+    end
+end
+R.PatchArrived = patchArrived   -- (for checking the addon: the tests call it)
 ns:On("GET_ITEM_INFO_RECEIVED", function(_, itemID, success)
     -- (An item the game doesn't have: drop it, and don't redo the research
     -- for it. Clearing it here made it asked for again every 5 seconds.)
     if itemID and success == false and pending[itemID] then missing[itemID] = true return end
     if itemID and pending[itemID] then
         pending[itemID] = nil
-        local early = firstAnswerAt and GetTime() - firstAnswerAt < FIRST_MINUTE
-        local gap = (early or waiting - stuckWaiting > LOADING) and 5 or 20
-        local wait = math.max(2, gap - (GetTime() - lastArrivalRebuild))
+        if index and not provisional and not savedShown then
+            arrived[itemID] = true
+            ns:Debounce("research-patch", 1, patchArrived)
+            return
+        end
+        local wait = math.max(2, 5 - (GetTime() - lastArrivalRebuild))
         ns:Debounce("research", wait, function()
             lastArrivalRebuild = GetTime()
             refresh("arrived")   -- (the page redraws when the rebuild finishes, if anything changed)
@@ -1908,6 +2019,36 @@ end)
 -- Plan: roll every slot's upgrades up into "do these quests" and "run
 -- these dungeons", best first.
 ----------------------------------------------------------------------
+-- Steady order: rows keep the order they were last shown in unless one has
+-- clearly overtaken another (STEADY: 15% higher score), so small changes
+-- (an item's details arriving, a price moving) don't swap rows around, and
+-- a new row needs the same lead to go ahead of one already shown.
+-- list: sorted best first; prev: { [name] = position last time }.
+local STEADY = 1.15
+function R.SteadyOrder(list, prev)
+    local out = {}
+    for _, x in ipairs(list) do
+        local i = #out + 1
+        out[i] = x
+        -- Move back ahead of rows that were behind it last time, unless they
+        -- now beat it clearly.
+        while i > 1 do
+            local a, b = out[i - 1], out[i]
+            -- (A row new to the list comes after every row shown before it.)
+            local pa, pb = prev[a.name] or math.huge, prev[b.name] or math.huge
+            if pb < pa and (a.score or 0) <= (b.score or 0) * STEADY then
+                out[i - 1], out[i] = b, a
+                i = i - 1
+            else
+                break
+            end
+        end
+    end
+    for k in pairs(prev) do prev[k] = nil end
+    for i, x in ipairs(out) do prev[x.name] = i end
+    return out
+end
+local shownQuests, shownDungeons = {}, {}
 function R.Plan()
     local level = UnitLevel("player")
     local b = R.Bands(level)
@@ -1979,7 +2120,8 @@ function R.Plan()
         if not d.below then kept[#kept + 1] = d
         elseif not quick then quick = true kept[#kept + 1] = d end
     end
-    dl = kept
+    dl = R.SteadyOrder(kept, shownDungeons)
     table.sort(ql, function(a, b) if a.score ~= b.score then return a.score > b.score end return a.name < b.name end)
+    ql = R.SteadyOrder(ql, shownQuests)
     return { dungeons = dl, quests = ql }
 end

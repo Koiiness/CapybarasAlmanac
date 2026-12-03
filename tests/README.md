@@ -69,6 +69,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `matsources.py` | Where a material comes from (600 NPCs drop it): only the shown NPC's name is read, and the money plan reads it a piece per frame (no frame over 5 ms) |
 | `crafthow.py` | Whether a recipe find is within reach reads only the skill gap, not the whole "how to get the pattern" sentence |
 | `trainerfilters.py` | Reading a trainer switches only the filters that are off, and puts them back |
+| `steadyresearch.py` | After a reload, saved finds stand in for items still loading (no row goes away), items are asked for by time, rows keep their order unless clearly overtaken, and an arriving item works out only its own slot |
 | `gearempty.py` | What to chase never says "Every slot is in good shape" when AtlasLoot or Questie is missing (even with tips hidden), names what's missing once, and says so plainly when both are there |
 | `old_release.sh` | Runs `outside_player`, `nodata` and `docktest` against v0.6.0-beta.2 and expects them to fail (they test bugs that release had) |
 | `run_all.py` | Runs every suite twice: as the developer build and as the player build (`--nodev`: without Dev.lua, the way CurseForge ships it) |
