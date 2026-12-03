@@ -59,7 +59,7 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           pip install hererocks
-          hererocks ~/lua51 --lua 5.1 --luarocks latest
+          hererocks ~/lua51 --lua 5.1 --luarocks latest --no-readline
           ~/lua51/bin/luarocks install luacheck 1.2.0
 
       - name: luacheck

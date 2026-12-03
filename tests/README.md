@@ -30,7 +30,7 @@ luacheck (optional locally; CI runs it):
 
 ```sh
 .venv/bin/pip install hererocks
-.venv/bin/hererocks .venv/lua51 --lua 5.1 --luarocks latest
+.venv/bin/hererocks .venv/lua51 --lua 5.1 --luarocks latest --no-readline
 .venv/lua51/bin/luarocks install luacheck
 .venv/lua51/bin/luacheck CapybarasAlmanac
 ```
