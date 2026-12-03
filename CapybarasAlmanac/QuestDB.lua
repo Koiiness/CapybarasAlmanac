@@ -204,6 +204,25 @@ local function haveItem(id)
     return false
 end
 
+-- Where something is in the world (continent, x, y in yards), from a map
+-- position; nil when the game can't say (inside an instance, old client).
+local function worldPos(map, x, y)
+    if not (map and C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D) then return end
+    local ok, cont, wp = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(x, y))
+    if not (ok and cont and wp) then return end
+    local wx, wy
+    if wp.GetXY then wx, wy = wp:GetXY() else wx, wy = wp.x, wp.y end
+    if not (wx and wy) then return end
+    return cont, wx, wy
+end
+local function playerWorldPos()
+    local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local pos = map and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(map, "player")
+    if not pos then return end
+    local x, y = pos:GetXY()
+    return worldPos(map, x, y)
+end
+
 function QD.LibraryBooks()
     if not QD.Has() then return nil end
     local static = libraryStatic()
@@ -215,6 +234,8 @@ function QD.LibraryBooks()
     local band, hostile = {}, zl and zl.hostile or {}
     for _, z in ipairs(zl and zl.zones or {}) do band[z.name] = z end
     local books, handed, handedNames = {}, 0, {}
+    -- How far each book is from you: each group lists the nearest first.
+    local pCont, pX, pY = playerWorldPos()
     for _, b in ipairs(static) do
         local done = completed(b.id)
         if done then handed = handed + 1 handedNames[#handedNames + 1] = b.name end
@@ -240,6 +261,11 @@ function QD.LibraryBooks()
                         inLog = C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(b.id) ~= nil,
                         have = b.item ~= nil and haveItem(b.item) }
             -- 1 carrying it, 2 in this zone, 3 a zone for your level, 4 the rest.
+            if pCont and spot and ns.Pins then
+                local cont, wx, wy = worldPos(ns.Pins.UiMap(spot.area), spot.x / 100, spot.y / 100)
+                if cont == pCont then e.dist = math.sqrt((wx - pX) ^ 2 + (wy - pY) ^ 2)
+                elseif cont then e.otherContinent = true end
+            end
             e.rank = (e.inLog or e.have) and 1 or e.here and 2
                 or (z and level >= z.lo - 2 and level <= z.hi + 3) and 3 or 4
             books[#books + 1] = e
@@ -247,6 +273,10 @@ function QD.LibraryBooks()
     end
     table.sort(books, function(a, b)
         if a.rank ~= b.rank then return a.rank < b.rank end
+        -- Nearest first (your continent before the others), then as before.
+        if (a.otherContinent and 1 or 0) ~= (b.otherContinent and 1 or 0) then return not a.otherContinent end
+        if a.dist and b.dist and a.dist ~= b.dist then return a.dist < b.dist end
+        if (a.dist and 1 or 0) ~= (b.dist and 1 or 0) then return a.dist ~= nil end
         if (a.enemy and 1 or 0) ~= (b.enemy and 1 or 0) then return not a.enemy end
         if (a.lo or 99) ~= (b.lo or 99) then return (a.lo or 99) < (b.lo or 99) end
         return a.name < b.name

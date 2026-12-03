@@ -1325,8 +1325,16 @@ local function bookRow(b, lib)
     end
     local where = (b.zone or "?") .. string.format(" (%.0f, %.0f)", b.spot.x, b.spot.y)
         .. ((b.hint and b.hint ~= "") and (": " .. b.hint) or "")
+    -- How far, as the crow flies: "~600 yd away" (to the nearest 50; 100 past 1000).
+    local away
+    if b.dist then
+        local step = b.dist >= 1000 and 100 or 50
+        away = b.dist < 60 and "right here" or string.format("~%d yd away", math.floor(b.dist / step + 0.5) * step)
+    elseif b.otherContinent then
+        away = "other continent"
+    end
     return { key = "book:" .. b.id, icon = BOOK_ICON, title = "Library book: " .. b.name,
-             sub = color(GRAY, where .. (b.enemy and "  ·  enemy territory" or "")),
+             sub = color(GRAY, where .. (away and ("  ·  " .. away) or "") .. (b.enemy and "  ·  enemy territory" or "")),
              right = b.here and color(GREEN, "in this zone") or (b.lo and color(GRAY, ns.LevelRange(b.lo, b.hi))) or nil,
              more = function()
                  return { "Click the book to pick it up. That starts a quest to bring it to " .. bring .. ".",

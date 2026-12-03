@@ -5,6 +5,7 @@
 **Quests**
 - Library books: where you really find a book is recorded when you loot it (once for your account), and its row and map pin use that spot from then on. Questie's spot can be a hill above a cave: Secrets of the Dreamers is in the cave at the Wailing Caverns entrance (46, 36), not on the hill at (49, 33); its pin now goes there.
 - A library book's tooltip and bag advice say what it's for: "a library book: bring it to Owen Thadd in Undercity (6 more for Friend of the Library, a neck)", instead of just "quest item".
+- The Library tab lists each group's books nearest first, from where you're standing, and each row says how far it is ("~600 yd away"); books on another continent come last.
 - Library books that are in a cave, a tower or outside a dungeon say so on their row ("in the Dawning Wood Catacombs", "up on Darkcloud Pinnacle"), from warcraft.wiki.gg's Library book page and what we've checked in game.
 
 ## 0.6.0-beta.3
