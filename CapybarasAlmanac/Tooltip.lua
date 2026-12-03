@@ -64,7 +64,7 @@ local function addLines(tooltip, data)
         if recipeLink then _, _, _, _, _, _, _, _, _, _, _, _, recipeSub, recipeBind = C.GetItemInfo(recipeLink) end
         if recipeLink then
             local ra = ns.Disposition.Evaluate({ id = C.ItemID(recipeLink), link = recipeLink, count = 1, notOwned = true,
-                bound = recipeBind == 1 or nil, atVendor = (MerchantFrame and MerchantFrame:IsShown()) or nil })
+                bound = recipeBind == 1 or nil, atVendor = (tooltip == GameTooltip and MerchantFrame and MerchantFrame:IsShown()) or nil })
             if ra and ra.altPattern then
                 patternLine = ra.reason:gsub("^%l", string.upper)
             else
@@ -82,7 +82,7 @@ local function addLines(tooltip, data)
 
     -- (Not in your bags: loot, vendor or auction. It may bind when you get it.)
     local item = bagItemFor(link) or { id = C.ItemID(link), link = link, count = 1, notOwned = true,
-                                       atVendor = (MerchantFrame and MerchantFrame:IsShown()) or nil }
+                                       atVendor = (tooltip == GameTooltip and MerchantFrame and MerchantFrame:IsShown()) or nil }
     -- Tooltips redraw many times a second while shown: reuse the advice
     -- until something it depends on changes.
     local key = link .. "#" .. (item.count or 1) .. (item.atVendor and "v" or "")

@@ -114,6 +114,13 @@ drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 row = [d for d in drawn if d.startswith("Train at your class trainer")]
 print("   ", row[:1])
 check("Overview: go train, for your spec, with the others counted", row and "For Retribution: " in row[0] and "Seal of Command (Rank 3)" in row[0] and "Lay on Hands (new)" in row[0] and "2 for other specs" in row[0])
+tn = ns.Training.TrainNow()
+check("cost for your spec's spells kept apart from the total", tn.specCost == 26000 and tn.cost == 52000)
+# Spellbook unreadable: nothing called "(new)".
+L.execute("_TABS_SAVE = _NS.Gear.SpellbookTabs _NS.Gear.SpellbookTabs = function() return {} end")
+tn = ns.Training.TrainNow()
+check("spellbook not readable: nothing marked new", not any(tn.list[i].new for i in range(1, len(tn.list)+1)))
+L.execute("_NS.Gear.SpellbookTabs = _TABS_SAVE")
 # Only other specs' ranks left: no nagging.
 L.execute("_ITEMS = { { name = 'Holy Light', rank = 'Rank 6', level = 30, cost = 13000 } } _DRAWN = {} _NS.RenderUI()")
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]

@@ -181,15 +181,17 @@ local function recordBookSpot(qid, itemID)
     if ns.Recorded then ns:Recorded("book", "where " .. book.name .. " really is (for your other characters' map pins).") end
 end
 QD.RecordBookSpot = recordBookSpot
--- Looting a book ("You receive loot: [Secrets of the Dreamers]"), or a
--- book's quest offered (QUEST_DETAIL) or accepted (QUEST_ACCEPTED).
+-- Looting a book ("You receive loot: [Secrets of the Dreamers]"): where you
+-- stand is where it lies. (Not the book's quest: on WoW: Forever that comes
+-- from the librarian, so it would record the librarian's spot.)
 ns:On("CHAT_MSG_LOOT", function(_, msg)
-    local own = LOOT_ITEM_SELF and msg and msg:find(LOOT_ITEM_SELF:match("^(.-)%%s") or "\0", 1, true) == 1
+    local prefix = LOOT_ITEM_SELF and LOOT_ITEM_SELF:match("^(.-)%%s")
+    -- (No prefix, a language that puts the item first: can't tell yours from
+    -- others', so nothing is recorded.)
+    local own = prefix and prefix ~= "" and msg and msg:find(prefix, 1, true) == 1
     local id = own and msg:match("|Hitem:(%d+)")
     if id then recordBookSpot(nil, tonumber(id)) end
 end)
-ns:On("QUEST_DETAIL", function() if GetQuestID then recordBookSpot(GetQuestID()) end end)
-ns:On("QUEST_ACCEPTED", function(_, a, b) recordBookSpot(type(b) == "number" and b or a) end)
 
 -- In your bags? (C_Item.GetItemCount on newer clients: the old global may
 -- be gone; and the addon's own bag snapshot, in case neither answers.)

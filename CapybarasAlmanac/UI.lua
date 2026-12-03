@@ -1601,7 +1601,7 @@ pages.Overview = function()
                 sub = color(GRAY, (tn.spec and ("For " .. tn.spec .. ": ") or "") .. table.concat(names, ", ")
                     .. (more > 0 and (", and " .. more .. " more") or "")
                     .. (others > 0 and ("  ·  " .. others .. " for other specs") or "")),
-                right = color(GOLD, M(tn.cost)),
+                right = color(GOLD, M(tn.specCost or tn.cost)),
                 more = function()
                     local lines = {}
                     for _, e in ipairs(tn.list) do

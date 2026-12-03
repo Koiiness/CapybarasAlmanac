@@ -343,7 +343,9 @@ function PN.FlightPaths()
             for _, n in ipairs(nodes or {}) do
                 if (n.x - wx) ^ 2 + (n.y - wy) ^ 2 < KNOWN_YARDS ^ 2 then isKnown = true break end
             end
-            if next(byCont) and cont and not nodes then
+            if not cont then
+                -- (Can't place it on the map: neither missing nor known.)
+            elseif next(byCont) and not nodes then
                 local name = CONTINENT_NAMES[cont] or ("continent " .. cont)
                 unchecked[name] = (unchecked[name] or 0) + 1
             elseif isKnown then

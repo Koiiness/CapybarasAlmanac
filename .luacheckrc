@@ -60,7 +60,7 @@ read_globals = {
     "GetTradeSkillReagentInfo", "GetTradeSkillReagentItemLink", "GetTradeSkillSelectionIndex",
     "GetTrainerServiceCost", "GetTrainerServiceInfo", "GetTrainerServiceLevelReq",
     "GetTrainerServiceSkillReq", "GetTrainerServiceTypeFilter", "GetUIPanel", "GetUnitName",
-    "GetUnspentTalentPoints", "GetXPExhaustion", "GetZoneText", "GetSubZoneText", "GetQuestID", "IsIndoors", "LOOT_ITEM_SELF", "GetTaxiMapID", "MerchantFrame", "NumTaxiNodes", "TaxiNodeGetType", "TaxiNodePosition", "TaxiNodeName", "C_TaxiMap", "HandleModifiedItemClick",
+    "GetUnspentTalentPoints", "GetXPExhaustion", "GetZoneText", "GetSubZoneText", "GetQuestID", "IsIndoors", "LOOT_ITEM_SELF", "ITEM_MIN_SKILL", "GetTaxiMapID", "MerchantFrame", "NumTaxiNodes", "TaxiNodeGetType", "TaxiNodePosition", "TaxiNodeName", "C_TaxiMap", "HandleModifiedItemClick",
     "ITEM_UNIQUE", "InCombatLockdown", "IsAddOnLoaded", "IsInGuild", "IsInInstance", "IsMacClient",
     "IsModifiedClick", "IsMouseButtonDown", "IsPlayerSpell", "IsShiftKeyDown", "IsSpellKnown",
     "IsTradeskillTrainer", "ItemRefTooltip", "LOCALIZED_CLASS_NAMES_MALE", "LibStub", "LoadAddOn",
