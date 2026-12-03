@@ -1287,19 +1287,20 @@ local function worthRow(w)
         why = (w.link or "") .. color(GRAY, "  (the reward)") })
 end
 -- A section that uses AtlasLoot or Questie says when it can't (Research.
--- MissingSources): "<lead> can't see dungeon drops. To fix it: install
--- AtlasLoot Classic Forever (free on CurseForge). Then /reload."
--- only: a set of the sources this section uses ({ ["quest rewards"] = true }),
--- or nil for both. A note, never a tip: "I know WoW" mustn't hide it.
--- Returns true when it said something.
-local function missingNote(lead, only)
+-- MissingSources). sentence: the first sentence, with %s for what it can't
+-- see ("dungeon drops or quest rewards"); the fix follows: "To fix it:
+-- install AtlasLoot Classic Forever (free on CurseForge). Then /reload."
+-- only: the sources this section uses ({ ["quest rewards"] = true }), or
+-- nil for both. joiner: " or " (default) or " and ". A note, never a tip:
+-- "I know WoW" mustn't hide it. Returns true when it said something.
+local function missingNote(sentence, only, joiner)
     local ok, missing = pcall(ns.Research.MissingSources)
     local whats, fixes = {}, {}
     for _, m in ipairs(ok and missing or {}) do
         if not only or only[m.what] then whats[#whats + 1] = m.what fixes[#fixes + 1] = m.fix end
     end
     if #whats == 0 then return false end
-    P.Note(lead .. " can't see " .. table.concat(whats, " or ") .. ". To fix it: " .. table.concat(fixes, "; ")
+    P.Note(string.format(sentence, table.concat(whats, joiner or " or ")) .. " To fix it: " .. table.concat(fixes, "; ")
         .. " (free on CurseForge). Then /reload.", WARN)
     return true
 end
@@ -1741,12 +1742,9 @@ pages.Overview = function()
     -- Draw ------------------------------------------------------------
     P.Section("Adventure", "Adventure", 1)
     P.Tip("plan", "This list updates as you play: quests, zones and dungeons that fit your level and your gear. Tap a row for details; nothing here is required.")
-    do
-        local missing = {}
-        if not ns.Research.HasAtlasLoot() then missing[#missing + 1] = "AtlasLoot Classic Forever (dungeon drops)" end
-        if not (QD and QD.Has()) then missing[#missing + 1] = "Questie (quests and questing zones)" end
-        if #missing > 0 then P.Tip("missing-addons", "For a fuller plan, install " .. table.concat(missing, " and ") .. ". The README says how.") end
-    end
+    -- Missing AtlasLoot or Questie: the setup steps say it first; for those
+    -- who hid them, a note (never a tip: "I know WoW" mustn't hide it).
+    if c.setupHidden then missingNote("This plan doesn't include %s: the addon can't see them.", nil, " and ") end
     for i = 1, math.min(5, #adv) do P.Row(adv[i]) end
     if #adv == 0 then
         P.Note("Nothing specific yet. Keep questing; this fills in as data loads.", GRAY)
@@ -1927,7 +1925,7 @@ pages.Gear = function()
     elseif #entries == 0 then
         -- Never "good shape" when whole sources are missing: say what the
         -- addon can't see (not a tip: tips can be dismissed or hidden).
-        saidMissing = missingNote("Nothing to chase found, because the addon")
+        saidMissing = missingNote("Nothing to chase found, because the addon can't see %s.")
         if not saidMissing then
             P.Note("Nothing better for your level from dungeons, quests, crafting or the auction house right now.", GRAY)
         end
@@ -1990,7 +1988,7 @@ pages.Gear = function()
                 onClick = function() gearShowAll = not gearShowAll ns.RenderUI() end })
     end
     -- (Still checking, or a list without them: what it leaves out.)
-    if not saidMissing then saidMissing = missingNote("This list leaves out what the addon") end
+    if not saidMissing then saidMissing = missingNote("This list doesn't include %s yet: the addon can't see them.", nil, " and ") end
     for _, hint in ipairs(ready and R.MissingData() or {}) do
         -- Items still loading is a passing state, not advice to dismiss.
         -- A missing add-on (no dungeon drops or quests at all) always shows:
@@ -2007,8 +2005,8 @@ pages.Gear = function()
     -- soon waits for the research to run.)
     local fromSaved = R.FromSaved and R.FromSaved()
     local soon = (ready and not fromSaved) and R.ComingSoon() or {}   -- (the candidates' own horizon)
-    local soonMissing = missingNote(#soon == 0 and "Nothing listed for the next few levels, because the addon"
-        or "This list leaves out what the addon")
+    local soonMissing = #soon == 0 and missingNote("Nothing listed for the next few levels, because the addon can't see %s.")
+        or missingNote("This list doesn't include %s yet: the addon can't see them.", nil, " and ")
     if #soon == 0 and (not ready or fromSaved) then
         P.Note("Working it out...", GRAY)
     elseif #soon == 0 and not soonMissing then
@@ -3100,7 +3098,7 @@ pages.Quests = function()
     do
         local worth = ns.Quests.WorthDoing()
         P.SubHeader("Rewards worth having")
-        local noQuestie = missingNote("Quest suggestions need Questie: the addon", { ["quest rewards"] = true })
+        local noQuestie = missingNote("Quest suggestions need Questie: the addon can't see %s.", { ["quest rewards"] = true })
         if #worth == 0 and not noQuestie then
             P.Note("No quest near your level rewards a bigger bag, a recipe for your professions or a handy item you don't have.", GRAY)
         end
@@ -3129,9 +3127,9 @@ pages.Quests = function()
                 local _, list = dungeonQuestLines(d.name)
                 local ahead = d.lo > level and (d.lo - level) or nil
                 P.Row({ key = "wd:" .. d.name, icon = ICONS.Dungeon, title = d.name,
-                        sub = color(GRAY, ns.LevelRange(d.lo, d.hi) .. "  ·  bring a group  ·  ")
-                            .. (#list > 0 and color("ffd100", #list .. " quest" .. (#list > 1 and "s" or "") .. " for it, below")
-                                or color(GRAY, "no quests known for it")),
+                        sub = color(GRAY, ns.LevelRange(d.lo, d.hi) .. "  ·  bring a group")
+                            .. (#list > 0 and color("ffd100", "  ·  " .. #list .. " quest" .. (#list > 1 and "s" or "") .. " for it, below")
+                                or noQuestie and "" or color(GRAY, "  ·  no quests known for it")),
                         right = ahead and color(GRAY, "in " .. ahead .. " level" .. (ahead > 1 and "s" or "")) or nil,
                         more = function()
                             local sp = ns.Pins.ForDungeon(d.name)
@@ -3160,7 +3158,9 @@ pages.Quests = function()
     do
         local okL, lib = pcall(ns.QuestDB.LibraryBooks)
         if not (okL and lib and lib.total > 0) then
-            P.Note("Install Questie to see where library books are (from its WoW: Forever quest data).", GRAY)
+            if not missingNote("Library books need Questie: the addon can't see where they are.", { ["quest rewards"] = true }) then
+                P.Note("Library books show here once Questie has loaded its WoW: Forever quest data.", GRAY)
+            end
         else
             local who = lib.librarian
             local city = who and who.spot and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(who.spot.area)
@@ -3205,10 +3205,11 @@ pages.Quests = function()
     local zones = ns.Quests.ZoneList()
     if #zones == 0 then
         local QD = ns.QuestDB
-        P.Note((QD and QD.Has()) and ((ns.db.zoneLevels and ns.db.zoneLevels[UnitFactionGroup("player")])
+        if not missingNote("Questing zones need Questie: the addon can't see which zones fit your level.", { ["quest rewards"] = true }) then
+            P.Note((ns.db.zoneLevels and ns.db.zoneLevels[UnitFactionGroup("player")])
                 and "You've outgrown the questing zones here. Try a dungeon (Overview, Now) or Gear, What to chase."
-                or "Working out Forever zone levels from Questie's quests; check back in a minute.")
-            or "Install Questie to see Forever zones for your level (worked out from its Forever quest data).", GRAY)
+                or "Working out Forever zone levels from Questie's quests; check back in a minute.", GRAY)
+        end
     end
     for i, z in ipairs(zones) do
         if i > 8 then break end
