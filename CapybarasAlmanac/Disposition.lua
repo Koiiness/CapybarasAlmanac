@@ -396,7 +396,7 @@ local evaluate
 function DS.Evaluate(item)
     if not item then return end
     if item.owner == ns.char then item.owner, item.ownerKey = nil, nil end
-    local key = tostring(ns.ItemKey(item.link or item.id)) .. "#" .. tostring(item.count or 1) .. (item.bound and "b" or "") .. (item.noValue and "n" or "") .. (item.notOwned and "o" or "")
+    local key = tostring(ns.ItemKey(item.link or item.id)) .. "#" .. tostring(item.count or 1) .. (item.bound and "b" or "") .. (item.noValue and "n" or "") .. (item.notOwned and "o" or "") .. (item.atVendor and "v" or "")
         .. (item.owner and ("@" .. tostring(item.ownerKey)) or "")
     local hit = evalCache:Get(key)
     if hit ~= nil then return hit or nil end
@@ -431,6 +431,21 @@ function DS.PatternFor(name, subclassID, othersOnly)
         end
     end
     return best, bestCh, bestRank, prof
+end
+
+-- Another of your characters who already knows a pattern's recipe: their
+-- label, or nil.
+function DS.PatternKnownBy(name, subclassID)
+    local prof = RECIPE_PROF[subclassID]
+    if not (prof and name) then return end
+    local recipeName = name:match("^[^:]+:%s*(.+)$") or name
+    for key, ch in pairs(ns.db.chars or {}) do
+        if type(ch) == "table" and ch ~= ns.char then
+            local rec = ch.recipes and ch.recipes[prof] and ch.recipes[prof].list
+            local r = rec and rec[recipeName]
+            if r and r.learned ~= false then return ns.CharLabel(ch, key) end
+        end
+    end
 end
 
 -- The skill a pattern needs, from its tooltip ("Requires Tailoring (125)").
@@ -516,11 +531,18 @@ evaluate = function(item)
         -- Another of your characters could use it: mail it to them, if it can
         -- be mailed (not soulbound). On loot or an auction you're looking at:
         -- who hasn't learned it. Their skill against what it needs either way.
+        -- At a vendor, a pattern that binds when bought: they can buy it
+        -- themselves. (Loot that binds when picked up: only the looter can
+        -- learn it, so nothing to say.)
         local alt, _, altRank, altProf = DS.PatternFor(name, subclassID, true)
-        if alt and not item.bound then
+        local buyOnAlt = alt and item.bound and item.notOwned and item.atVendor
+        if alt and (not item.bound or buyOnAlt) then
             local need = patternSkill(a.link, altProf)
             local skill = need and (" (" .. altProf .. " " .. need .. "; they have " .. (altRank or 0) .. ")") or ""
             a.altPattern = { label = alt, need = need, rank = altRank }
+            if buyOnAlt then
+                return decide("KEEP", alt .. " hasn't learned this pattern" .. skill .. "; it binds to whoever buys it, so buy it on them")
+            end
             if item.notOwned then return decide("KEEP", alt .. " hasn't learned this pattern" .. skill) end
             return decide("KEEP", "a pattern " .. alt .. " hasn't learned: mail it to them" .. skill)
         end

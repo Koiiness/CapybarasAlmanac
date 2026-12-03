@@ -21,18 +21,43 @@ end
 local function money(v) return v and ns.Money(v) or "|cff808080-|r" end
 local UP = "|TInterface\\Buttons\\Arrow-Up-Up:14:14:0:2:32:32:0:32:0:32:90:230:90|t"
 
+-- Recipe items, by the first word of their name ("Pattern: Enchanter's Cowl").
+local RECIPE_PREFIX = { Pattern = true, Plans = true, Recipe = true, Formula = true, Schematic = true, Manual = true, Design = true }
+
 local function addLines(tooltip)
     if not (ns.db and ns.db.settings.tooltip and ns.char) then return end
     if InCombatLockdown() then return end  -- Forever restricts some data in combat
     if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then return end
     local _, link = tooltip:GetItem()
     if not link or type(link) ~= "string" then return end
+    -- A recipe's tooltip also shows the item it makes, and WoW hands back
+    -- that item's link (its advice stays: how it compares with what you
+    -- wear). The recipe itself is the tooltip's first line: add whether your
+    -- other characters know it (patternLine, below).
+    local patternLine
+    local first = tooltip.GetName and _G[(tooltip:GetName() or "") .. "TextLeft1"]
+    local title = first and first.GetText and first:GetText()
+    if type(title) == "string" and RECIPE_PREFIX[title:match("^(%a+): ") or ""] then
+        local name = C.GetItemInfo(link)
+        local _, recipeLink, _, _, _, _, _, _, _, _, _, _, recipeSub, recipeBind = C.GetItemInfo(title)
+        if name and name ~= title and recipeLink then
+            local ra = ns.Disposition.Evaluate({ id = C.ItemID(recipeLink), link = recipeLink, count = 1, notOwned = true,
+                bound = recipeBind == 1 or nil, atVendor = (MerchantFrame and MerchantFrame:IsShown()) or nil })
+            if ra and ra.altPattern then
+                patternLine = ra.reason:gsub("^%l", string.upper)
+            else
+                local who = ns.Disposition.PatternKnownBy and ns.Disposition.PatternKnownBy(title, recipeSub)
+                if who then patternLine = who .. " already knows this recipe" end
+            end
+        end
+    end
 
     -- (Not in your bags: loot, vendor or auction. It may bind when you get it.)
-    local item = bagItemFor(link) or { id = C.ItemID(link), link = link, count = 1, notOwned = true }
+    local item = bagItemFor(link) or { id = C.ItemID(link), link = link, count = 1, notOwned = true,
+                                       atVendor = (MerchantFrame and MerchantFrame:IsShown()) or nil }
     -- Tooltips redraw many times a second while shown: reuse the advice
     -- until something it depends on changes.
-    local key = link .. "#" .. (item.count or 1)
+    local key = link .. "#" .. (item.count or 1) .. (item.atVendor and "v" or "")
     local a = adviceCache[key]
     if a == nil then
         a = ns.Disposition.Evaluate(item) or false
@@ -47,6 +72,7 @@ local function addLines(tooltip)
     -- and how to see more. WoW's own comparison already lists the stat
     -- changes, so they're only shown (with prices and odds) while you hold Shift.
     tooltip:AddLine(" ")
+    if patternLine then tooltip:AddLine(NAME .. patternLine, 0.73, 0.6, 1, true) end
     local cmp = a.cmp
     local level = UnitLevel("player")
     local req = select(5, C.GetItemInfo(link)) or 0
