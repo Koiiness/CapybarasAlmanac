@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Quests after a reload**
+- Overview's quest rows show right after a reload or login. They could be missing for half a minute while WoW loaded the reward items (Heart of Disruption's Battle Spaulders, for one): the list saved for next login now keeps each slot's best quest reward and dungeon drop too, and rewards that load in the first minute and a half are looked at again within 5 seconds instead of 20.
+
 **Safety**
 - "Show on map" during combat waits until combat ends before pinning, so it can't set off WoW's "Interface action failed" on its own map.
 - The Windows updater only ever installs a release: if the download fails it tries once more, then stops with your current version still installed (it used to fall back to the unreleased work-in-progress copy, testing tools included).

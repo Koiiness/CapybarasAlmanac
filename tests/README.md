@@ -65,6 +65,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `trainnow.py` | Training you can buy now: Overview says to go train, your spec's spells (by spellbook tab) and brand-new ones first; other specs' ranks never nag |
 | `rewardrows.py` | Overview quest and dungeon rows show their reward items and why; 'Item details' opens the reward, not the Gear page's pick for that slot |
 | `visibletab.py` | Drawing one Quests tab doesn't work out the others (Worth doing, Library, Flight paths, Zones) |
+| `questrows_login.py` | Overview's quest rows right after a reload: the saved list keeps a quest reward that isn't the slot's best find, and a reward that loads late is looked at again within seconds |
 | `gearempty.py` | What to chase never says "Every slot is in good shape" when AtlasLoot or Questie is missing (even with tips hidden), names what's missing once, and says so plainly when both are there |
 | `old_release.sh` | Runs `outside_player`, `nodata` and `docktest` against v0.6.0-beta.2 and expects them to fail (they test bugs that release had) |
 | `run_all.py` | Runs every suite twice: as the developer build and as the player build (`--nodev`: without Dev.lua, the way CurseForge ships it) |
