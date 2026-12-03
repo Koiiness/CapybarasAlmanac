@@ -59,7 +59,7 @@ local function kindFor(item, level)
         local req = item.link and select(5, ns.C.GetItemInfo(item.link)) or 0
         if req <= level then return "UPGRADE" end
     end
-    if a.mailGear then return "MAIL", a.reason:gsub("^%l", string.upper) .. "." end
+    if a.mailGear or a.altPattern then return "MAIL", a.reason:gsub("^%l", string.upper) .. "." end
     if a.kept then return "KEPT" end
     if a.action == "VENDOR" or a.action == "AH" or a.action == "DE" then return a.action end
 end

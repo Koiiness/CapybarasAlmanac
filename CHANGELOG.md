@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Bags and tooltips**
+- A recipe pattern another of your characters hasn't learned says so, with their skill against what it needs: "a pattern Peaches Inacastle (Priest 34) hasn't learned: mail it to them (Tailoring 125; they have 151)". Only when it can be mailed (not soulbound); on loot or an auction it says who hasn't learned it, without "mail it". Patterns to mail get the mailbox bag badge.
+
 **Quests**
 - New "Flight paths" tab on the Quests page: the flight paths this character hasn't learned yet, in this zone, safe to reach at your level, and later, nearest first, each with a map pin. Which you have comes from the game when you open a flight map (talk to any flight master once). Overview mentions an unlearned flight path in the zone you're in. Druid-only flights (Moonglade) only count for druids.
 - Library books: where you really find a book is recorded when you loot it (once for your account), and its row and map pin use that spot from then on. Questie's spot can be a hill above a cave: Secrets of the Dreamers is in the cave at the Wailing Caverns entrance (46, 36), not on the hill at (49, 33); its pin now goes there.

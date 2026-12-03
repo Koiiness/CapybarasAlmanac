@@ -396,7 +396,7 @@ local evaluate
 function DS.Evaluate(item)
     if not item then return end
     if item.owner == ns.char then item.owner, item.ownerKey = nil, nil end
-    local key = tostring(ns.ItemKey(item.link or item.id)) .. "#" .. tostring(item.count or 1) .. (item.bound and "b" or "") .. (item.noValue and "n" or "")
+    local key = tostring(ns.ItemKey(item.link or item.id)) .. "#" .. tostring(item.count or 1) .. (item.bound and "b" or "") .. (item.noValue and "n" or "") .. (item.notOwned and "o" or "")
         .. (item.owner and ("@" .. tostring(item.ownerKey)) or "")
     local hit = evalCache:Get(key)
     if hit ~= nil then return hit or nil end
@@ -414,6 +414,8 @@ function DS.PatternFor(name, subclassID, othersOnly)
     local prof = RECIPE_PROF[subclassID]
     if not (prof and name) then return end
     local recipeName = name:match("^[^:]+:%s*(.+)$") or name
+    -- (Several could use it: the one with the highest skill.)
+    local best, bestCh, bestRank
     for key, ch in pairs(ns.db.chars or {}) do
         if type(ch) == "table" and not (othersOnly and ch == ns.char) then
             for _, p in ipairs(ch.professions or {}) do
@@ -421,10 +423,22 @@ function DS.PatternFor(name, subclassID, othersOnly)
                     local rec = ch.recipes and ch.recipes[prof] and ch.recipes[prof].list
                     -- (Only once their recipe list was read: unread isn't "unlearned".)
                     local r = rec and rec[recipeName]
-                    if rec and not (r and r.learned ~= false) then return ns.CharLabel(ch, key) end
+                    if rec and not (r and r.learned ~= false) and (not bestRank or (p.rank or 0) > bestRank) then
+                        best, bestCh, bestRank = ns.CharLabel(ch, key), ch, p.rank or 0
+                    end
                 end
             end
         end
+    end
+    return best, bestCh, bestRank, prof
+end
+
+-- The skill a pattern needs, from its tooltip ("Requires Tailoring (125)").
+local function patternSkill(link, prof)
+    if not (link and prof) then return end
+    for _, line in ipairs((C.TooltipLines(link))) do
+        local n = line:match("^Requires " .. prof .. " %((%d+)%)")
+        if n then return tonumber(n) end
     end
 end
 
@@ -499,8 +513,17 @@ evaluate = function(item)
                 return decide("KEEP", "a " .. prof .. " pattern you haven't learned")
             end
         end
-        local alt = DS.PatternFor(name, subclassID, true)
-        if alt then return decide("KEEP", "a pattern " .. alt .. " hasn't learned: mail it to them") end
+        -- Another of your characters could use it: mail it to them, if it can
+        -- be mailed (not soulbound). On loot or an auction you're looking at:
+        -- who hasn't learned it. Their skill against what it needs either way.
+        local alt, _, altRank, altProf = DS.PatternFor(name, subclassID, true)
+        if alt and not item.bound then
+            local need = patternSkill(a.link, altProf)
+            local skill = need and (" (" .. altProf .. " " .. need .. "; they have " .. (altRank or 0) .. ")") or ""
+            a.altPattern = { label = alt, need = need, rank = altRank }
+            if item.notOwned then return decide("KEEP", alt .. " hasn't learned this pattern" .. skill) end
+            return decide("KEEP", "a pattern " .. alt .. " hasn't learned: mail it to them" .. skill)
+        end
     end
     -- A library book: what it's for, not just "quest item".
     local book = ns.QuestDB and ns.QuestDB.BookForItem and ns.QuestDB.BookForItem(id)
