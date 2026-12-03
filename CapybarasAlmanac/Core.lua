@@ -11,7 +11,6 @@ local DEFAULTS = {
         noGrind = true,        -- hide money ideas that need grinding far below your level
         playStyle = "both",    -- old account-wide play style; now per character (char.playStyle)
         reserveLevels = 2,     -- old account-wide value; now per character (char.reserveLevels)
-        guildShare = true,     -- swap class training prices with guildmates who have the addon
         theme = "auto",        -- "auto" (your faction), "Horde" or "Alliance"
         tellRecords = true,    -- a chat line when the addon records something new
         celebrateStyle = "chat", -- upgrades and level-ups: "chat" line or "card"

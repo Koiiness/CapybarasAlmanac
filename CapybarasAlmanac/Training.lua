@@ -1,12 +1,11 @@
 -- Training: WoW: Forever class training prices, gathered once and kept.
 --
 -- Trainer prices never change, so every class trainer visit (by any of your
--- characters, or a guildmate's) adds to one permanent price book per class.
+-- characters) adds to one permanent price book per class, on top of the
+-- built-in Forever prices for every class.
 -- Nothing is ever wiped: a later visit only adds spells the book is missing.
 --   ns.db.trainingDB[CLASS] = { t, by, spells = { ["Name~Rank"] = { name, rank, level, cost } } }
 --   ns.char.learned          = { ["Name~Rank"] = true }  what this character has bought
--- Guild sharing: guildmates with the addon swap price books automatically, and
--- only when one of them is missing spells, so it stops once everyone is complete.
 local ADDON, ns = ...
 local T = {}
 ns.Training = T
@@ -15,8 +14,8 @@ local function key(name, rank) return name .. "~" .. (rank or "") end
 local function niceClass(c) return c and (c:sub(1, 1) .. c:sub(2):lower()) or "" end
 
 -- Each class's price book, and what's still to buy, are worked out once and
--- kept until something they read changes: the price book (a trainer visit or
--- a guildmate's share), what you've learned (a trainer visit, your spellbook,
+-- kept until something they read changes: the price book (a trainer visit),
+-- what you've learned (a trainer visit, your spellbook,
 -- talents) or your level.
 local bookCache, upcomingCache = {}, {}
 local function forgetTraining() wipe(bookCache) wipe(upcomingCache) end
@@ -44,7 +43,7 @@ local function staticBook(class)
     -- What you paid, by name and level (recordings number ranks differently).
     local paid = {}
     for _, r in pairs(rec) do
-        -- Only what you paid yourself sets prices (not guildmates' shares).
+        -- Only what you paid yourself sets prices (not old guild shares).
         if r.src ~= "guild" and r.name and (r.level or 0) > 0 and (r.cost or 0) > 0 then paid[r.name .. "@" .. r.level] = r.cost end
     end
     local book, n, ratios, names = {}, 0, {}, {}
@@ -137,76 +136,21 @@ buildBook = function(class)
 end
 
 
--- The real playable races (race tokens), for checking shared data.
-local RACES = { Human = true, Dwarf = true, NightElf = true, Gnome = true, Orc = true, Scourge = true,
-                Tauren = true, Troll = true, BloodElf = true, Draenei = true, Goblin = true, Worgen = true }
--- Is a shared price believable? Within Forever's base price for that level
--- (75-100%, reputation discounts), when the built-in table has one.
-local function plausible(class, level, cost)
-    local base = ns.Data.TrainingCost and ns.Data.TrainingCost[class] and ns.Data.TrainingCost[class][level]
-    -- Some spells have their own price (a few times the level's usual one),
-    -- and guildmates pay their own reputation discount.
-    if base then return cost >= base * 0.6 and cost <= base * 3 end
-    return cost > 0 and cost <= 60000
-end
-local MAX_SPELLS = 400
--- Spells already in the built-in Forever list: nothing to share or receive.
--- (Other classes keep only their spells' names, see trimStatic below.)
-local builtinCache = {}
-local function builtin(class)
-    if builtinCache[class] then return builtinCache[class] end
-    local set = {}
-    local names = ns.Data.TrainingSpellNames and ns.Data.TrainingSpellNames[class]
-    if names then
-        for n in pairs(names) do set[n] = true end
-    else
-        for _, sp in ipairs(ns.Data.TrainingSpells and ns.Data.TrainingSpells[class] or {}) do set[sp[1]] = true end
-    end
-    builtinCache[class] = set
-    return set
-end
 
--- At login, the built-in training lists keep only your class's in full
--- (about 230 KB less in memory): other classes keep their spells' names,
--- all guild sharing needs (what not to send or count). The old Priest-only
--- price list (Data.lua ForeverTraining) is kept only for a Priest.
+-- At login, the built-in training lists keep only your class's (about
+-- 230 KB less in memory). The old Priest-only price list (Data.lua
+-- ForeverTraining) is kept only for a Priest.
 local function trimStatic(class)
     local D = ns.Data
     if not (class and D.TrainingSpells and D.TrainingSpells[class]) then return end   -- (your class's list missing: keep all)
-    D.TrainingSpellNames = D.TrainingSpellNames or {}
-    for c, list in pairs(D.TrainingSpells) do
-        if c ~= class then
-            local names = {}
-            for _, sp in ipairs(list) do names[sp[1]] = true end
-            D.TrainingSpellNames[c] = names
-            D.TrainingSpells[c] = nil
-        end
+    for c in pairs(D.TrainingSpells) do
+        if c ~= class then D.TrainingSpells[c] = nil end
     end
     if D.KeepForeverTraining then D.KeepForeverTraining(class) end
 end
 T.TrimStatic = trimStatic
 ns:Listen("READY", function() trimStatic(ns.char and ns.char.class) end)
 
--- How many extra prices we know for a class: recorded spells the built-in
--- list doesn't have. That's what guild sharing swaps. Remembered for 30 s.
--- ownOnly: just what you recorded yourself (what you'd actually send).
-local counted = {}
-local function count(class, ownOnly)
-    local c = counted[class]
-    if not (c and GetTime() - c.t < 30) then
-        local db = ns.db.trainingDB and ns.db.trainingDB[class]
-        local known, n, own = builtin(class), 0, 0
-        for _, r in pairs(db and db.spells or {}) do
-            if not known[r.name or ""] then
-                n = n + 1
-                if r.src ~= "guild" then own = own + 1 end
-            end
-        end
-        c = { t = GetTime(), n = n, own = own }
-        counted[class] = c
-    end
-    return ownOnly and c.own or c.n
-end
 
 -- Your own trainer visits (by == "you") always win: they add or correct
 -- entries. Guildmates' shares only fill gaps: they never change an entry you
@@ -220,25 +164,12 @@ local function merge(class, spells, by)
         ns.db.trainingDB[class] = db
     end
     db.spells = db.spells or {}
-    local own = by == "you"
-    local known = builtin(class)
-    local count = 0   -- extras only (spells the built-in list doesn't have)
-    for _, r in pairs(db.spells) do if not known[r.name or ""] then count = count + 1 end end
     local added = 0
     for _, s in ipairs(spells) do
         local k = key(s.name, s.rank)
         local have = db.spells[k]
-        if not own then
-            local ok = s.name and not known[s.name] and not s.name:find("[|%c]") and not (s.rank or ""):find("[|%c]")
-                and s.level and s.cost and plausible(class, s.level, s.cost)
-            for r in pairs(s.races or {}) do if not RACES[r] then ok = false end end
-            if ok and not have and count < MAX_SPELLS then
-                db.spells[k] = { name = s.name, rank = s.rank ~= "" and s.rank or nil, level = s.level, cost = s.cost,
-                                 talent = s.talent, races = s.races, racial = s.racial, src = "guild" }
-                added, count = added + 1, count + 1
-            end
-        elseif not have or have.src == "guild" then
-            -- Yours: new, or replacing a guildmate's.
+        if not have or have.src == "guild" then
+            -- New, or replacing an old guild share.
             if s.level and s.cost then
                 db.spells[k] = { name = s.name, rank = s.rank ~= "" and s.rank or nil, level = s.level, cost = s.cost, talent = s.talent,
                                  races = s.races, racial = s.racial }
@@ -256,7 +187,7 @@ local function merge(class, spells, by)
             end
         end
     end
-    if added > 0 then db.t, db.by = time(), by counted[class] = nil forgetTraining() end
+    if added > 0 then db.t, db.by = time(), by forgetTraining() end
     return added
 end
 
@@ -391,10 +322,9 @@ local function record()
     ns:Debug(string.format("trainer: %d class spells seen, %d new to the price book.", #all, added))
     if added > 0 then
         local cls = (UnitClass("player")) or class
-        ns:Recorded("trainer", string.format("WoW: Forever %s training prices (%d new). Your safety net now uses them, and guildmates with the addon get them too.", cls, added))
+        ns:Recorded("trainer", string.format("WoW: Forever %s training prices (%d new). Your safety net now uses them.", cls, added))
     end
     if added > 0 or learnedChanged then ns:Fire("TRAINING_CHANGED") end
-    if added > 0 then T.Announce() end
 end
 local lastRecord = 0
 local function recordSafely()
@@ -529,7 +459,6 @@ buildUpcoming = function(upTo, fromLevel)
         local source
         if learned then source = "Forever prices from your class trainer"
         elseif db and db.by == "you" then source = "Forever prices from another of your " .. niceClass(class) .. "s"
-        elseif db and db.by then source = "Forever prices shared by " .. db.by
         else source = "Forever trainer prices" end
         return total, items, true, source, skippedNames
     end
@@ -610,180 +539,7 @@ function T.TrainNow()
     return { list = list, cost = cost, forSpec = forSpec, spec = specWord }
 end
 
-function T.Summary()
-    local out = {}
-    for c in pairs(RAID_CLASS_COLORS or {}) do
-        local n = count(c, true)   -- only what we'd send
-        if n > 0 then out[c] = n end
-    end
-    return out
-end
 
-----------------------------------------------------------------------
--- Guild sharing
-----------------------------------------------------------------------
--- Messages on the GUILD addon channel:
---   H <nonce> <CLASS>=<n>,...        "I have these price books" (on login and after a new visit)
---   W <nonce of owner> <CLASS>       "please send that class" (only when they have more than us)
---   D <CLASS> <entries>              data: name~rank~level~cost;...  (anyone missing spells merges it)
-local PREFIX = "FCTrain"
-local nonce = tostring(math.random(100000, 999999))
-local asked = {}        -- class -> time someone (us or a guildmate) last asked
-
-local function enabled()
-    return ns.db and ns.db.settings.guildShare ~= false and IsInGuild and IsInGuild()
-        and C_ChatInfo and C_ChatInfo.SendAddonMessage
-end
-
--- Everything goes out through one queue, at most one message a second, so
--- this addon never floods the guild channel (or WoW's addon-message limit).
-local queue, queueTicker = {}, nil
-local function send(msg)
-    if #queue >= 150 then return end   -- something's wrong: don't pile up
-    queue[#queue + 1] = msg
-    if queueTicker then return end
-    queueTicker = C_Timer.NewTicker(1.0, function()
-        local m = table.remove(queue, 1)
-        if m and enabled() then C_ChatInfo.SendAddonMessage(PREFIX, m, "GUILD") end
-        if #queue == 0 and queueTicker then queueTicker:Cancel() queueTicker = nil end
-    end)
-end
-local lastSent = {}      -- class -> when we last sent its book (once per 5 minutes)
-local heard = {}         -- sender -> { t = window start, n = messages in it }
--- At most 75 messages a minute from any one guildmate (a real sender manages
--- 60 at most); the rest are ignored.
-local function tooChatty(sender)
-    local h = heard[sender or "?"]
-    local now = GetTime()
-    if not h or now - h.t > 60 then
-        h = { t = now, n = 0 }
-        heard[sender or "?"] = h
-        -- Forget guildmates not heard from in a while (keeps this small).
-        for who, x in pairs(heard) do if now - x.t > 600 then heard[who] = nil end end
-    end
-    h.n = h.n + 1
-    return h.n > 75
-end
-
-function T.Announce()
-    if not enabled() then return end
-    local parts = {}
-    for c, n in pairs(T.Summary()) do parts[#parts + 1] = c .. "=" .. n end
-    send("H " .. nonce .. " " .. table.concat(parts, ","))
-end
-
--- Sends a class's book in chunks that fit an addon message, through the queue,
--- at most once every 5 minutes per class.
-local deferred = {}
-local sendBook
-function sendBook(class)
-    -- Once every 5 minutes per class; a request in between gets one send
-    -- when the 5 minutes are up (so a guildmate who asks then isn't missed).
-    if lastSent[class] and GetTime() - lastSent[class] < 300 then
-        if not deferred[class] then
-            deferred[class] = true
-            C_Timer.After(300 - (GetTime() - lastSent[class]) + 1, function()
-                deferred[class] = nil
-                if enabled() then sendBook(class) end
-            end)
-        end
-        return
-    end
-    lastSent[class] = GetTime()
-    -- Only what you recorded yourself that the built-in list doesn't have
-    -- (everyone has the built-in list; guildmates' shares aren't passed on).
-    local db = ns.db.trainingDB and ns.db.trainingDB[class]
-    local known = builtin(class)
-    local entries = {}
-    for _, s in pairs(db and db.spells or {}) do
-        if s.name and s.src ~= "guild" and not known[s.name] and not s.name:find("[~;|]") then
-            local flags = {}
-            if s.talent then flags[#flags + 1] = "t" end
-            if s.racial then
-                local races = {}
-                for r in pairs(s.races or {}) do races[#races + 1] = r end
-                flags[#flags + 1] = "r" .. table.concat(races, ".")
-            end
-            entries[#entries + 1] = string.format("%s~%s~%d~%d%s", s.name, s.rank or "", s.level or 0, s.cost or 0,
-                #flags > 0 and ("~" .. table.concat(flags, ",")) or "")
-        end
-    end
-    local chunks, cur = {}, ""
-    local head = "D " .. class .. " "
-    for _, e in ipairs(entries) do
-        if #head + #cur + #e + 1 > 250 then chunks[#chunks + 1] = cur cur = "" end
-        cur = (cur == "" and e) or (cur .. ";" .. e)
-    end
-    if cur ~= "" then chunks[#chunks + 1] = cur end
-    for _, c in ipairs(chunks) do send(head .. c) end
-end
-
-local function shortName(sender)
-    return (((sender or "a guildmate"):gsub("%-.*$", "")))
-end
-
-local function onMessage(_, prefix, msg, channel, sender)
-    if prefix ~= PREFIX or channel ~= "GUILD" or not enabled() then return end
-    if tooChatty(sender) then return end
-    local kind, rest = msg:match("^(%a) (.*)$")
-    if kind == "H" then
-        local from, list = rest:match("^(%d+) ?(.*)$")
-        if not from or from == nonce then return end
-        local tokens = 0
-        for c, n in list:gmatch("(%u+)=(%d+)") do
-            tokens = tokens + 1
-            if tokens > 12 then break end
-            -- Only real classes (made-up ones would make us ask for nothing).
-            if not (RAID_CLASS_COLORS and RAID_CLASS_COLORS[c]) then n = nil end
-            n = n and tonumber(n)
-            if n and n > count(c) and n <= MAX_SPELLS and (not asked[c] or GetTime() - asked[c] > 120) then
-                asked[c] = GetTime()
-                -- Wait a moment so one guildmate asks and everyone else just listens.
-                local mine = asked[c]
-                C_Timer.After(math.random(1, 8), function()
-                    if n > count(c) and asked[c] == mine then send("W " .. from .. " " .. c) end
-                end)
-            end
-        end
-    elseif kind == "W" then
-        local to, c = rest:match("^(%d+) (%u+)$")
-        if not c or not (RAID_CLASS_COLORS and RAID_CLASS_COLORS[c]) then return end
-        if to == nonce and count(c, true) > 0 then sendBook(c) end
-        -- Someone already asked for it: everyone gets the answer, so don't ask again.
-        if c then asked[c] = GetTime() end
-    elseif kind == "D" then
-        local c, data = rest:match("^(%u+) (.*)$")
-        -- Only real classes, sensible numbers, and a sane size per class.
-        if not c or not (RAID_CLASS_COLORS and RAID_CLASS_COLORS[c]) then return end
-        local db = ns.db.trainingDB and ns.db.trainingDB[c]
-        local have, known = 0, builtin(c)
-        for _, r in pairs(db and db.spells or {}) do if not known[r.name or ""] then have = have + 1 end end
-        if have >= MAX_SPELLS then return end
-        local spells = {}
-        for e in data:gmatch("[^;]+") do
-            local name, rank, level, cost, flags = e:match("^(.-)~(.-)~(%d+)~(%d+)~?(.*)$")
-            level, cost = tonumber(level), tonumber(cost)
-            if name and #name <= 60 and #rank <= 20 and level <= 60 and cost <= 1000000 then
-                local sp = { name = name, rank = rank, level = level, cost = cost }
-                for f in (flags or ""):gmatch("[^,]+") do
-                    if f == "t" then sp.talent = true
-                    elseif f:sub(1, 1) == "r" then
-                        sp.racial = true
-                        for r in f:sub(2):gmatch("[^%.]+") do sp.races = sp.races or {} sp.races[r] = true end
-                    end
-                end
-                spells[#spells + 1] = sp
-            end
-        end
-        local added = merge(c, spells, shortName(sender))
-        if added > 0 then
-            ns:Debug(string.format("guild: %d %s spell prices from %s.", added, c, shortName(sender)))
-            ns:Recorded("guild:" .. c, string.format("%d %s training prices shared by %s.", added, c:sub(1, 1) .. c:sub(2):lower(), shortName(sender)))
-            ns:Debounce("training-shared", 3, function() ns:Fire("TRAINING_CHANGED") end)
-        end
-    end
-end
-ns:On("CHAT_MSG_ADDON", onMessage)
 
 ns:Listen("READY", function()
     -- Older versions kept the price book as a list, and a per-character to-buy list.
@@ -806,8 +562,13 @@ ns:Listen("READY", function()
     for _, char in pairs(ns.db.chars or {}) do
         if char.learned and not char.trainerLocked then char.learned, char.trainedAt = nil, nil end
     end
-    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
-        C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
+    -- Guild sharing is gone (every class's Forever prices are built in):
+    -- drop what guildmates sent; your own trainer visits stay.
+    for _, db in pairs(ns.db.trainingDB or {}) do
+        for k, sp in pairs(db.spells or {}) do
+            if sp.src == "guild" then db.spells[k] = nil end
+        end
+        if db.by and db.by ~= "you" then db.by = nil end
     end
-    C_Timer.After(20, T.Announce)
+    ns.db.settings.guildShare = nil
 end)

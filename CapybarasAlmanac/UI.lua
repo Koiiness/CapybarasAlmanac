@@ -2833,11 +2833,6 @@ pages.Settings = function()
         { label = "None", active = goal == nil, onClick = function() ns.char.goal = false ns.RenderUI() end },
     })
     P.Note("Training gold and the savings goal are just for " .. (ns.char.fullName or ns.char.name or "this character") .. ".", GRAY)
-    P.Choices("Share training prices with my guild:", {
-        { label = "Share", active = onOff("guildShare", true), onClick = set("guildShare", true) },
-        { label = "Don't share", active = not onOff("guildShare", true), onClick = set("guildShare", false) },
-    })
-    P.Note("For all your characters. Every class's training prices are built in; sharing only swaps the few extra spells someone recorded at a trainer.", GRAY)
     P.Section("Selling", "Selling", 2.5)
     P.Choices("Sell gray items at vendors:", {
         { label = "Automatically", active = onOff("autoSellJunk", false), onClick = set("autoSellJunk", true) },

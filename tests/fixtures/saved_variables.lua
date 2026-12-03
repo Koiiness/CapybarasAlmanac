@@ -16,6 +16,12 @@ CapybarasAlmanacDB = {
         noGrind = true, touch = false, reserveLevels = 2, ahCutPct = 5,
         playStyle = "both", celebrateStyle = "toast", guildShare = false, autoSellJunk = true,
     },
+    -- An old save from when guildmates shared training prices: one of yours
+    -- and one a guildmate sent (removed at login now that sharing is gone).
+    trainingDB = { MAGE = { t = 1699990000, by = "Somebody", spells = {
+        ["Mine Recorded~Rank 1"] = { name = "Mine Recorded", rank = "Rank 1", level = 30, cost = 9000 },
+        ["Guild Sent~Rank 1"] = { name = "Guild Sent", rank = "Rank 1", level = 30, cost = 9000, src = "guild" },
+    } } },
     minimap = { hide = false, minimapPos = 200 },
     tipsSeen = { plan = true, talents = true },
     chars = {
