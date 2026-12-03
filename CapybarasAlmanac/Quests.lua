@@ -363,12 +363,7 @@ local function once(kind, link, fn)
     if v ~= nil then tipFacts[k] = v end
     return v
 end
-local function recipeSkill(link, prof)
-    for _, line in ipairs((C.TooltipLines(link))) do
-        local n = line:match("^Requires " .. prof .. " %((%d+)%)")
-        if n then return tonumber(n) end
-    end
-end
+local function recipeSkill(link, prof) return C.RecipeSkill(link, prof) end
 -- A handy item's own words: its first "Use:" line.
 local function useText(link)
     for _, line in ipairs((C.TooltipLines(link))) do

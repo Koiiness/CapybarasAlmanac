@@ -510,24 +510,28 @@ end
 -- Each says which talent tree it's on (its spellbook tab, from the rank you
 -- have) and whether that's your spec's; a brand-new spell has no tab yet.
 -- Returns nil, or { list = { { name, rank, level, cost, tab, forSpec, new } },
---   cost, forSpec (how many are for your spec or new), spec }.
+--   cost, specCost (just yours), forSpec (how many are for your spec or new), spec }.
 function T.TrainNow()
     local level = UnitLevel("player")
     local ok, _, items = pcall(T.Upcoming, level)
     if not ok then return end
     local okT, tabs = pcall(ns.Gear.SpellbookTabs)
     tabs = okT and tabs or {}
+    -- (Spellbook not readable: no tree for anything, and nothing called new.)
+    local readTabs = next(tabs) ~= nil
+    local okG, general = pcall(ns.Gear.SpellbookGeneralTab)
+    general = okG and general or nil
     local okS, spec = pcall(ns.GetSpec, ns)
     local specWord = okS and spec and spec.name and tostring(spec.name):match("^(%a+)")
-    local list, cost, forSpec = {}, 0, 0
+    local list, cost, forSpec, specCost = {}, 0, 0, 0
     for _, s in ipairs(items or {}) do
         if not s.estimate and (s.level or 99) <= level then
             local tab = tabs[s.name]
-            local mine = not specWord or not tab or tab == "General" or tab:find(specWord, 1, true) ~= nil
+            local mine = not specWord or not tab or tab == general or tab:find(specWord, 1, true) ~= nil
             list[#list + 1] = { name = s.name, rank = s.rank, level = s.level, cost = s.cost or 0, tab = tab,
-                                forSpec = mine, new = tab == nil }
+                                forSpec = mine, new = readTabs and tab == nil }
             cost = cost + (s.cost or 0)
-            if mine then forSpec = forSpec + 1 end
+            if mine then forSpec, specCost = forSpec + 1, specCost + (s.cost or 0) end
         end
     end
     if #list == 0 then return end
@@ -536,7 +540,7 @@ function T.TrainNow()
         if a.level ~= b.level then return a.level > b.level end
         return a.name < b.name
     end)
-    return { list = list, cost = cost, forSpec = forSpec, spec = specWord }
+    return { list = list, cost = cost, specCost = specCost, forSpec = forSpec, spec = specWord }
 end
 
 

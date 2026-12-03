@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Fixes from the code review**
+- Library books are recorded only when you loot them. Taking a book's quest from the librarian could have recorded the librarian's spot as the book's.
+- The training reminder shows the cost of your spec's spells only, finds the General tab in any language, and doesn't call everything "(new)" if the spellbook can't be read.
+- Recipe skill ("Requires Tailoring (125)") is read through WoW's own wording, so non-English clients work too.
+- A pattern linked in chat no longer counts as "at a vendor".
+- A flight master the addon can't place on the map isn't counted as missing.
+
 **Lighter**
 - The Quests and Professions pages work out only the tab you're looking at. They used to work out every tab on every redraw, about 5 of the 6 ms each Quests redraw took.
 - Library books and flight paths work out each map position once instead of on every redraw; Worth doing reads each reward's tooltip once.

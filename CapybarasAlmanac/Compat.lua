@@ -30,6 +30,27 @@ function C.GetItemInfo(item)
     return unpack(res, 1, res.n)
 end
 
+-- The skill a recipe needs, from its tooltip: "Requires Tailoring (125)",
+-- matched through WoW's own wording (ITEM_MIN_SKILL), so other client
+-- languages work too. prof: the profession's name as the client shows it.
+local skillPatterns = {}
+function C.RecipeSkill(link, prof)
+    if not (link and prof) then return end
+    local pat = skillPatterns[prof]
+    if not pat then
+        local fmt = ITEM_MIN_SKILL or "Requires %s (%d)"
+        -- Escape everything, then put the profession and a number in.
+        pat = "^" .. fmt:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
+            :gsub("%%%%s", (prof:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0"):gsub("%%", "%%%%")))
+            :gsub("%%%%d", "(%%d+)")
+        skillPatterns[prof] = pat
+    end
+    for _, line in ipairs((C.TooltipLines(link))) do
+        local n = line:match(pat)
+        if n then return tonumber(n) end
+    end
+end
+
 function C.ItemID(link)
     if type(link) == "number" then return link end
     if not link then return end
