@@ -37,10 +37,31 @@ local function completed(qid)
     return false
 end
 
+-- The librarians (Owen Thadd in Undercity, and the Alliance one) offer
+-- "Friend of the Library" only to someone who hands in library books; the
+-- books are quests of their own, started by finding one in the world.
+-- QuestieDB doesn't say so, so these wait until you've handed in a book.
+-- (The book quests are the ones Research Access, a Mage quest, lists.)
+local LIBRARY = { [78150] = true, [79536] = true, [82208] = true }
+local RESEARCH_ACCESS = 97286
+local libraryBook
+local function handedInBook()
+    if libraryBook ~= nil then return libraryBook end
+    local Q = _G.LibQuestieDB.Quest
+    local ok, books = pcall(Q.preQuestSingle or error, RESEARCH_ACCESS)
+    libraryBook = false
+    for _, q in ipairs(ok and type(books) == "table" and books or {}) do
+        if completed(q) then libraryBook = true break end
+    end
+    return libraryBook
+end
+ns:On("QUEST_TURNED_IN", function() libraryBook = nil end)
+
 -- Can this character take the quest (ignoring level)?
 function QD.Available(qid, cm, rm)
     local Q = _G.LibQuestieDB.Quest
     if not Q.Exists(qid) or completed(qid) then return false end
+    if LIBRARY[qid] and not handedInBook() then return false end
     local races = Q.requiredRaces(qid)
     if races and races ~= 0 and rm and bit.band(races, rm) == 0 then return false end
     local classes = Q.requiredClasses(qid)
