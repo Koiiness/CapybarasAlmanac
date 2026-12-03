@@ -834,48 +834,42 @@ ns:Listen("RECIPES_CHANGED", function() PR.Cleanup() end)
 local function recordTrainer()
     if not (GetNumTrainerServices and GetTrainerServiceInfo) then return end
     ns.trainerReadAt = GetTime()
-    -- Show every service while reading, then put the filters back.
-    local saved = {}
-    if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
-        for _, f in ipairs({ "available", "unavailable", "used" }) do
-            saved[f] = GetTrainerServiceTypeFilter(f) or false
-            ns.C.SetTrainerFilter(f, true)
-        end
-    end
     local npc, zone = UnitName("npc"), GetZoneText and GetZoneText()
     ns.db.trainer = ns.db.trainer or {}
     local count, prof, changed = 0, nil, false
-    for i = 1, GetNumTrainerServices() do
-        local name, _, category = GetTrainerServiceInfo(i)
-        if name and category ~= "header" and ns.Gear and ns.Gear.RecordWeaponSkill then
-            pcall(ns.Gear.RecordWeaponSkill, npc, zone, name, GetTrainerServiceCost and GetTrainerServiceCost(i),
-                  GetTrainerServiceLevelReq and GetTrainerServiceLevelReq(i))
-        end
-        if name and category ~= "header" and name:find("Riding") and ns.Gold and ns.Gold.RecordRiding then
-            -- Riding skill (a riding trainer): its real Forever price, for the savings goal.
-            pcall(ns.Gold.RecordRiding, name, GetTrainerServiceCost and GetTrainerServiceCost(i),
-                  GetTrainerServiceLevelReq and GetTrainerServiceLevelReq(i), npc, zone)
-        end
-        if name and category ~= "header" then
-            local skillName, skillRank
-            if GetTrainerServiceSkillReq then skillName, skillRank = GetTrainerServiceSkillReq(i) end
-            if skillName and D.ProfessionNames[skillName] then
-                prof = skillName
-                local cost = GetTrainerServiceCost and GetTrainerServiceCost(i)
-                local level = GetTrainerServiceLevelReq and GetTrainerServiceLevelReq(i)
-                local old = ns.db.trainer[name]
-                local entry = { prof = skillName, skill = tonumber(skillRank) or 0, cost = cost or 0,
-                                level = level or 0, npc = npc, zone = zone, t = time() }
-                if not old or old.prof ~= entry.prof or old.skill ~= entry.skill or old.cost ~= entry.cost
-                    or old.level ~= entry.level or old.npc ~= entry.npc or old.zone ~= entry.zone then
-                    changed = true
+    -- (Every service shows while reading: see C.WithAllTrainerFilters.)
+    ns.C.WithAllTrainerFilters(function()
+        for i = 1, GetNumTrainerServices() do
+            local name, _, category = GetTrainerServiceInfo(i)
+            if name and category ~= "header" and ns.Gear and ns.Gear.RecordWeaponSkill then
+                pcall(ns.Gear.RecordWeaponSkill, npc, zone, name, GetTrainerServiceCost and GetTrainerServiceCost(i),
+                      GetTrainerServiceLevelReq and GetTrainerServiceLevelReq(i))
+            end
+            if name and category ~= "header" and name:find("Riding") and ns.Gold and ns.Gold.RecordRiding then
+                -- Riding skill (a riding trainer): its real Forever price, for the savings goal.
+                pcall(ns.Gold.RecordRiding, name, GetTrainerServiceCost and GetTrainerServiceCost(i),
+                      GetTrainerServiceLevelReq and GetTrainerServiceLevelReq(i), npc, zone)
+            end
+            if name and category ~= "header" then
+                local skillName, skillRank
+                if GetTrainerServiceSkillReq then skillName, skillRank = GetTrainerServiceSkillReq(i) end
+                if skillName and D.ProfessionNames[skillName] then
+                    prof = skillName
+                    local cost = GetTrainerServiceCost and GetTrainerServiceCost(i)
+                    local level = GetTrainerServiceLevelReq and GetTrainerServiceLevelReq(i)
+                    local old = ns.db.trainer[name]
+                    local entry = { prof = skillName, skill = tonumber(skillRank) or 0, cost = cost or 0,
+                                    level = level or 0, npc = npc, zone = zone, t = time() }
+                    if not old or old.prof ~= entry.prof or old.skill ~= entry.skill or old.cost ~= entry.cost
+                        or old.level ~= entry.level or old.npc ~= entry.npc or old.zone ~= entry.zone then
+                        changed = true
+                    end
+                    ns.db.trainer[name] = entry
+                    count = count + 1
                 end
-                ns.db.trainer[name] = entry
-                count = count + 1
             end
         end
-    end
-    for f, v in pairs(saved) do ns.C.SetTrainerFilter(f, v and v ~= 0) end
+    end)
     if count > 0 then
         ns:Debug(string.format("recorded %d %s recipes from %s.", count, prof or "trainer", npc or "this trainer"))
     end

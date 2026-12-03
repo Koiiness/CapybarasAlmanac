@@ -265,6 +265,27 @@ function C.SetTrainerFilter(f, on)
     end
 end
 
+-- Runs fn with the trainer showing every service (available, not yet,
+-- learned), then puts back the filters it switched. Only filters that are
+-- off are switched: each switch makes the game rebuild the trainer's list.
+-- Returns fn's result (errors are passed on after the filters are back).
+function C.WithAllTrainerFilters(fn)
+    local switched = {}
+    if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
+        for _, f in ipairs({ "available", "unavailable", "used" }) do
+            local on = GetTrainerServiceTypeFilter(f)
+            if not on or on == 0 then
+                switched[#switched + 1] = f
+                C.SetTrainerFilter(f, true)
+            end
+        end
+    end
+    local ok, res = pcall(fn)
+    for _, f in ipairs(switched) do C.SetTrainerFilter(f, false) end
+    if not ok then error(res, 0) end
+    return res
+end
+
 -- Forever shows all three talent trees as one big tree, side by side. Split
 -- it back into three by column position (the two widest gaps between
 -- columns), then name each part after the spec whose talents it holds
