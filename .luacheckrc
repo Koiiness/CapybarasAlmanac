@@ -26,6 +26,8 @@ globals = {
 -- APIs (Auctionator, TSM, LibStub). A new one goes here; a name luacheck
 -- doesn't know is usually a typo.
 read_globals = {
+    -- Key Bindings (Settings, Look and alerts: the window's keyboard shortcut).
+    "GetBindingKey", "Settings", "KeyBindingFrame", "KeyBindingFrame_LoadUI",
     "AuctionHouseFrame", "Auctionator", "BANK_CONTAINER", "BOOKTYPE_SPELL", "CANCEL", "C_AddOns",
     "C_AuctionHouse", "C_ChatInfo", "C_ClassColor", "C_ClassTalents", "C_Container",
     "C_CurrencyInfo", "C_EncounterJournal", "C_Item", "C_Map", "C_MerchantFrame", "C_QuestLog",
