@@ -19,6 +19,12 @@ local CC = C_Container
 local infoCache = ns.NewCache(ns.ITEM_CACHE)
 C.InfoCache = infoCache
 local function pack(...) return { n = select("#", ...), ... } end
+-- A zone's or area's name from its ID (nil for none or 0).
+function C.AreaName(id)
+    if not id or id <= 0 then return nil end
+    if C_Map and C_Map.GetAreaInfo then return C_Map.GetAreaInfo(id) end
+end
+
 function C.GetItemInfo(item)
     if not item then return end
     local key = ns.ItemKey(item)

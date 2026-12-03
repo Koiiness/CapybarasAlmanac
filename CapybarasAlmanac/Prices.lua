@@ -270,8 +270,7 @@ end
 -- full scan; only items that matter to you are stored.
 ----------------------------------------------------------------------
 -- Recipe item subclass -> profession.
-local RECIPE_PROF = { [1] = "Leatherworking", [2] = "Tailoring", [3] = "Engineering", [4] = "Blacksmithing",
-                      [5] = "Cooking", [6] = "Alchemy", [7] = "First Aid", [8] = "Enchanting", [9] = "Fishing" }
+local RECIPE_PROF = ns.Data.RecipeProf
 
 local function instant(itemID)
     local f = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant

@@ -347,8 +347,7 @@ ns:On("QUEST_LOG_UPDATE", function() ns:Debounce("questlog", 1, checkLog) end)
 -- for you, which needs the item's details (asked for when missing).
 -- Returns a list of { item, link, quest = QuestDB.Info, kind, why, score }.
 ----------------------------------------------------------------------
-local RECIPE_PROF = { [1] = "Leatherworking", [2] = "Tailoring", [3] = "Engineering", [4] = "Blacksmithing",
-                      [5] = "Cooking", [6] = "Alchemy", [7] = "First Aid", [8] = "Enchanting", [9] = "Fishing", [10] = "Jewelcrafting" }
+local RECIPE_PROF = ns.Data.RecipeProf
 -- The skill a recipe needs, from its tooltip ("Requires Blacksmithing (125)").
 -- Tooltip facts per item never change: read once (Worth doing redraws often).
 local tipFacts = {}

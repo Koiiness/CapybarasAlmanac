@@ -413,8 +413,7 @@ end
 
 -- A recipe pattern one of your characters has the profession for and hasn't
 -- learned: returns that character's label, else nil.
-local RECIPE_PROF = { [1] = "Leatherworking", [2] = "Tailoring", [3] = "Engineering", [4] = "Blacksmithing",
-                      [5] = "Cooking", [6] = "Alchemy", [7] = "First Aid", [8] = "Enchanting", [9] = "Fishing", [10] = "Jewelcrafting" }
+local RECIPE_PROF = ns.Data.RecipeProf
 function DS.PatternFor(name, subclassID, othersOnly)
     local prof = RECIPE_PROF[subclassID]
     if not (prof and name) then return end
@@ -516,8 +515,6 @@ evaluate = function(item)
     if DS.IsKept(id) then a.kept = true return decide("KEEP", "on your keep list") end
     -- A pattern for one of your professions that you haven't learned: keep it.
     if classID == 9 and name then
-        local RECIPE_PROF = { [1] = "Leatherworking", [2] = "Tailoring", [3] = "Engineering", [4] = "Blacksmithing",
-                              [5] = "Cooking", [6] = "Alchemy", [7] = "First Aid", [8] = "Enchanting", [9] = "Fishing", [10] = "Jewelcrafting" }
         local prof = RECIPE_PROF[subclassID]
         local rank = prof and ns.Professions.Rank(prof)
         if rank then

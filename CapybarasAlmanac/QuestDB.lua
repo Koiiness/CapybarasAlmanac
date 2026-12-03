@@ -291,10 +291,7 @@ function QD.Available(qid, cm, rm, evenDone)
     return true
 end
 
-local function areaName(areaID)
-    if not areaID or areaID <= 0 then return nil end
-    if C_Map and C_Map.GetAreaInfo then return C_Map.GetAreaInfo(areaID) end
-end
+local areaName = ns.C.AreaName
 
 -- The zone where you hand the quest in (its finishing NPC's zone), or nil.
 function QD.TurnInArea(qid)
