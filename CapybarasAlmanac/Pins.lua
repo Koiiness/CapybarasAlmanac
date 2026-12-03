@@ -500,8 +500,16 @@ ns:Command("clearpin", "remove the Capybaras' Almanac map pin", function() PN.Cl
 -- Show it
 ----------------------------------------------------------------------
 -- Pins the spot, opens the map there, and prints the directions.
+local showAfterCombat
 function PN.Show(spot)
     if not spot then ns:Print("couldn't find that place on the map.") return false end
+    -- Map waypoints and the map itself wait until combat ends (setting them
+    -- in combat can set off WoW's "Interface action failed" for its own map).
+    if InCombatLockdown() then
+        showAfterCombat = spot
+        ns:Print((spot.label and (spot.label .. ": ") or "") .. "pinned on your map when combat ends.")
+        return false
+    end
     local map = PN.UiMap(spot.area)
     local pinned = false
     if map and C_Map and C_Map.SetUserWaypoint and UiMapPoint and C_Map.CanSetUserWaypointOnMap and C_Map.CanSetUserWaypointOnMap(map) then
@@ -533,6 +541,10 @@ function PN.Show(spot)
         superTrack = (C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint) ~= nil, t = date("%H:%M:%S") }
     return pinned
 end
+
+ns:On("PLAYER_REGEN_ENABLED", function()
+    if showAfterCombat then local spot = showAfterCombat showAfterCombat = nil PN.Show(spot) end
+end)
 
 -- Where to go for a quest in your log: its objective (the creature to kill,
 -- the object to use, or a creature that drops the item), or where to hand it

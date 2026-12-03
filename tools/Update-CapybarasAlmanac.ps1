@@ -91,11 +91,18 @@ try {
         Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
     } else {
         Write-Host "Downloading the latest Capybaras' Almanac release from GitHub..."
+        # Only ever a release: the work-in-progress copy has the testing tools
+        # in it. A failed download is tried once more, then nothing changes.
         try {
             Invoke-WebRequest -Uri $releaseZip -OutFile $zip -UseBasicParsing
         } catch {
-            Write-Host 'No release found; using the latest version on GitHub instead.'
-            Invoke-WebRequest -Uri $mainZip -OutFile $zip -UseBasicParsing
+            Write-Host 'The download did not work; trying once more...'
+            Start-Sleep -Seconds 3
+            try {
+                Invoke-WebRequest -Uri $releaseZip -OutFile $zip -UseBasicParsing
+            } catch {
+                throw "Couldn't download the latest release from GitHub. Your current Capybaras' Almanac is still installed; try again in a few minutes."
+            }
         }
     }
     Expand-Archive -Path $zip -DestinationPath $tmp

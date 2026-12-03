@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Safety**
+- "Show on map" during combat waits until combat ends before pinning, so it can't set off WoW's "Interface action failed" on its own map.
+- The Windows updater only ever installs a release: if the download fails it tries once more, then stops with your current version still installed (it used to fall back to the unreleased work-in-progress copy, testing tools included).
+- The Mac install command uses a private temporary folder.
+
 **Fixes from the code review**
 - Library books are recorded only when you loot them. Taking a book's quest from the librarian could have recorded the librarian's spot as the book's.
 - The training reminder shows the cost of your spec's spells only, finds the General tab in any language, and doesn't call everything "(new)" if the spellbook can't be read.
