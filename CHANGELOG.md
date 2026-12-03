@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0-beta.4
 
 **Dungeons and Adventure**
 - Nalpak (Deviate Hides) and Ebru (Deviate Eradication): their pin's directions say how to reach the cave high above the Wailing Caverns entrance. The pin sat on the entrance, where there's nobody.
