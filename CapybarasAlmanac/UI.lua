@@ -325,7 +325,7 @@ function P.Section(name, label, order)
     end
     if (docked and DOCK_HIDE[current] and DOCK_HIDE[current][name]) or (ALWAYS_HIDE[current] and ALWAYS_HIDE[current][name]) then
         sec.skipping = true
-        return
+        return false
     end
     if not sec.tabsY then
         sec.tabsY = y
@@ -339,6 +339,9 @@ function P.Section(name, label, order)
     if not seen then sec.list[#sec.list + 1] = { name = name, label = label or name, order = order or (#sec.list + 1) } end
     sec.skipping = sectionState[current] ~= name
     if not sec.skipping then sec.found = true end
+    -- True when this tab is the one showing: a page can skip working out
+    -- the others' contents ("if P.Section(...) then ... end").
+    return not sec.skipping
 end
 
 function P.Gap(h) if not sec.skipping then y = y + (h or 8) end end
@@ -2348,9 +2351,9 @@ pages.Professions = function()
         for _, p in ipairs(profs) do if p.name == sectionState.Professions then shownProfs[#shownProfs + 1] = p end end
         if #shownProfs == 0 then shownProfs = profs end
     end
-    for pi, p in ipairs(shownProfs) do
+    -- One profession's tab, worked out only while it's the one showing.
+    local function professionTab(p)
         local rank, max = p.rank or 0, p.max or 0
-        P.Section(p.name, p.name .. " " .. rank, pi)
         P.Tip("professions", "You can learn two main professions, plus Cooking, First Aid and Fishing. Recipe colors show skill points: orange always gives one, yellow usually, green sometimes, gray never.")
         P.Meter({ label = p.name .. " skill", value = rank, max = max, doneText = "At the limit",
                   note = rank >= max and "At the limit for your rank: a trainer raises it." or nil })
@@ -2591,6 +2594,9 @@ pages.Professions = function()
             trainerRow()
             P.Note(p.name .. " levels as you gather. The Money page shows what's most valuable to gather at your skill.", GRAY)
         end
+    end
+    for pi, p in ipairs(shownProfs) do
+        if P.Section(p.name, p.name .. " " .. (p.rank or 0), pi) then professionTab(p) end
     end
 
     -- Merchant's Favor: crates and the recipes Favor can buy.
@@ -3208,8 +3214,7 @@ pages.Quests = function()
     end
     -- Worth doing: quests for a bag, a recipe or a handy item, and the
     -- quests for dungeons at (or a little above) your level.
-    P.Section("Worth", "Worth doing", 2.5)
-    do
+    if P.Section("Worth", "Worth doing", 2.5) then
         local worth = ns.Quests.WorthDoing()
         P.SubHeader("Rewards worth having")
         local noQuestie = missingNote("Quest suggestions need Questie: the addon can't see %s.", { ["quest rewards"] = true })
@@ -3268,8 +3273,7 @@ pages.Quests = function()
 
     -- Library books: a collection you fill over many levels. Books lie out
     -- in the world; the librarian rewards 10, 20, 25 and 35 handed in.
-    P.Section("Library", "Library", 2.7)
-    do
+    if P.Section("Library", "Library", 2.7) then
         local okL, lib = pcall(ns.QuestDB.LibraryBooks)
         if not (okL and lib and lib.total > 0) then
             if not missingNote("Library books need Questie: the addon can't see where they are.", { ["quest rewards"] = true }) then
@@ -3316,8 +3320,7 @@ pages.Quests = function()
     end
 
     -- Flight paths you haven't learned: in this zone, safe to reach, later.
-    P.Section("Flights", "Flight paths", 2.8)
-    do
+    if P.Section("Flights", "Flight paths", 2.8) then
         local okF, fp = pcall(ns.Pins.FlightPaths)
         if not (okF and fp) then
             if not missingNote("Flight paths need Questie: the addon can't see where flight masters are.", { ["quest rewards"] = true }) then
@@ -3351,7 +3354,8 @@ pages.Quests = function()
         end
     end
 
-    P.Section("Zones", "Zones", 3)
+    -- (Each tab above works out its contents only while it's showing.)
+    if not P.Section("Zones", "Zones", 3) then return end
     local zones = ns.Quests.ZoneList()
     if #zones == 0 then
         local QD = ns.QuestDB
@@ -4772,6 +4776,8 @@ do
         wrap(ns.Quests, "WorthDoing", "Quests.WorthDoing")
         wrap(ns.QuestDB, "DungeonQuests", "QuestDB.DungeonQuests")
         wrap(ns.QuestDB, "LibraryBooks", "QuestDB.LibraryBooks")
+        wrap(ns.Pins, "FlightPaths", "Pins.FlightPaths")
+        wrap(ns.Training, "TrainNow", "Training.TrainNow")
         wrap(ns.Professions, "Verdict", "Professions.Verdict")
         wrap(ns.Professions, "TrainerTiers", "Professions.TrainerTiers")
         wrap(ns.ProfessionPanel, "SelectedText", "ProfessionPanel.SelectedText")

@@ -125,14 +125,16 @@ end
 -- What to do with a library book in your bags, in a few words: "bring it to
 -- Owen Thadd in Undercity (6 more for Friend of the Library)".
 function QD.BookAdvice()
-    local lib = QD.LibraryBooks()
-    if not lib then return end
-    local who = lib.librarian
-    local city = who and who.spot and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(who.spot.area)
-    local text = "bring it to " .. (who and who.name or "your librarian") .. (city and (" in " .. city) or "")
+    local handed = QD.LibraryHanded()
+    if not handed then return end
+    local npc = LIBRARIAN[UnitFactionGroup("player")]
+    local who = npc and _G.LibQuestieDB.Npc.name(npc)
+    local spot = npc and ns.Pins and ns.Pins.ForNpc(npc)
+    local city = spot and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(spot.area)
+    local text = "bring it to " .. (who or "your librarian") .. (city and (" in " .. city) or "")
     for _, st in ipairs(QD.LIBRARY_STEPS) do
-        if lib.handed < st[1] then
-            return text .. " (" .. (st[1] - lib.handed) .. " more for " .. st[3] .. ", " .. st[4] .. ")"
+        if handed < st[1] then
+            return text .. " (" .. (st[1] - handed) .. " more for " .. st[3] .. ", " .. st[4] .. ")"
         end
     end
     return text
@@ -191,17 +193,20 @@ ns:On("QUEST_ACCEPTED", function(_, a, b) recordBookSpot(type(b) == "number" and
 
 -- In your bags? (C_Item.GetItemCount on newer clients: the old global may
 -- be gone; and the addon's own bag snapshot, in case neither answers.)
-local function haveItem(id)
-    for _, count in ipairs({ C_Item and C_Item.GetItemCount or false, GetItemCount or false }) do
+-- bagIds: the addon's own bag snapshot as a set, made once per call.
+local function haveItem(id, bagIds)
+    for _, count in ipairs({ (C_Item and C_Item.GetItemCount) or false, GetItemCount or false }) do
         if count then
             local ok, n = pcall(count, id)
             if ok and type(n) == "number" and n > 0 then return true end
         end
     end
-    for _, it in ipairs(ns.char and ns.char.bags or {}) do
-        if it.id == id then return true end
-    end
-    return false
+    return bagIds and bagIds[id] or false
+end
+local function bagIdSet()
+    local set = {}
+    for _, it in ipairs(ns.char and ns.char.bags or {}) do if it.id then set[it.id] = true end end
+    return set
 end
 
 function QD.LibraryBooks()
@@ -217,6 +222,7 @@ function QD.LibraryBooks()
     local books, handed, handedNames = {}, 0, {}
     -- How far each book is from you: each group lists the nearest first.
     local pCont, pX, pY = ns.Pins.PlayerWorldPos()
+    local bagIds = bagIdSet()
     for _, b in ipairs(static) do
         local done = completed(b.id)
         if done then handed = handed + 1 handedNames[#handedNames + 1] = b.name end
@@ -240,7 +246,7 @@ function QD.LibraryBooks()
                         here = here ~= nil and b.zone == here,
                         lo = z and z.lo, hi = z and z.hi,
                         inLog = C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(b.id) ~= nil,
-                        have = b.item ~= nil and haveItem(b.item) }
+                        have = b.item ~= nil and haveItem(b.item, bagIds) }
             -- 1 carrying it, 2 in this zone, 3 a zone for your level, 4 the rest.
             if pCont and spot and ns.Pins then
                 local cont, wx, wy = ns.Pins.SpotWorldPos(spot)
