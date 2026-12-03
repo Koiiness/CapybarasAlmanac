@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Under the hood**
+- Errors in the addon's own code that were caught and dropped silently now go in its error list (Settings, Data, Show errors), the first of each kind per session, so "Share notes and errors" includes them. The first one found: the dungeon "start early" row looked up a quest's chain step even when there wasn't one.
+- Code tidy-up: unused code removed (and checked for from now on), and one copy of each shared helper.
+
 ## 0.6.0-beta.4
 
 **Dungeons and Adventure**

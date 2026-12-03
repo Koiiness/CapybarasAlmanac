@@ -1197,7 +1197,7 @@ function P.SetupChecklist()
     end
     -- The two add-ons it reads its dungeon and quest knowledge from: say
     -- which is missing and what it adds, so people know what they need.
-    local okM, missing = pcall(ns.Research.MissingSources)
+    local okM, missing = ns.Try("Research.MissingSources", ns.Research.MissingSources)
     missing = okM and missing or {}
     local fixes, whats = {}, {}
     for _, m in ipairs(missing) do fixes[#fixes + 1] = m.fix whats[#whats + 1] = m.what end
@@ -1304,7 +1304,7 @@ end
 -- nil for both. joiner: " or " (default) or " and ". A note, never a tip:
 -- "I know WoW" mustn't hide it. Returns true when it said something.
 local function missingNote(sentence, only, joiner)
-    local ok, missing = pcall(ns.Research.MissingSources)
+    local ok, missing = ns.Try("Research.MissingSources", ns.Research.MissingSources)
     local whats, fixes = {}, {}
     for _, m in ipairs(ok and missing or {}) do
         if not only or only[m.what] then whats[#whats + 1] = m.what fixes[#fixes + 1] = m.fix end
@@ -1603,7 +1603,7 @@ pages.Overview = function()
     -- Spells you can train now and haven't: for your spec (or brand new)
     -- they come early; ranks only for your other specs never nag.
     do
-        local okT, tn = pcall(ns.Training.TrainNow)
+        local okT, tn = ns.Try("Training.TrainNow", ns.Training.TrainNow)
         if okT and tn and tn.forSpec > 0 then
             local names = {}
             for _, e in ipairs(tn.list) do
@@ -1633,7 +1633,7 @@ pages.Overview = function()
     -- A library book: one in your bags goes right after the turn-ins (once its
     -- quest is in your log, "Turn in" above covers it); one in this zone
     -- comes after the quest-worthy rewards below.
-    local okLib, lib = pcall(ns.QuestDB.LibraryBooks)
+    local okLib, lib = ns.Try("QuestDB.LibraryBooks", ns.QuestDB.LibraryBooks)
     local book = okLib and lib and lib.books[1]
     if book and book.have and not book.inLog then adv[#adv + 1] = bookRow(book, lib) end
     local zones = ns.Quests.ZoneList()
@@ -1713,7 +1713,7 @@ pages.Overview = function()
     -- A flight path in this zone you haven't learned (once the addon knows
     -- which you have: a flight map opened on this character).
     do
-        local okF, fp = pcall(ns.Pins.FlightPaths)
+        local okF, fp = ns.Try("Pins.FlightPaths", ns.Pins.FlightPaths)
         local f = okF and fp and fp.seen and fp.list[1]
         if f and f.rank == 2 then adv[#adv + 1] = flightRow(f, "New flight path nearby: " .. f.name) end
     end
@@ -1728,7 +1728,8 @@ pages.Overview = function()
                 local _, list = dungeonQuestLines(d.name)
                 for _, q in ipairs(list) do
                     local f = q.first
-                    local ok, fi = pcall(ns.QuestDB.Info, f and f.id)
+                    local ok, fi = false, nil
+                    if f then ok, fi = ns.Try("QuestDB.Info", ns.QuestDB.Info, f.id) end
                     if f and not q.inLog and not started[f.id] and ok and fi and (fi.req or 0) <= level and n < 2 then
                         started[f.id], n = true, n + 1
                         soon[#soon + 1] = questStartRow(q, { key = "early:" .. q.id,
@@ -1794,7 +1795,7 @@ pages.Overview = function()
     end
     do
         -- (Worked out in the background the first time: these rows can wait a moment.)
-        local ok, mp = pcall(ns.MoneyPlan.Peek)
+        local ok, mp = ns.Try("MoneyPlan.Peek", ns.MoneyPlan.Peek)
         if ok and mp and mp.crafts and mp.crafts[1] then
             town[#town + 1] = { icon = ICONS.Money, title = "Craft " .. mp.crafts[1].recipe .. " to sell",
                                 sub = "About " .. M(mp.crafts[1].profit) .. " profit each", onClick = go("Money", "Craft") }
@@ -2391,7 +2392,7 @@ pages.Professions = function()
                   note = rank >= max and "At the limit for your rank: a trainer raises it." or nil })
         -- Docked beside the game's profession window: advice for the recipe you've selected there.
         if docked and ns.ProfessionPanel and ns.ProfessionPanel.SelectedText then
-            local ok, txt = pcall(ns.ProfessionPanel.SelectedText, p.name)
+            local ok, txt = ns.Try("ProfessionPanel.SelectedText", ns.ProfessionPanel.SelectedText, p.name)
             if ok and txt then P.Detail(txt, 0) y = y + 6 end
         end
         local rec = c.recipes[p.name]
@@ -3214,7 +3215,7 @@ pages.Quests = function()
                     sub = (function()
                         local who = spot and ns.Pins.WhoWhere(spot)
                         if not who and q.questID and ns.Pins.TurnInText then
-                            local ok, t = pcall(ns.Pins.TurnInText, q.questID)
+                            local ok, t = ns.Try("Pins.TurnInText", ns.Pins.TurnInText, q.questID)
                             who = ok and t or nil
                         end
                         local inside = q.turnInDungeon and color("f0a040", "  ·  inside " .. q.turnInDungeon .. ": bring a group") or ""
@@ -3266,7 +3267,7 @@ pages.Quests = function()
             for _, w in ipairs(later) do P.Row(worthRow(w)) end
         end
         -- Library books: one line here; the Library tab has the rest.
-        local okL, lib = pcall(ns.QuestDB.LibraryBooks)
+        local okL, lib = ns.Try("QuestDB.LibraryBooks", ns.QuestDB.LibraryBooks)
         if okL and lib and lib.total > 0 then
             local nextStep = libraryNext(lib.handed)
             P.Row({ icon = BOOK_ICON, title = "Library books: " .. lib.handed .. " of " .. lib.total .. " handed in",
@@ -3324,7 +3325,7 @@ pages.Quests = function()
     -- Library books: a collection you fill over many levels. Books lie out
     -- in the world; the librarian rewards 10, 20, 25 and 35 handed in.
     if P.Section("Library", "Library", 2.7) then
-        local okL, lib = pcall(ns.QuestDB.LibraryBooks)
+        local okL, lib = ns.Try("QuestDB.LibraryBooks", ns.QuestDB.LibraryBooks)
         if not (okL and lib and lib.total > 0) then
             if not missingNote("Library books need Questie: the addon can't see where they are.", { ["quest rewards"] = true }) then
                 P.Note("Library books show here once Questie has loaded its WoW: Forever quest data.", GRAY)
@@ -3371,7 +3372,7 @@ pages.Quests = function()
 
     -- Flight paths you haven't learned: in this zone, safe to reach, later.
     if P.Section("Flights", "Flight paths", 2.8) then
-        local okF, fp = pcall(ns.Pins.FlightPaths)
+        local okF, fp = ns.Try("Pins.FlightPaths", ns.Pins.FlightPaths)
         if not (okF and fp) then
             if not missingNote("Flight paths need Questie: the addon can't see where flight masters are.", { ["quest rewards"] = true }) then
                 P.Note("Flight masters show here once Questie's WoW: Forever data has been read (a minute after logging in).", GRAY)
@@ -3421,7 +3422,7 @@ pages.Quests = function()
         bits[#bits + 1] = z.count > 0 and (z.count .. " quests for you") or "fits your level"
         local more
         if z.qz then
-            local ok, names = pcall(ns.QuestDB.SampleNames, z.qz, 10)
+            local ok, names = ns.Try("QuestDB.SampleNames", ns.QuestDB.SampleNames, z.qz, 10)
             if ok and #names > 0 then
                 more = {}
                 for _, n in ipairs(names) do more[#more + 1] = n end
@@ -3662,7 +3663,7 @@ ns.RefreshUI = function(reason)
     if not (frame and frame:IsShown()) then return end   -- drawn when it opens
     if reason and HEADER_ONLY[current] and HEADER_ONLY[current][reason] and not redrawWanted then
         ns:Debounce("ui-header", 0.1, function()
-            if frame:IsShown() and HEADER_ONLY[current] and not redrawWanted and ns.UpdateHeader then pcall(ns.UpdateHeader) end
+            if frame:IsShown() and HEADER_ONLY[current] and not redrawWanted and ns.UpdateHeader then ns.Try("UpdateHeader", ns.UpdateHeader) end
         end)
         return
     end
@@ -4162,7 +4163,7 @@ local function placeDocked(host)
     -- Nothing to do beside them: just a short note, not a big empty panel.
     local idle = false
     if isBags then
-        local ok, list = pcall(ns.Disposition.EvaluateBags)
+        local ok, list = ns.Try("Disposition.EvaluateBags", ns.Disposition.EvaluateBags)
         idle = true
         for _, a in ipairs(ok and list or {}) do if a.action ~= "KEEP" then idle = false break end end
     end
@@ -4399,7 +4400,7 @@ end
 local function updateBagCount()
     for host, t in pairs(tabs) do
         if t.bagButton and t.count then
-            local ok, list = pcall(ns.Disposition.EvaluateBags)
+            local ok, list = ns.Try("Disposition.EvaluateBags", ns.Disposition.EvaluateBags)
             local n = 0
             for _, a in ipairs(ok and list or {}) do if a.action ~= "KEEP" then n = n + 1 end end
             t.count:SetText(n > 0 and n or "")

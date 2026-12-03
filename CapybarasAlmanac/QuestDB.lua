@@ -572,7 +572,7 @@ function QD.DungeonQuests(dungeon)
     if dungeonCache[key] then return dungeonCache[key] end
     local out = {}
     for _, q in ipairs(dungeonIDs(key)) do
-        local ok, info = pcall(QD.Info, q)
+        local ok, info = ns.Try("QuestDB.Info", QD.Info, q)
         if ok and info and not completed(q) then out[#out + 1] = info end
     end
     -- One of each: QuestieDB has a copy of some quests per place you can take
@@ -614,6 +614,7 @@ function QD.StartText(qid) return (startHow(qid)) end
 -- Display details for a quest: name, levels, where it starts, prerequisites.
 local infoCache = {}
 function QD.Info(qid)
+    if not qid then return nil end
     if infoCache[qid] then return infoCache[qid] end
     local L = _G.LibQuestieDB
     local Q, N = L.Quest, L.Npc

@@ -357,7 +357,7 @@ local function ensureJournal()
             R.ScanAtlasLoot()
             ok = true
         else
-            ok = pcall(R.ScanAtlasLoot)
+            ok = ns.Try("Research.ScanAtlasLoot", R.ScanAtlasLoot)
         end
         if ok then R.atlasTried = true end
     end
@@ -368,7 +368,7 @@ local function ensureJournal()
     local e = journalStore()[select(3, UnitClass("player"))]
     if type(e) == "table" and type(e.loot) == "table" and e.build == gameBuild()
         and (#e.loot > 0 or (tonumber(e.instances) or 0) == 0) then return end
-    pcall(R.ScanJournal)
+    ns.Try("Research.ScanJournal", R.ScanJournal)
 end
 
 -- (Reads the dungeon loot sources now, in one go: for checking the addon.
@@ -652,7 +652,7 @@ local function buildIndex()
             -- QuestieDB knows the quest's level and whether it's done in a dungeon.
             local info
             if q.questID and ns.QuestDB and ns.QuestDB.Info and _G.LibQuestieDB then
-                local ok, i = pcall(ns.QuestDB.Info, q.questID)
+                local ok, i = ns.Try("QuestDB.Info", ns.QuestDB.Info, q.questID)
                 info = ok and i or nil
             end
             -- (In your log: always a candidate.)
@@ -667,7 +667,7 @@ local function buildIndex()
     -- dungeon quest only when its dungeon is one to run now.
     for _, rw in ipairs(ns.QuestDB and ns.QuestDB.rewards or {}) do
         breathe()
-        local ok, info = pcall(ns.QuestDB.Info, rw.quest)
+        local ok, info = ns.Try("QuestDB.Info", ns.QuestDB.Info, rw.quest)
         local ql = ok and info and tonumber(info.level)
         if ok and info and not info.inLog and not (ql and (ql < level - b.questBelow or ql > level + b.ahead))
             and not (info.raid and level < 55) then
@@ -1299,7 +1299,7 @@ function R.GearSig()
     local now = GetTime()
     if sigCache and sigAt == now then return sigCache end
     local parts = { tostring(UnitLevel("player")) }
-    local ok, s, _, _, guess = pcall(ns.GetSpec, ns)
+    local ok, s, _, _, guess = ns.Try("GetSpec", ns.GetSpec, ns)
     parts[#parts + 1] = ok and s and (tostring(s.name) .. "/" .. tostring(s.role) .. "/" .. tostring(s.w) .. (guess and "?" or "")) or "?"
     for _, slot in ipairs(D.SlotOrder) do
         local link = GetInventoryItemLink("player", slot)
@@ -1442,7 +1442,7 @@ saveLastGear = function(sig)
         list[#list + 1] = { n = table.concat(n, ","), link = f.link, src = src }
     end
     for _, slot in ipairs(D.SlotOrder) do
-        local ok, best = pcall(R.BestNow, slot)
+        local ok, best = ns.Try("Research.BestNow", R.BestNow, slot)
         best = ok and best or nil
         keep(slot, best)
         -- Also each slot's best find of every kind (the best you can get now,
@@ -1451,7 +1451,7 @@ saveLastGear = function(sig)
         -- right after login, and they stand in for items still loading (see
         -- standInsFor). They never change the best find: it was picked with
         -- them in the list.
-        local okF, finds = pcall(R.ForSlot, slot, 3)
+        local okF, finds = ns.Try("Research.ForSlot", R.ForSlot, slot, 3)
         for _, kind in ipairs(KINDS) do
             local found = okF and finds and finds[kind] or {}
             local now
@@ -1501,7 +1501,7 @@ function R.Reachable(f)
     if src.kind == "quest" and ((src.req and src.req > level) or (src.qlevel and src.qlevel > level + 3)) then return false end
     -- A recipe you'd need a lot more skill for isn't a "now" upgrade.
     if src.kind == "craft" and not src.learned then
-        local ok, gap = pcall(R.CraftGap, src, f.id)
+        local ok, gap = ns.Try("Research.CraftGap", R.CraftGap, src, f.id)
         if ok and (gap or 0) > R.Bands(level).craftNow then return false end
     end
     return true
@@ -1786,7 +1786,7 @@ local function shortForm(f, opts)
             add(src.prof or "Craft")
             add(src.mine and "you know it" or ((src.who or "an alt") .. " knows it"))
         else
-            local ok, how = pcall(R.CraftHow, src, f.id)
+            local ok, how = ns.Try("Research.CraftHow", R.CraftHow, src, f.id)
             add(ok and how or (src.prof or "Craft"))
         end
     end

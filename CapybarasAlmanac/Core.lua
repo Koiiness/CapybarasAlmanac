@@ -42,6 +42,23 @@ function ns:LogError(where, err)
     while #list > 40 do table.remove(list, 1) end
 end
 
+-- pcall for the addon's own code: the same answers, but the first failure
+-- of each label this session goes in the error list (Settings, Data, Show
+-- errors; and "Share notes and errors"), instead of vanishing. For calls
+-- that probe the game or other addons, plain pcall.
+--   local ok, info = ns.Try("QuestDB.Info", ns.QuestDB.Info, qid)
+local triedLabels = {}
+local function tryDone(label, ok, ...)
+    if not ok and not triedLabels[label] then
+        triedLabels[label] = true
+        ns:LogError(label, (...))
+    end
+    return ok, ...
+end
+function ns.Try(label, fn, ...)
+    return tryDone(label, pcall(fn, ...))
+end
+
 -- "Recorded: ..." lines, so you know when the addon learns something
 -- (trainer prices, recipes, disenchant results...). Once per kind per few
 -- minutes; Settings can turn them off.
