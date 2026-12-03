@@ -19,6 +19,7 @@
 
 **Settings**
 - The Capybaras' Almanac tab on WoW's windows (Settings, Look and alerts) now has three choices: "Opens where I left it open" (as before: beside a window where you left it open last time), "Tab only: opens when I tap it" (it never opens by itself), or "Hide".
+- Look and alerts also shows your keyboard shortcut for the window (WoW's Key Bindings, "Toggle window" under AddOns), or says none is set, with a button that opens Key Bindings.
 
 **Testing**
 - `/ca report` (not listed in /ca help) opens a short report, already selected, to copy into Discord when the author asks: your class and spec, which data sources the addon has (AtlasLoot, Questie, prices), what the gear research found, What to chase's picks and recent errors. No gold, bags or other characters.

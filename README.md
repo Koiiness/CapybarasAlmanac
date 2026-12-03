@@ -32,7 +32,7 @@ If the game was already running when you installed, quit it completely and start
 
 ## Your first five minutes
 
-1. **Open the addon** (`/ca` or the minimap button). The **Next up** card at the top suggests the one best thing to do right now.
+1. **Open the addon** (`/ca` or the minimap button). For a keyboard shortcut, set one for **Toggle window** in WoW's Key Bindings, under AddOns (Settings → Look and alerts has a button for it). The **Next up** card at the top suggests the one best thing to do right now.
 2. **Open the auction house once.** A price scan runs by itself, and from then on the addon knows what your items are worth.
 3. **Open each of your profession windows once**, and **visit your bank once**, so your recipes and stored items are included.
 4. **Visit your class trainer once.** The addon then knows what training costs are coming, and keeps that gold aside in your safety net. Training prices never change, so one visit per class is enough for all your characters of that class, and the addon shares them with guildmates who also have it (turn this off in Settings → Gold).
