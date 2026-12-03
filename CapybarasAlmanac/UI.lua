@@ -1547,36 +1547,6 @@ pages.Overview = function()
                           sub = table.concat(names, ", ") .. (#tri.complete > 3 and ", ..." or ""),
                           right = tri.completeXP > 0 and color(GREEN, tri.completeXP .. " XP") or nil, onClick = go("Quests", "Turn in") }
     end
-    -- Spells you can train now and haven't: for your spec (or brand new)
-    -- they come early; ranks only for your other specs never nag.
-    do
-        local okT, tn = pcall(ns.Training.TrainNow)
-        if okT and tn and tn.forSpec > 0 then
-            local names = {}
-            for _, e in ipairs(tn.list) do
-                if e.forSpec and #names < 3 then
-                    names[#names + 1] = e.name .. ((e.new and " (new)") or (e.rank and e.rank ~= "" and (" (" .. e.rank .. ")")) or "")
-                end
-            end
-            local others = #tn.list - tn.forSpec
-            local more = tn.forSpec - #names
-            adv[#adv + 1] = { key = "trainnow", icon = "Interface\\Icons\\INV_Misc_Book_11", title = "Train at your class trainer",
-                sub = color(GRAY, (tn.spec and ("For " .. tn.spec .. ": ") or "") .. table.concat(names, ", ")
-                    .. (more > 0 and (", and " .. more .. " more") or "")
-                    .. (others > 0 and ("  ·  " .. others .. " for other specs") or "")),
-                right = color(GOLD, M(tn.cost)),
-                more = function()
-                    local lines = {}
-                    for _, e in ipairs(tn.list) do
-                        lines[#lines + 1] = (e.forSpec and color(GREEN, e.name) or color(GRAY, e.name))
-                            .. (e.rank and e.rank ~= "" and (" " .. e.rank) or "") .. color(GRAY, "  ·  level " .. e.level
-                            .. (e.tab and ("  ·  " .. e.tab) or "  ·  new") .. "  ·  " .. M(e.cost))
-                    end
-                    return lines
-                end,
-                actions = { { label = "Training costs", kind = "secondary", onClick = go("Money", "Safety") } } }
-        end
-    end
     -- A library book: one in your bags goes right after the turn-ins (once its
     -- quest is in your log, "Turn in" above covers it); one in this zone
     -- comes after the quest-worthy rewards below.
@@ -1697,6 +1667,42 @@ pages.Overview = function()
                                 sub = "Your bag items (~" .. M(cash) .. ") " .. (cash >= reserve - GetMoney() and "would cover it" or "get you closer")
                                     .. color(GRAY, (totals.AH > 0 and "; some sell best at the auction house" or "")),
                                 right = M(GetMoney()) .. color(GRAY, " / ") .. M(reserve), onClick = go("Bags") }
+        end
+    end
+    -- Spells you can train now and haven't: for your spec (or brand new)
+    -- they're an errand in town; ranks only for your other specs never nag.
+    do
+        local okT, tn = pcall(ns.Training.TrainNow)
+        -- (Developer builds: what the check found, to compare with the game.)
+        if ns.dev then
+            ns.db.diag = ns.db.diag or {}
+            ns.db.diag.trainNow = { t = date("%H:%M:%S"), ok = okT, n = okT and tn and #tn.list or 0,
+                forSpec = okT and tn and tn.forSpec or 0, spec = okT and tn and tn.spec or nil, err = (not okT) and tostring(tn) or nil }
+        end
+        if okT and tn and tn.forSpec > 0 then
+            local names = {}
+            for _, e in ipairs(tn.list) do
+                if e.forSpec and #names < 3 then
+                    names[#names + 1] = e.name .. ((e.new and " (new)") or (e.rank and e.rank ~= "" and (" (" .. e.rank .. ")")) or "")
+                end
+            end
+            local others = #tn.list - tn.forSpec
+            local more = tn.forSpec - #names
+            town[#town + 1] = { key = "trainnow", icon = "Interface\\Icons\\INV_Misc_Book_11", title = "Train at your class trainer",
+                sub = color(GRAY, (tn.spec and ("For " .. tn.spec .. ": ") or "") .. table.concat(names, ", ")
+                    .. (more > 0 and (", and " .. more .. " more") or "")
+                    .. (others > 0 and ("  ·  " .. others .. " for other specs") or "")),
+                right = color(GOLD, M(tn.cost)),
+                more = function()
+                    local lines = {}
+                    for _, e in ipairs(tn.list) do
+                        lines[#lines + 1] = (e.forSpec and color(GREEN, e.name) or color(GRAY, e.name))
+                            .. (e.rank and e.rank ~= "" and (" " .. e.rank) or "") .. color(GRAY, "  ·  level " .. e.level
+                            .. (e.tab and ("  ·  " .. e.tab) or "  ·  new") .. "  ·  " .. M(e.cost))
+                    end
+                    return lines
+                end,
+                actions = { { label = "Training costs", kind = "secondary", onClick = go("Money", "Safety") } } }
         end
     end
     local r = ns.Spec.Report()

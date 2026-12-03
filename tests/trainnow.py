@@ -106,10 +106,11 @@ local row = P.Row
 P.Row = function(o, ...) if type(o) == 'table' then _DRAWN[#_DRAWN + 1] = tostring(o.title) .. ' || ' .. tostring(o.sub) end return row(o, ...) end
 """)
 ns.OpenPage(ns, "Overview"); T.advance(0.3)
+L.execute("_DRAWN = {} _NS.SetPageSection('Overview', 'Town') _NS.RenderUI()")
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 row = [d for d in drawn if d.startswith("Train at your class trainer")]
 print("   ", row[:1])
-check("Overview: go train, for your spec, with the others counted", row and "For Retribution: " in row[0] and "Seal of Command (Rank 3)" in row[0] and "Lay on Hands (new)" in row[0] and "2 for other specs" in row[0])
+check("Overview, In town: go train, for your spec, with the others counted", row and "For Retribution: " in row[0] and "Seal of Command (Rank 3)" in row[0] and "Lay on Hands (new)" in row[0] and "2 for other specs" in row[0])
 # Only other specs' ranks left: no nagging.
 L.execute("_ITEMS = { { name = 'Holy Light', rank = 'Rank 6', level = 30, cost = 13000 } } _DRAWN = {} _NS.RenderUI()")
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]

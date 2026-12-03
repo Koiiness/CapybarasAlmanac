@@ -3,7 +3,7 @@
 ## Unreleased
 
 **Class training**
-- Overview now says "Train at your class trainer" when there are spells you can train at your level and haven't, for your spec first ("For Retribution: Seal of Command (Rank 3)"), with the total cost. Which talent tree a spell belongs to comes from your spellbook's tabs; brand-new spells are marked "(new)". Ranks only for your other specs are counted but never trigger the reminder on their own.
+- Overview's In town tab now says "Train at your class trainer" when there are spells you can train at your level and haven't, for your spec first ("For Retribution: Seal of Command (Rank 3)"), with the total cost. Which talent tree a spell belongs to comes from your spellbook's tabs; brand-new spells are marked "(new)". Ranks only for your other specs are counted but never trigger the reminder on their own.
 
 **Bags and tooltips**
 - A recipe pattern another of your characters hasn't learned says so, with their skill against what it needs: "a pattern Peaches Inacastle (Priest 34) hasn't learned: mail it to them (Tailoring 125; they have 151)". Only when it can be mailed (not soulbound); on loot or an auction it says who hasn't learned it, without "mail it"; at a vendor, a pattern that binds when bought says to buy it on them. On a recipe's tooltip (which shows the item it makes) there's one line on whether your other characters know it, above the usual comparison. Patterns to mail get the mailbox bag badge. Settings, Look and alerts can turn this off ("On recipe patterns, whether your other characters know them").
