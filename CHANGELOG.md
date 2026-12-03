@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Quests**
+- Library books: where you really find a book is recorded when you click it (once for your account), and its row and map pin use that spot from then on. Questie's spot can be a hill above a cave: Secrets of the Dreamers is in the cave at the Wailing Caverns entrance (46, 36), not on the hill at (49, 33); its pin now goes there.
+- Library books that are in a cave, a tower or outside a dungeon say so on their row ("in the Dawning Wood Catacombs", "up on Darkcloud Pinnacle"), from warcraft.wiki.gg's Library book page and what we've checked in game.
+
 ## 0.6.0-beta.3
 
 **Professions**

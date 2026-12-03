@@ -124,6 +124,36 @@ function QD.LibraryHanded()
     return n
 end
 
+-- Where you really found a book: recorded when you click one (its quest is
+-- offered), once for your account, and used for its row and map pin from
+-- then on (Questie's spot can be a hill above a cave). On the book's own
+-- zone map, so it lines up with the pins; the sub-zone and whether you were
+-- indoors (a cave) say the rest.
+--   ns.db.bookSpots[questID] = { x, y, sub, indoors, t }
+local function recordBookSpot(qid)
+    if not (qid and QD.Has()) then return end
+    local static = libraryStatic()
+    local book
+    for _, b in ipairs(static or {}) do if b.id == qid then book = b break end end
+    if not book then return end
+    ns.db.bookSpots = ns.db.bookSpots or {}
+    if ns.db.bookSpots[qid] then return end   -- (gathered once)
+    local map = book.spot and ns.Pins and ns.Pins.UiMap(book.spot.area)
+    map = map or (C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player"))
+    local pos = map and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(map, "player")
+    if not pos then return end
+    local x, y = pos:GetXY()
+    if not (x and y) or (x == 0 and y == 0) then return end
+    local sub = GetSubZoneText and GetSubZoneText() or nil
+    ns.db.bookSpots[qid] = { x = math.floor(x * 1000 + 0.5) / 10, y = math.floor(y * 1000 + 0.5) / 10,
+                             sub = (sub and sub ~= "") and sub or nil, indoors = (IsIndoors and IsIndoors()) or nil, t = time() }
+    if ns.Recorded then ns:Recorded("book", "where " .. book.name .. " really is (for your other characters' map pins).") end
+end
+QD.RecordBookSpot = recordBookSpot
+-- Clicking a book offers its quest (QUEST_DETAIL); accepting fires QUEST_ACCEPTED.
+ns:On("QUEST_DETAIL", function() if GetQuestID then recordBookSpot(GetQuestID()) end end)
+ns:On("QUEST_ACCEPTED", function(_, a, b) recordBookSpot(type(b) == "number" and b or a) end)
+
 function QD.LibraryBooks()
     if not QD.Has() then return nil end
     local static = libraryStatic()
@@ -141,7 +171,19 @@ function QD.LibraryBooks()
         local capital = b.zone and ENEMY_CAPITALS[faction] and ENEMY_CAPITALS[faction][b.zone]
         if not done and b.spot and not capital then
             local z = b.zone and band[b.zone]
-            local e = { id = b.id, name = b.name, item = b.item, spot = b.spot, zone = b.zone,
+            -- Where you (or another of your characters) really found it wins.
+            local rec = ns.db.bookSpots and ns.db.bookSpots[b.id]
+            local fix = ns.Data.BookSpots and ns.Data.BookSpots[b.id]
+            local spot = b.spot
+            if rec and b.spot then
+                spot = { area = b.spot.area, x = rec.x, y = rec.y, label = b.name, recorded = true }
+            elseif fix and b.spot then
+                spot = { area = b.spot.area, x = fix[1], y = fix[2], label = b.name }
+            end
+            local e = { id = b.id, name = b.name, item = b.item, spot = spot, zone = b.zone,
+                        hint = (ns.Data.BookHints and ns.Data.BookHints[b.id])
+                            or (rec and ((rec.indoors and "inside" or "") .. ((rec.indoors and rec.sub) and ", " or "") .. (rec.sub or ""))) or nil,
+                        recorded = rec ~= nil,
                         enemy = b.spot and hostile[b.spot.area] or nil,
                         here = here ~= nil and b.zone == here,
                         lo = z and z.lo, hi = z and z.hi,
