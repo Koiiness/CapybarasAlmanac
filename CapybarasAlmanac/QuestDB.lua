@@ -277,9 +277,11 @@ function QD.LibraryBooks()
 end
 
 -- Can this character take the quest (ignoring level)?
-function QD.Available(qid, cm, rm)
+-- evenDone: also one you've done (still yours to have done: a dungeon's
+-- quests count the ones you did).
+function QD.Available(qid, cm, rm, evenDone)
     local Q = _G.LibQuestieDB.Quest
-    if not Q.Exists(qid) or completed(qid) then return false end
+    if not Q.Exists(qid) or (completed(qid) and not evenDone) then return false end
     if LIBRARY[qid] and not handedInBook() then return false end
     local races = Q.requiredRaces(qid)
     if races and races ~= 0 and rm and bit.band(races, rm) == 0 then return false end
@@ -535,20 +537,47 @@ end
 -- QD.Info tables, ones in your log first, then by level. Empty until the
 -- zone scan has run.
 local function normName(n) return (n or ""):lower():gsub("^the ", ""):gsub("[^%a]", "") end
+-- A dungeon's quest IDs (the scan's, ones you've done included).
+local function dungeonIDs(key)
+    local out = {}
+    for name, ids in pairs(QD.dungeonQuestIDs or {}) do
+        local k = normName(name)
+        -- (The same dungeon, or one of its wings: "Scarlet Monastery - Library".)
+        if k == key or (#key > 4 and k:find(key, 1, true) == 1) or (#k > 4 and key:find(k, 1, true) == 1) then
+            for _, q in ipairs(ids) do out[#out + 1] = q end
+        end
+    end
+    return out
+end
+-- How many of a dungeon's quests you've done (each name once: QuestieDB has
+-- copies of some for each place you can take them; repeatables left out).
+function QD.DungeonQuestsDone(dungeon)
+    if not (dungeon and QD.dungeonQuestIDs) then return 0 end
+    local key = normName(dungeon)
+    local hit = dungeonCache[key .. ":done"]
+    if hit then return hit end
+    local Q = _G.LibQuestieDB.Quest
+    local names, n = {}, 0
+    for _, q in ipairs(dungeonIDs(key)) do
+        local okF, flags = pcall(Q.specialFlags or error, q)
+        local repeatable = okF and type(flags) == "number" and flags % 2 == 1
+        if completed(q) and not repeatable then
+            local okN, name = pcall(Q.name, q)
+            name = okN and name or q
+            if not names[name] then names[name] = true n = n + 1 end
+        end
+    end
+    dungeonCache[key .. ":done"] = n
+    return n
+end
 function QD.DungeonQuests(dungeon)
     if not (dungeon and QD.dungeonQuestIDs) then return {} end
     local key = normName(dungeon)
     if dungeonCache[key] then return dungeonCache[key] end
     local out = {}
-    for name, ids in pairs(QD.dungeonQuestIDs) do
-        local k = normName(name)
-        -- (The same dungeon, or one of its wings: "Scarlet Monastery - Library".)
-        if k == key or (#key > 4 and k:find(key, 1, true) == 1) or (#k > 4 and key:find(k, 1, true) == 1) then
-            for _, q in ipairs(ids) do
-                local ok, info = pcall(QD.Info, q)
-                if ok and info and not completed(q) then out[#out + 1] = info end
-            end
-        end
+    for _, q in ipairs(dungeonIDs(key)) do
+        local ok, info = pcall(QD.Info, q)
+        if ok and info and not completed(q) then out[#out + 1] = info end
     end
     -- One of each: QuestieDB has a copy of some quests per place you can take
     -- them (The Sparklematic 5200! at three machines; you can only do one),
@@ -880,7 +909,8 @@ function QD.StartZoneScan()
     -- can take and haven't done, and not already in your log.
     local function consider(q, ql, req, zone)
         local dn = ql >= level - 5 and ql <= level + 12 and dungeonName(zone)
-        if dn and QD.Available(q, cm, rm) then
+        -- (Ones you've done too: the dungeon says how many you did.)
+        if dn and QD.Available(q, cm, rm, true) then
             byDungeon[dn] = byDungeon[dn] or {}
             table.insert(byDungeon[dn], q)
         end

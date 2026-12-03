@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Dungeons and Adventure**
+- Scarlet Monastery's quests (Vorrel's Revenge, Hearts of Zeal and the rest) show for its wings. They were never found: QuestieDB files them under "Scarlet Monastery", and only the wings' names counted as dungeons.
+- Dungeons for your level (Quests, Worth doing): each dungeon's quests fold away under it, and it says how many you've done ("2 to pick up · 3 done", or "you've done its 3 quests") instead of "no quests known".
+- Next up and Adventure's zone row use the same zone list, so they never show the same zone, and Adventure's rows don't jump when the two lists disagreed (dungeon rows were pushed off the bottom).
+
 **Quests for later**
 - A quest you can't take yet (it, or the first step of its chain, needs a higher level) no longer says "Pick up": it shows its name with "at level 32" on the right. Worth doing lists those under "In a few levels", after the ones you can take now.
 - A quest whose chain starts with a step above your level (On Iron Pauldrons: Barbaric Battlements at 32) counts as one for later everywhere, Overview and What to chase included.

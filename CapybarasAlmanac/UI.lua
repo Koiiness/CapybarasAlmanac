@@ -1451,17 +1451,23 @@ pages.Overview = function()
                          if not (q and q.questID and ns.Pins.Show(ns.Pins.ForQuest(q.questID, true))) then go("Quests", "Turn in")() end
                      end }
         end
-        -- 4. Where to quest.
-        local QDn = ns.QuestDB
-        if not hero and QDn and QDn.zones and QDn.zones[1] and not skipped.zone then
-            local z = QDn.zones[1]
-            hero = { key = "zone", icon = ICONS.Zone, title = "Good place to quest: " .. z.name,
-                     sub = string.format("%d quests at your level you haven't done yet.", z.count),
-                     button = "Show on map", onSkip = skip("zone"),
-                     action = function() if not ns.Pins.Show(ns.Pins.ForZone(z)) then go("Quests", "Zones")() end end }
+        -- 4. Where to quest: the first of the zones Adventure and the Quests
+        -- page list (zones you have quests in, then the best fit for you).
+        if not hero and not skipped.zone then
+            local z
+            for _, x in ipairs(ns.Quests.ZoneList()) do if x.count > 0 and x.qz then z = x break end end
+            if z then
+                hero = { key = "zone", zone = z.name, icon = ICONS.Zone, title = "Good place to quest: " .. z.name,
+                         sub = string.format("%d quests at your level you haven't done yet.", z.count),
+                         button = "Show on map", onSkip = skip("zone"),
+                         action = function() if not ns.Pins.Show(ns.Pins.ForZone(z.qz)) then go("Quests", "Zones")() end end }
+            end
         end
         if hero then P.Hero(hero) end
+        -- (Developer builds: Next up changing goes in the trace.)
+        if ns.dev and (hero and hero.key) ~= ns.heroKey then ns.Trace("next up", tostring(ns.heroKey), "->", tostring(hero and hero.key)) end
         ns.heroKey = hero and hero.key or nil
+        ns.heroZone = hero and hero.zone or nil
         -- The minimap button's tooltip shows the same Next up.
         ns.lastHero = hero and { title = hero.title, sub = hero.sub } or nil
     end
@@ -1626,8 +1632,9 @@ pages.Overview = function()
     local book = okLib and lib and lib.books[1]
     if book and book.have and not book.inLog then adv[#adv + 1] = bookRow(book, lib) end
     local zones = ns.Quests.ZoneList()
-    for i, z in ipairs(zones) do
-        if not (i == 1 and ns.heroKey == "zone") and z.count > 0 then
+    for _, z in ipairs(zones) do
+        -- (Not the zone Next up already shows.)
+        if z.name ~= ns.heroZone and z.count > 0 then
             adv[#adv + 1] = { key = "z:" .. z.name, icon = ICONS.Zone, title = "Quest in " .. z.name,
                               sub = z.count .. " quests for you" .. (z.lo and ("  ·  " .. ns.LevelRange(z.lo, z.hi)) or ""),
                               more = function() local sp = ns.Pins.ForZone(z.qz) return sp and ns.Pins.Directions(sp) or nil end,
@@ -1851,6 +1858,22 @@ pages.Overview = function()
     -- Missing AtlasLoot or Questie: the setup steps say it first; for those
     -- who hid them, a note (never a tip: "I know WoW" mustn't hide it).
     if c.setupHidden then missingNote("This plan doesn't include %s: the addon can't see them.", nil, " and ") end
+    -- (Developer builds: each change to an Adventure row's words between
+    -- redraws goes in the trace, to find rows that flicker.)
+    if ns.dev then
+        local function plain(x)
+            x = type(x) == "function" and "" or tostring(x or "")
+            return (x:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1"):gsub("\n", " / "))
+        end
+        ns.advShown = ns.advShown or {}
+        for i = 1, math.min(5, #adv) do
+            local text = plain(adv[i].title) .. " :: " .. plain(adv[i].sub)
+            if ns.advShown[i] and ns.advShown[i] ~= text then
+                ns.Trace("adv row " .. i, ns.advShown[i]:sub(1, 150), "->", text:sub(1, 150))
+            end
+            ns.advShown[i] = text
+        end
+    end
     for i = 1, math.min(5, #adv) do P.Row(adv[i]) end
     if #adv == 0 then
         P.Note("Nothing specific yet. Keep questing; this fills in as data loads.", GRAY)
@@ -3257,11 +3280,21 @@ pages.Quests = function()
                 and (ns.Research.DungeonNow(d.lo, d.hi, false, level) or (d.lo > level and d.lo - level <= 8)) then
                 if not any then P.SubHeader("Dungeons for your level") any = true end
                 local _, list = dungeonQuestLines(d.name)
+                local done = ns.QuestDB.DungeonQuestsDone and ns.QuestDB.DungeonQuestsDone(d.name) or 0
                 local ahead = d.lo > level and (d.lo - level) or nil
+                -- Its quests: to pick up, and the ones you've done.
+                local doneText = done > 0 and (done .. " done") or nil
+                local questsText
+                if #list > 0 then
+                    questsText = color("ffd100", "  ·  " .. #list .. " quest" .. (#list > 1 and "s" or "") .. " to pick up")
+                        .. (doneText and color(GREEN, "  ·  " .. doneText) or "")
+                elseif done > 0 then
+                    questsText = color(GREEN, "  ·  you've done its " .. (done > 1 and (done .. " quests") or "quest"))
+                elseif not noQuestie then
+                    questsText = color(GRAY, "  ·  no quests known for it")
+                end
                 P.Row({ key = "wd:" .. d.name, icon = ICONS.Dungeon, title = d.name,
-                        sub = color(GRAY, ns.LevelRange(d.lo, d.hi) .. "  ·  bring a group")
-                            .. (#list > 0 and color("ffd100", "  ·  " .. #list .. " quest" .. (#list > 1 and "s" or "") .. " for it, below")
-                                or noQuestie and "" or color(GRAY, "  ·  no quests known for it")),
+                        sub = color(GRAY, ns.LevelRange(d.lo, d.hi) .. "  ·  bring a group") .. (questsText or ""),
                         right = ahead and color(GRAY, "in " .. ahead .. " level" .. (ahead > 1 and "s" or "")) or nil,
                         more = function()
                             local sp = ns.Pins.ForDungeon(d.name)
@@ -3271,11 +3304,10 @@ pages.Quests = function()
                             local sp = ns.Pins.ForDungeon(d.name)
                             return sp and { ns.Pins.Action(sp) } or nil
                         end })
-                for i, q in ipairs(list) do
-                    if i > 5 then break end
-                    P.Row(questStartRow(q))
+                -- Its quests fold away under it (closed until you open them).
+                if #list > 0 and P.Fold("wdq:" .. d.name, "Quests for " .. d.name, #list .. " to pick up", false) then
+                    for _, q in ipairs(list) do P.Row(questStartRow(q)) end
                 end
-                if #list > 5 then P.Note("and " .. (#list - 5) .. " more quest" .. ((#list - 5) > 1 and "s" or "") .. " for it", GRAY) end
             end
         end
         if not any then P.Note("No dungeon is at your level right now.", GRAY) end

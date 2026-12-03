@@ -91,14 +91,17 @@ function R.IsDungeon(name)
     if not name then return false end
     local v = isDungeonCache[name]
     if v == nil then
-        -- The name, or a part of one ("Scarlet Monastery - Graveyard"), but
-        -- not a zone that's only part of a dungeon's name ("Wetlands" is not
-        -- "Excavation Site: Wetlands").
+        -- The name, a part of one ("Scarlet Monastery - Graveyard"), or the
+        -- dungeon its wings are named after ("Scarlet Monastery": QuestieDB
+        -- files its quests there), but not a zone that's only the end of a
+        -- dungeon's name ("Wetlands" is not "Excavation Site: Wetlands").
         local k = norm(name)
         v = false
         for _, d in ipairs(R.Dungeons()) do
             local dk = norm(d.name)
-            if dk ~= "" and (k == dk or (#dk > 4 and k:find(dk, 1, true) == 1)) then v = true break end
+            if dk ~= "" and (k == dk or (#dk > 4 and k:find(dk, 1, true) == 1) or (#k > 4 and dk:find(k, 1, true) == 1)) then
+                v = true break
+            end
         end
         -- Only remember "yes", and "no" once the dungeon list is filled in.
         if v or #R.Dungeons() > 0 then isDungeonCache[name] = v end
