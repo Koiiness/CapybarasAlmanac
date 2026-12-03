@@ -163,6 +163,28 @@ tip = " | ".join(G._TIP[i] for i in range(1, len(G._TIP)+1))
 print("   vendor:", tip[:200])
 check("at a vendor: the pattern from the vendor's list, and buy it on her", "hasn't learned this pattern" in tip and "buy it on them" in tip)
 L.execute("MerchantFrame:Hide()")
+# Settings, "whether your other characters know them": Hide says nothing.
+L.execute("_NS.db.settings.altRecipes = false _NS:Fire('SETTINGS_CHANGED', 'altRecipes')")
+check("setting off: no other-character advice on a pattern", ev(910001, bound=False, count=5).altPattern is None)
+L.execute("""
+_TIP = {}
+GameTooltipTextLeft1 = { GetText = function() return "Pattern: Test Robe" end }
+local f = GameTooltip.scripts and GameTooltip.scripts.OnTooltipSetItem
+if f then f(GameTooltip) end
+""")
+tip = " | ".join(G._TIP[i] for i in range(1, len(G._TIP)+1))
+check("setting off: no line on the recipe tooltip", "Peaches Inacastle" not in tip)
+L.execute("""
+_LABELS = {}
+local P = _NS.PageKit
+local choices = P.Choices
+P.Choices = function(label, opts, ...) if label then _LABELS[#_LABELS + 1] = tostring(label) end return choices(label, opts, ...) end
+""")
+ns.OpenPage(ns, "Settings"); T.advance(0.3)
+L.execute("_NS.SetPageSection('Settings', 'Alerts') _NS.RenderUI()")
+labels = [G._LABELS[i] for i in range(1, len(G._LABELS)+1)]
+check("Settings, Look and alerts offers it", any("whether your other characters know them" in l for l in labels))
+L.execute("_NS.db.settings.altRecipes = nil _NS:Fire('SETTINGS_CHANGED', 'altRecipes')")
 L.execute("_NS.db.chars['Player-6794-PRIEST01'].recipes = nil")
 check("their recipes never read: no claim either way", ev(910001, bound=False, count=2).altPattern is None)
 e = ns.db.errors

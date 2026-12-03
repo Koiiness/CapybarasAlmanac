@@ -56,7 +56,7 @@ local function addLines(tooltip, data)
     local patternLine
     local first = tooltip.GetName and _G[(tooltip:GetName() or "") .. "TextLeft1"]
     local title = first and first.GetText and first:GetText()
-    if type(title) == "string" and RECIPE_PREFIX[title:match("^(%a+): ") or ""] then
+    if ns.db.settings.altRecipes ~= false and type(title) == "string" and RECIPE_PREFIX[title:match("^(%a+): ") or ""] then
         local name = C.GetItemInfo(link)
         local recipeLink = name and name ~= title and recipeLinkFor(title, data, link)
         local _, _, _, _, _, _, _, _, _, _, _, _, recipeSub, recipeBind
