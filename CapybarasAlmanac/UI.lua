@@ -1267,10 +1267,15 @@ local function questStartRow(info, o)
     -- level): no "Pick up", and the level it needs on the right.
     local need = ns.QuestDB.LevelNeeded and ns.QuestDB.LevelNeeded(info) or (info.req or 0)
     local later = not info.inLog and need > level
+    -- A gray (low-level) quest: WoW and Questie hide its "!" unless low-level
+    -- quests are turned on, so its giver looks like they have nothing.
+    local low = not info.inLog and not info.needs and info.level and ns.Quests.Difficulty(info.level) == "gray"
+    local lowNote = low and ("\n" .. color(WARN, "Low level for you: its ! only shows with low-level quests turned on (minimap tracking, and Questie's options).")) or ""
+    local sub = o.sub or (where and color(GRAY, where)) or nil
     return { key = o.key or ("qs:" .. info.id), icon = (not o.link) and ICONS.Quest or nil, link = o.link,
              title = o.title or ((info.inLog and "Finish " or (later and "" or "Pick up ")) .. info.name
                  .. (info.needs and color("f0a040", "  (" .. (info.nextStep or ("do " .. info.needs .. " first")) .. ")") or "")),
-             sub = o.sub or (where and color(GRAY, where)) or nil,
+             sub = sub and (sub .. lowNote) or (low and lowNote:sub(2)) or nil,
              right = o.right or (later and color(WARN, "at level " .. need))
                  or (info.level and color(GRAY, "level " .. info.level)) or nil,
              more = function()
@@ -1376,8 +1381,11 @@ local function dungeonQuestLines(name, max)
     max = max or 6
     for i = 1, math.min(max, #list) do
         local q = list[i]
+        -- (Low level for you: its "!" is hidden unless low-level quests are on.)
+        local low = not q.inLog and not q.needs and q.level and ns.Quests.Difficulty(q.level) == "gray"
         lines[#lines + 1] = color("ffd100", q.name) .. color(GRAY, " [" .. (q.level or "?") .. "]"
             .. (((q.req or 0) > UnitLevel("player")) and (" at level " .. q.req) or "") .. ": " .. (ns.Quests.WhereToStart(q) or ""))
+            .. (low and color(WARN, "  (low level: its ! is hidden unless low-level quests are on)") or "")
     end
     if #list > max then lines[#lines + 1] = color(GRAY, "and " .. (#list - max) .. " more on the Quests page, Worth doing") end
     return lines, list
@@ -3286,7 +3294,7 @@ pages.Quests = function()
                 local doneText = done > 0 and (done .. " done") or nil
                 local questsText
                 if #list > 0 then
-                    questsText = color("ffd100", "  ·  " .. #list .. " quest" .. (#list > 1 and "s" or "") .. " to pick up")
+                    questsText = color("ffd100", "  ·  " .. #list .. " quest" .. (#list > 1 and "s" or "") .. " to pick up (tap for them)")
                         .. (doneText and color(GREEN, "  ·  " .. doneText) or "")
                 elseif done > 0 then
                     questsText = color(GREEN, "  ·  you've done its " .. (done > 1 and (done .. " quests") or "quest"))
@@ -3296,18 +3304,19 @@ pages.Quests = function()
                 P.Row({ key = "wd:" .. d.name, icon = ICONS.Dungeon, title = d.name,
                         sub = color(GRAY, ns.LevelRange(d.lo, d.hi) .. "  ·  bring a group") .. (questsText or ""),
                         right = ahead and color(GRAY, "in " .. ahead .. " level" .. (ahead > 1 and "s" or "")) or nil,
+                        -- Its quests are in its details (tap the row): where each starts.
                         more = function()
                             local sp = ns.Pins.ForDungeon(d.name)
-                            return { sp and ns.Pins.Directions(sp) or "Entrance location not known yet." }
+                            local lines = { sp and ns.Pins.Directions(sp) or "Entrance location not known yet." }
+                            local qLines = dungeonQuestLines(d.name, 8)
+                            if #qLines > 0 then lines[#lines + 1] = color("ffd100", "Its quests, to pick up before you go:") end
+                            for _, l in ipairs(qLines) do lines[#lines + 1] = l end
+                            return lines
                         end,
                         actions = function()
                             local sp = ns.Pins.ForDungeon(d.name)
                             return sp and { ns.Pins.Action(sp) } or nil
                         end })
-                -- Its quests fold away under it (closed until you open them).
-                if #list > 0 and P.Fold("wdq:" .. d.name, "Quests for " .. d.name, #list .. " to pick up", false) then
-                    for _, q in ipairs(list) do P.Row(questStartRow(q)) end
-                end
             end
         end
         if not any then P.Note("No dungeon is at your level right now.", GRAY) end
