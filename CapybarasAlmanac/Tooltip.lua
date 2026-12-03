@@ -24,7 +24,26 @@ local UP = "|TInterface\\Buttons\\Arrow-Up-Up:14:14:0:2:32:32:0:32:0:32:90:230:9
 -- Recipe items, by the first word of their name ("Pattern: Enchanter's Cowl").
 local RECIPE_PREFIX = { Pattern = true, Plans = true, Recipe = true, Formula = true, Schematic = true, Manual = true, Design = true }
 
-local function addLines(tooltip)
+-- The recipe a tooltip is for, when WoW handed back the item it makes:
+-- from the tooltip's own data (its item ID), the vendor's list (by name), or
+-- the name itself (works once the game has the item cached).
+local function recipeLinkFor(title, data, madeLink)
+    local id = data and data.id
+    if id and id ~= C.ItemID(madeLink) then
+        local _, l, _, _, _, _, _, _, _, _, _, classID = C.GetItemInfo(id)
+        if l and classID == 9 then return l end
+    end
+    if MerchantFrame and MerchantFrame:IsShown() and GetMerchantNumItems and GetMerchantItemLink then
+        for i = 1, GetMerchantNumItems() do
+            local l = GetMerchantItemLink(i)
+            if l and l:find("[" .. title .. "]", 1, true) then return l end
+        end
+    end
+    local _, l = C.GetItemInfo(title)
+    return l
+end
+
+local function addLines(tooltip, data)
     if not (ns.db and ns.db.settings.tooltip and ns.char) then return end
     if InCombatLockdown() then return end  -- Forever restricts some data in combat
     if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then return end
@@ -39,8 +58,10 @@ local function addLines(tooltip)
     local title = first and first.GetText and first:GetText()
     if type(title) == "string" and RECIPE_PREFIX[title:match("^(%a+): ") or ""] then
         local name = C.GetItemInfo(link)
-        local _, recipeLink, _, _, _, _, _, _, _, _, _, _, recipeSub, recipeBind = C.GetItemInfo(title)
-        if name and name ~= title and recipeLink then
+        local recipeLink = name and name ~= title and recipeLinkFor(title, data, link)
+        local _, _, _, _, _, _, _, _, _, _, _, _, recipeSub, recipeBind
+        if recipeLink then _, _, _, _, _, _, _, _, _, _, _, _, recipeSub, recipeBind = C.GetItemInfo(recipeLink) end
+        if recipeLink then
             local ra = ns.Disposition.Evaluate({ id = C.ItemID(recipeLink), link = recipeLink, count = 1, notOwned = true,
                 bound = recipeBind == 1 or nil, atVendor = (MerchantFrame and MerchantFrame:IsShown()) or nil })
             if ra and ra.altPattern then
@@ -49,6 +70,12 @@ local function addLines(tooltip)
                 local who = ns.Disposition.PatternKnownBy and ns.Disposition.PatternKnownBy(title, recipeSub)
                 if who then patternLine = who .. " already knows this recipe" end
             end
+        end
+        -- (Developer builds: what the last recipe tooltip saw, to check in game.)
+        if ns.dev then
+            ns.db.diag = ns.db.diag or {}
+            ns.db.diag.recipeTip = { t = date("%H:%M:%S"), title = title, link = link, dataID = data and data.id or nil,
+                                     recipe = recipeLink or nil, line = patternLine or nil }
         end
     end
 
@@ -157,8 +184,8 @@ end)
 
 ns:Listen("READY", function()
     if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum.TooltipDataType then
-        TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip)
-            pcall(addLines, tooltip)
+        TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
+            pcall(addLines, tooltip, data)
         end)
     else
         for _, tip in ipairs({ GameTooltip, ItemRefTooltip }) do
