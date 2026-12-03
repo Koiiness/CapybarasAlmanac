@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Overview**
+- A quest row's details now show its reward itself and why it's better ("[Battle Shoulders] good upgrade for your shoulder: +8 Strength, +5 Stamina"), and its button is "Item details", which opens that reward. It used to say "Gear details" and open the Gear page, which showed a different item for that slot. Dungeon rows list their upgrades the same way; their button now says "All upgrades (Gear page)".
+
 **Class training**
 - Overview now says "Train at your class trainer" when there are spells you can train at your level and haven't, for your spec first ("For Retribution: Seal of Command (Rank 3)"), with the total cost. Which talent tree a spell belongs to comes from your spellbook's tabs; brand-new spells are marked "(new)". Ranks only for your other specs are counted but never trigger the reminder on their own.
 

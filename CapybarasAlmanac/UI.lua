@@ -1376,6 +1376,16 @@ local function dungeonQuestLines(name, max)
     return lines, list
 end
 
+-- Item tooltip, pinned (works on touch screens, where there's no hover).
+local function showItem(link)
+    if not (link and ItemRefTooltip) then return end
+    pcall(function()
+        if not ItemRefTooltip:IsShown() then ItemRefTooltip:SetOwner(UIParent, "ANCHOR_PRESERVE") end
+        ItemRefTooltip:SetHyperlink(link)
+        ItemRefTooltip:Show()
+    end)
+end
+
 pages.Overview = function()
     local c = ns.char
     local s = ns.Quests.XPStats()
@@ -1484,6 +1494,20 @@ pages.Overview = function()
         end
         return table.concat(parts, ", ")
     end
+    -- One details line per item: how much better and why, for your slot.
+    -- e.g. "[Battle Shoulders] Good upgrade for your shoulder: +8 Strength, +5 Stamina"
+    local function itemLines(items, max)
+        local lines = {}
+        for j = 1, math.min(max or 3, #(items or {})) do
+            local f = items[j].f
+            if f and f.link and f.cmp then
+                local why = ns.Gear.Why(f.link, f.cmp, 4)
+                lines[#lines + 1] = f.link .. " " .. color(GREEN, ns.Gear.UpPhrase(f.cmp)) .. color(GRAY, " for your "
+                    .. ((ns.Gear.SlotLabel(items[j].slot, f.link) or "gear"):lower())) .. (why and (color(GRAY, ": ") .. why) or "")
+            end
+        end
+        return lines
+    end
     local function questRow(q)
         local verb = q.pickup and "Pick up " or (q.complete and "Turn in " or "Finish ")
         local parts = {}
@@ -1503,12 +1527,21 @@ pages.Overview = function()
         return { key = "q:" .. q.name, icon = ICONS.Quest, title = verb .. q.name .. (q.needs and color("f0a040", "  (do " .. q.needs .. " first)") or "")
                      .. (group and color("f0a040", "  ·  " .. group) or ""),
                  sub = "Reward: " .. table.concat(parts, ", ") .. (where and color(GRAY, "  ·  " .. where) or ""),
-                 more = function() local sp = spot() return sp and ns.Pins.Directions(sp) or nil end,
+                 -- The reward itself (not the Gear page's pick for that slot).
+                 more = function()
+                     local lines = itemLines(q.items, 2)
+                     local sp = spot()
+                     if sp then lines[#lines + 1] = ns.Pins.Directions(sp) end
+                     return lines
+                 end,
                  actions = function()
                      local a = {}
                      local sp = spot()
                      if sp then a[#a + 1] = ns.Pins.Action(sp) end
-                     a[#a + 1] = { label = "Gear details", kind = "secondary", onClick = go("Gear", "Chase") }
+                     local first = q.items[1] and q.items[1].f
+                     if first and first.link then
+                         a[#a + 1] = { label = "Item details", kind = "secondary", onClick = function() showItem(first.link) end }
+                     end
                      return a
                  end,
                  right = q.when == "soon" and color(GRAY, "at level " .. (q.req or "?")) or (q.complete and color(GREEN, "ready") or nil) }
@@ -1526,7 +1559,8 @@ pages.Overview = function()
                  right = d.when == "soon" and color(GRAY, "in " .. d.inLevels .. " level" .. (d.inLevels > 1 and "s" or "")) or nil,
                  more = function()
                      local sp = ns.Pins.ForDungeon(d.name)
-                     local lines = { sp and ns.Pins.Directions(sp) or "Entrance location not known yet." }
+                     local lines = itemLines(d.items, 3)
+                     lines[#lines + 1] = sp and ns.Pins.Directions(sp) or "Entrance location not known yet."
                      for _, l in ipairs(qLines) do lines[#lines + 1] = l end
                      return lines
                  end,
@@ -1534,7 +1568,7 @@ pages.Overview = function()
                      local a = {}
                      local sp = ns.Pins.ForDungeon(d.name)
                      if sp then a[#a + 1] = ns.Pins.Action(sp) end
-                     if d.items then a[#a + 1] = { label = "Gear details", kind = "secondary", onClick = go("Gear", "Chase") } end
+                     if d.items then a[#a + 1] = { label = "All upgrades (Gear page)", kind = "secondary", onClick = go("Gear", "Chase") } end
                      return a
                  end }
     end
@@ -1826,15 +1860,6 @@ pages.Overview = function()
     end
 end
 
--- Item tooltip, pinned (works on touch screens, where there's no hover).
-local function showItem(link)
-    if not (link and ItemRefTooltip) then return end
-    pcall(function()
-        if not ItemRefTooltip:IsShown() then ItemRefTooltip:SetOwner(UIParent, "ANCHOR_PRESERVE") end
-        ItemRefTooltip:SetHyperlink(link)
-        ItemRefTooltip:Show()
-    end)
-end
 local gearShowAll = false
 
 pages.Gear = function()
