@@ -21,7 +21,7 @@ A World of Warcraft: **Forever** addon that helps you enjoy the game without gri
 - **Windows (easiest):** download **[the Windows installer](https://github.com/Koiiness/CapybarasAlmanac/releases/latest/download/Capybaras-Almanac-Windows-Installer.zip)**. Right-click it → **Extract All** → **Extract**, then double-click **`Update Capybaras Almanac.bat`** in the folder that opens. It finds WoW: Forever and installs the addon. Run it again any time to update.
 - **Mac:** open **Terminal** (press Cmd+Space, type Terminal, press Enter), paste this line and press Enter:
   ```
-  pgrep -qf "_forever_" && echo "Quit WoW first, then run this again." || sh -c 'cd "/Applications/World of Warcraft/_forever_" && mkdir -p Interface/AddOns && cd Interface/AddOns && curl -fsSL -o /tmp/ca.zip https://github.com/Koiiness/CapybarasAlmanac/releases/latest/download/CapybarasAlmanac.zip && rm -rf CapybarasAlmanac && ditto -x -k /tmp/ca.zip . && echo "Installed. Start WoW: Forever."'
+  pgrep -qf "_forever_" && echo "Quit WoW first, then run this again." || sh -c 't=$(mktemp -d) && cd "/Applications/World of Warcraft/_forever_" && mkdir -p Interface/AddOns && cd Interface/AddOns && curl -fsSL -o "$t/ca.zip" https://github.com/Koiiness/CapybarasAlmanac/releases/latest/download/CapybarasAlmanac.zip && rm -rf CapybarasAlmanac && ditto -x -k "$t/ca.zip" . && rm -rf "$t" && echo "Installed. Start WoW: Forever."'
   ```
   Run the same line again any time to update.
 - **By hand (any computer):** see [Install by hand](#install-by-hand) below.

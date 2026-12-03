@@ -4912,7 +4912,7 @@ blockedLog:SetScript("OnEvent", function(_, event, addon, fn)
     ns.db.diag = ns.db.diag or {}
     ns.db.diag.blocked = ns.db.diag.blocked or {}
     table.insert(ns.db.diag.blocked, 1, string.format("%s %s %s %s in combat=%s %s", date("%H:%M:%S"), event, tostring(addon), tostring(fn),
-        tostring(InCombatLockdown()), (debugstack and debugstack(3, 6, 0) or ""):gsub("\n", " | ")))
+        tostring(InCombatLockdown()), (debugstack and debugstack(3, 6, 6) or ""):gsub("\n", " | ")))
     for i = #ns.db.diag.blocked, 11, -1 do ns.db.diag.blocked[i] = nil end
 end)
 

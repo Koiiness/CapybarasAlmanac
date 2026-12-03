@@ -53,9 +53,15 @@ jobs:
           PYTHON: python
         run: scripts/check-release.sh "$TAG"
 
-  upload:
+  build:
+    name: Build the zip
     needs: ready
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      project: ${{ steps.meta.outputs.project }}
+      game: ${{ steps.meta.outputs.game }}
+      type: ${{ steps.meta.outputs.type }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,6 +82,10 @@ jobs:
           fi
           project=$(sed -n 's/^## X-Curse-Project-ID:[[:space:]]*//p' "$toc" | tr -d '\r')
           interface=$(sed -n 's/^## Interface:[[:space:]]*//p' "$toc" | tr -d '\r')
+          # Only plain values go on: they're used in commands and file names.
+          [[ "$version" =~ ^[0-9A-Za-z.-]+$ ]] || { echo "::error::Unexpected version: $version"; exit 1; }
+          [[ -z "$project" || "$project" =~ ^[0-9]+$ ]] || { echo "::error::Unexpected project ID"; exit 1; }
+          [[ "$interface" =~ ^[0-9]+$ ]] || { echo "::error::Unexpected Interface value"; exit 1; }
           # 16001 -> 1.60.1 (CurseForge's name for the WoW Forever version)
           game="$((interface / 10000)).$(((interface / 100) % 100)).$((interface % 100))"
           case "$tag" in
@@ -90,52 +100,69 @@ jobs:
             echo "type=$type"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Build the zip
+      - name: Build the zip and its changelog
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
           set -euo pipefail
           # The addon folder without Dev.lua (the testing tools stay out of
           # player builds); the same script release.sh and the gate use.
-          scripts/build-zip.sh HEAD "CapybarasAlmanac-${{ steps.meta.outputs.version }}.zip"
+          mkdir -p out
+          scripts/build-zip.sh HEAD "out/CapybarasAlmanac-$VERSION.zip"
           # This version's section of CHANGELOG.md (up to the next "## ").
-          awk -v v="${{ steps.meta.outputs.version }}" '
+          awk -v v="$VERSION" '
             /^## / { if (found) exit; if ($2 == v) { found = 1; next } }
-            found { print }' CHANGELOG.md > changelog.md
-          [ -s changelog.md ] || echo "Capybaras' Almanac ${{ steps.meta.outputs.version }}" > changelog.md
-          cat changelog.md
+            found { print }' CHANGELOG.md > out/changelog.md
+          [ -s out/changelog.md ] || echo "Capybaras' Almanac $VERSION" > out/changelog.md
+          cat out/changelog.md
 
       - uses: actions/upload-artifact@v4
         with:
-          name: CapybarasAlmanac-${{ steps.meta.outputs.version }}
-          path: CapybarasAlmanac-${{ steps.meta.outputs.version }}.zip
+          name: release
+          path: out/
+
+  # The upload never checks out the tagged code: only the zip and changelog
+  # built above reach the job that holds the CurseForge token.
+  upload:
+    name: Upload to CurseForge
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: out
 
       - name: Upload to CurseForge
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          VERSION: ${{ needs.build.outputs.version }}
+          PROJECT: ${{ needs.build.outputs.project }}
+          GAME: ${{ needs.build.outputs.game }}
+          TYPE: ${{ needs.build.outputs.type }}
         run: |
           set -euo pipefail
-          project="${{ steps.meta.outputs.project }}"
-          if [ -z "${CF_API_TOKEN:-}" ] || [ -z "$project" ]; then
+          if [ -z "${CF_API_TOKEN:-}" ] || [ -z "$PROJECT" ]; then
             echo "::notice::No CF_API_TOKEN secret or X-Curse-Project-ID yet: built the zip, skipped the upload."
             exit 0
           fi
           api=https://wow.curseforge.com/api
-          game="${{ steps.meta.outputs.game }}"
           # Every WoW game version with this name (WoW Forever's is the only 1.60.x).
           ids=$(curl -sS --fail-with-body -H "X-Api-Token: $CF_API_TOKEN" "$api/game/versions" \
-            | jq -c --arg n "$game" '[.[] | select(.name == $n) | .id]')
+            | jq -c --arg n "$GAME" '[.[] | select(.name == $n) | .id]')
           if [ "$ids" = "[]" ]; then
-            echo "::error::CurseForge has no game version named $game"; exit 1
+            echo "::error::CurseForge has no game version named $GAME"; exit 1
           fi
           metadata=$(jq -n \
-            --rawfile changelog changelog.md \
-            --arg name "Capybaras' Almanac ${{ steps.meta.outputs.version }}" \
-            --arg type "${{ steps.meta.outputs.type }}" \
+            --rawfile changelog out/changelog.md \
+            --arg name "Capybaras' Almanac $VERSION" \
+            --arg type "$TYPE" \
             --argjson versions "$ids" \
             '{changelog: $changelog, changelogType: "markdown", displayName: $name,
               gameVersions: $versions, releaseType: $type}')
           curl -sS --fail-with-body -H "X-Api-Token: $CF_API_TOKEN" \
             --form-string "metadata=$metadata" \
-            -F "file=@CapybarasAlmanac-${{ steps.meta.outputs.version }}.zip" \
-            "$api/projects/$project/upload-file"
+            -F "file=@out/CapybarasAlmanac-$VERSION.zip" \
+            "$api/projects/$PROJECT/upload-file"
           echo
-          echo "Uploaded to CurseForge as ${{ steps.meta.outputs.type }}."
+          echo "Uploaded to CurseForge as $TYPE."

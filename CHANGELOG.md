@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Safety**
+- "Show on map" during combat waits until combat ends before pinning, so it can't set off WoW's "Interface action failed" on its own map.
+- The Windows updater only ever installs a release: if the download fails it tries once more, then stops with your current version still installed (it used to fall back to the unreleased work-in-progress copy, testing tools included).
+- The Mac install command uses a private temporary folder.
+
 **Class training**
 - Guild sharing of training prices is gone, along with its setting. Every class's WoW: Forever trainer prices are built in, so there was nothing real left to share, and a guildmate could have pushed made-up spells into everyone's training list. Prices guildmates sent before are removed at login; your own trainer visits stay.
 
