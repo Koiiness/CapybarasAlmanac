@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Class training**
+- Guild sharing of training prices is gone, along with its setting. Every class's WoW: Forever trainer prices are built in, so there was nothing real left to share, and a guildmate could have pushed made-up spells into everyone's training list. Prices guildmates sent before are removed at login; your own trainer visits stay.
+
 **Overview**
 - A quest row's details now show its reward itself and why it's better ("[Battle Shoulders] good upgrade for your shoulder: +8 Strength, +5 Stamina"), and its button is "Item details", which opens that reward. It used to say "Gear details" and open the Gear page, which showed a different item for that slot. Dungeon rows list their upgrades the same way; their button now says "All upgrades (Gear page)".
 

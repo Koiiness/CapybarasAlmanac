@@ -81,6 +81,10 @@ L.execute("SetPortraitTexture = function() end")
 nErr0 = len(ns.db.errors or [])
 oks = []
 def check(n, c): oks.append(bool(c)); print(("ok   " if c else "FAIL ") + n)
+tdb = ns.db.trainingDB.MAGE if ns.db.trainingDB else None
+check("guild sharing is gone: a guildmate's old entry is removed at login, yours stays",
+      tdb is not None and tdb.spells["Guild Sent~Rank 1"] is None and tdb.spells["Mine Recorded~Rank 1"] is not None
+      and tdb.by is None and ns.db.settings.guildShare is None)
 L.execute("""
 _ITEMS = {
   { name = "Holy Light", rank = "Rank 6", level = 30, cost = 13000 },

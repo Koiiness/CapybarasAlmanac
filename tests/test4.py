@@ -175,8 +175,8 @@ D = ns.Data
 keys = lambda t: sorted(list(t.keys())) if t else []
 check("trim: builds and talent reasons for your class only (%s / %s)" % (keys(D.ForeverBuilds), keys(D.TalentWhy)),
       keys(D.ForeverBuilds) == ["MAGE"] and keys(D.TalentWhy) == ["MAGE"])
-check("trim: training spells for your class only; others' names kept (%s)" % keys(D.TrainingSpellNames),
-      keys(D.TrainingSpells) == ["MAGE"] and "PRIEST" in keys(D.TrainingSpellNames) and D.TrainingSpellNames.PRIEST["Smite"])
+check("trim: training spells for your class only, nothing kept for other classes (%s)" % keys(D.TrainingSpells),
+      keys(D.TrainingSpells) == ["MAGE"] and not D.TrainingSpellNames)
 check("trim: the old Priest price list isn't kept for a Mage", D.ForeverTraining.PRIEST is None)
 b, nb = ns.Training.Book(ns, "MAGE") if False else (None, None)
 up = L.eval('function(ns) local total, items = ns.Training.Upcoming(60) return #items end')(ns)
