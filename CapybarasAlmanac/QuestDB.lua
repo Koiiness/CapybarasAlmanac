@@ -189,6 +189,21 @@ end)
 ns:On("QUEST_DETAIL", function() if GetQuestID then recordBookSpot(GetQuestID()) end end)
 ns:On("QUEST_ACCEPTED", function(_, a, b) recordBookSpot(type(b) == "number" and b or a) end)
 
+-- In your bags? (C_Item.GetItemCount on newer clients: the old global may
+-- be gone; and the addon's own bag snapshot, in case neither answers.)
+local function haveItem(id)
+    for _, count in ipairs({ C_Item and C_Item.GetItemCount or false, GetItemCount or false }) do
+        if count then
+            local ok, n = pcall(count, id)
+            if ok and type(n) == "number" and n > 0 then return true end
+        end
+    end
+    for _, it in ipairs(ns.char and ns.char.bags or {}) do
+        if it.id == id then return true end
+    end
+    return false
+end
+
 function QD.LibraryBooks()
     if not QD.Has() then return nil end
     local static = libraryStatic()
@@ -223,7 +238,7 @@ function QD.LibraryBooks()
                         here = here ~= nil and b.zone == here,
                         lo = z and z.lo, hi = z and z.hi,
                         inLog = C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(b.id) ~= nil,
-                        have = b.item and GetItemCount and GetItemCount(b.item) > 0 or false }
+                        have = b.item ~= nil and haveItem(b.item) }
             -- 1 carrying it, 2 in this zone, 3 a zone for your level, 4 the rest.
             e.rank = (e.inLog or e.have) and 1 or e.here and 2
                 or (z and level >= z.lo - 2 and level <= z.hi + 3) and 3 or 4
