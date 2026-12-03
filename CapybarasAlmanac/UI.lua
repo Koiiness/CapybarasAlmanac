@@ -1275,6 +1275,31 @@ local function worthRow(w)
         sub = color(GREEN, w.why) .. "\n" .. color(GRAY, ns.Quests.WhereToStart(w.quest) or ""),
         why = (w.link or "") .. color(GRAY, "  (the reward)") })
 end
+-- A library book (QuestDB.LibraryBooks) as a row: one to hand in, or where
+-- one lies, with a map pin.
+local BOOK_ICON = "Interface\\Icons\\INV_Misc_Book_09"
+local function bookRow(b, lib)
+    local who = lib.librarian
+    local whoText = who and who.name or "your librarian"
+    local city = who and who.spot and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(who.spot.area)
+    local bring = whoText .. (city and (" in " .. city) or "")
+    if b.have or b.inLog then
+        return { key = "book:" .. b.id, icon = BOOK_ICON, title = "Hand in " .. b.name,
+                 sub = color(GRAY, "Library book in your bags: bring it to " .. bring),
+                 more = function() return { who and who.spot and ns.Pins.Directions(who.spot) or nil } end,
+                 actions = function() return who and who.spot and { ns.Pins.Action(who.spot) } or nil end }
+    end
+    local where = (b.zone or "?") .. string.format(" (%.0f, %.0f)", b.spot.x, b.spot.y)
+    return { key = "book:" .. b.id, icon = BOOK_ICON, title = "Library book: " .. b.name,
+             sub = color(GRAY, where .. (b.enemy and "  ·  enemy territory" or "")),
+             right = b.here and color(GREEN, "in this zone") or (b.lo and color(GRAY, ns.LevelRange(b.lo, b.hi))) or nil,
+             more = function()
+                 return { "Click the book to pick it up. That starts a quest to bring it to " .. bring .. ".",
+                          ns.Pins.Directions(b.spot) }
+             end,
+             actions = function() return { ns.Pins.Action(b.spot) } end }
+end
+
 -- A dungeon's quests you can still do, one line each, for its row's details.
 local function dungeonQuestLines(name, max)
     local QDx = ns.QuestDB
@@ -1461,6 +1486,12 @@ pages.Overview = function()
                           sub = table.concat(names, ", ") .. (#tri.complete > 3 and ", ..." or ""),
                           right = tri.completeXP > 0 and color(GREEN, tri.completeXP .. " XP") or nil, onClick = go("Quests", "Turn in") }
     end
+    -- A library book: one in your bags goes right after the turn-ins (once its
+    -- quest is in your log, "Turn in" above covers it); one in this zone
+    -- comes after the quest-worthy rewards below.
+    local okLib, lib = pcall(ns.QuestDB.LibraryBooks)
+    local book = okLib and lib and lib.books[1]
+    if book and book.have and not book.inLog then adv[#adv + 1] = bookRow(book, lib) end
     local zones = ns.Quests.ZoneList()
     for i, z in ipairs(zones) do
         if not (i == 1 and ns.heroKey == "zone") and z.count > 0 then
@@ -1533,6 +1564,7 @@ pages.Overview = function()
             if w.soon then soon[#soon + 1] = worthRow(w) break end
         end
     end
+    if book and book.rank == 2 then adv[#adv + 1] = bookRow(book, lib) end
     -- A dungeon coming up whose quest is a chain: start it now, well before
     -- you go (its first step may be far from the dungeon).
     do
@@ -3025,6 +3057,25 @@ pages.Quests = function()
             if i > 8 then break end
             P.Row(worthRow(w))
         end
+        -- Library books: find them in the world, hand them to the librarian.
+        local okL, lib = pcall(ns.QuestDB.LibraryBooks)
+        if okL and lib and lib.total > 0 then
+            P.SubHeader("Library books")
+            local who = lib.librarian
+            local city = who and who.spot and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(who.spot.area)
+            local bring = (who and who.name or "your librarian") .. (city and (" in " .. city) or "")
+            P.Row({ key = "lib:sum", icon = BOOK_ICON,
+                    title = lib.handed .. " of " .. lib.total .. " library books handed in",
+                    sub = color(GRAY, "Books, scrolls and tomes lie out in the world. Bring them to " .. bring
+                        .. ". Friend of the Library (two necks) and the quests after it are for people who do."),
+                    more = function() return { who and who.spot and ns.Pins.Directions(who.spot) or nil } end,
+                    actions = function() return who and who.spot and { ns.Pins.Action(who.spot) } or nil end })
+            for i, b in ipairs(lib.books) do
+                if i > 5 then break end
+                P.Row(bookRow(b, lib))
+            end
+            if #lib.books > 5 then P.Note("and " .. (#lib.books - 5) .. " more to find, farther away", GRAY) end
+        end
         local level = UnitLevel("player")
         local faction = UnitFactionGroup("player")
         -- Every dungeon for your level (and a few levels ahead), each with
@@ -4479,6 +4530,7 @@ do
         wrap(ns.QuestDB, "PatternFavor", "QuestDB.PatternFavor")
         wrap(ns.Quests, "WorthDoing", "Quests.WorthDoing")
         wrap(ns.QuestDB, "DungeonQuests", "QuestDB.DungeonQuests")
+        wrap(ns.QuestDB, "LibraryBooks", "QuestDB.LibraryBooks")
         wrap(ns.Professions, "Verdict", "Professions.Verdict")
         wrap(ns.Professions, "TrainerTiers", "Professions.TrainerTiers")
         wrap(ns.ProfessionPanel, "SelectedText", "ProfessionPanel.SelectedText")

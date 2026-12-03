@@ -57,6 +57,91 @@ local function handedInBook()
 end
 ns:On("QUEST_TURNED_IN", function() libraryBook = nil end)
 
+-- Library books: each one is a world object (a book, scrolls, a tome) that
+-- starts a quest to bring it to your faction's librarian. Handing them in
+-- unlocks Friend of the Library (two necks) and the quests after it.
+-- All from Questie's Forever data: the book quests are the ones Research
+-- Access lists, each with the object that starts it and where it lies.
+-- QD.LibraryBooks() -> { books = { { id, name, item, spot, zone, enemy,
+--   done, inLog, have } }, handed, total, librarian = { name, spot } }
+-- Books you carry (or have in your log) first, then ones in your zone, then
+-- zones at your level, then the rest; books in enemy capitals are left out.
+local LIBRARIAN = { Horde = 211022, Alliance = 211033 }   -- Owen Thadd, Garion Wendell
+local ENEMY_CAPITALS = {
+    Horde = { ["Stormwind City"] = true, ["Ironforge"] = true, ["Darnassus"] = true },
+    Alliance = { ["Orgrimmar"] = true, ["Undercity"] = true, ["Thunder Bluff"] = true },
+}
+local bookStatic   -- the books and where they are (never changes)
+local function libraryStatic()
+    if bookStatic then return bookStatic end
+    local L = _G.LibQuestieDB
+    local Q = L.Quest
+    local ok, ids = pcall(Q.preQuestSingle or error, RESEARCH_ACCESS)
+    if not (ok and type(ids) == "table") then return nil end
+    local out = {}
+    for _, q in ipairs(ids) do
+        local okS, starters = pcall(Q.startedBy, q)
+        local obj = okS and type(starters) == "table" and starters[2] and starters[2][1]
+        local okO, objectives = pcall(Q.objectives or error, q)
+        local item = okO and type(objectives) == "table" and objectives[3] and objectives[3][1] and objectives[3][1][1]
+        local spot
+        if obj and L.Object and L.Object.spawns then
+            local okP, spawns = pcall(L.Object.spawns, obj)
+            if okP and type(spawns) == "table" then
+                for area, list in pairs(spawns) do
+                    local pt = list[1]
+                    if pt and pt[1] and pt[1] >= 0 then spot = { area = area, x = pt[1], y = pt[2] } break end
+                end
+            end
+        end
+        local name = Q.name(q)
+        if spot then spot.label = name end
+        out[#out + 1] = { id = q, name = name, item = item, spot = spot, zone = spot and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(spot.area) or nil }
+    end
+    bookStatic = out
+    return out
+end
+
+function QD.LibraryBooks()
+    if not QD.Has() then return nil end
+    local static = libraryStatic()
+    if not static then return nil end
+    local faction = UnitFactionGroup("player")
+    local level = UnitLevel("player")
+    local here = GetZoneText and GetZoneText() or nil
+    local zl = ns.db.zoneLevels and ns.db.zoneLevels[faction]
+    local band, hostile = {}, zl and zl.hostile or {}
+    for _, z in ipairs(zl and zl.zones or {}) do band[z.name] = z end
+    local books, handed = {}, 0
+    for _, b in ipairs(static) do
+        local done = completed(b.id)
+        if done then handed = handed + 1 end
+        local capital = b.zone and ENEMY_CAPITALS[faction] and ENEMY_CAPITALS[faction][b.zone]
+        if not done and b.spot and not capital then
+            local z = b.zone and band[b.zone]
+            local e = { id = b.id, name = b.name, item = b.item, spot = b.spot, zone = b.zone,
+                        enemy = b.spot and hostile[b.spot.area] or nil,
+                        here = here ~= nil and b.zone == here,
+                        lo = z and z.lo, hi = z and z.hi,
+                        inLog = C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(b.id) ~= nil,
+                        have = b.item and GetItemCount and GetItemCount(b.item) > 0 or false }
+            -- 1 carrying it, 2 in this zone, 3 a zone for your level, 4 the rest.
+            e.rank = (e.inLog or e.have) and 1 or e.here and 2
+                or (z and level >= z.lo - 2 and level <= z.hi + 3) and 3 or 4
+            books[#books + 1] = e
+        end
+    end
+    table.sort(books, function(a, b)
+        if a.rank ~= b.rank then return a.rank < b.rank end
+        if (a.enemy and 1 or 0) ~= (b.enemy and 1 or 0) then return not a.enemy end
+        if (a.lo or 99) ~= (b.lo or 99) then return (a.lo or 99) < (b.lo or 99) end
+        return a.name < b.name
+    end)
+    local npc = LIBRARIAN[faction]
+    local librarian = npc and { name = _G.LibQuestieDB.Npc.name(npc), spot = ns.Pins and ns.Pins.ForNpc(npc) }
+    return { books = books, handed = handed, total = #static, librarian = librarian }
+end
+
 -- Can this character take the quest (ignoring level)?
 function QD.Available(qid, cm, rm)
     local Q = _G.LibQuestieDB.Quest
