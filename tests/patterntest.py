@@ -86,9 +86,11 @@ L.execute(r"""
 local C = _NS.C
 local gi, tl = C.GetItemInfo, C.TooltipLines
 -- id: name, bindType (1 soulbound on pickup, 2 when equipped)
-local fake = { [910001] = { "Pattern: Test Robe", 2 }, [910002] = { "Pattern: Known Robe", 2 }, [910003] = { "Pattern: Bound Robe", 1 } }
+local fake = { [910001] = { "Pattern: Test Robe", 2 }, [910002] = { "Pattern: Known Robe", 2 }, [910003] = { "Pattern: Bound Robe", 1 },
+               [910004] = { "Pattern: Vendor Robe", 1 } }
 local byName = {}
 for id, f in pairs(fake) do byName[f[1]] = id end
+byName["Pattern: Vendor Robe"] = nil   -- (not in the game's cache: not found by name)
 local function fid(x) return tonumber(x) or tonumber(tostring(x):match("item:(%d+)")) or byName[x] end
 C.GetItemInfo = function(x, ...)
   local id = fid(x)
@@ -147,6 +149,20 @@ if f then f(GameTooltip) end
 """)
 tip = " | ".join(G._TIP[i] for i in range(1, len(G._TIP)+1))
 check("one she knows: says she already knows it", "Peaches Inacastle (Priest 34) already knows this recipe" in tip)
+# At a vendor, a pattern the game can't find by name: found on the vendor's list.
+L.execute("""
+_TIP = {}
+MerchantFrame = CreateFrame("Frame", "MerchantFrame") MerchantFrame:Show()
+GetMerchantNumItems = function() return 2 end
+GetMerchantItemLink = function(i) return i == 2 and "|cff1eff00|Hitem:910004::|h[Pattern: Vendor Robe]|h|r" or "|cffffffff|Hitem:4291::|h[Silken Thread]|h|r" end
+GameTooltipTextLeft1 = { GetText = function() return "Pattern: Vendor Robe" end }
+local f = GameTooltip.scripts and GameTooltip.scripts.OnTooltipSetItem
+if f then f(GameTooltip) end
+""")
+tip = " | ".join(G._TIP[i] for i in range(1, len(G._TIP)+1))
+print("   vendor:", tip[:200])
+check("at a vendor: the pattern from the vendor's list, and buy it on her", "hasn't learned this pattern" in tip and "buy it on them" in tip)
+L.execute("MerchantFrame:Hide()")
 L.execute("_NS.db.chars['Player-6794-PRIEST01'].recipes = nil")
 check("their recipes never read: no claim either way", ev(910001, bound=False, count=2).altPattern is None)
 e = ns.db.errors
