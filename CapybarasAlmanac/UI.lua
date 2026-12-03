@@ -3064,11 +3064,27 @@ pages.Quests = function()
             local who = lib.librarian
             local city = who and who.spot and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(who.spot.area)
             local bring = (who and who.name or "your librarian") .. (city and (" in " .. city) or "")
+            -- The librarians' rewards, by books handed in (warcraft.wiki.gg,
+            -- Forever's reward items): you choose one item at each step.
+            local STEPS = { { 10, "Friend of the Library", "a neck" }, { 20, "Greater Friend of the Library", "a ring" },
+                            { 25, "Greater Friend of the Library", "a bow, shield or off-hand" },
+                            { 35, "Greater Friend of the Library", "a level 60 reward" } }
+            local nextStep
+            for _, st in ipairs(STEPS) do if lib.handed < st[1] then nextStep = st break end end
             P.Row({ key = "lib:sum", icon = BOOK_ICON,
                     title = lib.handed .. " of " .. lib.total .. " library books handed in",
-                    sub = color(GRAY, "Books, scrolls and tomes lie out in the world. Bring them to " .. bring
-                        .. ". Friend of the Library (two necks) and the quests after it are for people who do."),
-                    more = function() return { who and who.spot and ns.Pins.Directions(who.spot) or nil } end,
+                    sub = (nextStep and color("ffd100", (nextStep[1] - lib.handed) .. " more for " .. nextStep[2]
+                            .. " (" .. nextStep[3] .. ")") .. "\n" or "")
+                        .. color(GRAY, "Books, scrolls and tomes lie out in the world. Bring them to " .. bring .. "."),
+                    more = function()
+                        local lines = {}
+                        for _, st in ipairs(STEPS) do
+                            lines[#lines + 1] = color(lib.handed >= st[1] and GREEN or "ffd100", st[1] .. " books: ")
+                                .. st[2] .. ", " .. st[3]
+                        end
+                        lines[#lines + 1] = who and who.spot and ns.Pins.Directions(who.spot) or nil
+                        return lines
+                    end,
                     actions = function() return who and who.spot and { ns.Pins.Action(who.spot) } or nil end })
             for i, b in ipairs(lib.books) do
                 if i > 5 then break end
