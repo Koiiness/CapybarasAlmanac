@@ -204,6 +204,31 @@ function QD.DungeonQuests(dungeon)
             end
         end
     end
+    -- One of each: QuestieDB has a copy of some quests per place you can take
+    -- them (The Sparklematic 5200! at three machines; you can only do one),
+    -- linked as "exclusive to" each other. The first (lowest ID) is the
+    -- original. Repeatable turn-ins ("More Sparklematic Action") are left out.
+    local Q = _G.LibQuestieDB.Quest
+    -- (A copy already in your log wins; one you've done rules out the others.)
+    table.sort(out, function(a, b)
+        if (a.inLog and true or false) ~= (b.inLog and true or false) then return a.inLog and true or false end
+        return a.id < b.id
+    end)
+    local kept, seenID, seenName = {}, {}, {}
+    for _, info in ipairs(out) do
+        local okF, flags = pcall(Q.specialFlags or error, info.id)
+        local repeatable = okF and type(flags) == "number" and flags % 2 == 1
+        local okX, excl = pcall(Q.exclusiveTo or error, info.id)
+        excl = okX and type(excl) == "table" and excl or {}
+        local doneOther = false
+        for _, x in ipairs(excl) do if completed(x) then doneOther = true end end
+        if not repeatable and not doneOther and not seenID[info.id] and not seenName[info.name] then
+            kept[#kept + 1] = info
+            seenName[info.name] = true
+            for _, x in ipairs(excl) do seenID[x] = true end
+        end
+    end
+    out = kept
     table.sort(out, function(a, b)
         if (a.inLog and true or false) ~= (b.inLog and true or false) then return a.inLog and true or false end
         if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
