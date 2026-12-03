@@ -75,10 +75,3 @@ read_globals = {
     "debugprofilestop", "debugstack", "geterrorhandler", "hooksecurefunc", "issecretvalue",
     "seterrorhandler", "strjoin", "strtrim", "time", "tinsert", "tostringall", "wipe",
 }
-
-files["CapybarasAlmanac/Gear.lua"] = {
-    -- Gear.lua:115 "local _, id = GetSpellBookItemInfo and GetSpellBookItemInfo(...)":
-    -- an "and" keeps only the first return value, so id is never set. Left
-    -- for a separate fix; remove this line once it's fixed.
-    ignore = { "221/id" },
-}

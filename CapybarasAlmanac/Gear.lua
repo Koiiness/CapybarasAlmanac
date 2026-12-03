@@ -112,7 +112,8 @@ function G.SpellbookRanks()
             local _, _, offset, num = GetSpellTabInfo(i)
             for j = offset + 1, offset + num do
                 local n, sub = getName(j, BOOKTYPE_SPELL or "spell")
-                local _, id = GetSpellBookItemInfo and GetSpellBookItemInfo(j, BOOKTYPE_SPELL or "spell")
+                -- (spellType, spellID: an "X and X()" would keep only the first.)
+                local id = GetSpellBookItemInfo and select(2, GetSpellBookItemInfo(j, BOOKTYPE_SPELL or "spell"))
                 add(n, sub, id)
             end
         end

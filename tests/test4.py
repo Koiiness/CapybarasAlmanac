@@ -426,6 +426,22 @@ check("Overview: a real change still redraws it", renders("Overview") == r0 + 2)
 check("Overview: the header updates in place without errors", ns.UpdateHeader() and not [e for e in errors(ns) if 'Overview' in e[0] or 'header' in e[1]])
 
 print("errors:", errors(ns)[:3])
+
+# ------------------------------------------------------------------ F: spellbook on clients without C_SpellBook
+print("-- F: spellbook ranks (old spellbook API)")
+L, ns, T = new_runtime(setup=r'''
+C_SpellBook = nil
+BOOKTYPE_SPELL = "spell"
+local book = { { "Frostbolt", "Rank 2", 205 }, { "Frostbolt", "Rank 3", 837 }, { "Arcane Intellect", "Rank 1", 1459 } }
+GetNumSpellTabs = function() return 1 end
+GetSpellTabInfo = function() return "General", "icon", 0, #book end
+GetSpellBookItemName = function(i) local s = book[i] if s then return s[1], s[2] end end
+GetSpellBookItemInfo = function(i) local s = book[i] if s then return "SPELL", s[3] end end
+''')
+start(L, ns, T, advance=5)
+ranks, ids, saw = ns.Gear.SpellbookRanks()
+check("old API: highest rank of each spell", ranks["Frostbolt"] == 3 and ranks["Arcane Intellect"] == 1 and saw)
+check("old API: every spell ID (GetSpellBookItemInfo's second value)", ids[205] and ids[837] and ids[1459])
 print("\n%d failure(s)" % len(fails))
 n = nchecks[0]
 print("PASS" if not fails else "SOME FAILED", n - len(fails), "/", n)
