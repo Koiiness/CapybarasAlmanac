@@ -359,19 +359,106 @@ end
 -- The first quest of a chain you can start now: this one when nothing before
 -- it is missing, else the earliest missing step (a few steps back at most).
 -- Returns { id, name, how, spot } or nil.
+-- Every earlier quest still missing at one step: one of "any one of"
+-- (preQuestSingle), or all of "all of" (preQuestGroup) that aren't done.
+local function missingAll(qid)
+    local Q = _G.LibQuestieDB.Quest
+    local single = Q.preQuestSingle and Q.preQuestSingle(qid)
+    if type(single) == "table" and #single > 0 then
+        for _, p in ipairs(single) do if completed(p) then single = nil break end end
+        if single then return { single[1] } end
+    end
+    local out = {}
+    local group = Q.preQuestGroup and Q.preQuestGroup(qid)
+    for _, p in ipairs(type(group) == "table" and group or {}) do
+        if not completed(p) then out[#out + 1] = p end
+    end
+    return out
+end
+local function inLog(qid)
+    return C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(qid) ~= nil or false
+end
+
+-- Where a quest's chain really starts, walking back up to 6 steps:
+-- { id, name, how, spot, inLog, also = { { name, inLog } } (others needed at
+--   that first step), path = { names, first step to the quest just before } }
+-- (Heart of Disruption: Prison Break In and Key to the City, then Dalaran
+-- Patrols, then Blood in the Streets.)
 function QD.FirstStep(qid)
     local L = _G.LibQuestieDB
     if not (L and L.Quest and qid) then return end
-    local id = qid
+    local id, path, firstLevel = qid, {}, nil
     for _ = 1, 6 do
-        local p = QD.MissingPrereq(id)
-        if not p then break end
-        id = p
+        local missing = missingAll(id)
+        if #missing == 0 then break end
+        firstLevel = missing
+        id = missing[1]
+        table.insert(path, 1, id)
     end
     local how, spot = startHow(id)
-    local name = L.Quest.name(id) or ("quest " .. id)
-    if id ~= qid and name == L.Quest.name(qid) then name = name .. " (first part)" end
-    return { id = id, name = name, how = how, spot = spot }
+    local function nameOf(q)
+        local n = L.Quest.name(q) or ("quest " .. q)
+        if q ~= qid and n == L.Quest.name(qid) then n = n .. " (first part)" end
+        return n
+    end
+    local names = {}
+    for i, q in ipairs(path) do names[i] = nameOf(q) end
+    local function req(q) local ok, r = pcall(L.Quest.requiredLevel, q) return ok and tonumber(r) or nil end
+    local also = {}
+    for i = 2, #(firstLevel or {}) do
+        also[#also + 1] = { name = nameOf(firstLevel[i]), inLog = inLog(firstLevel[i]), req = req(firstLevel[i]) }
+    end
+    return { id = id, name = nameOf(id), how = how, spot = spot, inLog = inLog(id), req = req(id), also = also, path = names }
+end
+
+-- What to do next for a quest you can't pick up yet, the whole phrase: the
+-- chain's first step(s). "finish Prison Break In first" (in your log), "get
+-- Prison Break In first" (not yet), "get Prison Break In first, at level 30"
+-- (too low), or both kinds: "finish Prison Break In and get Key to the City first".
+local function joinNames(list)
+    if #list <= 1 then return list[1] end
+    return table.concat(list, ", ", 1, #list - 1) .. " and " .. list[#list]
+end
+function QD.NextStepText(first)
+    if not first then return end
+    local finish, get, needLevel = {}, {}, 0
+    local level = UnitLevel("player") or 0
+    local function add(name, logged, req)
+        if logged then finish[#finish + 1] = name
+        else
+            get[#get + 1] = name
+            if req and req > level and req > needLevel then needLevel = req end
+        end
+    end
+    add(first.name, first.inLog, first.req)
+    for _, a in ipairs(first.also or {}) do add(a.name, a.inLog, a.req) end
+    local parts = {}
+    if #finish > 0 then parts[#parts + 1] = "finish " .. joinNames(finish) end
+    if #get > 0 then parts[#parts + 1] = "get " .. joinNames(get) end
+    return table.concat(parts, " and ") .. " first" .. (needLevel > 0 and (", at level " .. needLevel) or "")
+end
+
+-- The chain before a quest, in one line: "finish Prison Break In and Key to
+-- the City (in your quest log), then Dalaran Patrols, then Blood in the
+-- Streets"; or "start Elder Knowledge: loot a Titan Relic from ...".
+function QD.ChainText(first)
+    if not first then return end
+    local firstNames = { first.name }
+    local allInLog = first.inLog
+    for _, a in ipairs(first.also or {}) do
+        firstNames[#firstNames + 1] = a.name
+        if not a.inLog then allInLog = false end
+    end
+    local head
+    if allInLog then
+        head = "finish " .. joinNames(firstNames) .. " (in your quest log)"
+    else
+        local lvl = (first.req and first.req > (UnitLevel("player") or 0)) and (" at level " .. first.req) or ""
+        head = "start " .. joinNames(firstNames) .. lvl .. (first.how and (": " .. first.how) or "")
+    end
+    local rest = {}
+    for i = 2, #(first.path or {}) do rest[#rest + 1] = first.path[i] end
+    return head .. (#rest > 0 and (", then " .. table.concat(rest, ", then ")) or "")
 end
 
 -- Is the quest's giver friendly to you (or not an NPC)?
@@ -505,6 +592,9 @@ function QD.Info(qid)
         -- Titan Relic in Excavation Site: Wetlands, not in Thunder Bluff).
         local first = QD.FirstStep(qid)
         if first and first.id ~= qid then info.first = first end
+        -- The short label: what you actually do next ("finish Prison Break
+        -- In"), not just the quest right before this one.
+        info.nextStep = (info.first and QD.NextStepText(info.first)) or ("do " .. info.needs .. " first")
     end
     -- A librarian's reward: what it really takes is library books handed in
     -- (not the quest before it): info.books = how many more.
