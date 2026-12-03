@@ -1,7 +1,8 @@
 # Without AtlasLoot or Questie, every section that would use them says which
 # add-on is missing: never a silent empty list or an all-clear. Even with tips
 # hidden ("I know WoW") and every tip dismissed, and on Overview with its setup
-# steps shown or hidden. Two cases: neither add-on, and Questie only.
+# steps shown or hidden; and a recipe with no known pattern source doesn't
+# guess "your trainer". Two cases: neither add-on, and Questie only.
 # Fails on v0.6.0-beta.2 (most checks: that release named neither); run it there with
 #   git archive v0.6.0-beta.2 CapybarasAlmanac | tar -x -C /tmp/old
 #   CA_ADDON_DIR=/tmp/old/CapybarasAlmanac python tests/nodata.py
@@ -143,6 +144,18 @@ def scenario(label, missing):
         if not named: print("      shows:", ov[:260].replace("\n", " "))
     L.execute("_NS.char.setupHidden = nil")
 L.execute("AtlasLoot = nil _SAVED_QDB = LibQuestieDB LibQuestieDB = nil")
+# A recipe to learn, with no trainer and no known source: never "probably
+# taught by your trainer" (a guess); name the missing add-ons instead.
+L.execute("""
+local PR = _NS.Professions
+_OLD_TI = PR.TrainInfo
+PR.TrainInfo = function() return nil end
+""")
+_, det = ns.Research.Describe(L.table_from({"id": 4325, "reqLevel": 1, "source": L.table_from({"kind": "craft", "prof": "Tailoring", "recipe": "Test Robe", "mine": True})}))
+print("   recipe detail:", det)
+check("an unknown pattern source names the missing add-ons, not 'your trainer'",
+      bool(det) and "trainer" not in det and "AtlasLoot" in det and "Questie" in det)
+L.execute("_NS.Professions.TrainInfo = _OLD_TI")
 scenario("neither add-on", ["AtlasLoot", "Questie"])
 L.execute("LibQuestieDB = _SAVED_QDB if _NS.QuestDB.ClearQuestCaches then _NS.QuestDB.ClearQuestCaches() end")
 scenario("Questie only (no AtlasLoot)", ["AtlasLoot"])
