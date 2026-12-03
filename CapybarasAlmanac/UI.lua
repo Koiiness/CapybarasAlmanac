@@ -3270,12 +3270,14 @@ pages.Quests = function()
                 P.Note("Flight masters show here once Questie's WoW: Forever data has been read (a minute after logging in).", GRAY)
             end
         else
-            if not fp.seen then
-                P.Note("Talk to any flight master once so the addon knows which flight paths this character has. Until then, every one is listed.", WARN)
-            end
+            -- Before the first flight map, that's the headline: the list below
+            -- is every flight master, not just the ones you're missing.
             P.Row({ key = "fp:sum", icon = UnitFactionGroup("player") == "Alliance" and "Interface\\Icons\\Ability_Mount_Gryphon_01" or "Interface\\Icons\\Ability_Mount_Wyvern_01",
-                    title = fp.seen and (fp.known .. " of " .. fp.total .. " flight paths") or (fp.total .. " " .. UnitFactionGroup("player") .. " flight paths"),
-                    sub = color(GRAY, #fp.list > 0 and "Learning one is free: talk to its flight master. Nearest first; tap one for a map pin."
+                    title = fp.seen and (fp.known .. " of " .. fp.total .. " flight paths")
+                        or color(WARN, "Talk to any flight master once"),
+                    sub = color(GRAY, (not fp.seen) and ("Then this lists only the flight paths this character is missing. Until then, all "
+                            .. fp.total .. " " .. UnitFactionGroup("player") .. " flight masters are below.")
+                        or (#fp.list > 0 and "Learning one is free: talk to its flight master. Nearest first; tap one for a map pin.")
                         or "You have every one.") })
             local GROUPS = { [2] = "In this zone", [3] = "Safe to reach", [4] = "Later (higher-level zones)" }
             for _, rank in ipairs({ 2, 3, 4 }) do
