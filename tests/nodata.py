@@ -2,7 +2,8 @@
 # add-on is missing: never a silent empty list or an all-clear. Even with tips
 # hidden ("I know WoW") and every tip dismissed, and on Overview with its setup
 # steps shown or hidden; and a recipe with no known pattern source doesn't
-# guess "your trainer". Two cases: neither add-on, and Questie only.
+# guess "your trainer"; and the What to chase list saved without Questie isn't
+# reused once it's installed. Two cases: neither add-on, and Questie only.
 # Fails on v0.6.0-beta.2 (most checks: that release named neither); run it there with
 #   git archive v0.6.0-beta.2 CapybarasAlmanac | tar -x -C /tmp/old
 #   CA_ADDON_DIR=/tmp/old/CapybarasAlmanac python tests/nodata.py
@@ -157,7 +158,14 @@ check("an unknown pattern source names the missing add-ons, not 'your trainer'",
       bool(det) and "trainer" not in det and "AtlasLoot" in det and "Questie" in det)
 L.execute("_NS.Professions.TrainInfo = _OLD_TI")
 scenario("neither add-on", ["AtlasLoot", "Questie"])
+# The What to chase list saved last session is reused only while its
+# signature matches: installing Questie must change it. (The signature is
+# kept for the current frame: read it again a moment later.)
+sig_without = ns.Research.GearSig(); T.advance(0.1)
 L.execute("LibQuestieDB = _SAVED_QDB if _NS.QuestDB.ClearQuestCaches then _NS.QuestDB.ClearQuestCaches() end")
+sig_with = ns.Research.GearSig()
+print("   gear signature without / with Questie:", sig_without, "/", sig_with)
+check("a list worked out without Questie isn't reused once it's installed", sig_without != sig_with)
 scenario("Questie only (no AtlasLoot)", ["AtlasLoot"])
 e = ns.db.errors
 errs = [str(e[i].where) + ": " + str(e[i].msg)[:200] for i in range(nErr0 + 1, len(e)+1)] if e else []
