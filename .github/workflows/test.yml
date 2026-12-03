@@ -4,6 +4,7 @@
 #   - luacheck: unknown globals (usually typos) and other real mistakes
 #   - the test suites in tests/ (WoW API stubs + a made-up save file)
 #   - the release gate still refuses a version that doesn't match the TOC
+#   - the tests for v0.6.0-beta.2's bugs still fail on that release
 # The same release gate runs before a CurseForge upload (curseforge.yml).
 name: Tests
 
@@ -64,6 +65,27 @@ jobs:
 
       - name: luacheck
         run: ~/lua51/bin/luacheck CapybarasAlmanac --codes --no-color
+
+  old-release:
+    name: Bug tests fail on v0.6.0-beta.2
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # (the tags: the old release is read from v0.6.0-beta.2)
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+
+      - run: pip install -r tests/requirements.txt
+
+      - name: outside_player and nodata fail on the release that had those bugs
+        env:
+          PYTHON: python
+        run: tests/old_release.sh v0.6.0-beta.2
 
   release-gate:
     name: Release gate refuses a wrong version
