@@ -1286,6 +1286,24 @@ local function worthRow(w)
         sub = color(GREEN, w.why) .. "\n" .. color(GRAY, ns.Quests.WhereToStart(w.quest) or ""),
         why = (w.link or "") .. color(GRAY, "  (the reward)") })
 end
+-- A section that uses AtlasLoot or Questie says when it can't (Research.
+-- MissingSources): "<lead> can't see dungeon drops. To fix it: install
+-- AtlasLoot Classic Forever (free on CurseForge). Then /reload."
+-- only: a set of the sources this section uses ({ ["quest rewards"] = true }),
+-- or nil for both. A note, never a tip: "I know WoW" mustn't hide it.
+-- Returns true when it said something.
+local function missingNote(lead, only)
+    local ok, missing = pcall(ns.Research.MissingSources)
+    local whats, fixes = {}, {}
+    for _, m in ipairs(ok and missing or {}) do
+        if not only or only[m.what] then whats[#whats + 1] = m.what fixes[#fixes + 1] = m.fix end
+    end
+    if #whats == 0 then return false end
+    P.Note(lead .. " can't see " .. table.concat(whats, " or ") .. ". To fix it: " .. table.concat(fixes, "; ")
+        .. " (free on CurseForge). Then /reload.", WARN)
+    return true
+end
+
 -- The next librarian reward you haven't reached: { books, quest, name, reward }.
 local function libraryNext(handed)
     for _, st in ipairs(ns.QuestDB.LIBRARY_STEPS or {}) do if handed < st[1] then return st end end
@@ -1909,14 +1927,8 @@ pages.Gear = function()
     elseif #entries == 0 then
         -- Never "good shape" when whole sources are missing: say what the
         -- addon can't see (not a tip: tips can be dismissed or hidden).
-        local missing = R.MissingSources and R.MissingSources() or {}
-        if #missing > 0 then
-            saidMissing = true
-            local whats, fixes = {}, {}
-            for _, m in ipairs(missing) do whats[#whats + 1] = m.what fixes[#fixes + 1] = m.fix end
-            P.Note("Nothing to chase found, but the addon can't see " .. table.concat(whats, " or ") .. ". To fix it: "
-                .. table.concat(fixes, "; ") .. " (free on CurseForge). Then /reload.", WARN)
-        else
+        saidMissing = missingNote("Nothing to chase found, because the addon")
+        if not saidMissing then
             P.Note("Nothing better for your level from dungeons, quests, crafting or the auction house right now.", GRAY)
         end
     end
@@ -1977,6 +1989,8 @@ pages.Gear = function()
         P.Row({ title = color(GRAY, gearShowAll and "Show fewer" or ("Show " .. (#entries - first - start + 1) .. " more slots")),
                 onClick = function() gearShowAll = not gearShowAll ns.RenderUI() end })
     end
+    -- (Still checking, or a list without them: what it leaves out.)
+    if not saidMissing then saidMissing = missingNote("This list leaves out what the addon") end
     for _, hint in ipairs(ready and R.MissingData() or {}) do
         -- Items still loading is a passing state, not advice to dismiss.
         -- A missing add-on (no dungeon drops or quests at all) always shows:
@@ -1993,9 +2007,11 @@ pages.Gear = function()
     -- soon waits for the research to run.)
     local fromSaved = R.FromSaved and R.FromSaved()
     local soon = (ready and not fromSaved) and R.ComingSoon() or {}   -- (the candidates' own horizon)
+    local soonMissing = missingNote(#soon == 0 and "Nothing listed for the next few levels, because the addon"
+        or "This list leaves out what the addon")
     if #soon == 0 and (not ready or fromSaved) then
         P.Note("Working it out...", GRAY)
-    elseif #soon == 0 then
+    elseif #soon == 0 and not soonMissing then
         P.Note("Nothing new unlocks in the next few levels yet. Quest rewards and dungeon drops show up here as the addon finds them.", GRAY)
     end
     -- Grouped by the level you can wear them, so each row is just the item.
@@ -3084,7 +3100,8 @@ pages.Quests = function()
     do
         local worth = ns.Quests.WorthDoing()
         P.SubHeader("Rewards worth having")
-        if #worth == 0 then
+        local noQuestie = missingNote("Quest suggestions need Questie: the addon", { ["quest rewards"] = true })
+        if #worth == 0 and not noQuestie then
             P.Note("No quest near your level rewards a bigger bag, a recipe for your professions or a handy item you don't have.", GRAY)
         end
         for i, w in ipairs(worth) do
