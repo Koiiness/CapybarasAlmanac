@@ -1261,6 +1261,10 @@ function R.GearSig()
         local link = GetInventoryItemLink("player", slot)
         parts[#parts + 1] = link and (link:match("item:[%-%d:]+") or link) or ""
     end
+    -- Which add-ons the answer could read: an answer worked out without
+    -- AtlasLoot or Questie isn't shown once they're installed (or the other
+    -- way round); the research starts over instead.
+    parts[#parts + 1] = (R.HasAtlasLoot() and "A" or "-") .. ((ns.QuestDB and ns.QuestDB.Has()) and "Q" or "-")
     -- (Saved as a short hash with the length: it's only ever compared.)
     local full = table.concat(parts, "|")
     sigCache, sigAt = ns.Hash36(full) .. ":" .. #full, now
