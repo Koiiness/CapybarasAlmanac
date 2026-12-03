@@ -130,13 +130,18 @@ end
 -- zone map, so it lines up with the pins; the sub-zone and whether you were
 -- indoors (a cave) say the rest.
 --   ns.db.bookSpots[questID] = { x, y, sub, indoors, t }
-local function recordBookSpot(qid)
-    if not (qid and QD.Has()) then return end
+-- qid: the book's quest; or itemID: the book itself (on WoW: Forever you
+-- loot the book from where it lies; its quest comes from the librarian).
+local function recordBookSpot(qid, itemID)
+    if not ((qid or itemID) and QD.Has()) then return end
     local static = libraryStatic()
     local book
-    for _, b in ipairs(static or {}) do if b.id == qid then book = b break end end
+    for _, b in ipairs(static or {}) do
+        if (qid and b.id == qid) or (itemID and b.item == itemID) then book = b break end
+    end
     if not book then return end
     ns.db.bookSpots = ns.db.bookSpots or {}
+    qid = book.id
     if ns.db.bookSpots[qid] then return end   -- (gathered once)
     local map = book.spot and ns.Pins and ns.Pins.UiMap(book.spot.area)
     map = map or (C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player"))
@@ -150,7 +155,13 @@ local function recordBookSpot(qid)
     if ns.Recorded then ns:Recorded("book", "where " .. book.name .. " really is (for your other characters' map pins).") end
 end
 QD.RecordBookSpot = recordBookSpot
--- Clicking a book offers its quest (QUEST_DETAIL); accepting fires QUEST_ACCEPTED.
+-- Looting a book ("You receive loot: [Secrets of the Dreamers]"), or a
+-- book's quest offered (QUEST_DETAIL) or accepted (QUEST_ACCEPTED).
+ns:On("CHAT_MSG_LOOT", function(_, msg)
+    local own = LOOT_ITEM_SELF and msg and msg:find(LOOT_ITEM_SELF:match("^(.-)%%s") or "\0", 1, true) == 1
+    local id = own and msg:match("|Hitem:(%d+)")
+    if id then recordBookSpot(nil, tonumber(id)) end
+end)
 ns:On("QUEST_DETAIL", function() if GetQuestID then recordBookSpot(GetQuestID()) end end)
 ns:On("QUEST_ACCEPTED", function(_, a, b) recordBookSpot(type(b) == "number" and b or a) end)
 
