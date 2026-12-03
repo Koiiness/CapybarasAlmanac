@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Quests for later**
+- A quest you can't take yet (it, or the first step of its chain, needs a higher level) no longer says "Pick up": it shows its name with "at level 32" on the right. Worth doing lists those under "In a few levels", after the ones you can take now.
+- A quest whose chain starts with a step above your level (On Iron Pauldrons: Barbaric Battlements at 32) counts as one for later everywhere, Overview and What to chase included.
+
 **Steadier pages after a reload**
 - Overview, What to chase and Coming up no longer flicker or lose rows while WoW loads items after a reload. Quest chains (Heart of Disruption, for one) used to vanish a few seconds after login and come back later.
 - The list saved for next login keeps each slot's best find of every kind, and those finds stand in for items still loading, so a row only goes away for a real reason (you did the quest, equipped the item, outgrew it).

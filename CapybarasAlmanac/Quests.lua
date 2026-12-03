@@ -415,8 +415,10 @@ function Q.WorthDoing()
             if why then
                 local ok, info = pcall(QD.Info, e.quest)
                 if ok and info then
+                    -- (Later: the quest, or the start of its chain, needs a higher level.)
+                    local need = QD.LevelNeeded and QD.LevelNeeded(info) or (info.req or 0)
                     out[#out + 1] = { item = e.item, link = link, kind = e.kind, why = why, score = score, quest = info,
-                                      soon = (info.req or 0) > level }
+                                      soon = need > level, needLevel = need }
                 end
             end
         end

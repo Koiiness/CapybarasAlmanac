@@ -673,7 +673,9 @@ local function buildIndex()
             local dlo, dhi = dungeonLevels(w)
             if not (dungeon and dlo and not R.DungeonNow(dlo, dhi, false, level)) then
                 add(bySlot, rw.item, { kind = "quest", quest = info.name, questID = rw.quest, pickup = true, starter = info.starter,
-                                       zone = info.zone, needs = info.needs, qlevel = info.level, req = info.req,
+                                       zone = info.zone, needs = info.needs, qlevel = info.level,
+                                       -- (Its chain's first step may need a higher level than it does.)
+                                       req = ns.QuestDB.LevelNeeded and ns.QuestDB.LevelNeeded(info) or info.req,
                                        firstHow = info.first and info.first.how, books = info.books,
                                        chain = info.first and ns.QuestDB.ChainText(info.first) or nil, nextStep = info.nextStep,
                                        dungeon = dungeon, raid = info.raid })
