@@ -333,8 +333,13 @@ end
 -- worked out fresh without clearing the rest (a bag change used to redo all
 -- of it, up to 200 ms after each loot).
 -- (At most ~500 items' advice, kept by item and stack size; see ns.ItemKey.)
-local evalCache = ns.NewCache(250)
+-- (The money plan, recipe products, the Bags page and tooltips all share it:
+-- 600-1200 answers, so they don't push each other out; each answer is a
+-- sizeable table, so not more: the 8000-item memory test keeps under 9 MB.)
+local evalCache = ns.NewCache(600)
 local function wipeEval() evalCache:Wipe() end
+-- A quest turned in (a library book): "N more for Friend of the Library" changes.
+ns:On("QUEST_TURNED_IN", wipeEval)
 -- (Your spec and level change which items are upgrades; the auction house
 -- cut and minimum gain are settings.)
 -- (A weapon or armor skill learned changes what you can use: SPELLBOOK_CHANGED.)

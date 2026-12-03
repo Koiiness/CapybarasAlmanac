@@ -228,9 +228,21 @@ function PN.WorldPos(map, x, y)
     if not (wx and wy) then return end
     return cont, wx, wy
 end
+-- (A spot's world position never changes: worked out once per spot, which
+-- saves a Questie lookup and a map call per book and flight master per draw.)
+local spotWorldCache = {}
 function PN.SpotWorldPos(spot)
     if not spot then return end
-    return PN.WorldPos(PN.UiMap(spot.area), spot.x / 100, spot.y / 100)
+    local k = tostring(spot.area) .. ":" .. tostring(spot.x) .. ":" .. tostring(spot.y)
+    local hit = spotWorldCache[k]
+    if hit then
+        if hit[1] then return hit[1], hit[2], hit[3] end
+        return
+    end
+    local cont, wx, wy = PN.WorldPos(PN.UiMap(spot.area), spot.x / 100, spot.y / 100)
+    -- (Not knowable yet, Questie's zones not loaded: asked again next time.)
+    if cont or PN.Available() then spotWorldCache[k] = { cont, wx, wy } end
+    return cont, wx, wy
 end
 function PN.PlayerWorldPos()
     local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")

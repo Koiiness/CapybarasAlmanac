@@ -665,6 +665,7 @@ local function buildIndex()
                 add(bySlot, rw.item, { kind = "quest", quest = info.name, questID = rw.quest, pickup = true, starter = info.starter,
                                        zone = info.zone, needs = info.needs, qlevel = info.level, req = info.req,
                                        firstHow = info.first and info.first.how, books = info.books,
+                                       chain = info.first and ns.QuestDB.ChainText(info.first) or nil, nextStep = info.nextStep,
                                        dungeon = dungeon, raid = info.raid })
                 counts.quest = counts.quest + 1
             end
@@ -1669,7 +1670,7 @@ local function shortForm(f, opts)
         elseif src.pickup and src.needs then
             -- Can't pick it up yet: say what comes first (the details say where it starts).
             add("Quest: " .. (src.quest or "?") .. (src.qlevel and (" [" .. src.qlevel .. "]") or ""))
-            add(hue("f0a040", "do " .. src.needs .. " first", opts))
+            add(hue("f0a040", src.nextStep or ("do " .. src.needs .. " first"), opts))
         elseif src.pickup then add("Quest: " .. (src.quest or "?") .. (src.qlevel and (" [" .. src.qlevel .. "]") or "")) add(src.zone)
         else add((src.quest or "Quest") .. (src.complete and " (ready to turn in)" or " (in your log)")) end
         if src.raid then add(hue("f0a040", "raid", opts))
@@ -1706,9 +1707,11 @@ function R.Describe(entry, form, opts)
             text = text .. " |cffff8040(hand in " .. s.books .. " more library book" .. (s.books > 1 and "s" or "") .. " first)|r"
             detail = "|cffffd100Library books:|r find them out in the world; the Quests page's Library tab shows where."
         elseif s.needs then
-            text = text .. " |cffff8040(" .. (s.needs == s.quest and "do its earlier part first" or ("do " .. s.needs .. " first")) .. ")|r"
+            text = text .. " |cffff8040(" .. (s.nextStep
+                or (s.needs == s.quest and "do its earlier part first") or ("do " .. s.needs .. " first")) .. ")|r"
             -- Where that earlier part starts (it may not be where this one is).
-            if s.firstHow then detail = "|cffffd100Start with " .. s.needs .. ":|r " .. s.firstHow end
+            if s.chain then detail = "|cffffd100The chain before it:|r " .. s.chain
+            elseif s.firstHow then detail = "|cffffd100Start with " .. s.needs .. ":|r " .. s.firstHow end
         end
         if s.req and s.req > UnitLevel("player") then text = text .. " |cffff8040(available at level " .. s.req .. ")|r" end
     elseif s.kind == "quest" then
@@ -1910,7 +1913,7 @@ function R.Plan()
                 local ql = f.source.qlevel
                 if ql and ql > level + 3 and (not req or req < ql - 3) then req = ql - 3 end
                 q = { name = key, items = {}, score = 0, complete = f.source.complete, pickup = f.source.pickup, questID = f.source.questID,
-                      starter = f.source.starter, zone = f.source.zone, needs = f.source.needs, firstHow = f.source.firstHow, req = req,
+                      starter = f.source.starter, zone = f.source.zone, needs = f.source.needs, firstHow = f.source.firstHow, chain = f.source.chain, nextStep = f.source.nextStep, req = req,
                       group = f.source.group, dungeon = f.source.dungeon, raid = f.source.raid,
                       when = (req and req > level) and "soon" or "now", inLevels = (req and req > level) and (req - level) or nil }
                 quests[key] = q

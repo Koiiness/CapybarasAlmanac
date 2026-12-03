@@ -17,6 +17,7 @@ for _, msg in ipairs({ "BAGS_CHANGED", "GEAR_CHANGED", "PRICES_CHANGED", "KEEP_C
                        "RECIPES_CHANGED", "SPEC_CHANGED", "LEVEL_CHANGED", "SETTINGS_CHANGED", "SPELLBOOK_CHANGED" }) do
     ns:Listen(msg, function() wipe(adviceCache) end)
 end
+ns:On("QUEST_TURNED_IN", function() wipe(adviceCache) end)
 
 local function money(v) return v and ns.Money(v) or "|cff808080-|r" end
 local UP = "|TInterface\\Buttons\\Arrow-Up-Up:14:14:0:2:32:32:0:32:0:32:90:230:90|t"

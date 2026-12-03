@@ -350,6 +350,19 @@ ns:On("QUEST_LOG_UPDATE", function() ns:Debounce("questlog", 1, checkLog) end)
 local RECIPE_PROF = { [1] = "Leatherworking", [2] = "Tailoring", [3] = "Engineering", [4] = "Blacksmithing",
                       [5] = "Cooking", [6] = "Alchemy", [7] = "First Aid", [8] = "Enchanting", [9] = "Fishing", [10] = "Jewelcrafting" }
 -- The skill a recipe needs, from its tooltip ("Requires Blacksmithing (125)").
+-- Tooltip facts per item never change: read once (Worth doing redraws often).
+local tipFacts = {}
+local function once(kind, link, fn)
+    local id = C.ItemID(link)
+    if not id then return fn() end
+    local k = kind .. ":" .. id
+    local hit = tipFacts[k]
+    if hit ~= nil then return hit or nil end
+    local v = fn()
+    -- (Only a finished read is kept: an item still loading answers nil.)
+    if v ~= nil then tipFacts[k] = v end
+    return v
+end
 local function recipeSkill(link, prof)
     for _, line in ipairs((C.TooltipLines(link))) do
         local n = line:match("^Requires " .. prof .. " %((%d+)%)")
@@ -378,7 +391,7 @@ function Q.WorthDoing()
             if e.kind == "bag" and classID == 1 and (subclassID or 0) == 0 then
                 -- Bigger than one you carry (or a free bag slot): worth the quest.
                 local DS = ns.Disposition
-                local slots = DS.BagSlots(link)
+                local slots = once("slots", link, function() return DS.BagSlots(link) end)
                 local smallest, free = DS.SmallestEquippedBag()
                 if slots and (free or (smallest and slots > smallest)) then
                     why = free and string.format("a %d-slot bag for your empty bag slot", slots)
@@ -392,7 +405,7 @@ function Q.WorthDoing()
                 local recipe = name:match("^[^:]+:%s*(.+)$") or name
                 local r = rank and PR.Recipe(prof, recipe)
                 if rank and not (r and r.learned ~= false) then
-                    local skill = recipeSkill(link, prof)
+                    local skill = once("skill", link, function() return recipeSkill(link, prof) end)
                     -- Within reach of your skill (you'll get there by the time it's done).
                     if not skill or skill <= rank + 50 then
                         why = string.format("a %s recipe%s", prof, skill and string.format(" (needs %d, you're %d)", skill, rank) or "")
@@ -400,7 +413,7 @@ function Q.WorthDoing()
                     end
                 end
             elseif e.kind == "handy" then
-                local use = useText(link)
+                local use = once("use", link, function() return useText(link) end)
                 why = use and ("Use: " .. use) or "a handy item"
                 score = 10
             end
@@ -430,7 +443,7 @@ function Q.WhereToStart(info)
         return "hand in " .. info.books .. " more library book" .. (info.books > 1 and "s" or "") .. " (Quests, Library)"
     end
     if info.needs then
-        return "start " .. info.needs .. (info.first and info.first.how and (": " .. info.first.how) or " first")
+        return (info.first and ns.QuestDB.ChainText(info.first)) or ("do " .. info.needs .. " first")
     end
     -- (QuestDB's wording also covers quests that start from an item or object.)
     local how = ns.QuestDB.StartText and ns.QuestDB.StartText(info.id)
