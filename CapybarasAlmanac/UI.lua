@@ -1194,7 +1194,18 @@ function P.SetupChecklist()
     for _, p in ipairs(ns.C.GetProfessions() or {}) do
         if not NO_WINDOW[p.name] and not (c.recipes and c.recipes[p.name]) then missingProf[#missingProf + 1] = p.name end
     end
+    -- The two add-ons it reads its dungeon and quest knowledge from: say
+    -- which is missing and what it adds, so people know what they need.
+    local okM, missing = pcall(ns.Research.MissingSources)
+    missing = okM and missing or {}
+    local fixes, whats = {}, {}
+    for _, m in ipairs(missing) do fixes[#fixes + 1] = m.fix whats[#whats + 1] = m.what end
     local steps = {
+        { done = #missing == 0,
+          title = #missing > 0 and (fixes[1]:gsub("^%l", string.upper) .. (fixes[2] and (" and " .. fixes[2]:gsub("^install ", "")) or ""))
+              or "Install AtlasLoot Classic Forever and Questie",
+          sub = "Without " .. (#missing > 1 and "them" or "it") .. " the addon can't see " .. table.concat(whats, " or ")
+              .. ", so it can't suggest gear from dungeons or quests. Both are free on CurseForge; then /reload." },
         { done = (ns.db.lastFullScan ~= nil) or next(ns.db.prices or {}) ~= nil,
           title = "Open the auction house once",
           sub = "It scans prices for you (all your characters share them)." },
@@ -1904,7 +1915,7 @@ pages.Gear = function()
             local whats, fixes = {}, {}
             for _, m in ipairs(missing) do whats[#whats + 1] = m.what fixes[#fixes + 1] = m.fix end
             P.Note("Nothing to chase found, but the addon can't see " .. table.concat(whats, " or ") .. ". To fix it: "
-                .. table.concat(fixes, "; ") .. ". Then /reload.", WARN)
+                .. table.concat(fixes, "; ") .. " (free on CurseForge). Then /reload.", WARN)
         else
             P.Note("Nothing better for your level from dungeons, quests, crafting or the auction house right now.", GRAY)
         end
