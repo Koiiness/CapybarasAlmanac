@@ -225,6 +225,14 @@ build = function()
                             if not exact then estimated = true end
                         end
                         local value = market * cut()
+                        -- Where each material comes from (QuestieDB): read a piece per
+                        -- frame here, so Mats.Plan below finds it ready. (A common
+                        -- material drops from hundreds of NPCs: up to 50 ms in one go.)
+                        if ns.Mats and ns.Mats.WarmSources and coroutine.running() then
+                            for _, m in ipairs(ns.Professions.Mats(r)) do
+                                while not ns.Mats.WarmSources(m.id, sliceEnd) do coroutine.yield() end
+                            end
+                        end
                         -- The Professions page must agree it's a money maker (same recipe plan).
                         local okPlan, pp = pcall(ns.Professions.Plan, r)
                         local agrees = not okPlan or not pp or (pp.profit and pp.profit > 0)

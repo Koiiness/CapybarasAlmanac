@@ -18,6 +18,9 @@
 - A flight master the addon can't place on the map isn't counted as missing.
 
 **Lighter**
+- The money plan no longer stalls a frame on a common material: where cloth or leather drops (hundreds of NPCs) is read a piece per frame, and only the NPC that's shown has its name and zone looked up (one 50 ms frame became pieces of 3–5 ms).
+- Whether a recipe is within reach is worked out from the skill it needs alone, not the whole "how to get the pattern" line; saving the gear answer and drawing Overview do less.
+- Trainers: reading a trainer switches only the filters you have off (each switch makes the game rebuild its list), so visiting a trainer and buying spells is smoother.
 - The Quests and Professions pages work out only the tab you're looking at. They used to work out every tab on every redraw, about 5 of the 6 ms each Quests redraw took.
 - Library books and flight paths work out each map position once instead of on every redraw; Worth doing reads each reward's tooltip once.
 - Item advice keeps more answers (600–1,200), so the money plan and tooltips don't keep redoing each other's work.

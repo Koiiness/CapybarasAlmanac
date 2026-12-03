@@ -879,6 +879,14 @@ end
 -- For a recipe you don't know yet: one short line saying how to get it,
 -- e.g. "Blacksmithing 125 (you're 92) · trainer" or "pattern: sold by X (Zone)".
 -- Also returns the skill gap, so callers can leave far-off recipes for later.
+-- How much more skill you need for a recipe you don't know yet (0 for an
+-- alt's recipe: they're the one to learn it). Just the number, without
+-- R.CraftHow's sentence and its pattern lookups (R.Reachable asks this for
+-- every craft find, every slot).
+function R.CraftGap(src, itemID)
+    local train = ns.Professions.TrainInfo(src.recipe, itemID, src.prof)
+    return train and src.mine and train.gap or 0
+end
 function R.CraftHow(src, itemID)
     local parts = {}
     local function add(x) if x and x ~= "" then parts[#parts + 1] = x end end
@@ -1214,8 +1222,13 @@ worker:SetScript("OnUpdate", function(self)
         if ns.dev then
             local n = { quest = 0, dungeon = 0, ah = 0, craft = 0 }
             for _, out in pairs(R.memo or {}) do for k, l in pairs(out) do n[k] = (n[k] or 0) + #l end end
+            -- (And what the quest finds come from: QuestieDB's reward list, and
+            -- how many quest candidates this pass had.)
+            local QD = ns.QuestDB
             ns.Trace("pass", (R.memo == memo) and "shown" or "kept", "waiting " .. waiting .. (loading and " loading" or "") .. (provisional and " prov" or "") .. (savedShown and " saved" or ""),
-                string.format("q%d d%d ah%d c%d", n.quest, n.dungeon, n.ah, n.craft), sig ~= lastAnswer and "CHANGED" or "same")
+                string.format("q%d d%d ah%d c%d", n.quest, n.dungeon, n.ah, n.craft),
+                (sig ~= lastAnswer and "CHANGED" or "same") .. string.format(" | quest candidates %d, QuestieDB %s (%s rewards)",
+                    counts and counts.quest or -1, tostring(QD and QD.status), QD and QD.rewards and #QD.rewards or "no"))
         end
         if sig ~= lastAnswer then
             lastAnswer = sig
@@ -1421,7 +1434,7 @@ function R.Reachable(f)
     if src.kind == "quest" and ((src.req and src.req > level) or (src.qlevel and src.qlevel > level + 3)) then return false end
     -- A recipe you'd need a lot more skill for isn't a "now" upgrade.
     if src.kind == "craft" and not src.learned then
-        local ok, _, gap = pcall(R.CraftHow, src, f.id)
+        local ok, gap = pcall(R.CraftGap, src, f.id)
         if ok and (gap or 0) > R.Bands(level).craftNow then return false end
     end
     return true

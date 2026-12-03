@@ -57,32 +57,69 @@ local function gatherer(itemID)
 end
 
 -- Vendors and mob drops for a material from QuestieDB.
-local qdCache = {}
-local function questieSources(itemID)
-    if qdCache[itemID] ~= nil then return qdCache[itemID] or nil end
+-- A common material (cloth, leather) drops from hundreds of NPCs, so each
+-- drop keeps only what picks the one to show (its NPC and level range); its
+-- name and zone are read for that one only (dropPlace). And the reading can
+-- be done a piece at a time (MA.WarmSources), so the money plan's background
+-- work can stop between pieces instead of reading them all in one frame.
+local qdCache, reading = {}, {}
+local function readNpc(N, npc)
+    -- Rare spawns aren't something to farm (rank 2 rare elite, 4 rare).
+    local rank = type(N.rank) == "function" and N.rank(npc) or nil
+    if rank == 2 or rank == 4 then return end
+    return { npc = npc, lo = N.minLevel(npc), hi = N.maxLevel(npc) }
+end
+local function areaOf(N, npc)
+    local ok, zid = pcall(N.zoneID, npc)
+    return ok and zid and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(zid) or nil
+end
+-- Reads more of a material's sources until done (true) or past `deadline`
+-- (ns.Now() milliseconds; false: call again to go on).
+function MA.WarmSources(itemID, deadline)
+    if qdCache[itemID] ~= nil then return true end
     local L = _G.LibQuestieDB
-    if not (L and L.Item and L.Npc) then return end
+    if not (L and L.Item and L.Npc) then return true end
     local I, N = L.Item, L.Npc
-    local out = { vendors = {}, drops = {} }
-    local myFaction = UnitFactionGroup("player") == "Horde" and "H" or "A"
-    pcall(function()
-        for _, npc in ipairs(I.vendors(itemID) or {}) do
-            local f = N.friendlyToFaction and N.friendlyToFaction(npc)
-            if not f or f:find(myFaction, 1, true) then
-                out.vendors[#out.vendors + 1] = { name = N.name(npc), zone = C_Map and C_Map.GetAreaInfo and N.zoneID(npc) and C_Map.GetAreaInfo(N.zoneID(npc)) }
+    local st = reading[itemID]
+    if not st then
+        local out = { vendors = {}, drops = {} }
+        local myFaction = UnitFactionGroup("player") == "Horde" and "H" or "A"
+        -- (Few vendors sell one thing: read at once.)
+        local okV, vendors = pcall(I.vendors, itemID)
+        for _, npc in ipairs(okV and type(vendors) == "table" and vendors or {}) do
+            local okF, f = pcall(function() return N.friendlyToFaction and N.friendlyToFaction(npc) end)
+            if not (okF and f) or f:find(myFaction, 1, true) then
+                local okN, name = pcall(N.name, npc)
+                out.vendors[#out.vendors + 1] = { name = okN and name or nil, zone = areaOf(N, npc) }
             end
         end
-        for _, npc in ipairs(I.npcDrops(itemID) or {}) do
-            -- Rare spawns aren't something to farm (rank 2 rare elite, 4 rare).
-            local rank = type(N.rank) == "function" and N.rank(npc) or nil
-            if rank ~= 2 and rank ~= 4 then
-                out.drops[#out.drops + 1] = { name = N.name(npc), lo = N.minLevel(npc), hi = N.maxLevel(npc),
-                                              zone = C_Map and C_Map.GetAreaInfo and N.zoneID(npc) and C_Map.GetAreaInfo(N.zoneID(npc)) }
-            end
-        end
-    end)
-    qdCache[itemID] = out
-    return out
+        local okD, drops = pcall(I.npcDrops, itemID)
+        st = { out = out, list = okD and type(drops) == "table" and drops or {}, i = 1 }
+        reading[itemID] = st
+    end
+    local list, out = st.list, st.out
+    while st.i <= #list do
+        local ok, d = pcall(readNpc, N, list[st.i])
+        if ok and d then out.drops[#out.drops + 1] = d end
+        st.i = st.i + 1
+        if st.i % 25 == 0 and ns.Now() > deadline then return false end
+    end
+    qdCache[itemID], reading[itemID] = out, nil
+    return true
+end
+local function questieSources(itemID)
+    if qdCache[itemID] == nil then MA.WarmSources(itemID, math.huge) end
+    return qdCache[itemID] or nil
+end
+-- The name and zone of the drop that's shown (read once, then kept).
+local function dropPlace(d)
+    if d.name == nil then
+        local N = _G.LibQuestieDB and _G.LibQuestieDB.Npc
+        local ok, name = pcall(function() return N.name(d.npc) end)
+        d.name = ok and name or false
+        d.zone = N and areaOf(N, d.npc) or nil
+    end
+    return d.name or "an enemy", d.zone
 end
 
 -- How to get `qty` of a material. Returns
@@ -158,7 +195,7 @@ function MA.Source(itemID, qty)
         if not v then for _, x in ipairs(q.vendors) do if x.zone and CAPITAL[x.zone] then v = x break end end end
         v = v or q.vendors[1]
         s.how, s.effort, s.cost = "vendor", EFFORT.vendor, (sell and sell * 4 or market or 0) * s.missing
-        s.where = v.name .. (v.zone and (" (" .. v.zone .. ")") or "") .. (#q.vendors > 2 and " or other vendors" or "")
+        s.where = (v.name or "a vendor") .. (v.zone and (" (" .. v.zone .. ")") or "") .. (#q.vendors > 2 and " or other vendors" or "")
         return s
     end
     -- 1b. You can make it from what you have (Smelt Copper with your ore).
@@ -181,9 +218,10 @@ function MA.Source(itemID, qty)
     end
     if bestDrop and bestDrop.gap <= 5 and bestDrop.gap >= -3 then
         local d = bestDrop.d
+        local name, zone = dropPlace(d)
         s.how, s.effort, s.cost = "farm", EFFORT.farm, 0
-        s.where = d.name .. (d.lo and string.format(" (level %d%s)", d.lo, (d.hi and d.hi ~= d.lo) and ("-" .. d.hi) or "") or "")
-            .. (d.zone and (" in " .. d.zone) or "")
+        s.where = name .. (d.lo and string.format(" (level %d%s)", d.lo, (d.hi and d.hi ~= d.lo) and ("-" .. d.hi) or "") or "")
+            .. (zone and (" in " .. zone) or "")
         return s
     end
     -- 4. The auction house.
@@ -194,8 +232,9 @@ function MA.Source(itemID, qty)
     -- 5. Only from mobs far below you (or above you).
     if bestDrop then
         local d = bestDrop.d
+        local name, zone = dropPlace(d)
         s.how, s.effort, s.cost = "grind", EFFORT.grind, 0
-        s.where = d.name .. (d.lo and string.format(" (level %d)", d.lo) or "") .. (d.zone and (" in " .. d.zone) or "")
+        s.where = name .. (d.lo and string.format(" (level %d)", d.lo) or "") .. (zone and (" in " .. zone) or "")
         s.tooHigh = bestDrop.gap < -3
         return s
     end

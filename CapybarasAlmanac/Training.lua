@@ -206,37 +206,34 @@ local function record()
     if not (GetNumTrainerServices and GetTrainerServiceInfo and ns.char) then return end
     diag.tradeskill = IsTradeskillTrainer and IsTradeskillTrainer() or false
     if diag.tradeskill then return end
-    -- Show learned and future spells too, then put the player's filters back.
-    local saved = {}
-    if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
-        for _, f in ipairs({ "available", "unavailable", "used" }) do
-            saved[f] = GetTrainerServiceTypeFilter(f) or false
-            ns.C.SetTrainerFilter(f, true)
-        end
-    end
+    -- Learned and future spells show too while reading (C.WithAllTrainerFilters).
+    local started = ns.dev and ns.Now()
     local all = {}
-    diag.services = GetNumTrainerServices()
     diag.sample = {}
     local STATUS = { used = true, available = true, unavailable = true, header = true }
-    for i = 1, diag.services do
-        -- Classic clients: name, rank, status. Forever: name, status, icon (no rank).
-        local name, a, b = GetTrainerServiceInfo(i)
-        local rank, status
-        if STATUS[a] then status = a else rank, status = a, b end
-        if name and status ~= "header" then
-            local skillName = GetTrainerServiceSkillReq and GetTrainerServiceSkillReq(i)
-            -- Profession recipes are handled in Professions.lua; class spells only here.
-            if not (skillName and ns.Data.ProfessionNames[skillName]) then
-                local s = { name = name, rank = (rank and rank ~= "") and rank or nil, status = status, order = i,
-                            level = GetTrainerServiceLevelReq and GetTrainerServiceLevelReq(i) or 0,
-                            cost = GetTrainerServiceCost and GetTrainerServiceCost(i) or 0 }
-                all[#all + 1] = s
-                if #diag.sample < 5 then
-                    diag.sample[#diag.sample + 1] = string.format("%s | %s | %s | lvl %s | %s", name, tostring(a), tostring(b), tostring(s.level), tostring(s.cost))
+    ns.C.WithAllTrainerFilters(function()
+        diag.services = GetNumTrainerServices()
+        for i = 1, diag.services do
+            -- Classic clients: name, rank, status. Forever: name, status, icon (no rank).
+            local name, a, b = GetTrainerServiceInfo(i)
+            local rank, status
+            if STATUS[a] then status = a else rank, status = a, b end
+            if name and status ~= "header" then
+                local skillName = GetTrainerServiceSkillReq and GetTrainerServiceSkillReq(i)
+                -- Profession recipes are handled in Professions.lua; class spells only here.
+                if not (skillName and ns.Data.ProfessionNames[skillName]) then
+                    local s = { name = name, rank = (rank and rank ~= "") and rank or nil, status = status, order = i,
+                                level = GetTrainerServiceLevelReq and GetTrainerServiceLevelReq(i) or 0,
+                                cost = GetTrainerServiceCost and GetTrainerServiceCost(i) or 0 }
+                    all[#all + 1] = s
+                    if #diag.sample < 5 then
+                        diag.sample[#diag.sample + 1] = string.format("%s | %s | %s | lvl %s | %s", name, tostring(a), tostring(b), tostring(s.level), tostring(s.cost))
+                    end
                 end
             end
         end
-    end
+    end)
+    if started then ns.Measure("trainer: read spells", started) started = ns.Now() end
     -- No ranks from the game: number them by price within each spell (higher
     -- ranks always cost more; the trainer lists every rank).
     local byName = {}
@@ -278,7 +275,6 @@ local function record()
             if s.status == "used" then learned[key(s.name, s.rank)] = true end
         end
     end
-    for f, v in pairs(saved) do ns.C.SetTrainerFilter(f, v and v ~= 0) end
     diag.recorded = #all
     if #all == 0 then return end
 
@@ -319,12 +315,14 @@ local function record()
     ns.char.training = nil   -- replaced by the class price book
     local class = ns.char.class
     local added = merge(class, all, "you")
+    if started then ns.Measure("trainer: price book", started) started = ns.Now() end
     ns:Debug(string.format("trainer: %d class spells seen, %d new to the price book.", #all, added))
     if added > 0 then
         local cls = (UnitClass("player")) or class
         ns:Recorded("trainer", string.format("WoW: Forever %s training prices (%d new). Your safety net now uses them.", cls, added))
     end
     if added > 0 or learnedChanged then ns:Fire("TRAINING_CHANGED") end
+    if started then ns.Measure("trainer: what listens", started) end
 end
 local lastRecord = 0
 local function recordSafely()
