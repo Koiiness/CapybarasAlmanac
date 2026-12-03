@@ -3,3 +3,5 @@
 wow-forever-path.txt
 branding/review/
 screenshots/
+.venv/
+__pycache__/

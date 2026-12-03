@@ -1,0 +1,93 @@
+# Runs the addon's checks on every push to a branch and every pull request:
+#   - addon files: every .lua in the TOC exists, every .lua is in the TOC,
+#     and every file compiles under Lua 5.1 (WoW's Lua: no goto, no //)
+#   - luacheck: unknown globals (usually typos) and other real mistakes
+#   - the test suites in tests/ (WoW API stubs + a made-up save file)
+#   - the release gate still refuses a version that doesn't match the TOC
+# The same release gate runs before a CurseForge upload (curseforge.yml).
+name: Tests
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Addon files and test suites
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+
+      - name: Install lupa (Lua 5.1 for Python)
+        run: pip install -r tests/requirements.txt
+
+      - name: Addon files (TOC entries, Lua 5.1 syntax)
+        run: python tests/check_files.py
+
+      - name: Test suites
+        run: python tests/run_all.py
+
+  luacheck:
+    name: luacheck (Lua 5.1, WoW globals)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache Lua 5.1 and luacheck
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/lua51
+          key: lua51-luacheck-1.2.0-${{ runner.os }}
+
+      - name: Install Lua 5.1 and luacheck
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          pip install hererocks
+          hererocks ~/lua51 --lua 5.1 --luarocks latest
+          ~/lua51/bin/luarocks install luacheck 1.2.0
+
+      - name: luacheck
+        run: ~/lua51/bin/luacheck CapybarasAlmanac --codes --no-color
+
+  release-gate:
+    name: Release gate refuses a wrong version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+
+      - run: pip install -r tests/requirements.txt
+
+      - name: A version that isn't the TOC's is refused
+        env:
+          PYTHON: python
+        run: |
+          set +e
+          scripts/check-release.sh 0.0.0-not-this-version > gate.txt 2>&1
+          code=$?
+          set -e
+          cat gate.txt
+          if [ "$code" = 0 ]; then echo "::error::The release gate accepted a version that doesn't match the TOC"; exit 1; fi
+          grep -q "## Version in CapybarasAlmanac.toc is" gate.txt || { echo "::error::The release gate didn't name the version mismatch"; exit 1; }
+          echo "Refused, as it should be."

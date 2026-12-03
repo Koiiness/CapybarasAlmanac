@@ -1,0 +1,93 @@
+# Made-up save file (fixtures/saved_variables.lua) + WoW API and QuestieDB stubs; --nodev = player build.
+import sys
+import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from lupa import lua51
+from load import ADDON, HERE
+import boot3
+toc = [l.strip() for l in open(ADDON + 'CapybarasAlmanac.toc') if l.strip().endswith('.lua')]
+DEV = '--nodev' not in sys.argv
+L = lua51.LuaRuntime(unpack_returned_tuples=True)
+L.execute(open(HERE + 'stubs.lua').read())
+L.execute(boot3.EXTRA)
+L.execute(open(HERE + 'profstubs2.lua').read())
+L.execute('''
+_DONE = {}
+bit = bit or { band = function(a, b) local r, m = 0, 1 while a > 0 and b > 0 do if a % 2 == 1 and b % 2 == 1 then r = r + m end a, b, m = math.floor(a/2), math.floor(b/2), m*2 end return r end }
+C_QuestLog = C_QuestLog or {}
+C_QuestLog.IsQuestFlaggedCompleted = function(q) return _DONE[q] or false end
+local items = { [17008] = "Small Scroll", [270866] = "Titan Relic", [9001] = "Plans: Favor Helm", [9002] = "Plans: Dropped Helm", [9003] = "Pattern: Vendor Robe" }
+_CALLS = { npcName = 0, npcDrops = 0 }
+LibQuestieDB = {
+  Item = {
+    questRewards = function() return nil end,
+    name = function(id) return items[id] end,
+    vendors = function(id) if id == 9001 then return { 77 } elseif id == 9003 then return { 78 } end end,
+    npcDrops = function(id) if id == 270866 then return { 260326 } end if id == 17008 then return { 4421 } end _CALLS.npcDrops = _CALLS.npcDrops + 1 if id == 9002 then local t = {} for i = 1, 31 do t[i] = 100 + i end return t end end,
+    objectDrops = function() end,
+    IdsByName = function(n) for id, nm in pairs(items) do if nm == n then return { id } end end return {} end,
+  },
+  Quest = {
+    name = function(q) return ({ [95664] = "Elder Knowledge", [98823] = "Earthen Echo", [500] = "Talk to Bob", [501] = "Bob's Errand", [502] = "Side Path", [6521] = "An Unholy Alliance", [6522] = "An Unholy Alliance" })[q] or ("Quest " .. q) end,
+    startedBy = function(q)
+      if q == 95664 then return { nil, nil, { 270866 } } end
+      if q == 6522 then return { nil, nil, { 17008 } } end
+      if q == 6521 then return { { 2425 } } end
+      if q == 98823 then return { { 9087 } } end
+      if q == 500 or q == 501 or q == 502 then return { { 77 } } end
+    end,
+    finishedBy = function(q) return { { 9087 } } end,
+    preQuestSingle = function(q) if q == 6521 then return { 6522 } elseif q == 98823 then return { 95664 } elseif q == 501 then return { 500, 502 } end end,
+    preQuestGroup = function(q) end,
+    questLevel = function() return 31 end, requiredLevel = function() return 24 end,
+    zoneOrSort = function() return 16732 end, questFlags = function() return 0 end,
+  },
+  Npc = { name = function(n) _CALLS.npcName = _CALLS.npcName + 1 if n == 4421 then return "Charlga Razorflank" elseif n == 260326 then return "Relic Guardian" elseif n == 9087 then return "Bashana Runetotem" elseif n == 77 then return "Nina Surefire" elseif n == 78 then return "Some Vendor" end return "Mob " .. n end,
+          zoneID = function(n) if n == 4421 then return 491 elseif n == 260326 then return 16732 elseif n == 9087 then return 1638 end return 400 end, friendlyToFaction = function() return "AH" end,
+          minLevel = function() return 30 end, maxLevel = function() return 30 end },
+}
+C_Map = C_Map or {}
+C_Map.GetAreaInfo = function(a) return ({ [16732] = "Excavation Site: Wetlands", [491] = "Razorfen Kraul", [1638] = "Thunder Bluff" })[a] or ("Area " .. a) end
+''')
+L.execute(open(HERE + 'fixtures/saved_variables.lua', encoding='utf-8').read())
+G = L.globals(); ns = L.table()
+load = L.eval('function(src, name, ns) _FILE = name local f, err = loadstring(src, "@" .. name) if not f then error(err) end return f("CapybarasAlmanac", ns) end')
+for f in toc:
+    if f == 'Dev.lua' and not DEV: continue
+    load(open(ADDON + f).read(), f, ns)
+L.execute(open(HERE + 'profhook.lua').read())
+P = G.P; T = G._TEST
+def phase(name, fn):
+    T.requests = 0
+    P.start(); fn(); print("== " + name + "  (item requests %s)" % T.requests); print(P.stop())
+
+
+T.fire("ADDON_LOADED", "CapybarasAlmanac")
+T.fire("PLAYER_LOGIN"); T.fire("PLAYER_ENTERING_WORLD", True, False); T.advance(2)
+QD = ns.QuestDB
+oks = []
+def check(n, c): oks.append(bool(c)); print(("ok   " if c else "FAIL ") + n)
+info = QD.Info(98823)
+print("needs:", info.needs, "| first:", info.first and info.first.name, "|", info.first and info.first.how)
+check("Earthen Echo needs Elder Knowledge", info.needs == "Elder Knowledge")
+check("the chain starts from the Titan Relic drop", info.first and "Titan Relic" in info.first.how and "Relic Guardian" in info.first.how and "Excavation Site: Wetlands" in info.first.how)
+check("no pin at Bashana while Elder Knowledge isn't done", ns.Pins.ForQuest(98823) is None or (ns.Pins.ForQuest(98823).quest == "Elder Knowledge"))
+G._DONE[95664] = True
+L.execute("for k in pairs(_DONE) do end")
+check("once done, no earlier step", QD.MissingPrereq(98823) is None)
+# preQuestSingle: any one done is enough
+check("one of several earlier quests missing: needed", QD.MissingPrereq(501) == 500)
+G._DONE[502] = True
+check("any one done is enough (preQuestSingle)", QD.MissingPrereq(501) is None)
+# wording
+src = L.eval('function() return { kind = "quest", pickup = true, quest = "Earthen Echo", qlevel = 31, needs = "Elder Knowledge", zone = "Thunder Bluff", starter = "Bashana Runetotem", firstHow = "loot a Titan Relic from the Relic Guardian in Excavation Site: Wetlands (it starts the quest)" } end')()
+f = L.eval('function(src) return { id = 1, reqLevel = 24, source = src } end')(src)
+short = ns.Research.Describe(f, "short", L.eval("function() return { plain = true } end")())
+main, detail = ns.Research.Describe(f)
+print("short:", short); print("long:", main); print("detail:", detail)
+check("short line says what comes first, not Thunder Bluff", "first" in short and "Thunder Bluff" not in short)
+check("details say where to start", detail and "Relic Guardian" in detail)
+ua = QD.Info(6521)
+print("   unholy:", ua.needs, "|", ua.first and ua.first.name, "|", ns.Quests.WhereToStart(ua))
+check("same-name chain: 'its first part', not its own name", ua.needs == "its first part" and ua.first.name == "An Unholy Alliance (first part)")
+check("and says where the first part starts", "loot a Small Scroll from Charlga Razorflank in Razorfen Kraul" in ns.Quests.WhereToStart(ua))
+print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))

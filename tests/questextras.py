@@ -1,0 +1,184 @@
+# Made-up save file (fixtures/saved_variables.lua) + WoW API and QuestieDB stubs; --nodev = player build.
+import sys
+import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from lupa import lua51
+from load import ADDON, HERE
+import boot3
+toc = [l.strip() for l in open(ADDON + 'CapybarasAlmanac.toc') if l.strip().endswith('.lua')]
+DEV = '--nodev' not in sys.argv
+L = lua51.LuaRuntime(unpack_returned_tuples=True)
+L.execute(open(HERE + 'stubs.lua').read())
+L.execute(boot3.EXTRA)
+L.execute(open(HERE + 'profstubs2.lua').read())
+L.execute('''
+_DONE = {}
+bit = bit or { band = function(a, b) local r, m = 0, 1 while a > 0 and b > 0 do if a % 2 == 1 and b % 2 == 1 then r = r + m end a, b, m = math.floor(a/2), math.floor(b/2), m*2 end return r end }
+C_QuestLog = C_QuestLog or {}
+C_QuestLog.IsQuestFlaggedCompleted = function(q) return _DONE[q] or false end
+local items = { [270866] = "Titan Relic", [276891] = "Spidersilk Pouch", [7978] = "Plans: Barbaric Iron Shoulders", [211527] = "Cozy Sleeping Bag", [9001] = "Plans: Favor Helm", [9002] = "Plans: Dropped Helm", [9003] = "Pattern: Vendor Robe" }
+_CALLS = { npcName = 0, npcDrops = 0 }
+LibQuestieDB = {
+  Item = {
+    questRewards = function() return nil end,
+    name = function(id) return items[id] end,
+    vendors = function(id) if id == 9001 then return { 77 } elseif id == 9003 then return { 78 } end end,
+    npcDrops = function(id) if id == 270866 then return { 260326 } end _CALLS.npcDrops = _CALLS.npcDrops + 1 if id == 9002 then local t = {} for i = 1, 31 do t[i] = 100 + i end return t end end,
+    objectDrops = function() end,
+    questRewards = function(id) return ({ [276891] = { 96260 }, [7978] = { 2752 }, [211527] = { 79976 } })[id] end,
+    IdsByName = function(n) for id, nm in pairs(items) do if nm == n then return { id } end end return {} end,
+  },
+  Quest = {
+    name = function(q) return ({ [96260] = "Stronger than Steel", [2752] = "On Iron Pauldrons", [79976] = "This Must Be The Place", [79975] = "The First Step",
+      [2951] = "The Sparklematic 5200!", [4601] = "The Sparklematic 5200!", [4602] = "The Sparklematic 5200!",
+      [2953] = "More Sparklematic Action", [4603] = "More Sparklematic Action",
+      [700] = "Blueleaf Tubers", [701] = "Mortality Wanes", [699] = "A Visit to Mother", [95664] = "Elder Knowledge", [98823] = "Earthen Echo", [500] = "Talk to Bob", [501] = "Bob's Errand", [502] = "Side Path" })[q] or ("Quest " .. q) end,
+    startedBy = function(q)
+      if q == 95664 then return { nil, nil, { 270866 } } end
+      if q == 98823 then return { { 9087 } } end
+      if q == 500 or q == 501 or q == 502 or q == 96260 or q == 2752 or q == 79975 or q == 700 or q == 699 then return { { 77 } } end
+      if q == 79976 then return { nil, { 406918 } } end
+      if q == 701 then return { { 78 } } end
+    end,
+    finishedBy = function(q) return { { 9087 } } end,
+    preQuestSingle = function(q) if q == 79976 then return { 79975 } elseif q == 701 then return { 699 } elseif q == 98823 then return { 95664 } elseif q == 501 then return { 500, 502 } end end,
+    preQuestGroup = function(q) end,
+    questLevel = function(q) return ({ [96260] = 29, [2752] = 32, [79976] = 32, [79975] = 30, [700] = 26, [701] = 30, [699] = 24 })[q] or 31 end,
+    requiredLevel = function(q) return ({ [96260] = 23, [2752] = 32, [79976] = 14, [79975] = 14, [700] = 20, [701] = 25, [699] = 20 })[q] or 24 end,
+    exclusiveTo = function(q) return ({ [2951] = { 4601, 4602 }, [4601] = { 2951, 4602 }, [4602] = { 2951, 4601 }, [2953] = { 4603 }, [4603] = { 2953 } })[q] end,
+    specialFlags = function(q) if q == 2953 or q == 4603 then return 1 end return 0 end,
+    Exists = function() return true end, requiredRaces = function() return 0 end, requiredClasses = function() return 0 end, requiredMaxLevel = function() return 0 end,
+    zoneOrSort = function() return 16732 end, questFlags = function() return 0 end,
+  },
+  Npc = { name = function(n) _CALLS.npcName = _CALLS.npcName + 1 if n == 260326 then return "Relic Guardian" elseif n == 9087 then return "Bashana Runetotem" elseif n == 77 then return "Nina Surefire" elseif n == 78 then return "Some Vendor" end return "Mob " .. n end,
+          zoneID = function(n) if n == 260326 then return 16732 elseif n == 9087 then return 1638 end return 400 end, friendlyToFaction = function() return "AH" end,
+          minLevel = function() return 30 end, maxLevel = function() return 30 end },
+}
+C_Map = C_Map or {}
+C_Map.GetAreaInfo = function(a) return ({ [16732] = "Excavation Site: Wetlands", [1638] = "Thunder Bluff" })[a] or ("Area " .. a) end
+''')
+L.execute(open(HERE + 'fixtures/saved_variables.lua', encoding='utf-8').read())
+G = L.globals(); ns = L.table()
+load = L.eval('function(src, name, ns) _FILE = name local f, err = loadstring(src, "@" .. name) if not f then error(err) end return f("CapybarasAlmanac", ns) end')
+for f in toc:
+    if f == 'Dev.lua' and not DEV: continue
+    load(open(ADDON + f).read(), f, ns)
+L.execute(open(HERE + 'profhook.lua').read())
+P = G.P; T = G._TEST
+def phase(name, fn):
+    T.requests = 0
+    P.start(); fn(); print("== " + name + "  (item requests %s)" % T.requests); print(P.stop())
+
+
+T.fire("ADDON_LOADED", "CapybarasAlmanac")
+T.fire("PLAYER_LOGIN"); T.fire("PLAYER_ENTERING_WORLD", True, False); T.advance(2)
+
+T.level = 30
+G._NS = ns
+L.execute("SetPortraitTexture = function() end GetZoneText = function() return 'The Barrens' end")
+nErr0 = len(ns.db.errors or [])
+L.execute('''
+local C = _NS.C
+local gi = C.GetItemInfo
+local fake = {
+  [276891] = { "Spidersilk Pouch", 1, 0 }, [7978] = { "Plans: Barbaric Iron Shoulders", 9, 4 }, [211527] = { "Cozy Sleeping Bag", 15, 0 },
+}
+C.GetItemInfo = function(x, ...)
+  local id = tonumber(x) or tonumber(tostring(x):match("item:(%d+)"))
+  local f = id and fake[id]
+  if f then return f[1], "|cffffffff|Hitem:" .. id .. "::|h[" .. f[1] .. "]|h|r", 1, 30, 0, "", "", 1, "", 1, 100, f[2], f[3] end
+  return gi(x, ...)
+end
+local tl = C.TooltipLines
+C.TooltipLines = function(link, ...)
+  local id = tonumber(tostring(link):match("item:(%d+)"))
+  if id == 276891 then return { "Spidersilk Pouch", "14 Slot Bag" } end
+  if id == 7978 then return { "Plans: Barbaric Iron Shoulders", "Requires Blacksmithing (160)" } end
+  if id == 211527 then return { "Cozy Sleeping Bag", "Use: Place a sleeping bag to rest." } end
+  return tl(link, ...)
+end
+_NS.Disposition.SmallestEquippedBag = function() return 10, false end
+local PR = _NS.Professions
+PR.Rank = function(p) if p == "Blacksmithing" then return 150 end end
+PR.Recipe = function() return nil end
+GetItemCount = function() return 0 end
+_NS.QuestDB.dungeonQuestIDs = { ["Razorfen Kraul"] = { 700, 701 }, ["Gnomeregan"] = { 4601, 2951, 4602, 2953, 4603 } }
+_NS.QuestDB.ClearQuestCaches()
+''')
+QD = ns.QuestDB
+oks = []
+def check(n, c): oks.append(bool(c)); print(("ok   " if c else "FAIL ") + n)
+ex = QD.Extras()
+kinds = sorted(ex[i].kind for i in range(1, len(ex)+1))
+check("candidates: bag, recipe and handy item near your level", kinds == ["bag", "handy", "recipe"])
+w = ns.Quests.WorthDoing()
+rows = [(w[i].kind, w[i].why, w[i].soon, ns.Quests.WhereToStart(w[i].quest)) for i in range(1, len(w)+1)]
+for r in rows: print("   ", r)
+check("the bag: bigger than your 10-slot one", any(r[0] == "bag" and "14-slot" in r[1] for r in rows))
+check("the recipe: your Blacksmithing, within reach", any(r[0] == "recipe" and "Blacksmithing" in r[1] and "160" in r[1] for r in rows))
+check("the recipe's quest is for later (level 32)", any(r[0] == "recipe" and r[2] for r in rows))
+check("the sleeping bag: its own Use line, chain start named", any(r[0] == "handy" and "sleeping bag" in r[1] and "The First Step" in r[3] for r in rows))
+check("ones you can do now come first", rows and not rows[0][2])
+L.execute("_NS.Disposition.SmallestEquippedBag = function() return 16, false end _NS.QuestDB.ClearQuestCaches()")
+w2 = ns.Quests.WorthDoing()
+check("a bag no bigger than yours isn't suggested", not any(w2[i].kind == "bag" for i in range(1, len(w2)+1)))
+L.execute("table.insert(_NS.Data.ForeverDungeons, { name = 'Razorfen Kraul', lo = 33, hi = 40 }) _NS.Research.atlasDungeons = {}")
+rk = [ (d.name, d.lo, d.hi) for d in ns.Research.Dungeons().values() if "Razorfen" in d.name ]
+print("   dungeons known:", rk)
+dq = QD.DungeonQuests("Razorfen Kraul")
+names = [dq[i].name for i in range(1, len(dq)+1)]
+print("   dungeon quests:", names, "| chain:", dq[2].first and dq[2].first.name if len(dq) > 1 else None)
+check("a dungeon's quests, by level", names == ["Blueleaf Tubers", "Mortality Wanes"])
+check("the chain quest names its first step", len(dq) > 1 and dq[2].needs == "A Visit to Mother")
+gq = QD.DungeonQuests("Gnomeregan")
+gn = [(gq[i].id, gq[i].name) for i in range(1, len(gq)+1)]
+print("   Gnomeregan:", gn)
+check("Sparklematic: listed once, the original (2951), no repeatable", gn == [(2951, "The Sparklematic 5200!")])
+L.execute("_DONE[4601] = true _NS.QuestDB.ClearQuestCaches()")
+check("done at another machine: not suggested again", len(QD.DungeonQuests("Gnomeregan")) == 0)
+check("finds the dungeon by another spelling", len(QD.DungeonQuests("razorfen kraul")) == 2)
+# pages draw, and show the rows
+L.execute('''
+_DRAWN = {}
+local P = _NS.PageKit
+local row = P.Row
+P.Row = function(o, ...) if type(o) == "table" then _DRAWN[#_DRAWN + 1] = tostring(o.title) .. " || " .. tostring(o.sub) end return row(o, ...) end
+''')
+L.execute("_NS.Disposition.SmallestEquippedBag = function() return 10, false end _NS.QuestDB.ClearQuestCaches()")
+ns.OpenPage(ns, "Quests"); T.advance(0.3)
+L.execute("_NS.SetPageSection('Quests', 'Worth') _NS.RenderUI()")
+drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
+for d in drawn[-8:]: print("   row:", d[:160])
+check("Quests page, Worth doing: the bag quest", any("Stronger than Steel" in d for d in drawn))
+check("Quests page, Worth doing: the dungeon's chain quest", any("Mortality Wanes" in d and "A Visit to Mother" in d for d in drawn))
+L.execute("_DRAWN = {}")
+ns.OpenPage(ns, "Overview"); T.advance(0.3)
+drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
+check("Overview draws", len(drawn) > 0)
+for d in drawn:
+    if "Stronger" in d or "Start early" in d or "quest" in d.lower(): print("   overview:", d[:200])
+check("Overview: start the dungeon's chain early", any("Start early for Razorfen Kraul: A Visit to Mother" in d for d in drawn))
+T.level = 34
+L.execute("_NS.QuestDB.ClearQuestCaches() _DRAWN = {}")
+ns.OpenPage(ns, "Quests"); T.advance(0.3); ns.OpenPage(ns, "Overview"); T.advance(0.3)
+drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
+rk = [d for d in drawn if d.startswith("Run Razorfen Kraul")]
+print("   ", rk[:1])
+check("a dungeon suggested now says how many quests to pick up first", rk and "2 quests for it" in rk[0])
+L.execute('''
+_GO = nil
+local P = _NS.PageKit
+local row = P.Row
+P.Row = function(o, ...) if type(o) == "table" and tostring(o.title):find("See all quests and dungeons") then _GO = o.onClick end return row(o, ...) end
+''')
+ns.OpenPage(ns, "Overview"); T.advance(0.3)
+check("'See all quests and dungeons' has a link", G._GO is not None)
+L.execute("_DRAWN = {} if _GO then _GO() end")
+T.advance(0.3)
+drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
+for d in drawn[:6]: print("   after click:", d[:150])
+check("it opens the Quests page's Worth doing tab, with the dungeon", any(d.startswith("Razorfen Kraul ||") for d in drawn) and any("Gear from quests and dungeons" in d for d in drawn))
+e = ns.db.errors
+errs = [str(e[i].where) + ": " + str(e[i].msg)[:160] for i in range(nErr0 + 1, len(e)+1)] if e else []
+check("no errors", not errs)
+for x in errs: print("   ", x)
+print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))

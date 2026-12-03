@@ -112,6 +112,18 @@ Type `/ca help` in game for every command.
 3. **Copy** the `CapybarasAlmanac` folder into AddOns. You know it's right when this file exists: `.../_forever_/Interface/AddOns/CapybarasAlmanac/CapybarasAlmanac.toc`
 4. **Turn it on** as described under Quick install.
 
+## For developers: tests
+
+The tests run the addon under Lua 5.1 with stand-ins for the WoW API. GitHub runs them on every push and pull request, and they must pass before a release goes to CurseForge. To run them yourself:
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install -r tests/requirements.txt
+.venv/bin/python tests/run_all.py
+scripts/check-release.sh <version>   # ready to release? (version, changelog, tests, zip)
+```
+
+More in [tests/README.md](tests/README.md).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

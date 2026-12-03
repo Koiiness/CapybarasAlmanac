@@ -12,6 +12,10 @@
 # The zip holds only the CapybarasAlmanac folder: no tools/ (the Windows
 # updater downloads code, which CurseForge doesn't allow), docs or scripts,
 # and no Dev.lua (the testing tools).
+#
+# Before anything is uploaded, the "ready" job runs scripts/check-release.sh:
+# the TOC version matches the tag, CHANGELOG.md has a section for it, the
+# tests pass and the zip has no Dev.lua. If it fails, nothing is uploaded.
 name: CurseForge
 
 on:
@@ -27,7 +31,30 @@ permissions:
   contents: read
 
 jobs:
+  ready:
+    name: Ready to release?
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install lupa (Lua 5.1 for Python)
+        run: pip install -r tests/requirements.txt
+
+      - name: Release gate
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          PYTHON: python
+        run: scripts/check-release.sh "$TAG"
+
   upload:
+    needs: ready
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -67,13 +94,8 @@ jobs:
         run: |
           set -euo pipefail
           # The addon folder without Dev.lua (the testing tools stay out of
-          # player builds).
-          mkdir build
-          git archive --format=tar --prefix=CapybarasAlmanac/ HEAD:CapybarasAlmanac | tar -x -C build
-          rm -f build/CapybarasAlmanac/Dev.lua
-          sed -i '/^Dev\.lua$/d' build/CapybarasAlmanac/CapybarasAlmanac.toc
-          if grep -q 'Dev\.lua' build/CapybarasAlmanac/CapybarasAlmanac.toc; then echo "::error::Dev.lua still in the TOC"; exit 1; fi
-          (cd build && zip -qr "../CapybarasAlmanac-${{ steps.meta.outputs.version }}.zip" CapybarasAlmanac)
+          # player builds); the same script release.sh and the gate use.
+          scripts/build-zip.sh HEAD "CapybarasAlmanac-${{ steps.meta.outputs.version }}.zip"
           # This version's section of CHANGELOG.md (up to the next "## ").
           awk -v v="${{ steps.meta.outputs.version }}" '
             /^## / { if (found) exit; if ($2 == v) { found = 1; next } }

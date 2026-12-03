@@ -1,0 +1,66 @@
+# Tests
+
+The addon's files run here under real Lua 5.1 (the Lua WoW uses), through
+Python and [lupa](https://pypi.org/project/lupa/), with small stand-ins for
+the WoW API and QuestieDB. GitHub runs all of this on every push and pull
+request (`.github/workflows/test.yml`).
+
+## Run them
+
+Once, from the repository folder:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r tests/requirements.txt
+```
+
+Then:
+
+```sh
+.venv/bin/python tests/run_all.py          # every suite (add -v for full output)
+.venv/bin/python tests/run_all.py libtest  # one suite
+.venv/bin/python tests/check_files.py      # TOC entries and Lua 5.1 syntax
+scripts/check-release.sh 0.6.0-beta.3      # is this commit ready to release?
+```
+
+A suite passes when it ends with `PASS n / n` and prints no `FAIL` line and
+no Python traceback. `run_all.py` checks exactly that for each one.
+
+luacheck (optional locally; CI runs it):
+
+```sh
+.venv/bin/pip install hererocks
+.venv/bin/hererocks .venv/lua51 --lua 5.1 --luarocks latest
+.venv/lua51/bin/luarocks install luacheck
+.venv/lua51/bin/luacheck CapybarasAlmanac
+```
+
+Its settings are in `.luacheckrc`. When the addon starts using a WoW API
+function luacheck doesn't know, add it to `read_globals` there.
+
+## What's here
+
+| File | What it is |
+|---|---|
+| `stubs.lua`, `profstubs2.lua` | Stand-ins for the WoW API (frames, timers, items, bags, the player) |
+| `load.py`, `boot.py`, `boot3.py` | Load every file in `CapybarasAlmanac.toc` into a fresh Lua 5.1 runtime |
+| `profhook.lua` | A call counter the suites can wrap around a step |
+| `fixtures/saved_variables.lua` | A made-up save file (two characters, packed recipes, prices, old errors) |
+| `savetest.py` | The save file loads, keeps its data and saves back the same way |
+| `alttest.py` | Gear for your other characters ("mail it to …") |
+| `libtest.py` | Library books and the librarian rewards |
+| `questextras.py`, `questchain.py` | Quests worth doing, dungeon quests, where a chain starts |
+| `test2.py`, `test3.py`, `test4.py` | Caches, saved data versions, gear research, pages drawing |
+| `trainers.py` | Who teaches the next profession rank, and where |
+| `run_all.py` | Runs every suite (and the ones that take `--nodev` also as a player build, without Dev.lua) |
+| `check_files.py` | Every `.lua` in the TOC exists, every `.lua` is in the TOC, all compile under Lua 5.1 |
+
+## Rules
+
+- **Never commit a real save file.** Saves hold character names, GUIDs and
+  account data. Use or extend `fixtures/saved_variables.lua` with made-up data.
+- **Count only errors raised during the test.** The fixture has two old
+  errors on purpose. Note `#ns.db.errors` before the step and check only the
+  ones after it; don't filter by date.
+- **Lua 5.1 only** in the addon: no `goto`, no `//`. `check_files.py` fails
+  on them.
