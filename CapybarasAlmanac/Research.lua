@@ -1741,6 +1741,15 @@ function R.Describe(entry, form, opts)
     return R.KindLabel[s.kind] .. ": " .. text .. req, detail
 end
 
+-- Gear sources the addon can't see at all because an add-on isn't
+-- installed: { "dungeon drops (AtlasLoot Classic Forever)", ... }.
+function R.MissingSources()
+    local out = {}
+    if not R.HasAtlasLoot() then out[#out + 1] = "dungeon drops (AtlasLoot Classic Forever)" end
+    if not (ns.QuestDB and ns.QuestDB.Has()) then out[#out + 1] = "quest rewards (Questie)" end
+    return out
+end
+
 -- Explains which sources have no data yet and how to fill them.
 function R.MissingData()
     local hints = {}
