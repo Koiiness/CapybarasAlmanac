@@ -178,6 +178,39 @@ ns.QuestDB.RecordBookSpot(78142)
 check("recorded once: a second click doesn't move it", abs(ns.db.bookSpots[78142].x - 46.1) < 0.01)
 ns.QuestDB.RecordBookSpot(96260)
 check("only library books are recorded", ns.db.bookSpots[96260] is None)
+# Nearest first within a group: two books in "Elsewhere"; the nearer one
+# (Nar'thalas Almanac, Darkshore) comes before Goaz Scrolls (Wetlands),
+# though alphabetically it's second. Distance shows on the row.
+L.execute("""
+_SAVE = { zl = _NS.db.zoneLevels, gzt = GetZoneText, ui = _NS.Pins.UiMap, bm = C_Map.GetBestMapForUnit, pp = C_Map.GetPlayerMapPosition,
+          wp = C_Map.GetWorldPosFromMapPos, v2 = CreateVector2D, bs = _NS.db.bookSpots, bh = _NS.Data.BookHints, bsp = _NS.Data.BookSpots }
+_NS.db.zoneLevels = nil _NS.db.bookSpots = nil _NS.Data.BookSpots = nil
+GetZoneText = function() return "Nowhere" end
+_NS.Pins.UiMap = function(area) return area end
+local OFF = { [148] = 0, [11] = 5000, [999] = 0 }
+CreateVector2D = function(x, y) return { x = x, y = y, GetXY = function(self) return self.x, self.y end } end
+C_Map.GetBestMapForUnit = function() return 999 end
+C_Map.GetPlayerMapPosition = function() return CreateVector2D(0.5, 0.2) end
+C_Map.GetWorldPosFromMapPos = function(map, v) return 1, CreateVector2D(OFF[map] + v.x * 1000, v.y * 1000) end
+""")
+lib = ns.QuestDB.LibraryBooks()
+order = [(lib.books[i].name, round(lib.books[i].dist or -1)) for i in range(1, len(lib.books)+1)]
+print("   order:", order)
+check("nearest first within a group, not alphabetical", [o[0] for o in order][:2] == ["Nar'thalas Almanac", "Goaz Scrolls"] and order[0][1] < order[1][1])
+L.execute("""
+_DRAWN = {}
+local P = _NS.PageKit
+local row = P.Row
+P.Row = function(o, ...) if type(o) == 'table' then _DRAWN[#_DRAWN + 1] = tostring(o.title) .. ' || ' .. tostring(o.sub) end return row(o, ...) end
+""")
+ns.OpenPage(ns, "Quests"); T.advance(0.3)
+L.execute("_DRAWN = {} _NS.SetPageSection('Quests', 'Library') _NS.RenderUI()")
+drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
+check("the row says how far it is", any("Nar'thalas Almanac" in d and "~100 yd away" in d for d in drawn))
+L.execute("""
+_NS.db.zoneLevels, GetZoneText, _NS.Pins.UiMap, C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition = _SAVE.zl, _SAVE.gzt, _SAVE.ui, _SAVE.bm, _SAVE.pp
+C_Map.GetWorldPosFromMapPos, CreateVector2D, _NS.db.bookSpots, _NS.Data.BookHints, _NS.Data.BookSpots = _SAVE.wp, _SAVE.v2, _SAVE.bs, _SAVE.bh, _SAVE.bsp
+""")
 # A library book's tooltip and bag advice say what it's for.
 a = ns.Disposition.Evaluate(L.table_from(dict(id=209848, link="|cffffffff|Hitem:209848::|h[Goaz Scrolls]|h|r", count=1, bound=True)))
 print("   advice:", a and a.action, a and a.reason)
