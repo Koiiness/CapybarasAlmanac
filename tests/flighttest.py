@@ -108,6 +108,16 @@ fp = ns.Pins.FlightPaths()
 names = [(fp.list[i].name, fp.list[i].rank) for i in range(1, len(fp.list)+1)]
 print("   before:", names, fp.total, fp.seen)
 check("no flight map opened yet: says so, and lists every one", not fp.seen and len(names) == 4)
+L.execute("""
+_DRAWN = {}
+local P = _NS.PageKit
+local row = P.Row
+P.Row = function(o, ...) if type(o) == 'table' then _DRAWN[#_DRAWN + 1] = tostring(o.title) .. ' || ' .. tostring(o.sub) end return row(o, ...) end
+""")
+ns.OpenPage(ns, "Quests"); T.advance(0.3)
+L.execute("_DRAWN = {} _NS.SetPageSection('Quests', 'Flights') _NS.RenderUI()")
+drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
+check("before the first flight map, the top row says to talk to a flight master", any("Talk to any flight master once" in d.split(" || ")[0] and "all 4 Horde flight masters" in d for d in drawn))
 check("druid-only flights left out for others", "Bunthen Plainswind" not in [n for n, _ in names] and fp.total == 4)
 check("grouped: this zone, safe to reach, later", names == [("Devrak", 2), ("Tal", 3), ("Thalon", 3), ("Shyn", 4)])
 check("nearest first within a group (Thunder Bluff before Desolace)", names[1][0] == "Tal")
