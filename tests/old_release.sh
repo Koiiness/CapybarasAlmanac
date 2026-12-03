@@ -13,8 +13,8 @@ trap 'rm -rf "$old"' EXIT
 git archive "$tag" CapybarasAlmanac | tar -x -C "$old" || { echo "no tag $tag (fetch tags first)"; exit 1; }
 bad=0
 # The guildmate's empty "Every slot is in good shape" list; sections that
-# didn't name a missing AtlasLoot or Questie.
-for suite in outside_player nodata; do
+# didn't name a missing AtlasLoot or Questie; no "Tab only" for the dock.
+for suite in outside_player nodata docktest; do
     out=$(CA_ADDON_DIR="$old/CapybarasAlmanac" "$PYTHON" "tests/$suite.py" 2>&1)
     last=$(printf '%s\n' "$out" | grep -E '^(PASS|SOME FAILED) ' | tail -1)
     if printf '%s\n' "$out" | grep -q 'Traceback (most recent call last)'; then

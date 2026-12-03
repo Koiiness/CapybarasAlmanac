@@ -57,7 +57,8 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `trainers.py` | Who teaches the next profession rank, and where |
 | `outside_player.py`, `fixtures/outside_mage.lua` | A real level 34 Frost Mage who isn't ours (gear from the public armory) gets What to chase upgrades with AtlasLoot and Questie, and a "can't see dungeon drops or quest rewards" note without them |
 | `nodata.py` | Without AtlasLoot or Questie (or with Questie only), every section that would use them names the missing add-on, even with tips hidden |
-| `old_release.sh` | Runs `outside_player` and `nodata` against v0.6.0-beta.2 and expects them to fail (they test bugs that release had) |
+| `docktest.py` | The panel beside WoW's windows opens by itself only where you left it open, never with "Tab only"; Settings offers the three choices |
+| `old_release.sh` | Runs `outside_player`, `nodata` and `docktest` against v0.6.0-beta.2 and expects them to fail (they test bugs that release had) |
 | `run_all.py` | Runs every suite (and the ones that take `--nodev` also as a player build, without Dev.lua) |
 | `check_files.py` | Every `.lua` in the TOC exists, every `.lua` is in the TOC, all compile under Lua 5.1 |
 

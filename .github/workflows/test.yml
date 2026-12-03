@@ -82,7 +82,7 @@ jobs:
 
       - run: pip install -r tests/requirements.txt
 
-      - name: outside_player and nodata fail on the release that had those bugs
+      - name: outside_player, nodata and docktest fail on the release that had those bugs
         env:
           PYTHON: python
         run: tests/old_release.sh v0.6.0-beta.2

@@ -31,6 +31,7 @@ SUITES = [
     ("trainers", []),
     ("outside_player", []), ("outside_player", ["--nodev"]),
     ("nodata", []), ("nodata", ["--nodev"]),
+    ("docktest", []), ("docktest", ["--nodev"]),
 ]
 
 PASS_RE = re.compile(r"^PASS (\d+) / (\d+)\s*$")
