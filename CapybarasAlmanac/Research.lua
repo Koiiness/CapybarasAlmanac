@@ -782,6 +782,7 @@ function R.Ready() return index ~= nil end
 -- waiting after a minute: some items never load. Meanwhile the answer saved
 -- last session is shown when it still fits (see trySaved).
 local provisional, loadSince = false, nil
+local firstAnswerAt   -- when this session's first research pass finished
 local LOADING = 20
 local LOAD_GIVE_UP = 60
 function R.Settled()
@@ -1175,6 +1176,7 @@ worker:SetScript("OnUpdate", function(self)
     end
     if coroutine.status(rebuild) == "dead" then
         rebuild = nil
+        firstAnswerAt = firstAnswerAt or GetTime()
         -- Still loading lots of items: keep showing the last settled answer
         -- (no reshuffling); with none yet, the pages say "Checking...".
         -- (Only items beyond those that were stuck last time count: after the
@@ -1244,7 +1246,8 @@ end
 ----------------------------------------------------------------------
 -- The last gear list, saved per character (ns.db.lastGear), so What to
 -- chase shows at once after login instead of "Checking your options...".
--- It's the best find per slot with where to get it, kept with a signature
+-- It's the best find per slot with where to get it (and the slot's best
+-- quest reward and dungeon drop, for Overview), kept with a signature
 -- of your level, spec and equipped items. It's shown only while those are
 -- the same, and replaced as soon as a fresh answer settles.
 ----------------------------------------------------------------------
@@ -1345,20 +1348,36 @@ saveLastGear = function(sig)
     if not (sig and index and not provisional and not savedShown and ns.char) then return end
     if rebuild or R.GearSig() ~= sig then return end   -- (worked out for gear you no longer wear)
     local list = {}
+    local function keep(slot, f)
+        local cmp = f and rawget(f, "cmp")
+        if not (cmp and type(f.id) == "number" and f.link) then return end
+        local src = {}
+        for k, v in pairs(f.source or {}) do
+            local t = type(v)
+            if t == "string" or t == "number" or t == "boolean" then src[k] = v end
+        end
+        local n = { slot, f.id, f.reqLevel or 0, math.floor((cmp.delta or 0) * 100 + 0.5) / 100,
+                    cmp.size and math.floor(cmp.size + 0.5) or "", cmp.pct and math.floor(cmp.pct * 10 + 0.5) / 10 or "", cmp.slot or "",
+                    cmp.offType and 1 or "" }
+        for i = 1, 8 do n[i] = tostring(n[i]) end
+        list[#list + 1] = { n = table.concat(n, ","), link = f.link, src = src }
+    end
     for _, slot in ipairs(D.SlotOrder) do
-        local ok, f = pcall(R.BestNow, slot)
-        local cmp = ok and f and rawget(f, "cmp")
-        if cmp and type(f.id) == "number" and f.link then
-            local src = {}
-            for k, v in pairs(f.source or {}) do
-                local t = type(v)
-                if t == "string" or t == "number" or t == "boolean" then src[k] = v end
-            end
-            local n = { slot, f.id, f.reqLevel or 0, math.floor((cmp.delta or 0) * 100 + 0.5) / 100,
-                        cmp.size and math.floor(cmp.size + 0.5) or "", cmp.pct and math.floor(cmp.pct * 10 + 0.5) / 10 or "", cmp.slot or "",
-                        cmp.offType and 1 or "" }
-            for i = 1, 8 do n[i] = tostring(n[i]) end
-            list[#list + 1] = { n = table.concat(n, ","), link = f.link, src = src }
+        local ok, best = pcall(R.BestNow, slot)
+        best = ok and best or nil
+        keep(slot, best)
+        -- Also each slot's best quest reward and dungeon drop (the best you can
+        -- get now, and the best for later when that's another): Overview's
+        -- quest and dungeon rows and Coming up are made from these, so they
+        -- show right after login too. (They never change the best find: it
+        -- was picked with them in the list.)
+        local okF, finds = pcall(R.ForSlot, slot, 3)
+        for _, kind in ipairs({ "quest", "dungeon" }) do
+            local list = okF and finds and finds[kind] or {}
+            local now
+            for _, f in ipairs(list) do if R.Reachable(f) then now = f break end end
+            if now and now ~= best then keep(slot, now) end
+            if list[1] and list[1] ~= now and list[1] ~= best then keep(slot, list[1]) end
         end
     end
     -- (Nothing found isn't worth showing next login: it would read as
@@ -1829,15 +1848,20 @@ end
 -- any addon loads).
 -- Items keep arriving for a while (Questie asks for thousands), so this is
 -- at most every 20 seconds once settled (each rebuild redoes every slot's
--- research), and every 5 while lots are still loading after login.
+-- research), and every 5 while lots are still loading or in the first
+-- 90 seconds after the first answer: quest rewards the game hasn't loaded
+-- yet (most of them, after a reload) arrive then, and waiting 20 seconds
+-- for each burst left quest rows missing for half a minute.
 local lastArrivalRebuild = 0
+local FIRST_MINUTE = 90
 ns:On("GET_ITEM_INFO_RECEIVED", function(_, itemID, success)
     -- (An item the game doesn't have: drop it, and don't redo the research
     -- for it. Clearing it here made it asked for again every 5 seconds.)
     if itemID and success == false and pending[itemID] then missing[itemID] = true return end
     if itemID and pending[itemID] then
         pending[itemID] = nil
-        local gap = (waiting - stuckWaiting > LOADING) and 5 or 20
+        local early = firstAnswerAt and GetTime() - firstAnswerAt < FIRST_MINUTE
+        local gap = (early or waiting - stuckWaiting > LOADING) and 5 or 20
         local wait = math.max(2, gap - (GetTime() - lastArrivalRebuild))
         ns:Debounce("research", wait, function()
             lastArrivalRebuild = GetTime()
