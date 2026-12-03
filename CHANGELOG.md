@@ -7,6 +7,7 @@
 - Mining, Herbalism and Skinning no longer say a rank "unlocks at level 20/35": in Forever they have no level limit. Cooking, Fishing and First Aid Artisan now say they need skill 225.
 
 **Gear**
+- Fixed: "What to chase" no longer says "Every slot is in good shape" when it simply can't see dungeon drops or quest rewards. Without AtlasLoot Classic Forever or Questie it now says which is missing and to install it. The "install AtlasLoot / Questie" notes can no longer be dismissed or hidden by "I know WoW", since they're about what the list can't see, not tutorial tips.
 - Tradeable gear (not soulbound) that you can't use, or that isn't better for you, is now checked against your other characters on the same realm and faction. If one of them would wear it, the bags, the item's tooltip and its bag badge (a mailbox) say to mail it to them, for example "Mail it to Peaches Foryouandme (Paladin 29): a big upgrade for their hands". It only counts gear they can wear now or within 3 levels, of their armor type, in a weapon type they've trained, using what they wore at their last login. Log each character in once so the addon learns their role and skills.
 - Lighter: when the game briefly forgets your weapon's name (it does after loading screens), the addon no longer re-reads every item's stats.
 - The Gear page works out an upgrade's stat details when you open its row, not for every row while drawing.
@@ -15,6 +16,9 @@
 **Professions**
 - No stutter the first time a recipe's skill level is needed (a profession's section, a "craft it" find in What to chase, the money plan): AtlasLoot's crafting data now loads during the loading screen when any of your characters has a crafting profession, instead of in the middle of drawing a page (about 100 ms).
 - Lighter Professions page: which recipes Merchant's Favor vendors sell is now a quick vendor check, saved for good, instead of a full "where to get it" lookup for every recipe you haven't learned (up to 80 ms on the first draw of a session).
+
+**Testing**
+- `/ca report` (not listed in /ca help) opens a short report, already selected, to copy into Discord when the author asks: your class and spec, which data sources the addon has (AtlasLoot, Questie, prices), what the gear research found, What to chase's picks and recent errors. No gold, bags or other characters.
 
 **Quests**
 - Library books: a new Library tab on the Quests page tracks the 40 library books hidden around the world. It shows how many you've handed in and how many more the next reward needs (10 books for Friend of the Library, 20, 25 and 35 for the next steps), any book in your bags to bring to your librarian (Owen Thadd in Undercity, Garion Wendell in Stormwind), and where the next ones lie, in your zone and zones at your level first, each with a map pin. Books in enemy capitals are left out; ones in enemy territory are marked. Books are grouped: to hand in, in this zone, zones for your level, elsewhere; the summary row's details name the ones you've handed in. Worth doing has one line for it, and Overview mentions a book in your bags or in the zone you're in. Where each book lies comes from WoW: Forever's quest data. On the Gear page, a librarian reward says how many more books it needs instead of where to pick up its quest.

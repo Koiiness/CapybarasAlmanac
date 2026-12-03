@@ -1888,13 +1888,26 @@ pages.Gear = function()
         end
         entries = kept
     end
+    local saidMissing   -- (the empty list already named the missing add-ons)
     if not ready then
         -- Item details still loading: one calm card, no half-finished list.
         local n = (R.WaitingShown and R.WaitingShown()) or (R.Waiting and R.Waiting()) or 0
         P.Hero({ icon = ICONS.Gear, title = "Checking your options...",
                  sub = n > 0 and string.format("Looking through %d items; your upgrades show here in a moment.", n)
                      or "Your upgrades show here in a moment." })
-    elseif #entries == 0 then P.Note("Every slot is in good shape for your level.", GRAY) end
+    elseif #entries == 0 then
+        -- Never "good shape" when whole sources are missing: say what the
+        -- addon can't see (not a tip: tips can be dismissed or hidden).
+        local missing = R.MissingSources and R.MissingSources() or {}
+        if #missing > 0 then
+            saidMissing = true
+            P.Note("Nothing to chase found, but the addon can't see " .. table.concat(missing, " or ")
+                .. ". Install " .. (#missing > 1 and "them" or "it") .. ", then /reload, to see upgrades from "
+                .. (#missing > 1 and "dungeons and quests" or (missing[1]:find("^dungeon") and "dungeons" or "quests")) .. ".", WARN)
+        else
+            P.Note("Nothing better for your level from dungeons, quests, crafting or the auction house right now.", GRAY)
+        end
+    end
     -- Next up: the single best thing to chase, with a map pin when there's a place.
     local start = 1
     local top = entries[1] and entries[1].best
@@ -1954,7 +1967,12 @@ pages.Gear = function()
     end
     for _, hint in ipairs(ready and R.MissingData() or {}) do
         -- Items still loading is a passing state, not advice to dismiss.
-        if hint:find("^Checking") or hint:find("^Questie: reading") then P.Note(hint, GRAY) else P.Tip("gear-" .. hint:sub(1, 24), hint) end
+        -- A missing add-on (no dungeon drops or quests at all) always shows:
+        -- it's what the list can't see, not a tutorial tip.
+        if hint:find("install ") then
+            if not saidMissing then P.Note(hint, GRAY) end
+        elseif hint:find("^Checking") or hint:find("^Questie: reading") then P.Note(hint, GRAY)
+        else P.Tip("gear-" .. hint:sub(1, 24), hint) end
     end
 
     -- Coming soon -------------------------------------------------------
