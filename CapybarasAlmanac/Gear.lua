@@ -405,9 +405,13 @@ local openProcCache = ns.NewCache(ns.ITEM_CACHE)
 -- The generation number stops a comparison that was underway when it was
 -- emptied from being kept.
 local compareCache, compareGen = ns.NewCache(ns.ITEM_CACHE), 0
+-- Upgrades for your other characters (G.AltUpgrade), by item: emptied with
+-- the comparisons (item stats are read at your level and spec).
+local altCache = ns.NewCache(200)
 local function forgetComparisons(why)
     if ns.dev then ns.Trace("comparisons wiped", type(why) == "string" and why or "") end
     compareCache:Wipe()
+    altCache:Wipe()
     compareGen = compareGen + 1
 end
 
@@ -549,13 +553,14 @@ function G.Stats(link)
 end
 
 -- Returns score and whether the item data was complete.
-function G.Score(link, weights)
+-- class: whose wand use counts (default: yours; another character's for G.AltUpgrade).
+function G.Score(link, weights, class)
     if not link then return 0, true end
     weights = weights or G.Weights()
     local stats, complete = G.Stats(link)
     local total = 0
     for stat, value in pairs(stats) do
-        local w = weights[stat] or (stat == "wand" and WAND[myClass()])
+        local w = weights[stat] or (stat == "wand" and WAND[class or myClass()])
         -- A damage effect counts like weapon damage for those who hit things,
         -- and like spell damage for casters (about 3 spell damage per point).
         if stat == "procdps" and not w then
@@ -1141,8 +1146,16 @@ local lastDuraBucket, lastLevel
 function G.Snapshot()
     local char = ns.char
     if not char then return end
-    local weights = G.Weights()
+    local weights, role = G.Weights()
     char.gear = {}
+    -- What another character needs to judge an item for this one
+    -- (G.AltUpgrade): role, armor types, weapon skills, shield, dual wield.
+    char.role = role
+    char.armorBest, char.armorFloor = armorNow(char.class or myClass(), UnitLevel("player"))
+    char.weapons = {}
+    for sub, spell in pairs(PROF_WEAPON) do if knows(spell) then char.weapons[sub] = true end end
+    char.shield = knows(PROF_SHIELD) or nil
+    char.dualWield = canDualWield() and true or nil
     local sum, n = 0, 0
     for _, slot in ipairs(D.SlotOrder) do
         local link = equippedLink(slot)
@@ -1180,6 +1193,113 @@ function G.Snapshot()
         lastDuraBucket = bucket
         if ns.RefreshUI then ns.RefreshUI("DURABILITY") end
     end
+end
+
+----------------------------------------------------------------------
+-- Upgrades for your other characters
+----------------------------------------------------------------------
+-- Gear you can trade (not soulbound) that one of your other characters on
+-- this realm and faction would wear: worth mailing rather than selling.
+-- Judged against what they wore at their last login, with their role, armor
+-- type and weapon skills (saved by G.Snapshot). A character who hasn't
+-- logged in since then has none saved yet and isn't checked.
+-- Only gear they can wear now or within ALT_AHEAD levels; armor below
+-- their type, or a weapon they haven't trained, never counts.
+-- Returns the best { char, key, label, slot, delta, pct, size, req } or nil.
+local ALT_AHEAD = 3
+local RELIC_CLASS = { [7] = "PALADIN", [8] = "DRUID", [9] = "SHAMAN" }   -- libram, idol, totem
+local OFFHANDS = { INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true }
+local function altWears(c, classID, sub, equipLoc)
+    if classID == 4 then
+        if sub >= 1 and sub <= 4 and equipLoc ~= "INVTYPE_CLOAK" then
+            return sub <= (c.armorBest or 1) and sub >= (c.armorFloor or 1)
+        end
+        if sub == 6 then return c.shield == true end
+        if RELIC_CLASS[sub] then return RELIC_CLASS[sub] == c.class end
+        return true
+    end
+    return classID == 2 and c.weapons ~= nil and c.weapons[sub] == true
+end
+-- "Classes: Priest, Mage" on the tooltip: who may wear it (nil: anyone).
+local function classLine(link)
+    for _, l in ipairs((C.TooltipLines(link))) do
+        local who = l:match("^Classes: (.+)$")
+        if who then return who end
+    end
+end
+-- How much better the item is for one character: { delta, pct, size, slot },
+-- or nil; plus whether its details had loaded.
+local function altGain(c, link, equipLoc, slots, id)
+    local function at(s) local g = c.gear[s] return g and g.score or 0, g and g.link end
+    local cur, slot
+    if equipLoc == "INVTYPE_2HWEAPON" then
+        cur, slot = at(16) + at(17), 16
+    else
+        local _, mh = at(16)
+        if mh and OFFHANDS[equipLoc] and select(9, C.GetItemInfo(mh)) == "INVTYPE_2HWEAPON" then return nil, true end
+        for _, s in ipairs(slots) do
+            if not (s == 17 and equipLoc == "INVTYPE_WEAPON" and not c.dualWield) then
+                local sc, l = at(s)
+                if l and C.ItemID(l) == id then return nil, true end   -- they wear one already
+                if cur == nil or sc < cur then cur, slot = sc, s end
+            end
+        end
+    end
+    if not slot then return nil, true end
+    local weights = (D.Weights[c.class] and D.Weights[c.class][c.role]) or D.Weights.GENERIC[c.role] or D.Weights.GENERIC.dps
+    local new, complete = G.Score(link, weights, c.class)
+    local delta = new - cur
+    local pct = cur > 0 and (delta / cur * 100) or nil
+    -- Sized like your own upgrades: against the larger of their item and
+    -- their average armor slot.
+    local total, n = 0, 0
+    for s, g in pairs(c.gear) do
+        if s ~= 16 and s ~= 17 and s ~= 18 and (g.score or 0) > 0 then total, n = total + g.score, n + 1 end
+    end
+    local base = math.max(cur, n > 0 and total / n or 0)
+    local size = base > 0 and (delta / base * 100) or nil
+    if G.EffectText(link) then pct, size = nil, nil end   -- an effect the score can't value
+    if delta <= G.UPGRADE_MIN or (pct and pct < 1) then return nil, complete end
+    return { delta = delta, pct = pct, size = size, slot = slot }, complete
+end
+
+local function altCheck(link)
+    local _, _, _, _, req, _, _, _, equipLoc, _, _, classID, sub = C.GetItemInfo(link)
+    local slots = equipLoc and D.EquipSlots[equipLoc]
+    if not (slots and (classID == 2 or classID == 4)) then return nil, true end
+    local me, id = ns.char, C.ItemID(link)
+    local classes   -- "Classes: ..." (read once, only if someone could wear it)
+    local best, done = nil, true
+    for key, c in pairs(ns.db.chars or {}) do
+        if type(c) == "table" and c ~= me and c.role and c.class and c.gear
+            and (not (me.realm and c.realm) or c.realm == me.realm)
+            and (not (me.faction and c.faction) or c.faction == me.faction)
+            and (req or 0) <= (c.level or 0) + ALT_AHEAD
+            and altWears(c, classID, sub or 0, equipLoc) then
+            if classes == nil then classes = classLine(link) or false end
+            local className = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[c.class] or c.class
+            if not classes or classes:find(className, 1, true) then
+                local gain, complete = altGain(c, link, equipLoc, slots, id)
+                if not complete then done = false end
+                if gain and (not best or (gain.size or 0) > (best.size or 0)
+                             or (gain.size == best.size and gain.delta > best.delta)) then
+                    gain.char, gain.key, gain.label = c, key, ns.CharLabel(c, key)
+                    gain.req = (req or 0) > (c.level or 0) and req or nil
+                    best = gain
+                end
+            end
+        end
+    end
+    return best, done
+end
+function G.AltUpgrade(link)
+    if not (link and ns.char and ns.db and ns.db.chars) then return end
+    local k = ns.ItemKey(link)
+    local hit = altCache:Get(k)
+    if hit ~= nil then return hit or nil end
+    local best, done = altCheck(link)
+    if done and C.GetItemInfo(link) then altCache:Set(k, best or false) end
+    return best
 end
 
 -- Upgrades sitting in your bags (from the bag snapshot).

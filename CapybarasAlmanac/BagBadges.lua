@@ -6,6 +6,7 @@
 --   auctioneer   sell on the auction house
 --   swirl        disenchant
 --   lock         on your keep list
+--   mailbox      an upgrade for another of your characters: mail it
 local _, ns = ...
 local BB = {}
 local slotLines   -- defined below
@@ -20,6 +21,7 @@ local ICON = {
     AH = "Interface\\Minimap\\Tracking\\Auctioneer",
     DE = "Interface\\Buttons\\UI-GroupLoot-DE-Up",   -- the group-loot Disenchant glyph
     KEPT = "Interface\\LFGFrame\\UI-LFG-ICON-LOCK",
+    MAIL = "Interface\\Minimap\\Tracking\\Mailbox",
 }
 
 -- The badge icon: WoW's green upgrade arrow (as its own bags show) for
@@ -57,6 +59,7 @@ local function kindFor(item, level)
         local req = item.link and select(5, ns.C.GetItemInfo(item.link)) or 0
         if req <= level then return "UPGRADE" end
     end
+    if a.mailGear then return "MAIL", a.reason:gsub("^%l", string.upper) .. "." end
     if a.kept then return "KEPT" end
     if a.action == "VENDOR" or a.action == "AH" or a.action == "DE" then return a.action end
 end
@@ -72,8 +75,8 @@ worker:SetScript("OnUpdate", function(self)
         local item = queue[qi]
         -- Remember which item the badge is for, so a sorted or emptied slot
         -- never shows another item's badge.
-        local kind = kindFor(item, level)
-        fresh[key(item.bag, item.slot)] = kind and { kind = kind, link = item.link } or nil
+        local kind, tip = kindFor(item, level)
+        fresh[key(item.bag, item.slot)] = kind and { kind = kind, link = item.link, tip = tip } or nil
     end
     if qi >= #queue then
         advice = fresh
@@ -149,7 +152,7 @@ paint = function(button, bag, slot)
     local TIP = { UPGRADE = "An upgrade for you: equip it.", VENDOR = "Sell this to a vendor.",
                   AH = "Sell this on the auction house.", DE = "Worth more disenchanted.", KEPT = "On your keep list." }
     local TAB = { VENDOR = "VENDOR", AH = "AH", DE = "DE", KEPT = "KeepList" }
-    t.tip, t.page, t.tab = TIP[kind], (kind == "UPGRADE") and "Gear" or "Bags", TAB[kind]
+    t.tip, t.page, t.tab = entry.tip or TIP[kind], (kind == "UPGRADE") and "Gear" or "Bags", TAB[kind]
     t:Show()
 end
 

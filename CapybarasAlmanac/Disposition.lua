@@ -545,6 +545,16 @@ evaluate = function(item)
             local when = cmp.note and (" (" .. cmp.note .. ")") or ""
             return decide("KEEP", (cmp.pct and ("upgrade " .. ns.Gear.UpText(cmp)) or "an upgrade") .. when)
         end
+        -- Not for you, but tradeable: one of your other characters may wear
+        -- it. (Your own bags only; not loot or auctions you're looking at.)
+        local up = not owner and not item.bound and not item.notOwned and ns.Gear.AltUpgrade and ns.Gear.AltUpgrade(a.link)
+        if up then
+            a.mailGear = up
+            local size = ns.Gear.SizeWord(up)
+            local slot = (ns.Gear.SlotLabel(up.slot, a.link) or "gear"):lower()
+            local what = (size and ("a " .. size:lower() .. " upgrade") or "an upgrade") .. " for their " .. slot
+            return decide("KEEP", "mail it to " .. up.label .. ": " .. what .. (up.req and (" at level " .. up.req) or ""))
+        end
     end
     -- Moonsilver Blade (Paladin quest chain): weaker than most two-handers,
     -- but its light only hits "certain enchanted targets", likely a later step.

@@ -7,6 +7,7 @@
 - Mining, Herbalism and Skinning no longer say a rank "unlocks at level 20/35": in Forever they have no level limit. Cooking, Fishing and First Aid Artisan now say they need skill 225.
 
 **Gear**
+- Tradeable gear (not soulbound) that you can't use, or that isn't better for you, is now checked against your other characters on the same realm and faction. If one of them would wear it, the bags, the item's tooltip and its bag badge (a mailbox) say to mail it to them, for example "Mail it to Peaches Foryouandme (Paladin 29): a big upgrade for their hands". It only counts gear they can wear now or within 3 levels, of their armor type, in a weapon type they've trained, using what they wore at their last login. Log each character in once so the addon learns their role and skills.
 - Lighter: when the game briefly forgets your weapon's name (it does after loading screens), the addon no longer re-reads every item's stats.
 - The Gear page works out an upgrade's stat details when you open its row, not for every row while drawing.
 - No stutter on the Gear page right after logging in or switching characters: "What to chase" shows last session's list with the numbers saved with it, instead of re-reading every item's tooltip (up to 160 ms in one frame).
