@@ -17,6 +17,9 @@
 
 **Quests**
 - A quest you can't pick up yet now says where its chain really starts. For example, Earthen Echo used to send you to Bashana Runetotem in Thunder Bluff, who has nothing for you until you've done Elder Knowledge. Now it says to loot a Titan Relic from the Relic Guardian in Excavation Site: Wetlands, which starts Elder Knowledge. The map pin no longer points at a quest giver who has nothing for you yet.
+- New "Worth doing" tab on the Quests page, and the best one on Overview: quests whose reward isn't gear but is worth having. That means a bag bigger than your smallest one, a recipe for a profession you have and haven't learned (within reach of your skill), or a handy item like the Cozy Sleeping Bag, each with where its chain starts. The list of bag and recipe rewards comes from WoW: Forever's own quest data.
+- Dungeon suggestions now say how many of the dungeon's quests you can pick up first, and their details list each one and where to get it. The Quests page lists the quests for dungeons at your level and a little above.
+- When a dungeon is a few levels away and one of its quests is a chain, Overview's "Coming up" says to start the chain now, naming its first step and where it starts, with a map pin.
 - Fixed: a quest that needs any one of several earlier quests no longer says you still have to do the first of them when you've done another.
 
 **Overview and Money**

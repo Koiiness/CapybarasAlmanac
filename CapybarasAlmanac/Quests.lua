@@ -338,3 +338,98 @@ local function checkLog()
     ns:Fire("QUESTS_CHANGED")
 end
 ns:On("QUEST_LOG_UPDATE", function() ns:Debounce("questlog", 1, checkLog) end)
+
+----------------------------------------------------------------------
+-- Worth doing: quests (and chains) whose reward isn't armor or a weapon
+-- but is worth having: a bag bigger than one you carry, a recipe for a
+-- profession you have and haven't learned, a handy item you don't own.
+-- Candidates come from QuestDB.Extras; this decides whether each is good
+-- for you, which needs the item's details (asked for when missing).
+-- Returns a list of { item, link, quest = QuestDB.Info, kind, why, score }.
+----------------------------------------------------------------------
+local RECIPE_PROF = { [1] = "Leatherworking", [2] = "Tailoring", [3] = "Engineering", [4] = "Blacksmithing",
+                      [5] = "Cooking", [6] = "Alchemy", [7] = "First Aid", [8] = "Enchanting", [9] = "Fishing", [10] = "Jewelcrafting" }
+-- The skill a recipe needs, from its tooltip ("Requires Blacksmithing (125)").
+local function recipeSkill(link, prof)
+    for _, line in ipairs((C.TooltipLines(link))) do
+        local n = line:match("^Requires " .. prof .. " %((%d+)%)")
+        if n then return tonumber(n) end
+    end
+end
+-- A handy item's own words: its first "Use:" line.
+local function useText(link)
+    for _, line in ipairs((C.TooltipLines(link))) do
+        local u = line:match("^Use: (.+)")
+        if u then return u end
+    end
+end
+function Q.WorthDoing()
+    local QD = ns.QuestDB
+    if not (QD and QD.Has and QD.Has() and QD.Extras) then return {} end
+    local out = {}
+    local level = UnitLevel("player")
+    local count = (C_Item and C_Item.GetItemCount) or GetItemCount
+    for _, e in ipairs(QD.Extras()) do
+        local name, link, _, _, _, _, _, _, _, _, _, classID, subclassID = C.GetItemInfo(e.item)
+        if not name then
+            C.RequestLoad(e.item)
+        elseif not (count and count(e.item, true) > 0) then
+            local why, score
+            if e.kind == "bag" and classID == 1 and (subclassID or 0) == 0 then
+                -- Bigger than one you carry (or a free bag slot): worth the quest.
+                local DS = ns.Disposition
+                local slots = DS.BagSlots(link)
+                local smallest, free = DS.SmallestEquippedBag()
+                if slots and (free or (smallest and slots > smallest)) then
+                    why = free and string.format("a %d-slot bag for your empty bag slot", slots)
+                        or string.format("a %d-slot bag, bigger than your %d-slot one", slots, smallest)
+                    score = 30 + slots
+                end
+            elseif e.kind == "recipe" and classID == 9 then
+                local prof = RECIPE_PROF[subclassID]
+                local PR = ns.Professions
+                local rank = prof and PR.Rank(prof)
+                local recipe = name:match("^[^:]+:%s*(.+)$") or name
+                local r = rank and PR.Recipe(prof, recipe)
+                if rank and not (r and r.learned ~= false) then
+                    local skill = recipeSkill(link, prof)
+                    -- Within reach of your skill (you'll get there by the time it's done).
+                    if not skill or skill <= rank + 50 then
+                        why = string.format("a %s recipe%s", prof, skill and string.format(" (needs %d, you're %d)", skill, rank) or "")
+                        score = 20 - math.max(0, (skill or rank) - rank) / 10
+                    end
+                end
+            elseif e.kind == "handy" then
+                local use = useText(link)
+                why = use and ("Use: " .. use) or "a handy item"
+                score = 10
+            end
+            if why then
+                local ok, info = pcall(QD.Info, e.quest)
+                if ok and info then
+                    out[#out + 1] = { item = e.item, link = link, kind = e.kind, why = why, score = score, quest = info,
+                                      soon = (info.req or 0) > level }
+                end
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.soon ~= b.soon then return not a.soon end
+        if a.score ~= b.score then return a.score > b.score end
+        return (a.quest.level or 0) < (b.quest.level or 0)
+    end)
+    return out
+end
+
+-- Where to go for a quest, in a few words: where its chain starts when an
+-- earlier quest is missing, else who gives it and where.
+function Q.WhereToStart(info)
+    if not info then return end
+    if info.inLog then return "in your quest log" end
+    if info.needs then
+        return "start " .. info.needs .. (info.first and info.first.how and (": " .. info.first.how) or " first")
+    end
+    -- (QuestDB's wording also covers quests that start from an item or object.)
+    local how = ns.QuestDB.StartText and ns.QuestDB.StartText(info.id)
+    return how or ((info.starter and ("from " .. info.starter) or "") .. (info.zone and (" in " .. info.zone) or ""))
+end

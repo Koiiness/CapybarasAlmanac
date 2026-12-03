@@ -139,6 +139,82 @@ function QD.FirstStep(qid)
     return { id = id, name = L.Quest.name(id) or ("quest " .. id), how = how, spot = spot }
 end
 
+-- Is the quest's giver friendly to you (or not an NPC)?
+local function friendlyStart(qid)
+    local L = _G.LibQuestieDB
+    local ok, who = pcall(L.Quest.startedBy, qid)
+    local npc = ok and type(who) == "table" and who[1] and who[1][1]
+    if not (npc and L.Npc.friendlyToFaction) then return true end
+    local mine = UnitFactionGroup("player") == "Horde" and "H" or "A"
+    local okF, f = pcall(L.Npc.friendlyToFaction, npc)
+    return not okF or f == nil or f:find(mine, 1, true) ~= nil
+end
+
+-- Quests worth doing for a reward that isn't armor or a weapon: a bag, a
+-- recipe, a handy item (D.QuestExtras). Only quests you can take now or
+-- within a couple of levels, that you haven't done, from a friendly giver.
+-- Returns a list of { item, quest, kind = "bag" | "recipe" | "handy" }.
+-- (Whether the reward is good for you, a bigger bag or a recipe for your
+-- profession, is Quests.WorthDoing's call: it needs the item's details.)
+local extrasCache, dungeonCache = nil, {}
+function QD.ClearQuestCaches() extrasCache = nil wipe(dungeonCache) end
+function QD.Extras()
+    if extrasCache then return extrasCache end
+    local X = ns.Data.QuestExtras
+    if not (X and QD.Has()) then return {} end
+    local L = _G.LibQuestieDB
+    local I, Q = L.Item, L.Quest
+    local level = UnitLevel("player")
+    local cm, rm = masks()
+    local out, seen = {}, {}
+    local function consider(id, kind)
+        local ok, quests = pcall(I.questRewards, id)
+        for _, q in ipairs(ok and type(quests) == "table" and quests or {}) do
+            local ql, req = Q.questLevel(q) or 0, Q.requiredLevel(q) or 0
+            if not seen[q .. ":" .. id] and req <= level + 2 and ql <= level + 5 and ql >= level - 15
+                and QD.Available(q, cm, rm) and friendlyStart(q) then
+                seen[q .. ":" .. id] = true
+                out[#out + 1] = { item = id, quest = q, kind = kind, level = ql, req = req }
+            end
+        end
+    end
+    for _, id in ipairs(X.bags or {}) do consider(id, "bag") end
+    for _, id in ipairs(X.recipes or {}) do consider(id, "recipe") end
+    for _, id in ipairs(X.handy or {}) do consider(id, "handy") end
+    extrasCache = out
+    return out
+end
+
+-- A dungeon's quests you can still do (from the zone scan): a list of
+-- QD.Info tables, ones in your log first, then by level. Empty until the
+-- zone scan has run.
+local function normName(n) return (n or ""):lower():gsub("^the ", ""):gsub("[^%a]", "") end
+function QD.DungeonQuests(dungeon)
+    if not (dungeon and QD.dungeonQuestIDs) then return {} end
+    local key = normName(dungeon)
+    if dungeonCache[key] then return dungeonCache[key] end
+    local out = {}
+    for name, ids in pairs(QD.dungeonQuestIDs) do
+        local k = normName(name)
+        -- (The same dungeon, or one of its wings: "Scarlet Monastery - Library".)
+        if k == key or (#key > 4 and k:find(key, 1, true) == 1) or (#k > 4 and key:find(k, 1, true) == 1) then
+            for _, q in ipairs(ids) do
+                local ok, info = pcall(QD.Info, q)
+                if ok and info and not completed(q) then out[#out + 1] = info end
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        if (a.inLog and true or false) ~= (b.inLog and true or false) then return a.inLog and true or false end
+        if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
+        return a.name < b.name
+    end)
+    dungeonCache[key] = out
+    return out
+end
+-- How a quest starts, for display: "from X in Zone", or how its item starts it.
+function QD.StartText(qid) return (startHow(qid)) end
+
 -- Display details for a quest: name, levels, where it starts, prerequisites.
 local infoCache = {}
 function QD.Info(qid)
@@ -402,9 +478,27 @@ function QD.StartZoneScan()
     local myFaction = faction == "Horde" and "H" or "A"
     local cm, rm = masks()
     local byZone = {}
+    -- Dungeon quests (QuestieDB files them under the dungeon): kept apart, for
+    -- the dungeon suggestions, from a little below your level to well above
+    -- it (a chain for a dungeon is worth starting early).
+    local byDungeon, dungeonOf = {}, {}
+    local function dungeonName(zone)
+        local d = dungeonOf[zone]
+        if d == nil then
+            local name = areaName(zone)
+            d = (name and ns.Research and ns.Research.IsDungeon and ns.Research.IsDungeon(name)) and name or false
+            dungeonOf[zone] = d
+        end
+        return d
+    end
     -- Worth doing now: not gray, not more than 3 levels above you, one you
     -- can take and haven't done, and not already in your log.
     local function consider(q, ql, req, zone)
+        local dn = ql >= level - 5 and ql <= level + 12 and dungeonName(zone)
+        if dn and QD.Available(q, cm, rm) then
+            byDungeon[dn] = byDungeon[dn] or {}
+            table.insert(byDungeon[dn], q)
+        end
         if not (ql >= level - 3 and ql <= level + 3 and req <= level) then return end
         if QD.Available(q, cm, rm) then
             local inLog = C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(q)
@@ -431,6 +525,8 @@ function QD.StartZoneScan()
             return a.name < b.name
         end)
         QD.zones, QD.zonesStale = list, nil
+        QD.dungeonQuestIDs = byDungeon
+        if QD.ClearQuestCaches then QD.ClearQuestCaches() end
         if ns.RefreshUI then ns.RefreshUI("QUESTDB") end
     end
     -- Forever zone level ranges come from the same pass (levels of every quest
@@ -445,7 +541,8 @@ function QD.StartZoneScan()
     local saved = not levelsByZone and type(zones) == "table" and savedPart(zones[faction], key, math.max(1, level - 3), level + 3)
     if saved then
         local list = {}
-        unpackZones(saved.data, level - 3, level + 3, function(q, ql, req, zone) list[#list + 1] = { q, ql, req, zone } end)
+        -- (A little wider than the zones need: dungeon quests further ahead too.)
+        unpackZones(saved.data, level - 5, level + 12, function(q, ql, req, zone) list[#list + 1] = { q, ql, req, zone } end)
         sliced("background scan: zones (saved)", list, function(e) consider(e[1], e[2], e[3], e[4]) end, finish)
         return
     end
@@ -846,5 +943,6 @@ ns:On("PLAYER_LEVEL_UP", function()
     if QD.zones then QD.zonesStale = true end
     wipe(infoCache)
 end)
-ns:On("QUEST_TURNED_IN", function() wipe(infoCache) end)
-ns:On("QUEST_ACCEPTED", function() wipe(infoCache) end)
+ns:On("QUEST_TURNED_IN", function() wipe(infoCache) QD.ClearQuestCaches() end)
+ns:On("QUEST_ACCEPTED", function() wipe(infoCache) QD.ClearQuestCaches() end)
+ns:Listen("LEVEL_CHANGED", function() QD.ClearQuestCaches() end)

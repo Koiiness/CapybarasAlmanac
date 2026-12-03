@@ -293,6 +293,7 @@ end
 -- Page builder
 ----------------------------------------------------------------------
 local P = {}
+ns.PageKit = P   -- (for checking the addon: the tests read what pages draw)
 
 ----------------------------------------------------------------------
 -- Sections: each page splits into tabs (P.Section). Only the selected
@@ -1240,6 +1241,55 @@ function P.SetupChecklist()
     end
 end
 
+-- A quest (QuestDB.Info) as a row: what to do and where to start (the
+-- chain's first step when an earlier quest is missing), with a map pin.
+-- o: key, title, sub, right, link, why (first details line).
+local function questStartRow(info, o)
+    o = o or {}
+    local where = ns.Quests.WhereToStart(info)
+    local spot = function() return not info.inLog and ns.Pins.ForQuest(info.id) or nil end
+    local level = UnitLevel("player")
+    return { key = o.key or ("qs:" .. info.id), icon = (not o.link) and ICONS.Quest or nil, link = o.link,
+             title = o.title or ((info.inLog and "Finish " or "Pick up ") .. info.name
+                 .. (info.needs and color("f0a040", "  (do " .. info.needs .. " first)") or "")),
+             sub = o.sub or (where and color(GRAY, where)) or nil,
+             right = o.right or (((info.req or 0) > level) and color(WARN, "at level " .. info.req))
+                 or (info.level and color(GRAY, "level " .. info.level)) or nil,
+             more = function()
+                 local lines = { o.why }
+                 if info.needs and info.first and info.first.how then
+                     lines[#lines + 1] = color("ffd100", "Start with " .. info.needs .. ": ") .. info.first.how
+                 end
+                 local sp = spot()
+                 if sp then lines[#lines + 1] = ns.Pins.Directions(sp) end
+                 return lines
+             end,
+             actions = function()
+                 local sp = spot()
+                 return sp and { ns.Pins.Action(sp) } or nil
+             end }
+end
+-- A quest worth doing for its reward (Quests.WorthDoing) as a row.
+local function worthRow(w)
+    return questStartRow(w.quest, { key = "worth:" .. w.item .. ":" .. w.quest.id, link = w.link,
+        sub = color(GREEN, w.why) .. "\n" .. color(GRAY, ns.Quests.WhereToStart(w.quest) or ""),
+        why = (w.link or "") .. color(GRAY, "  (the reward)") })
+end
+-- A dungeon's quests you can still do, one line each, for its row's details.
+local function dungeonQuestLines(name, max)
+    local QDx = ns.QuestDB
+    local list = (QDx and QDx.DungeonQuests) and QDx.DungeonQuests(name) or {}
+    local lines = {}
+    max = max or 6
+    for i = 1, math.min(max, #list) do
+        local q = list[i]
+        lines[#lines + 1] = color("ffd100", q.name) .. color(GRAY, " [" .. (q.level or "?") .. "]"
+            .. (((q.req or 0) > UnitLevel("player")) and (" at level " .. q.req) or "") .. ": " .. (ns.Quests.WhereToStart(q) or ""))
+    end
+    if #list > max then lines[#lines + 1] = color(GRAY, "and " .. (#list - max) .. " more on the Quests page, Worth doing") end
+    return lines, list
+end
+
 pages.Overview = function()
     local c = ns.char
     local s = ns.Quests.XPStats()
@@ -1381,11 +1431,19 @@ pages.Overview = function()
         local bits = {}
         if d.lo then bits[#bits + 1] = ns.LevelRange(d.lo, d.hi) end
         if d.below then bits[#bits + 1] = "quick run, no XP" end
+        -- Its quests: picked up before you go in (the details say where).
+        local qLines, qList = dungeonQuestLines(d.name)
+        local qBit = #qList > 0 and color("ffd100", string.format("\n%d quest%s for it: pick %s up first", #qList, #qList > 1 and "s" or "", #qList > 1 and "them" or "it")) or ""
         return { key = "d:" .. d.name, icon = ICONS.Dungeon, title = "Run " .. d.name,
-                 sub = sub or (string.format("%d upgrade%s: ", #d.items, #d.items > 1 and "s" or "") .. upgradeList(d.items, 3)
-                     .. (#bits > 0 and color(GRAY, "  ·  " .. table.concat(bits, " · ")) or "") .. color(WARN, "  ·  bring a group")),
+                 sub = (sub or (string.format("%d upgrade%s: ", #d.items, #d.items > 1 and "s" or "") .. upgradeList(d.items, 3)
+                     .. (#bits > 0 and color(GRAY, "  ·  " .. table.concat(bits, " · ")) or "") .. color(WARN, "  ·  bring a group"))) .. qBit,
                  right = d.when == "soon" and color(GRAY, "in " .. d.inLevels .. " level" .. (d.inLevels > 1 and "s" or "")) or nil,
-                 more = function() local sp = ns.Pins.ForDungeon(d.name) return sp and ns.Pins.Directions(sp) or "Entrance location not known yet." end,
+                 more = function()
+                     local sp = ns.Pins.ForDungeon(d.name)
+                     local lines = { sp and ns.Pins.Directions(sp) or "Entrance location not known yet." }
+                     for _, l in ipairs(qLines) do lines[#lines + 1] = l end
+                     return lines
+                 end,
                  actions = function()
                      local a = {}
                      local sp = ns.Pins.ForDungeon(d.name)
@@ -1463,6 +1521,40 @@ pages.Overview = function()
     for _, d in ipairs(belowRows) do
         if shownD >= maxD then break end
         adv[#adv + 1] = dungeonRow(d) shownD = shownD + 1
+    end
+    -- A quest worth doing for a bag, a recipe or a handy item (the best one;
+    -- the rest are on the Quests page). One you can take soon goes under Coming up.
+    do
+        local worth = ns.Quests.WorthDoing()
+        for _, w in ipairs(worth) do
+            if not w.soon then adv[#adv + 1] = worthRow(w) break end
+        end
+        for _, w in ipairs(worth) do
+            if w.soon then soon[#soon + 1] = worthRow(w) break end
+        end
+    end
+    -- A dungeon coming up whose quest is a chain: start it now, well before
+    -- you go (its first step may be far from the dungeon).
+    do
+        local started, n = {}, 0
+        for _, d in ipairs(ns.Research.Dungeons()) do
+            if n >= 2 then break end
+            local ahead = d.lo and (d.lo - level) or nil
+            if not d.raid and ahead and ahead >= 1 and ahead <= 8 and (not d.faction or d.faction == faction) then
+                local _, list = dungeonQuestLines(d.name)
+                for _, q in ipairs(list) do
+                    local f = q.first
+                    local ok, fi = pcall(ns.QuestDB.Info, f and f.id)
+                    if f and not q.inLog and not started[f.id] and ok and fi and (fi.req or 0) <= level and n < 2 then
+                        started[f.id], n = true, n + 1
+                        soon[#soon + 1] = questStartRow(q, { key = "early:" .. q.id,
+                            title = "Start early for " .. d.name .. ": " .. f.name,
+                            sub = color(GRAY, (f.how or "") .. "  ·  leads to " .. q.name),
+                            right = color(GRAY, "in " .. ahead .. " level" .. (ahead > 1 and "s" or "")) })
+                    end
+                end
+            end
+        end
     end
 
     -- In town ---------------------------------------------------------
@@ -2920,6 +3012,39 @@ pages.Quests = function()
                 end or nil,
                 actions = q.questID and { { label = "Show on map", kind = "primary", onClick = function() ns.Pins.TrackQuest(q.questID, q.complete) end } } or nil })
     end
+    -- Worth doing: quests for a bag, a recipe or a handy item, and the
+    -- quests for dungeons at (or a little above) your level.
+    P.Section("Worth", "Worth doing", 2.5)
+    do
+        local worth = ns.Quests.WorthDoing()
+        P.SubHeader("Rewards worth having")
+        if #worth == 0 then
+            P.Note("No quest near your level rewards a bigger bag, a recipe for your professions or a handy item you don't have.", GRAY)
+        end
+        for i, w in ipairs(worth) do
+            if i > 8 then break end
+            P.Row(worthRow(w))
+        end
+        local level = UnitLevel("player")
+        local faction = UnitFactionGroup("player")
+        local any = false
+        for _, d in ipairs(ns.Research.Dungeons()) do
+            if not d.raid and d.lo and (not d.faction or d.faction == faction)
+                and (ns.Research.DungeonNow(d.lo, d.hi, false, level) or (d.lo > level and d.lo - level <= 8)) then
+                local _, list = dungeonQuestLines(d.name)
+                if #list > 0 then
+                    if not any then P.SubHeader("Dungeon quests") any = true end
+                    P.Note(color("ffd100", d.name) .. color(GRAY, "  ·  " .. ns.LevelRange(d.lo, d.hi)
+                        .. ((d.lo > level) and ("  ·  in " .. (d.lo - level) .. " level" .. ((d.lo - level) > 1 and "s" or "")) or "")))
+                    for i, q in ipairs(list) do
+                        if i > 5 then break end
+                        P.Row(questStartRow(q))
+                    end
+                end
+            end
+        end
+    end
+
     P.Section("Zones", "Zones", 3)
     local zones = ns.Quests.ZoneList()
     if #zones == 0 then
@@ -4335,6 +4460,8 @@ do
         wrap(ns.Mats, "Source", "Mats.Source")
         wrap(ns.QuestDB, "PatternSources", "QuestDB.PatternSources")
         wrap(ns.QuestDB, "PatternFavor", "QuestDB.PatternFavor")
+        wrap(ns.Quests, "WorthDoing", "Quests.WorthDoing")
+        wrap(ns.QuestDB, "DungeonQuests", "QuestDB.DungeonQuests")
         wrap(ns.Professions, "Verdict", "Professions.Verdict")
         wrap(ns.Professions, "TrainerTiers", "Professions.TrainerTiers")
         wrap(ns.ProfessionPanel, "SelectedText", "ProfessionPanel.SelectedText")

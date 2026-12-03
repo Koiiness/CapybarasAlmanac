@@ -1,0 +1,24 @@
+local _, ns = ...
+local D = ns.Data
+-- Quest rewards worth doing a quest (or a chain) for that aren't armor or
+-- weapons: bags and profession recipes, from WoW: Forever's own quest data
+-- (QuestieDB_Forever: items whose class is container or recipe and that a
+-- quest rewards). Generated, 27 bags and 76 recipes; which quest, whether you
+-- can take it and how good it is for you are worked out in game.
+D.QuestExtras = {
+    bags = {
+        918, 1537, 1729, 2082, 3343, 3352, 9587, 10959, 11324, 11845, 19291, 22243, 22244, 22679, 221498,
+        226697, 256935, 270017, 276891, 276892, 277200, 277332, 277977, 279936, 279939, 280088, 282286,
+    },
+    recipes = {
+        728, 2697, 2699, 2701, 2889, 3609, 3678, 3679, 3680, 3681, 3682, 3683, 3734, 3735, 3736, 3737, 4597,
+        4609, 4624, 5083, 5482, 5486, 5487, 6476, 6672, 6710, 6735, 7978, 7979, 7980, 7981, 7982, 7983, 7984,
+        7985, 8403, 8404, 8405, 8406, 8407, 8408, 9367, 10463, 12687, 12688, 12690, 12696, 12699, 12700,
+        12701, 12705, 12715, 12725, 12726, 12727, 12821, 12824, 12825, 18160, 18592, 21025, 21722, 21723,
+        21737, 21738, 249489, 254124, 255729, 263511, 263513, 264233, 269903, 274972, 277470, 277673, 277716,
+    },
+    -- Handy items, picked by hand (what each does comes from its tooltip).
+    handy = {
+        211527,   -- Cozy Sleeping Bag ("This Must Be The Place")
+    },
+}
