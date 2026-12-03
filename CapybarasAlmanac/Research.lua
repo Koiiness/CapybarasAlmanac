@@ -1315,7 +1315,7 @@ trySaved = function()
     savedCheckedAt = now
     local store = ns.db.lastGear
     local e = type(store) == "table" and store.v == LASTGEAR_VERSION and store[ns:CharKey()]
-    if type(e) ~= "table" or type(e.list) ~= "table" or type(e.sig) ~= "string" then return end
+    if type(e) ~= "table" or type(e.list) ~= "table" or type(e.sig) ~= "string" or #e.list == 0 then return end
     local sig = R.GearSig()
     if e.sig ~= sig then return end
     local memo = {}
@@ -1356,7 +1356,9 @@ saveLastGear = function(sig)
             list[#list + 1] = { n = table.concat(n, ","), link = f.link, src = src }
         end
     end
-    lastGearStore()[ns:CharKey()] = { sig = sig, t = time(), list = list }
+    -- (Nothing found isn't worth showing next login: it would read as
+    -- "nothing to chase" before this session's research has looked.)
+    lastGearStore()[ns:CharKey()] = #list > 0 and { sig = sig, t = time(), list = list } or nil
 end
 R.SaveLastGear = saveLastGear
 -- Gear, spec or level changed: the saved answer goes if it no longer fits
@@ -1741,12 +1743,23 @@ function R.Describe(entry, form, opts)
     return R.KindLabel[s.kind] .. ": " .. text .. req, detail
 end
 
--- Gear sources the addon can't see at all because an add-on isn't
--- installed: { "dungeon drops (AtlasLoot Classic Forever)", ... }.
+-- Gear sources the addon can't see at all: an add-on not installed, or
+-- installed but not usable (AtlasLoot's dungeon module turned off,
+-- QuestieDB unreadable). { { what = "dungeon drops", fix = "install
+-- AtlasLoot Classic Forever" }, ... }. (Questie still reading isn't missing.)
 function R.MissingSources()
     local out = {}
-    if not R.HasAtlasLoot() then out[#out + 1] = "dungeon drops (AtlasLoot Classic Forever)" end
-    if not (ns.QuestDB and ns.QuestDB.Has()) then out[#out + 1] = "quest rewards (Questie)" end
+    if not R.HasAtlasLoot() then
+        out[#out + 1] = { what = "dungeon drops", fix = "install AtlasLoot Classic Forever" }
+    elseif not R.atlas and R.atlasStatus ~= "not installed" and not R.atlasStatus:find("^reading") then
+        out[#out + 1] = { what = "dungeon drops", fix = "AtlasLoot: " .. R.atlasStatus }
+    end
+    local QD = ns.QuestDB
+    if not (QD and QD.Has()) then
+        out[#out + 1] = { what = "quest rewards", fix = "install Questie" }
+    elseif not QD.rewards and QD.status and QD.status:find("^couldn't") then
+        out[#out + 1] = { what = "quest rewards", fix = "Questie: " .. QD.status }
+    end
     return out
 end
 
