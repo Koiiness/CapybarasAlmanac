@@ -173,6 +173,18 @@ check("only library books are recorded", ns.db.bookSpots[96260] is None)
 a = ns.Disposition.Evaluate(L.table_from(dict(id=209848, link="|cffffffff|Hitem:209848::|h[Goaz Scrolls]|h|r", count=1, bound=True)))
 print("   advice:", a and a.action, a and a.reason)
 check("a library book's advice: bring it to the librarian, and how many more", a and a.action == "KEEP" and "library book" in a.reason and "Owen Thadd" in a.reason and "more for" in a.reason)
+# Alliance: the same book goes to Garion Wendell in Stormwind.
+L.execute("""
+_OLD_FG, _OLD_NN, _OLD_NS, _OLD_GA = UnitFactionGroup, LibQuestieDB.Npc.name, LibQuestieDB.Npc.spawns, C_Map.GetAreaInfo
+UnitFactionGroup = function() return "Alliance", "Alliance" end
+LibQuestieDB.Npc.name = function(n) if n == 211033 then return "Garion Wendell" end return _OLD_NN(n) end
+LibQuestieDB.Npc.spawns = function(n) if n == 211033 then return { [1519] = { { 48.9, 86.5 } } } end return _OLD_NS(n) end
+C_Map.GetAreaInfo = function(a) if a == 1519 then return "Stormwind City" end return _OLD_GA(a) end
+""")
+adv = ns.QuestDB.BookAdvice()
+print("   alliance:", adv)
+check("Alliance: bring books to Garion Wendell in Stormwind City", adv and "Garion Wendell in Stormwind City" in adv)
+L.execute("UnitFactionGroup, LibQuestieDB.Npc.name, LibQuestieDB.Npc.spawns, C_Map.GetAreaInfo = _OLD_FG, _OLD_NN, _OLD_NS, _OLD_GA")
 # On WoW: Forever you loot the book itself: that records it too.
 L.execute("LOOT_ITEM_SELF = 'You receive loot: %s.' C_Map.GetPlayerMapPosition = function() return { GetXY = function() return 0.596, 0.222 end } end")
 T.fire("CHAT_MSG_LOOT", "You receive loot: |cffffffff|Hitem:209843::::::::30:::::::|h[Nar'thalas Almanac, Vol. 74]|h|r.")
