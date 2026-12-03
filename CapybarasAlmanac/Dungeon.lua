@@ -14,7 +14,6 @@ local current
 -- (never "nothing here" from half an answer).
 local announcePending
 
-local function rgb(t) return t[1], t[2], t[3], t[4] or 1 end
 local function gray(s) return "|cff9a9ca3" .. s .. "|r" end
 local function rateText(r) return r and (ns.Research.FormatRate(r) .. " drop") or "drop chance unknown" end
 
@@ -144,7 +143,6 @@ function DG.Refresh(announce)
         return
     end
     local f = build()
-    local t = TH.Get()
     -- Light and see-through, so it doesn't cover the fight.
     TH.SkinTooltip(f, 0.82)
     f.edge:Hide()

@@ -1,7 +1,7 @@
 -- Quests: XP rate and time to level, quest log triage by difficulty,
 -- completed-quest XP, and zone suggestions for your level.
 local _, ns = ...
-local C, D = ns.C, ns.Data
+local C = ns.C
 local Q = {}
 ns.Quests = Q
 

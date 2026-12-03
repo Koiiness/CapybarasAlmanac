@@ -287,7 +287,7 @@ slotLines = function(self)
     end
     -- WoW rebuilds this tooltip several times a second: look it up once
     -- per slot until the badges are repainted.
-    local okB, best = true, nil
+    local okB, best = true
     local c = slotBest[id]
     if c and (c.best or GetTime() - c.t < 2) then
         best = c.best

@@ -375,7 +375,7 @@ local function readTalentTreesImpl()
     if not n or n == 0 then return end
     local trees = {}
     for t = 1, n do
-        local a, b, c, d, e = GetTalentTabInfo(t)
+        local a, b, c, _, e = GetTalentTabInfo(t)
         local name, points
         if type(a) == "number" then  -- (id, name, description, icon, pointsSpent, ...)
             name, points = b, e

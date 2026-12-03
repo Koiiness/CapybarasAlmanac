@@ -4,11 +4,12 @@
 std = "lua51"
 max_line_length = false
 
--- Style only: unused variables and arguments, shadowing, empty branches,
--- "not (a < b)". Kept off so the check stays about real mistakes: unknown
--- globals (typos), writing globals, values never set.
+-- Style only: unused arguments and loop variables, shadowing, empty
+-- branches, "not (a < b)". Kept off so the check stays about real mistakes:
+-- unknown globals (typos), writing globals, values never set, and unused
+-- code (variables, functions and values never read: 211, 231, 311 are on).
 ignore = {
-    "211", "212", "213", "231", "311", "411", "421", "431", "542", "581", "582",
+    "212", "213", "411", "421", "431", "542", "581", "582",
 }
 
 -- What the addon defines for WoW (saved data, slash commands, key bindings,

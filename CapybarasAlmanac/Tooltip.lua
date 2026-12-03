@@ -3,7 +3,6 @@
 local _, ns = ...
 local C = ns.C
 
-local ACCENT = { 0.5, 0.83, 1 }
 local GRAY = { 0.6, 0.6, 0.6 }
 
 local function bagItemFor(link)
@@ -60,8 +59,8 @@ local function addLines(tooltip, data)
     if ns.db.settings.altRecipes ~= false and type(title) == "string" and RECIPE_PREFIX[title:match("^(%a+): ") or ""] then
         local name = C.GetItemInfo(link)
         local recipeLink = name and name ~= title and recipeLinkFor(title, data, link)
-        local _, _, _, _, _, _, _, _, _, _, _, _, recipeSub, recipeBind
-        if recipeLink then _, _, _, _, _, _, _, _, _, _, _, _, recipeSub, recipeBind = C.GetItemInfo(recipeLink) end
+        local recipeSub, recipeBind
+        if recipeLink then recipeSub, recipeBind = select(13, C.GetItemInfo(recipeLink)) end
         if recipeLink then
             local ra = ns.Disposition.Evaluate({ id = C.ItemID(recipeLink), link = recipeLink, count = 1, notOwned = true,
                 bound = recipeBind == 1 or nil, atVendor = (tooltip == GameTooltip and MerchantFrame and MerchantFrame:IsShown()) or nil })

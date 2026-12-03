@@ -6,7 +6,7 @@
 -- Nothing is ever wiped: a later visit only adds spells the book is missing.
 --   ns.db.trainingDB[CLASS] = { t, by, spells = { ["Name~Rank"] = { name, rank, level, cost } } }
 --   ns.char.learned          = { ["Name~Rank"] = true }  what this character has bought
-local ADDON, ns = ...
+local _, ns = ...
 local T = {}
 ns.Training = T
 
@@ -409,8 +409,8 @@ buildUpcoming = function(upTo, fromLevel)
         end
         -- And what your spellbook says you have right now (no trainer visit needed):
         -- the same or a higher rank, or that exact rank's spell ID.
-        local okB, bookRanks, bookIds, sawRanks = pcall(ns.Gear.SpellbookRanks)
-        if not okB then bookRanks, bookIds, sawRanks = {}, {}, false end
+        local okB, bookRanks, bookIds = pcall(ns.Gear.SpellbookRanks)
+        if not okB then bookRanks, bookIds = {}, {} end
         -- Highest rank you have of each spell, by its spell IDs.
         local knownMax = {}
         local isKnown = IsPlayerSpell or IsSpellKnown
