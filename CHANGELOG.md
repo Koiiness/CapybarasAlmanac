@@ -3,6 +3,7 @@
 ## Unreleased
 
 **Quests**
+- New "Flight paths" tab on the Quests page: the flight paths this character hasn't learned yet, in this zone, safe to reach at your level, and later, nearest first, each with a map pin. Which you have comes from the game when you open a flight map (talk to any flight master once). Overview mentions an unlearned flight path in the zone you're in. Druid-only flights (Moonglade) only count for druids.
 - Library books: where you really find a book is recorded when you loot it (once for your account), and its row and map pin use that spot from then on. Questie's spot can be a hill above a cave: Secrets of the Dreamers is in the cave at the Wailing Caverns entrance (46, 36), not on the hill at (49, 33); its pin now goes there.
 - A library book's tooltip and bag advice say what it's for: "a library book: bring it to Owen Thadd in Undercity (6 more for Friend of the Library, a neck)", instead of just "quest item".
 - The Library tab lists each group's books nearest first, from where you're standing, and each row says how far it is ("~600 yd away"); books on another continent come last.

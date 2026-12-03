@@ -1309,6 +1309,31 @@ end
 local function libraryNext(handed)
     for _, st in ipairs(ns.QuestDB.LIBRARY_STEPS or {}) do if handed < st[1] then return st end end
 end
+-- How far, as the crow flies: "~600 yd away" (to the nearest 50; 100 past
+-- 1000), "right here", "other continent", or nil when unknown.
+local function awayText(e)
+    if e.dist then
+        local step = e.dist >= 1000 and 100 or 50
+        return e.dist < 60 and "right here" or string.format("~%d yd away", math.floor(e.dist / step + 0.5) * step)
+    end
+    if e.otherContinent then return "other continent" end
+end
+
+-- A flight master you haven't flown from yet (Pins.FlightPaths) as a row.
+local function flightRow(f, title)
+    local icon = UnitFactionGroup("player") == "Alliance" and "Interface\\Icons\\Ability_Mount_Gryphon_01"
+        or "Interface\\Icons\\Ability_Mount_Wyvern_01"
+    local away = awayText(f)
+    return { key = "fp:" .. f.name, icon = icon, title = title or ("Flight path: " .. f.name),
+             sub = color(GRAY, (f.zone or "?") .. string.format(" (%.0f, %.0f)", f.spot.x, f.spot.y) .. (away and ("  ·  " .. away) or "")),
+             right = (f.rank == 2 and color(GREEN, "in this zone")) or (f.lo and color(f.rank == 4 and WARN or GRAY, ns.LevelRange(f.lo, f.hi))) or nil,
+             more = function()
+                 return { "Talk to the flight master to learn the path: it's free, and you can fly there from then on.",
+                          ns.Pins.Directions(f.spot) }
+             end,
+             actions = function() return { ns.Pins.Action(f.spot) } end }
+end
+
 -- A library book (QuestDB.LibraryBooks) as a row: one to hand in, or where
 -- one lies, with a map pin.
 local BOOK_ICON = "Interface\\Icons\\INV_Misc_Book_09"
@@ -1325,14 +1350,7 @@ local function bookRow(b, lib)
     end
     local where = (b.zone or "?") .. string.format(" (%.0f, %.0f)", b.spot.x, b.spot.y)
         .. ((b.hint and b.hint ~= "") and (": " .. b.hint) or "")
-    -- How far, as the crow flies: "~600 yd away" (to the nearest 50; 100 past 1000).
-    local away
-    if b.dist then
-        local step = b.dist >= 1000 and 100 or 50
-        away = b.dist < 60 and "right here" or string.format("~%d yd away", math.floor(b.dist / step + 0.5) * step)
-    elseif b.otherContinent then
-        away = "other continent"
-    end
+    local away = awayText(b)
     return { key = "book:" .. b.id, icon = BOOK_ICON, title = "Library book: " .. b.name,
              sub = color(GRAY, where .. (away and ("  ·  " .. away) or "") .. (b.enemy and "  ·  enemy territory" or "")),
              right = b.here and color(GREEN, "in this zone") or (b.lo and color(GRAY, ns.LevelRange(b.lo, b.hi))) or nil,
@@ -1608,6 +1626,13 @@ pages.Overview = function()
         end
     end
     if book and book.rank == 2 then adv[#adv + 1] = bookRow(book, lib) end
+    -- A flight path in this zone you haven't learned (once the addon knows
+    -- which you have: a flight map opened on this character).
+    do
+        local okF, fp = pcall(ns.Pins.FlightPaths)
+        local f = okF and fp and fp.seen and fp.list[1]
+        if f and f.rank == 2 then adv[#adv + 1] = flightRow(f, "New flight path nearby: " .. f.name) end
+    end
     -- A dungeon coming up whose quest is a chain: start it now, well before
     -- you go (its first step may be far from the dungeon).
     do
@@ -3233,6 +3258,35 @@ pages.Quests = function()
                 end
             end
             if shown == 0 then P.Note("You've handed in every library book this character can reach.", GREEN) end
+        end
+    end
+
+    -- Flight paths you haven't learned: in this zone, safe to reach, later.
+    P.Section("Flights", "Flight paths", 2.8)
+    do
+        local okF, fp = pcall(ns.Pins.FlightPaths)
+        if not (okF and fp) then
+            if not missingNote("Flight paths need Questie: the addon can't see where flight masters are.", { ["quest rewards"] = true }) then
+                P.Note("Flight masters show here once Questie's WoW: Forever data has been read (a minute after logging in).", GRAY)
+            end
+        else
+            if not fp.seen then
+                P.Note("Talk to any flight master once so the addon knows which flight paths this character has. Until then, every one is listed.", WARN)
+            end
+            P.Row({ key = "fp:sum", icon = UnitFactionGroup("player") == "Alliance" and "Interface\\Icons\\Ability_Mount_Gryphon_01" or "Interface\\Icons\\Ability_Mount_Wyvern_01",
+                    title = fp.seen and (fp.known .. " of " .. fp.total .. " flight paths") or (fp.total .. " " .. UnitFactionGroup("player") .. " flight paths"),
+                    sub = color(GRAY, #fp.list > 0 and "Learning one is free: talk to its flight master. Nearest first; tap one for a map pin."
+                        or "You have every one.") })
+            local GROUPS = { [2] = "In this zone", [3] = "Safe to reach", [4] = "Later (higher-level zones)" }
+            for _, rank in ipairs({ 2, 3, 4 }) do
+                local any = false
+                for _, f in ipairs(fp.list) do
+                    if f.rank == rank then
+                        if not any then P.SubHeader(GROUPS[rank]) any = true end
+                        P.Row(flightRow(f))
+                    end
+                end
+            end
         end
     end
 

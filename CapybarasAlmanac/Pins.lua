@@ -215,6 +215,131 @@ end
 ns:Listen("READY", function() C_Timer.After(40, function() pcall(scanFlightMasters) end) end)
 
 ----------------------------------------------------------------------
+-- World positions: where a map spot is (continent, x, y in yards), so
+-- distances can be compared (Library books, flight paths). nil when the
+-- game can't say (inside an instance, an older client).
+----------------------------------------------------------------------
+function PN.WorldPos(map, x, y)
+    if not (map and C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D) then return end
+    local ok, cont, wp = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(x, y))
+    if not (ok and cont and wp) then return end
+    local wx, wy
+    if wp.GetXY then wx, wy = wp:GetXY() else wx, wy = wp.x, wp.y end
+    if not (wx and wy) then return end
+    return cont, wx, wy
+end
+function PN.SpotWorldPos(spot)
+    if not spot then return end
+    return PN.WorldPos(PN.UiMap(spot.area), spot.x / 100, spot.y / 100)
+end
+function PN.PlayerWorldPos()
+    local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local pos = map and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(map, "player")
+    if not pos then return end
+    local x, y = pos:GetXY()
+    return PN.WorldPos(map, x, y)
+end
+
+----------------------------------------------------------------------
+-- Flight paths: which of your faction's flight masters this character
+-- hasn't flown from yet, nearest first.
+-- Which you know comes from the game whenever you open a flight map (each
+-- known node's spot is saved per character, char.flightNodes); the flight
+-- masters are Questie's (scanFlightMasters above). A known node within
+-- 250 yards of a flight master is that flight master.
+----------------------------------------------------------------------
+-- Druid-only flights (Moonglade): only druids can use them.
+local DRUID_ONLY = { ["Bunthen Plainswind"] = true, ["Silva Fil'naveth"] = true }
+local KNOWN_YARDS = 250
+local function recordFlightPaths()
+    local c = ns.char
+    if not c then return end
+    local mapID = GetTaxiMapID and GetTaxiMapID()
+    if not mapID then return end
+    local nodes = {}
+    local function add(px, py, name)
+        local cont, wx, wy = PN.WorldPos(mapID, px, py)
+        if cont then nodes[#nodes + 1] = { cont = cont, x = math.floor(wx + 0.5), y = math.floor(wy + 0.5), name = name } end
+    end
+    if C_TaxiMap and C_TaxiMap.GetAllTaxiNodes then
+        local S = Enum and Enum.FlightPathState or {}
+        local current, reachable = S.Current or 0, S.Reachable or 1
+        local ok, all = pcall(C_TaxiMap.GetAllTaxiNodes, mapID)
+        for _, n in ipairs(ok and type(all) == "table" and all or {}) do
+            if (n.state == current or n.state == reachable) and n.position then
+                local px, py = n.position:GetXY()
+                add(px, py, n.name)
+            end
+        end
+    elseif NumTaxiNodes and TaxiNodeGetType and TaxiNodePosition then
+        for i = 1, NumTaxiNodes() do
+            local t = TaxiNodeGetType(i)
+            if t == "CURRENT" or t == "REACHABLE" then
+                local px, py = TaxiNodePosition(i)
+                if px then add(px, py, TaxiNodeName and TaxiNodeName(i)) end
+            end
+        end
+    end
+    if #nodes == 0 then return end
+    c.flightNodes, c.flightSeen = nodes, time()
+    if ns.RefreshUI then ns.RefreshUI("FLIGHTS") end
+end
+PN.RecordFlightPaths = recordFlightPaths
+ns:On("TAXIMAP_OPENED", function() C_Timer.After(0.2, function() pcall(recordFlightPaths) end) end)
+
+-- { list = { { name, zone, spot, lo, hi, dist, otherContinent, rank } },
+--   known, total, seen } or nil (no flight masters read yet). seen: a flight
+-- map has been opened on this character, so known/unknown is real.
+-- rank: 2 in this zone, 3 safe to reach (zones up to ~3 levels above you,
+-- capitals and zones without a level band), 4 later (higher-level zones).
+function PN.FlightPaths()
+    local faction = UnitFactionGroup("player")
+    local fms = ns.db.flightMasters and ns.db.flightMasters[faction]
+    if not (fms and fms.list) then return end
+    local c = ns.char
+    local nodes = c and c.flightNodes
+    local level, here = UnitLevel("player"), GetZoneText and GetZoneText() or nil
+    local zl = ns.db.zoneLevels and ns.db.zoneLevels[faction]
+    local band = {}
+    for _, z in ipairs(zl and zl.zones or {}) do band[z.name] = z end
+    local pc, px, py = PN.PlayerWorldPos()
+    local list, known, total = {}, 0, 0
+    for _, f in ipairs(fms.list) do
+        if not (DRUID_ONLY[f.name] and not (c and c.class == "DRUID")) then
+            total = total + 1
+            local spot = { area = f.area, x = f.x, y = f.y, label = "Flight master " .. f.name }
+            local cont, wx, wy = PN.SpotWorldPos(spot)
+            local isKnown = false
+            if nodes and cont then
+                for _, n in ipairs(nodes) do
+                    if n.cont == cont and (n.x - wx) ^ 2 + (n.y - wy) ^ 2 < KNOWN_YARDS ^ 2 then isKnown = true break end
+                end
+            end
+            if isKnown then
+                known = known + 1
+            else
+                local zone = areaName(f.area)
+                local z = zone and band[zone]
+                local e = { name = f.name, zone = zone, spot = spot, lo = z and z.lo, hi = z and z.hi }
+                if pc and cont == pc then e.dist = math.sqrt((wx - px) ^ 2 + (wy - py) ^ 2)
+                elseif cont then e.otherContinent = true end
+                e.rank = (zone and zone == here) and 2 or ((not z or z.lo <= level + 3) and 3 or 4)
+                list[#list + 1] = e
+            end
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.rank ~= b.rank then return a.rank < b.rank end
+        if (a.otherContinent and 1 or 0) ~= (b.otherContinent and 1 or 0) then return not a.otherContinent end
+        if a.dist and b.dist and a.dist ~= b.dist then return a.dist < b.dist end
+        if (a.dist and 1 or 0) ~= (b.dist and 1 or 0) then return a.dist ~= nil end
+        if (a.lo or 0) ~= (b.lo or 0) then return (a.lo or 0) < (b.lo or 0) end
+        return a.name < b.name
+    end)
+    return { list = list, known = known, total = total, seen = nodes ~= nil }
+end
+
+----------------------------------------------------------------------
 -- Directions
 ----------------------------------------------------------------------
 local DIRS = { "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest" }
