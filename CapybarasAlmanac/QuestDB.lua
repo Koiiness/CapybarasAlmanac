@@ -419,6 +419,22 @@ function QD.FirstStep(qid)
     return { id = id, name = nameOf(id), how = how, spot = spot, inLog = inLog(id), req = req(id), also = also, path = names }
 end
 
+-- The level a quest really needs: its own required level, or a higher one
+-- for a step of its chain you haven't picked up yet (On Iron Pauldrons needs
+-- 32 for Barbaric Battlements first). 0 when it needs none.
+function QD.LevelNeeded(info)
+    if not info then return 0 end
+    local need = info.req or 0
+    local f = info.first
+    if f then
+        if not f.inLog and (f.req or 0) > need then need = f.req end
+        for _, a in ipairs(f.also or {}) do
+            if not a.inLog and (a.req or 0) > need then need = a.req end
+        end
+    end
+    return need
+end
+
 -- What to do next for a quest you can't pick up yet, the whole phrase: the
 -- chain's first step(s). "finish Prison Break In first" (in your log), "get
 -- Prison Break In first" (not yet), "get Prison Break In first, at level 30"

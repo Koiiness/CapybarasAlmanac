@@ -126,6 +126,32 @@ if d:
     check("dungeon row: its upgrades listed, and the Gear page button says so", any("Thornweaver Drape" in l for l in lines) and "All upgrades (Gear page)" in labels)
 else:
     check("dungeon row on Overview", False)
+# Worth doing: a quest whose chain starts with a step you're too low for
+# (The First Step needs level 32; you're 30) isn't one to "pick up" now.
+L.execute("""
+local Q = LibQuestieDB.Quest
+local req = Q.requiredLevel
+Q.requiredLevel = function(q) if q == 79975 then return 32 end return req(q) end
+local P = _NS.PageKit
+local sh = P.SubHeader
+P.SubHeader = function(t, ...) _ROWS[#_ROWS + 1] = { title = '## ' .. tostring(t) } return sh(t, ...) end
+""")
+T.fire("QUEST_ACCEPTED", 1)   # (QuestDB's answers worked out again)
+info = ns.QuestDB.Info(79976)
+need = ns.QuestDB.LevelNeeded(info) if ns.QuestDB.LevelNeeded else None
+check("the level it needs is its chain's first step's (%s)" % need, need == 32)
+ns.OpenPage(ns, "Quests"); T.advance(0.3)
+L.execute("_NS.SetPageSection('Quests', 'Worth') _ROWS = {} _NS.RenderUI()")
+rows = [G._ROWS[i] for i in range(1, len(G._ROWS)+1)]
+titles = [str(r.title) for r in rows]
+w = [i for i, t in enumerate(titles) if "This Must Be The Place" in t]
+later = [i for i, t in enumerate(titles) if t == "## In a few levels"]
+print("   Worth doing:", [t[:60] for t in titles[:5]])
+check("Worth doing: it's under 'In a few levels'", w and later and later[0] < w[0])
+if w:
+    r = rows[w[0]]
+    check("its title doesn't say 'Pick up' (%s)" % str(r.title)[:50], not str(r.title).startswith("Pick up"))
+    check("and 'at level 32' is on the right (%s)" % r.right, "at level 32" in str(r.right))
 e = ns.db.errors
 errs = [str(e[i].where) + ": " + str(e[i].msg)[:200] for i in range(nErr0 + 1, len(e)+1)] if e else []
 check("no errors", not errs)

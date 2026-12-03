@@ -1263,11 +1263,15 @@ local function questStartRow(info, o)
     local where = ns.Quests.WhereToStart(info)
     local spot = function() return not info.inLog and ns.Pins.ForQuest(info.id) or nil end
     local level = UnitLevel("player")
+    -- One you can't take yet (it, or the start of its chain, needs a higher
+    -- level): no "Pick up", and the level it needs on the right.
+    local need = ns.QuestDB.LevelNeeded and ns.QuestDB.LevelNeeded(info) or (info.req or 0)
+    local later = not info.inLog and need > level
     return { key = o.key or ("qs:" .. info.id), icon = (not o.link) and ICONS.Quest or nil, link = o.link,
-             title = o.title or ((info.inLog and "Finish " or "Pick up ") .. info.name
+             title = o.title or ((info.inLog and "Finish " or (later and "" or "Pick up ")) .. info.name
                  .. (info.needs and color("f0a040", "  (" .. (info.nextStep or ("do " .. info.needs .. " first")) .. ")") or "")),
              sub = o.sub or (where and color(GRAY, where)) or nil,
-             right = o.right or (((info.req or 0) > level) and color(WARN, "at level " .. info.req))
+             right = o.right or (later and color(WARN, "at level " .. need))
                  or (info.level and color(GRAY, "level " .. info.level)) or nil,
              more = function()
                  local lines = { o.why }
@@ -1512,7 +1516,8 @@ pages.Overview = function()
         return lines
     end
     local function questRow(q)
-        local verb = q.pickup and "Pick up " or (q.complete and "Turn in " or "Finish ")
+        -- (One for later, under Coming up: no "Pick up" yet.)
+        local verb = (q.pickup and q.when == "soon") and "" or (q.pickup and "Pick up " or (q.complete and "Turn in " or "Finish "))
         local parts = {}
         for j = 1, math.min(2, #q.items) do
             local it = q.items[j]
@@ -3221,9 +3226,17 @@ pages.Quests = function()
         if #worth == 0 and not noQuestie then
             P.Note("No quest near your level rewards a bigger bag, a recipe for your professions or a handy item you don't have.", GRAY)
         end
-        for i, w in ipairs(worth) do
-            if i > 8 then break end
-            P.Row(worthRow(w))
+        -- The ones you can take now, then (on their own) the ones a few levels off.
+        local now, later = {}, {}
+        for _, w in ipairs(worth) do
+            local list = w.soon and later or now
+            if #now + #later < 8 then list[#list + 1] = w end
+        end
+        if #worth > 0 and #now == 0 then P.Note("None you can take at your level yet.", GRAY) end
+        for _, w in ipairs(now) do P.Row(worthRow(w)) end
+        if #later > 0 then
+            P.SubHeader("In a few levels")
+            for _, w in ipairs(later) do P.Row(worthRow(w)) end
         end
         -- Library books: one line here; the Library tab has the rest.
         local okL, lib = pcall(ns.QuestDB.LibraryBooks)

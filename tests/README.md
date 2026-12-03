@@ -63,7 +63,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `flighttest.py` | Flight paths you haven't learned: known ones from the flight map (both client APIs), grouped and nearest first, druid-only flights left out, Quests page and Overview rows |
 | `patterntest.py` | A pattern another of your characters hasn't learned: mail it only when tradeable, with their skill; on loot or auctions who hasn't learned it; nothing claimed when their recipes were never read |
 | `trainnow.py` | Training you can buy now: Overview says to go train, your spec's spells (by spellbook tab) and brand-new ones first; other specs' ranks never nag |
-| `rewardrows.py` | Overview quest and dungeon rows show their reward items and why; 'Item details' opens the reward, not the Gear page's pick for that slot |
+| `rewardrows.py` | Overview quest and dungeon rows show their reward items and why; 'Item details' opens the reward, not the Gear page's pick for that slot; a quest for later (its chain starts above your level) is under 'In a few levels' without 'Pick up' |
 | `visibletab.py` | Drawing one Quests tab doesn't work out the others (Worth doing, Library, Flight paths, Zones) |
 | `questrows_login.py` | Overview's quest rows right after a reload: the saved list keeps a quest reward that isn't the slot's best find, and a reward that loads late is looked at again within seconds |
 | `matsources.py` | Where a material comes from (600 NPCs drop it): only the shown NPC's name is read, and the money plan reads it a piece per frame (no frame over 5 ms) |
