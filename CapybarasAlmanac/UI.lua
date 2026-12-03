@@ -2838,6 +2838,10 @@ pages.Settings = function()
                     if not ok then ns:Print("open the Game Menu, then Options, Keybindings, AddOns: Capybaras' Almanac.") end
                 end } } })
     end
+    P.Choices("On recipe patterns, whether your other characters know them (and can learn them):", {
+        { label = "Show", active = onOff("altRecipes", true), onClick = set("altRecipes", true) },
+        { label = "Hide", active = not onOff("altRecipes", true), onClick = set("altRecipes", false) },
+    })
     P.Choices("Badges on items in your bags (sell, auction, disenchant, keep, upgrade):", {
         { label = "Show", active = onOff("bagBadges", true), onClick = function() s.bagBadges = true ns.BagBadges.Refresh() ns.RenderUI() end },
         { label = "Hide", active = not onOff("bagBadges", true), onClick = function() s.bagBadges = false ns.BagBadges.Refresh() ns.RenderUI() end },

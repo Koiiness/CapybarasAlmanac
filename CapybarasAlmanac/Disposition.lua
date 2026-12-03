@@ -534,7 +534,9 @@ evaluate = function(item)
         -- At a vendor, a pattern that binds when bought: they can buy it
         -- themselves. (Loot that binds when picked up: only the looter can
         -- learn it, so nothing to say.)
-        local alt, _, altRank, altProf = DS.PatternFor(name, subclassID, true)
+        -- (Settings, "Your other characters' recipes": off says nothing about them.)
+        local alt, _, altRank, altProf
+        if ns.db.settings.altRecipes ~= false then alt, _, altRank, altProf = DS.PatternFor(name, subclassID, true) end
         local buyOnAlt = alt and item.bound and item.notOwned and item.atVendor
         if alt and (not item.bound or buyOnAlt) then
             local need = patternSkill(a.link, altProf)
