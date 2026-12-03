@@ -1,7 +1,8 @@
 # The panel beside WoW's windows (the dock): opens by itself only where you
 # left it open, never with "Tab only", and Settings, Look and alerts offers
-# the three choices. A fake Character window stands in for WoW's.
-# On v0.6.0-beta.2 the two "Tab only" checks fail (that release didn't have it).
+# the three choices and the window's keyboard shortcut (with a button to
+# WoW's Key Bindings). A fake Character window stands in for WoW's.
+# On v0.6.0-beta.2 the new checks fail (that release had neither).
 import sys
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lupa import lua51
@@ -125,6 +126,34 @@ choices = ["Opens where I left it open", "Tab only: opens when I tap it", "Hide"
 check("Settings offers all three choices", all(c in texts for c in choices))
 active = G._ACTIVE
 check("... with the current one selected", active is not None and bool(active["Opens where I left it open"]))
+
+# The "Keyboard shortcut" row there: the key or "None yet", and a button to
+# WoW's Key Bindings. (Read through the page helpers; a version without them,
+# or without the row, finds no row.)
+L.execute("""
+_ROWS = {}
+local P = _NS.PageKit
+if P and P.Row then
+  local row = P.Row
+  P.Row = function(o, ...) if type(o) == 'table' and o.title == 'Keyboard shortcut' then _ROWS[#_ROWS + 1] = o end return row(o, ...) end
+end
+""")
+def shortcut_row():
+    L.execute("_ROWS = {} _NS.RenderUI()")
+    T.advance(0.3)
+    return G._ROWS[1] if len(G._ROWS) else None
+L.execute("GetBindingKey = function() return nil end")
+r = shortcut_row()
+check("no key set: says none yet and where to set it", r is not None and "None yet" in str(r.sub) and "Key Bindings" in str(r.sub))
+L.execute("GetBindingKey = function(b) if b == 'CAPYBARASALMANAC_TOGGLE' then return 'CTRL-K' end end")
+r = shortcut_row()
+check("a key set: shows it", r is not None and "CTRL-K" in str(r.sub))
+L.execute("_OPENED = nil Settings = { KEYBINDINGS_CATEGORY_ID = 7, OpenToCategory = function(id) _OPENED = id end }")
+opened = False
+if r is not None:
+    L.execute("local a = _ROWS[1].actions if type(a) == 'function' then a = a() end if a and a[1] and a[1].onClick then a[1].onClick() end")
+    opened = G._OPENED == 7
+check("its button opens WoW's Key Bindings", opened)
 e = ns.db.errors
 errs = [str(e[i].where) + ": " + str(e[i].msg)[:200] for i in range(nErr0 + 1, len(e)+1)] if e else []
 check("no errors", not errs)
