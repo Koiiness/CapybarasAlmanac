@@ -1,8 +1,8 @@
 # Without AtlasLoot or Questie, every section that would use them says which
 # add-on is missing: never a silent empty list or an all-clear. Even with tips
-# hidden ("I know WoW") and every tip dismissed. Two cases: neither add-on,
-# and Questie only.
-# Fails on v0.6.0-beta.2 (8 of 10 checks with this save); run it there with
+# hidden ("I know WoW") and every tip dismissed, and on Overview with its setup
+# steps shown or hidden. Two cases: neither add-on, and Questie only.
+# Fails on v0.6.0-beta.2 (most checks: that release named neither); run it there with
 #   git archive v0.6.0-beta.2 CapybarasAlmanac | tar -x -C /tmp/old
 #   CA_ADDON_DIR=/tmp/old/CapybarasAlmanac python tests/nodata.py
 import sys
@@ -133,10 +133,15 @@ def scenario(label, missing):
         named = all(a in text for a in want)
         check("%s %s names %s" % (page, sec, " and ".join(want)), named)
         if not named: print("      shows:", text[:260].replace("\n", " "))
-    ov = draw("Overview", "Adventure")
-    named = all(a in ov for a in missing)
-    check("Overview names " + " and ".join(missing), named)
-    if not named: print("      shows:", ov[:260].replace("\n", " "))
+    # Overview, with its setup steps shown and with them hidden (the note
+    # mustn't live only in the setup checklist).
+    for hidden in (False, True):
+        L.execute("_NS.char.setupHidden = %s" % ("true" if hidden else "nil"))
+        ov = draw("Overview", "Adventure")
+        named = all(a in ov for a in missing)
+        check(("Overview with setup steps hidden still names " if hidden else "Overview (setup steps) names ") + " and ".join(missing), named)
+        if not named: print("      shows:", ov[:260].replace("\n", " "))
+    L.execute("_NS.char.setupHidden = nil")
 L.execute("AtlasLoot = nil _SAVED_QDB = LibQuestieDB LibQuestieDB = nil")
 scenario("neither add-on", ["AtlasLoot", "Questie"])
 L.execute("LibQuestieDB = _SAVED_QDB if _NS.QuestDB.ClearQuestCaches then _NS.QuestDB.ClearQuestCaches() end")
