@@ -118,6 +118,15 @@ check("your librarian: Owen Thadd", lib.librarian.name == "Owen Thadd" and lib.l
 L.execute("_HAVE[209843] = 1")
 lib = ns.QuestDB.LibraryBooks()
 check("a book in your bags comes first, to hand in", lib.books[1].name == "Nar'thalas Almanac" and lib.books[1].have)
+# Newer clients: no global GetItemCount, only C_Item.GetItemCount.
+L.execute("_OLD_GIC = GetItemCount GetItemCount = nil C_Item = C_Item or {} _OLD_CGIC = C_Item.GetItemCount C_Item.GetItemCount = function(id) return _HAVE[id] or 0 end")
+lib = ns.QuestDB.LibraryBooks()
+check("in your bags on clients with only C_Item.GetItemCount", lib.books[1].name == "Nar'thalas Almanac" and lib.books[1].have)
+L.execute("C_Item.GetItemCount = nil")
+L.execute("table.insert(_NS.char.bags, { id = 209843, link = 'x', count = 1 })")
+lib = ns.QuestDB.LibraryBooks()
+check("and from the addon's own bag list when neither answers", lib.books[1].name == "Nar'thalas Almanac" and lib.books[1].have)
+L.execute("table.remove(_NS.char.bags) GetItemCount = _OLD_GIC C_Item.GetItemCount = _OLD_CGIC")
 L.execute("""
 _DRAWN = {}
 local P = _NS.PageKit
