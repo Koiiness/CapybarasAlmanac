@@ -1735,7 +1735,17 @@ function R.Describe(entry, form, opts)
             elseif ns.QuestDB and ns.QuestDB.Has() and not ns.QuestDB.nameIndexReady and not ns.QuestDB.PatternKnown(s.recipe) then
                 detail = "|cff9a9a9aLooking up where to get the pattern...|r"
             else
-                detail = "|cff9a9a9aNo vendor or drop known for this pattern; it's probably taught by your trainer.|r"
+                -- Without AtlasLoot or Questie the addon can't know where a
+                -- pattern drops or is sold: say so, never guess "trainer".
+                local missing = R.MissingSources()
+                if #missing > 0 then
+                    local fixes = {}
+                    for _, m in ipairs(missing) do fixes[#fixes + 1] = m.fix end
+                    detail = "|cfff0a040Where the pattern drops or is sold isn't known: " .. table.concat(fixes, "; ")
+                        .. " (free on CurseForge), then /reload.|r"
+                else
+                    detail = "|cff9a9a9aNo vendor or drop known for this pattern; it's probably taught by your trainer.|r"
+                end
             end
         end
     end
