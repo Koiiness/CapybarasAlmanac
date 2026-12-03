@@ -17,6 +17,9 @@
 - No stutter the first time a recipe's skill level is needed (a profession's section, a "craft it" find in What to chase, the money plan): AtlasLoot's crafting data now loads during the loading screen when any of your characters has a crafting profession, instead of in the middle of drawing a page (about 100 ms).
 - Lighter Professions page: which recipes Merchant's Favor vendors sell is now a quick vendor check, saved for good, instead of a full "where to get it" lookup for every recipe you haven't learned (up to 80 ms on the first draw of a session).
 
+**Settings**
+- The Capybaras' Almanac tab on WoW's windows (Settings, Look and alerts) now has three choices: "Opens where I left it open" (as before: beside a window where you left it open last time), "Tab only: opens when I tap it" (it never opens by itself), or "Hide".
+
 **Testing**
 - `/ca report` (not listed in /ca help) opens a short report, already selected, to copy into Discord when the author asks: your class and spec, which data sources the addon has (AtlasLoot, Questie, prices), what the gear research found, What to chase's picks and recent errors. No gold, bags or other characters.
 

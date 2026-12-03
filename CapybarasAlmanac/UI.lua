@@ -2774,9 +2774,16 @@ pages.Settings = function()
         })
         P.Choices(nil, { { label = "Preview", kind = "secondary", onClick = function() SlashCmdList.CAPYBARASALMANAC("testcard") end } })
     end
+    -- The tab on WoW's windows, and whether the page beside them opens by
+    -- itself (where you left it open last time) or only when you tap the tab.
+    local dockOn, autoOpen = onOff("dock", true), s.dockAutoOpen ~= false
+    local function setDock(on, auto)
+        return function() s.dock, s.dockAutoOpen = on, auto ns:Fire("SETTINGS_CHANGED", "dock") ns.RenderUI() end
+    end
     P.Choices("A Capybaras' Almanac tab on WoW's windows (Character, Bags, Professions, Talents...):", {
-        { label = "Show", active = onOff("dock", true), onClick = set("dock", true) },
-        { label = "Hide", active = not onOff("dock", true), onClick = set("dock", false) },
+        { label = "Opens where I left it open", active = dockOn and autoOpen, onClick = setDock(true, true) },
+        { label = "Tab only: opens when I tap it", active = dockOn and not autoOpen, onClick = setDock(true, false) },
+        { label = "Hide", active = not dockOn, onClick = setDock(false, s.dockAutoOpen) },
     })
     P.Choices("Badges on items in your bags (sell, auction, disenchant, keep, upgrade):", {
         { label = "Show", active = onOff("bagBadges", true), onClick = function() s.bagBadges = true ns.BagBadges.Refresh() ns.RenderUI() end },
@@ -4359,6 +4366,8 @@ local function dockTo(host, page, tab)
     -- it at a glance (tap one for the full Bags page), and at a vendor it
     -- opens beside the vendor window instead. The capybara button opens it.
     if name:find("^ContainerFrame") then return end
+    -- (Settings, "Tab only": it never opens by itself, only when you tap its tab.)
+    if ns.db.settings.dockAutoOpen == false then return end
     local remembered = ns.db.ui and ns.db.ui.dockOpen and ns.db.ui.dockOpen[name]
     if remembered then openDock(host, page, tab) end
 end
