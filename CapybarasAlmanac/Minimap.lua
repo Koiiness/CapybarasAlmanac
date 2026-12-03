@@ -3,7 +3,6 @@
 -- otherwise draws its own draggable button.
 local ADDON, ns = ...
 
-local ICON = "Interface\\AddOns\\CapybarasAlmanac\\icon"   -- the capybara
 -- The round version for the minimap: the logo inside its gold rim, with
 -- see-through corners, so it fills the button's circle (the square icon's
 -- corners showed inside the ring).

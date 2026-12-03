@@ -10,7 +10,6 @@
 -- your race and class can take and haven't completed, near your level. Gear
 -- research then scores those items like any other source.
 local _, ns = ...
-local C = ns.C
 local QD = {}
 ns.QuestDB = QD
 

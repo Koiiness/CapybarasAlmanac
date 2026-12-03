@@ -16,7 +16,6 @@ local SIZES = { full = { 680, 560, 0 }, compact = { 440, 560, 0 }, docked = { 34
 -- WoW's own rounded tooltip border, for the light panels beside WoW's windows.
 local ROUNDED = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
                   edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } }
-local SQUARE = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 }
 local WIDTH, HEIGHT, SIDEBAR = 780, 560, 160
 local CONTENT_W = WIDTH - SIDEBAR - 46
 local docked   -- the WoW window Capybaras' Almanac is attached to, if any
@@ -1127,7 +1126,6 @@ function P.Meter(opts)
         f.note:SetJustifyH("LEFT")
         return f
     end)
-    local t = TH.Get()
     local pct = (opts.max and opts.max > 0) and math.min(1, opts.value / opts.max) or 1
     local done = pct >= 1
     w.label:SetText(opts.label or "")
@@ -1492,7 +1490,6 @@ pages.Overview = function()
     if not settled and ns.Research.BuildIndex then ns.Research.BuildIndex() end
     local plan = settled and ns.Research.Plan() or { dungeons = {}, quests = {} }
     local tri = ns.Quests.Triage()
-    local QD = ns.QuestDB
     local xpLeft = level < maxLevel and (s.max - s.xp) or nil
     local style = ns:PlayStyle()
     local adv, town, soon = {}, {}, {}
@@ -2083,7 +2080,7 @@ pages.Gear = function()
         local cur = c.gear and c.gear[e.slot]
         local now = cur and (color(GRAY, "You wear: ") .. cur.link .. color(GRAY, ", item level " .. (cur.ilvl or "?"))) or color(GRAY, "Nothing equipped there.")
         if e.best then
-            local main, detail = R.Describe(e.best)
+            local _, detail = R.Describe(e.best)
             local link = e.best.link
             local src = e.best.source or {}
             local function spot()
@@ -2150,7 +2147,7 @@ pages.Gear = function()
             for _, g in ipairs(soon) do if g.when == lastLvl then n = n + 1 end end
             P.Header("Level " .. lastLvl .. (lastLvl == level + 1 and color(GRAY, "  ·  next level") or ""), color(GRAY, n .. (n == 1 and " upgrade" or " upgrades")))
         end
-        local main, detail = R.Describe(f)
+        local _, detail = R.Describe(f)
         P.Row({ key = "soon:" .. tostring(f.id or f.link), link = f.link, title = plain(f.link),
                 sub = color(GRAY, (ns.Gear.SlotLabel(f.slot, f.link) or "") .. "  ·  " .. where(f)), right = upWord(f.cmp),
                 more = function() return { ns.Gear.Why(f.link, f.cmp), detail } end,
@@ -2308,7 +2305,7 @@ pages.Bags = function()
             local total = action == "AH" and totals.AH or action == "DE" and totals.DE or action == "VENDOR" and totals.VENDOR or nil
             P.Section(action, label .. " (" .. counts[action] .. ")", i)
             P.Tip("bags-" .. action, bagTips[action])
-            local line = why
+            local line
             if total then line = M(total) .. color(GRAY, " in all.  ") .. color(GRAY, why) else line = color(GRAY, why) end
             if action == "AH" and not TSM_API and not (Auctionator and Auctionator.API) and not ns.db.lastFullScan then
                 line = line .. color(GRAY, "  Open the auction house once for prices.")
@@ -2367,7 +2364,6 @@ pages.Professions = function()
 
     local favor = CR.Favor()
 
-    local CHANCE = { optimal = "always a skill point", medium = "usually a skill point", easy = "sometimes a skill point" }
     local function recipeRow(name, r, chance)
         if not r then return end
         local plan = PR.Plan(r)
@@ -2841,7 +2837,7 @@ pages.Settings = function()
         both = "Two dungeons in your plan, and a talent build that works either way.",
     }
     P.Note(STYLE_TEXT[style] .. " Just for " .. who .. ".", GRAY)
-    local spec, manual = ns:GetSpec()
+    local _, manual = ns:GetSpec()
     P.Row({ icon = ICONS.Talents, title = "Spec for gear: " .. ns:SpecLabel(),
             sub = (manual and "Chosen by you" or "Detected from your talents") .. ", just for this character",
             right = color(GRAY, "Change"), onClick = go("Gear") })
@@ -3412,7 +3408,6 @@ pages.Quests = function()
     if not P.Section("Zones", "Zones", 3) then return end
     local zones = ns.Quests.ZoneList()
     if #zones == 0 then
-        local QD = ns.QuestDB
         if not missingNote("Questing zones need Questie: the addon can't see which zones fit your level.", { ["quest rewards"] = true }) then
             P.Note((ns.db.zoneLevels and ns.db.zoneLevels[UnitFactionGroup("player")])
                 and "You've outgrown the questing zones here. Try a dungeon (Overview, Now) or Gear, What to chase."
@@ -3868,7 +3863,6 @@ local function build()
     close:SetScript("OnClick", function() frame:Hide() end)
 
     -- Page tabs down the right edge.
-    local side = frame
     navButtons = {}
     for i, name in ipairs(PAGE_ORDER) do navButtons[name] = navButton(frame, name, i) end
     -- "Leave a note" as the last tab.
@@ -3883,7 +3877,6 @@ local function build()
         GameTooltip:Show()
     end)
     function noteBtn:SetLabel() end
-    local help = frame:CreateFontString(nil, "OVERLAY")   -- unused in the native look
 
     -- Scrollable content with WoW's scrollbar.
     scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
@@ -3983,7 +3976,6 @@ local function build()
 
     function ns.ApplyTheme()
         TH.Reset()
-        local t = TH.Get()
         ACCENT[1], ACCENT[2], ACCENT[3] = 1, 0.82, 0   -- WoW's gold
         if relayout then relayout() end
     end

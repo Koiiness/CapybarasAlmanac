@@ -13,7 +13,6 @@ local TH = {}
 ns.Theme = TH
 
 local function toHex(r, g, b) return string.format("%02x%02x%02x", r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5) end
-local function mix(c, w, t) return c + (w - c) * t end
 
 -- The game's own faction color: index 0 is Horde, 1 is Alliance.
 local function factionColor(faction)
@@ -83,18 +82,6 @@ end
 
 function TH.Reset() cache = nil end
 
--- Fonts: the classic WoW serif for titles, a plain font for reading.
--- Each falls back to the game's own font object if the file isn't there.
-local fonts = {}
-local function font(name, file, size, fallback)
-    if fonts[name] then return fonts[name] end
-    local f = CreateFont("CapybarasAlmanacFont" .. name)
-    if not (file and pcall(f.SetFont, f, file, size, "") and f:GetFont()) then
-        f:CopyFontObject(fallback)
-    end
-    fonts[name] = f
-    return f
-end
 -- WoW's own font objects: gold headings, white text, grey details.
 function TH.Font(kind)
     if kind == "title" then return GameFontNormalLarge end

@@ -117,7 +117,7 @@ local function content(profName, recipeName)
     if r then
         lines[#lines + 1] = " "
         lines[#lines + 1] = "|cffffffff" .. recipeName .. "|r"
-        local chance, color = PR.Chance(r, rank)
+        local _, color = PR.Chance(r, rank)
         lines[#lines + 1] = string.format("|cff%s%s|r", CHANCE_COLOR[color] or "ffffff", CHANCE_TEXT[color] or color)
         local plan = PR.Plan(r)
         local short, long = PR.Verdict(plan)

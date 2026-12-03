@@ -22,7 +22,7 @@ local function matchSpec(specs, name)
     end
 end
 
-local specCache, specCacheTime
+local specCache
 
 -- Talent name (lowercase) -> spec tree index (1-3), read from the game's own
 -- WoW: Forever talent trees, plus Data.lua ForeverTalentTree for talents the
@@ -250,7 +250,6 @@ function ns:GetSpec()
     if not specCache then
         specCache, specHow, specGuess = detectSpec()
         ns.lastSpecName = specCache.name
-        specCacheTime = GetTime()
         -- Detected differently than before: tell everyone, a moment later
         -- (this can be in the middle of working something out).
         local key = keyOf(specCache, specGuess)
