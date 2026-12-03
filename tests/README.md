@@ -23,6 +23,9 @@ Then:
 scripts/check-release.sh 0.6.0-beta.3      # is this commit ready to release?
 ```
 
+`CA_ADDON_DIR=/path/to/CapybarasAlmanac` runs the suites against another copy of
+the addon, an older release for example.
+
 A suite passes when it ends with `PASS n / n` and prints no `FAIL` line and
 no Python traceback. `run_all.py` checks exactly that for each one.
 
@@ -52,6 +55,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `questextras.py`, `questchain.py` | Quests worth doing, dungeon quests, where a chain starts |
 | `test2.py`, `test3.py`, `test4.py` | Caches, saved data versions, gear research, pages drawing |
 | `trainers.py` | Who teaches the next profession rank, and where |
+| `outside_player.py`, `fixtures/outside_mage.lua` | A real level 34 Frost Mage who isn't ours (gear from the public armory) gets What to chase upgrades with AtlasLoot and Questie, and a "can't see dungeon drops or quest rewards" note without them |
 | `run_all.py` | Runs every suite (and the ones that take `--nodev` also as a player build, without Dev.lua) |
 | `check_files.py` | Every `.lua` in the TOC exists, every `.lua` is in the TOC, all compile under Lua 5.1 |
 

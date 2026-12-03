@@ -29,6 +29,7 @@ SUITES = [
     ("test3", []),
     ("test4", []),
     ("trainers", []),
+    ("outside_player", []), ("outside_player", ["--nodev"]),
 ]
 
 PASS_RE = re.compile(r"^PASS (\d+) / (\d+)\s*$")

@@ -3,7 +3,9 @@ from lupa import lua51
 import os
 # The tests folder, and the addon folder next to it (paths end in a slash).
 HERE = os.path.dirname(os.path.abspath(__file__)) + os.sep
-ADDON = os.path.join(os.path.dirname(HERE.rstrip(os.sep)), 'CapybarasAlmanac') + os.sep
+# CA_ADDON_DIR runs the suites against another copy of the addon (an older
+# release, say: git archive v0.6.0-beta.2 CapybarasAlmanac | tar -x -C /tmp/old).
+ADDON = os.path.join(os.environ.get('CA_ADDON_DIR') or os.path.join(os.path.dirname(HERE.rstrip(os.sep)), 'CapybarasAlmanac'), '')
 def new(files, dev=True):
     L = lua51.LuaRuntime(unpack_returned_tuples=True)
     L.execute(open(HERE + 'stubs.lua').read())
