@@ -1356,6 +1356,10 @@ pages.Overview = function()
             parts[#parts + 1] = (it.f.link or "?") .. color(GREEN, " " .. ns.Gear.UpText(it.f.cmp)) .. (it.choice and color(GRAY, " (choose it)") or "")
         end
         local where = q.pickup and ((q.starter and ("from " .. q.starter) or "") .. (q.zone and (" in " .. q.zone) or "")) or nil
+        -- Can't pick it up yet: where its chain starts, not where it's handed out.
+        if q.pickup and q.needs then
+            where = q.firstHow and ("start " .. q.needs .. ": " .. q.firstHow) or nil
+        end
         local spot = function() return q.questID and ns.Pins.ForQuest(q.questID) end
         -- Same wording as the Quests page.
         local group = (q.raid or q.dungeon or (q.group or 0) > 1) and ns.Quests.GroupLabel(q) or nil

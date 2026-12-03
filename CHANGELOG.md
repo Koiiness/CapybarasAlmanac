@@ -15,6 +15,10 @@
 - No stutter the first time a recipe's skill level is needed (a profession's section, a "craft it" find in What to chase, the money plan): AtlasLoot's crafting data now loads during the loading screen when any of your characters has a crafting profession, instead of in the middle of drawing a page (about 100 ms).
 - Lighter Professions page: which recipes Merchant's Favor vendors sell is now a quick vendor check, saved for good, instead of a full "where to get it" lookup for every recipe you haven't learned (up to 80 ms on the first draw of a session).
 
+**Quests**
+- A quest you can't pick up yet now says where its chain really starts. For example, Earthen Echo used to send you to Bashana Runetotem in Thunder Bluff, who has nothing for you until you've done Elder Knowledge. Now it says to loot a Titan Relic from the Relic Guardian in Excavation Site: Wetlands, which starts Elder Knowledge. The map pin no longer points at a quest giver who has nothing for you yet.
+- Fixed: a quest that needs any one of several earlier quests no longer says you still have to do the first of them when you've done another.
+
 **Overview and Money**
 - No stutter when Overview first opens: the "Craft to sell" and "Mail to your enchanter" rows are worked out in the background and appear a moment later (it used to take up to 130 ms in one frame).
 - Lighter: your other characters' gear is no longer compared with what you're wearing. Upgrades only count for the character you're on, so those tooltip reads were wasted.

@@ -101,6 +101,17 @@ function PN.ForQuest(qid, turnIn)
     local L = DB()
     if not (L and qid) then return end
     local Q = L.Quest
+    -- A quest you can't pick up yet: where its chain starts instead.
+    if not turnIn and ns.QuestDB and ns.QuestDB.FirstStep and ns.QuestDB.MissingPrereq then
+        local okP, missing = pcall(ns.QuestDB.MissingPrereq, qid)
+        if okP and missing then
+            -- (No spot known for that first step: no pin, rather than one at
+            -- a quest giver who has nothing for you yet.)
+            local okF, first = pcall(ns.QuestDB.FirstStep, qid)
+            if okF and first and first.spot then first.spot.quest = first.name end
+            return okF and first and first.spot or nil
+        end
+    end
     local ok, who = pcall(turnIn and Q.finishedBy or Q.startedBy, qid)
     if not ok or type(who) ~= "table" then return end
     local npc = who[1] and who[1][1]

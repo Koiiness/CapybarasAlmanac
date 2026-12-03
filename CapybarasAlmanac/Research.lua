@@ -664,6 +664,7 @@ local function buildIndex()
             if not (dungeon and dlo and not R.DungeonNow(dlo, dhi, false, level)) then
                 add(bySlot, rw.item, { kind = "quest", quest = info.name, questID = rw.quest, pickup = true, starter = info.starter,
                                        zone = info.zone, needs = info.needs, qlevel = info.level, req = info.req,
+                                       firstHow = info.first and info.first.how,
                                        dungeon = dungeon, raid = info.raid })
                 counts.quest = counts.quest + 1
             end
@@ -1655,7 +1656,11 @@ local function shortForm(f, opts)
             add(hue("f0a040", src.raid and "raid" or "bring a group", opts))
         end
     elseif src.kind == "quest" then
-        if src.pickup then add("Quest: " .. (src.quest or "?") .. (src.qlevel and (" [" .. src.qlevel .. "]") or "")) add(src.zone)
+        if src.pickup and src.needs then
+            -- Can't pick it up yet: say what comes first (the details say where it starts).
+            add("Quest: " .. (src.quest or "?") .. (src.qlevel and (" [" .. src.qlevel .. "]") or ""))
+            add(hue("f0a040", "do " .. src.needs .. " first", opts))
+        elseif src.pickup then add("Quest: " .. (src.quest or "?") .. (src.qlevel and (" [" .. src.qlevel .. "]") or "")) add(src.zone)
         else add((src.quest or "Quest") .. (src.complete and " (ready to turn in)" or " (in your log)")) end
         if src.raid then add(hue("f0a040", "raid", opts))
         elseif src.dungeon or (src.group or 0) >= 5 then add(hue("f0a040", "bring a group", opts)) end
@@ -1689,6 +1694,8 @@ function R.Describe(entry, form, opts)
             .. (s.starter and (" from " .. s.starter) or "") .. (s.zone and (" in " .. s.zone) or "")
         if s.needs then
             text = text .. " |cffff8040(" .. (s.needs == s.quest and "do its earlier part first" or ("do " .. s.needs .. " first")) .. ")|r"
+            -- Where that earlier part starts (it may not be where this one is).
+            if s.firstHow then detail = "|cffffd100Start with " .. s.needs .. ":|r " .. s.firstHow end
         end
         if s.req and s.req > UnitLevel("player") then text = text .. " |cffff8040(available at level " .. s.req .. ")|r" end
     elseif s.kind == "quest" then
@@ -1860,7 +1867,7 @@ function R.Plan()
                 local ql = f.source.qlevel
                 if ql and ql > level + 3 and (not req or req < ql - 3) then req = ql - 3 end
                 q = { name = key, items = {}, score = 0, complete = f.source.complete, pickup = f.source.pickup, questID = f.source.questID,
-                      starter = f.source.starter, zone = f.source.zone, needs = f.source.needs, req = req,
+                      starter = f.source.starter, zone = f.source.zone, needs = f.source.needs, firstHow = f.source.firstHow, req = req,
                       group = f.source.group, dungeon = f.source.dungeon, raid = f.source.raid,
                       when = (req and req > level) and "soon" or "now", inLevels = (req and req > level) and (req - level) or nil }
                 quests[key] = q

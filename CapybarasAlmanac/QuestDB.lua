@@ -66,6 +66,79 @@ function QD.TurnInArea(qid)
     return okZ and areaName(zid) or nil
 end
 
+-- The earlier quest you still have to do before this one, or nil.
+-- preQuestSingle: any one of them done is enough; preQuestGroup: all of them.
+function QD.MissingPrereq(qid)
+    local Q = _G.LibQuestieDB.Quest
+    local single = Q.preQuestSingle and Q.preQuestSingle(qid)
+    if type(single) == "table" and #single > 0 then
+        for _, p in ipairs(single) do if completed(p) then single = nil break end end
+        if single then return single[1] end
+    end
+    local group = Q.preQuestGroup and Q.preQuestGroup(qid)
+    for _, p in ipairs(type(group) == "table" and group or {}) do
+        if not completed(p) then return p end
+    end
+end
+
+-- How a quest starts, in a few words, and a map spot for it:
+-- "from Bashana Runetotem in Thunder Bluff", or for a quest that starts from
+-- an item, "loot a Titan Relic from the Relic Guardian in Excavation Site:
+-- Wetlands". Returns text, spot (either may be nil).
+local function startHow(qid)
+    local L = _G.LibQuestieDB
+    local Q, N, I, O = L.Quest, L.Npc, L.Item, L.Object
+    local ok, who = pcall(Q.startedBy, qid)
+    if not ok or type(who) ~= "table" then return end
+    local Pins = ns.Pins
+    local npc = who[1] and who[1][1]
+    if npc and N then
+        local name, zone = N.name(npc), areaName(N.zoneID(npc))
+        return "from " .. (name or "a quest giver") .. (zone and (" in " .. zone) or ""), Pins and Pins.ForNpc(npc)
+    end
+    local obj = who[2] and who[2][1]
+    if obj and O then
+        local okO, name = pcall(O.name, obj)
+        return "from " .. ((okO and name) or "an object"), nil
+    end
+    local item = who[3] and who[3][1]
+    if item and I then
+        local itemName = I.name(item) or "an item"
+        local article = itemName:match("^[AEIOUaeiou]") and "an " or "a "
+        local okD, drops = pcall(I.npcDrops, item)
+        local dropper = okD and type(drops) == "table" and drops[1]
+        if dropper and N then
+            local name, zone = N.name(dropper), areaName(N.zoneID(dropper))
+            local spot = Pins and Pins.ForNpc(dropper)
+            if not spot and zone and Pins then spot = Pins.ForDungeon(zone) end
+            return "loot " .. article .. itemName .. " from " .. (name and ("the " .. name) or "an enemy")
+                .. (zone and (" in " .. zone) or "") .. " (it starts the quest)", spot
+        end
+        local okV, vendors = pcall(I.vendors, item)
+        local seller = okV and type(vendors) == "table" and vendors[1]
+        if seller and N then
+            return "buy " .. article .. itemName .. " from " .. (N.name(seller) or "a vendor") .. " (it starts the quest)", Pins and Pins.ForNpc(seller)
+        end
+        return "from " .. article .. itemName .. " (it starts the quest)", nil
+    end
+end
+
+-- The first quest of a chain you can start now: this one when nothing before
+-- it is missing, else the earliest missing step (a few steps back at most).
+-- Returns { id, name, how, spot } or nil.
+function QD.FirstStep(qid)
+    local L = _G.LibQuestieDB
+    if not (L and L.Quest and qid) then return end
+    local id = qid
+    for _ = 1, 6 do
+        local p = QD.MissingPrereq(id)
+        if not p then break end
+        id = p
+    end
+    local how, spot = startHow(id)
+    return { id = id, name = L.Quest.name(id) or ("quest " .. id), how = how, spot = spot }
+end
+
 -- Display details for a quest: name, levels, where it starts, prerequisites.
 local infoCache = {}
 function QD.Info(qid)
@@ -86,11 +159,14 @@ function QD.Info(qid)
     info.area = area   -- where QuestieDB files it (a dungeon's name for dungeon quests)
     local flags = Q.questFlags and Q.questFlags(qid)
     if flags and bit.band(flags, 64) ~= 0 then info.raid = true end
-    local pre = Q.preQuestSingle(qid) or Q.preQuestGroup(qid)
-    if pre then
-        for _, p in ipairs(pre) do
-            if not completed(p) then info.needs = Q.name(p) break end
-        end
+    local missing = QD.MissingPrereq(qid)
+    if missing then
+        info.needs = Q.name(missing)
+        -- Where the chain really starts: the earlier quest may begin from an
+        -- item that drops somewhere else (Elder Knowledge starts from a
+        -- Titan Relic in Excavation Site: Wetlands, not in Thunder Bluff).
+        local first = QD.FirstStep(qid)
+        if first and first.id ~= qid then info.first = first end
     end
     info.inLog = C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(qid) ~= nil
     infoCache[qid] = info
