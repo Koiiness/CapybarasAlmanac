@@ -1547,6 +1547,36 @@ pages.Overview = function()
                           sub = table.concat(names, ", ") .. (#tri.complete > 3 and ", ..." or ""),
                           right = tri.completeXP > 0 and color(GREEN, tri.completeXP .. " XP") or nil, onClick = go("Quests", "Turn in") }
     end
+    -- Spells you can train now and haven't: for your spec (or brand new)
+    -- they come early; ranks only for your other specs never nag.
+    do
+        local okT, tn = pcall(ns.Training.TrainNow)
+        if okT and tn and tn.forSpec > 0 then
+            local names = {}
+            for _, e in ipairs(tn.list) do
+                if e.forSpec and #names < 3 then
+                    names[#names + 1] = e.name .. ((e.new and " (new)") or (e.rank and e.rank ~= "" and (" (" .. e.rank .. ")")) or "")
+                end
+            end
+            local others = #tn.list - tn.forSpec
+            local more = tn.forSpec - #names
+            adv[#adv + 1] = { key = "trainnow", icon = "Interface\\Icons\\INV_Misc_Book_11", title = "Train at your class trainer",
+                sub = color(GRAY, (tn.spec and ("For " .. tn.spec .. ": ") or "") .. table.concat(names, ", ")
+                    .. (more > 0 and (", and " .. more .. " more") or "")
+                    .. (others > 0 and ("  ·  " .. others .. " for other specs") or "")),
+                right = color(GOLD, M(tn.cost)),
+                more = function()
+                    local lines = {}
+                    for _, e in ipairs(tn.list) do
+                        lines[#lines + 1] = (e.forSpec and color(GREEN, e.name) or color(GRAY, e.name))
+                            .. (e.rank and e.rank ~= "" and (" " .. e.rank) or "") .. color(GRAY, "  ·  level " .. e.level
+                            .. (e.tab and ("  ·  " .. e.tab) or "  ·  new") .. "  ·  " .. M(e.cost))
+                    end
+                    return lines
+                end,
+                actions = { { label = "Training costs", kind = "secondary", onClick = go("Money", "Safety") } } }
+        end
+    end
     -- A library book: one in your bags goes right after the turn-ins (once its
     -- quest is in your log, "Turn in" above covers it); one in this zone
     -- comes after the quest-worthy rewards below.

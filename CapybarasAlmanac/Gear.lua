@@ -81,6 +81,39 @@ end
 
 G.SpellbookNames = spellbookNames
 
+-- Which spellbook tab each spell is on: { [name] = "Retribution" }. A class's
+-- spells sit on its talent trees' tabs, so this says which tree a spell is.
+local tabsCache
+function G.SpellbookTabs()
+    if tabsCache then return tabsCache end
+    local tabs = {}
+    if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetSpellBookItemName then
+        local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+        for i = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+            local line = C_SpellBook.GetSpellBookSkillLineInfo(i)
+            if line and line.name then
+                for j = line.itemIndexOffset + 1, line.itemIndexOffset + line.numSpellBookItems do
+                    local n = C_SpellBook.GetSpellBookItemName(j, bank)
+                    if n then tabs[n] = line.name end
+                end
+            end
+        end
+    elseif GetNumSpellTabs and GetSpellTabInfo then
+        local getName = GetSpellBookItemName or GetSpellName
+        for i = 1, GetNumSpellTabs() do
+            local tabName, _, offset, num = GetSpellTabInfo(i)
+            for j = offset + 1, offset + num do
+                local n = getName and getName(j, BOOKTYPE_SPELL or "spell")
+                if n and tabName then tabs[n] = tabName end
+            end
+        end
+    end
+    tabsCache = tabs
+    return tabs
+end
+ns:Listen("SPELLBOOK_CHANGED", function() tabsCache = nil end)
+ns:On("LEARNED_SPELL_IN_TAB", function() tabsCache = nil end)
+
 -- What's in your spellbook right now: the highest rank of each spell
 -- ("Rank 3" under its name) and every spell ID. Lets training advice skip
 -- what you already have without a trainer visit.

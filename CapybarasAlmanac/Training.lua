@@ -577,6 +577,39 @@ buildUpcoming = function(upTo, fromLevel)
 end
 
 -- Classes with a price book, and how many spells each has.
+-- What you can train right now and haven't: spells at or below your level.
+-- Each says which talent tree it's on (its spellbook tab, from the rank you
+-- have) and whether that's your spec's; a brand-new spell has no tab yet.
+-- Returns nil, or { list = { { name, rank, level, cost, tab, forSpec, new } },
+--   cost, forSpec (how many are for your spec or new), spec }.
+function T.TrainNow()
+    local level = UnitLevel("player")
+    local ok, _, items = pcall(T.Upcoming, level)
+    if not ok then return end
+    local okT, tabs = pcall(ns.Gear.SpellbookTabs)
+    tabs = okT and tabs or {}
+    local okS, spec = pcall(ns.GetSpec, ns)
+    local specWord = okS and spec and spec.name and tostring(spec.name):match("^(%a+)")
+    local list, cost, forSpec = {}, 0, 0
+    for _, s in ipairs(items or {}) do
+        if not s.estimate and (s.level or 99) <= level then
+            local tab = tabs[s.name]
+            local mine = not specWord or not tab or tab == "General" or tab:find(specWord, 1, true) ~= nil
+            list[#list + 1] = { name = s.name, rank = s.rank, level = s.level, cost = s.cost or 0, tab = tab,
+                                forSpec = mine, new = tab == nil }
+            cost = cost + (s.cost or 0)
+            if mine then forSpec = forSpec + 1 end
+        end
+    end
+    if #list == 0 then return end
+    table.sort(list, function(a, b)
+        if a.forSpec ~= b.forSpec then return a.forSpec end
+        if a.level ~= b.level then return a.level > b.level end
+        return a.name < b.name
+    end)
+    return { list = list, cost = cost, forSpec = forSpec, spec = specWord }
+end
+
 function T.Summary()
     local out = {}
     for c in pairs(RAID_CLASS_COLORS or {}) do
