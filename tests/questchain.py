@@ -116,4 +116,12 @@ nxt, where = heart([544], 30)
 check("one in your log, one not: finish one and get the other", nxt == "finish Prison Break In and get Key to the City first")
 nxt, where = heart([], 30, done=(93680,))
 check("one already done: only the other", nxt == "get Prison Break In first" and where.endswith("then Dalaran Patrols, then Blood in the Streets"))
+# Further along: the first two done, Dalaran Patrols in your log; then Blood in the Streets in your log.
+nxt, where = heart([545], 30, done=(544, 93680))
+print("   ", nxt, "|", where)
+check("mid-chain: what you're on now (Dalaran Patrols in your log)", nxt == "finish Dalaran Patrols first" and where == "finish Dalaran Patrols (in your quest log), then Blood in the Streets")
+G._DONE[545] = True
+nxt, where = heart([92434], 30, done=(544, 93680))
+check("last step: finish Blood in the Streets", nxt == "finish Blood in the Streets first")
+G._DONE[545] = False
 print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))
