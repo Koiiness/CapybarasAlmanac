@@ -63,7 +63,8 @@ ns:On("QUEST_TURNED_IN", function() libraryBook = nil end)
 -- All from Questie's Forever data: the book quests are the ones Research
 -- Access lists, each with the object that starts it and where it lies.
 -- QD.LibraryBooks() -> { books = { { id, name, item, spot, zone, enemy,
---   done, inLog, have } }, handed, total, librarian = { name, spot } }
+--   inLog, have } }, handed, handedNames, total, librarian = { name, spot } }
+-- (Handed in: the game's own record of quests this character has done.)
 -- Books you carry (or have in your log) first, then ones in your zone, then
 -- zones at your level, then the rest; books in enemy capitals are left out.
 local LIBRARIAN = { Horde = 211022, Alliance = 211033 }   -- Owen Thadd, Garion Wendell
@@ -112,10 +113,10 @@ function QD.LibraryBooks()
     local zl = ns.db.zoneLevels and ns.db.zoneLevels[faction]
     local band, hostile = {}, zl and zl.hostile or {}
     for _, z in ipairs(zl and zl.zones or {}) do band[z.name] = z end
-    local books, handed = {}, 0
+    local books, handed, handedNames = {}, 0, {}
     for _, b in ipairs(static) do
         local done = completed(b.id)
-        if done then handed = handed + 1 end
+        if done then handed = handed + 1 handedNames[#handedNames + 1] = b.name end
         local capital = b.zone and ENEMY_CAPITALS[faction] and ENEMY_CAPITALS[faction][b.zone]
         if not done and b.spot and not capital then
             local z = b.zone and band[b.zone]
@@ -139,7 +140,8 @@ function QD.LibraryBooks()
     end)
     local npc = LIBRARIAN[faction]
     local librarian = npc and { name = _G.LibQuestieDB.Npc.name(npc), spot = ns.Pins and ns.Pins.ForNpc(npc) }
-    return { books = books, handed = handed, total = #static, librarian = librarian }
+    table.sort(handedNames)
+    return { books = books, handed = handed, handedNames = handedNames, total = #static, librarian = librarian }
 end
 
 -- Can this character take the quest (ignoring level)?

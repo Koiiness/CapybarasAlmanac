@@ -3082,6 +3082,9 @@ pages.Quests = function()
                             lines[#lines + 1] = color(lib.handed >= st[1] and GREEN or "ffd100", st[1] .. " books: ")
                                 .. st[2] .. ", " .. st[3]
                         end
+                        lines[#lines + 1] = (#lib.handedNames > 0)
+                            and (color(GREEN, "Handed in: ") .. table.concat(lib.handedNames, ", "))
+                            or color(GRAY, "None handed in yet on this character.")
                         lines[#lines + 1] = who and who.spot and ns.Pins.Directions(who.spot) or nil
                         return lines
                     end,
