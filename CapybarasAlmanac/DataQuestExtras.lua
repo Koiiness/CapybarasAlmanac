@@ -47,8 +47,8 @@ D.BookHints = {
 -- unless marked "in game".
 local DISCIPLES = "In a small cave high above the Wailing Caverns entrance: climb the mountain behind it, walk out over the cave mouth and drop into the opening on the right (the skull's left eye, seen from below)."
 D.NpcHints = {
-    [5767] = DISCIPLES,   -- Nalpak (Deviate Hides)
-    [5768] = DISCIPLES,   -- Ebru (Deviate Eradication)
+    [5767] = DISCIPLES,   -- Nalpak (Deviate Hides) (in game, 2026-12-03)
+    [5768] = DISCIPLES,   -- Ebru (Deviate Eradication) (in game, 2026-12-03: same cave)
 }
 -- Where Questie's spot for a book is wrong on WoW: Forever: the real map
 -- spot (zone coordinates, 0-100). Book quest ID -> { x, y }.
