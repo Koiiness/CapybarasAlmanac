@@ -1686,7 +1686,7 @@ pages.Overview = function()
     if #adv == 0 then
         P.Note("Nothing specific yet. Keep questing; this fills in as data loads.", GRAY)
     else
-        P.Row({ title = color(GRAY, "See all quests and dungeons for you"), onClick = go("Gear", "Chase") })
+        P.Row({ title = color(GRAY, "See all quests and dungeons for you"), onClick = go("Quests", "Worth") })
     end
 
     P.Section("Town", #town > 0 and ("In town (" .. #town .. ")") or "In town", 2)
@@ -3027,22 +3027,39 @@ pages.Quests = function()
         end
         local level = UnitLevel("player")
         local faction = UnitFactionGroup("player")
+        -- Every dungeon for your level (and a few levels ahead), each with
+        -- its quests to pick up before you go.
         local any = false
         for _, d in ipairs(ns.Research.Dungeons()) do
             if not d.raid and d.lo and (not d.faction or d.faction == faction)
                 and (ns.Research.DungeonNow(d.lo, d.hi, false, level) or (d.lo > level and d.lo - level <= 8)) then
+                if not any then P.SubHeader("Dungeons for your level") any = true end
                 local _, list = dungeonQuestLines(d.name)
-                if #list > 0 then
-                    if not any then P.SubHeader("Dungeon quests") any = true end
-                    P.Note(color("ffd100", d.name) .. color(GRAY, "  ·  " .. ns.LevelRange(d.lo, d.hi)
-                        .. ((d.lo > level) and ("  ·  in " .. (d.lo - level) .. " level" .. ((d.lo - level) > 1 and "s" or "")) or "")))
-                    for i, q in ipairs(list) do
-                        if i > 5 then break end
-                        P.Row(questStartRow(q))
-                    end
+                local ahead = d.lo > level and (d.lo - level) or nil
+                P.Row({ key = "wd:" .. d.name, icon = ICONS.Dungeon, title = d.name,
+                        sub = color(GRAY, ns.LevelRange(d.lo, d.hi) .. "  ·  bring a group  ·  ")
+                            .. (#list > 0 and color("ffd100", #list .. " quest" .. (#list > 1 and "s" or "") .. " for it, below")
+                                or color(GRAY, "no quests known for it")),
+                        right = ahead and color(GRAY, "in " .. ahead .. " level" .. (ahead > 1 and "s" or "")) or nil,
+                        more = function()
+                            local sp = ns.Pins.ForDungeon(d.name)
+                            return { sp and ns.Pins.Directions(sp) or "Entrance location not known yet." }
+                        end,
+                        actions = function()
+                            local sp = ns.Pins.ForDungeon(d.name)
+                            return sp and { ns.Pins.Action(sp) } or nil
+                        end })
+                for i, q in ipairs(list) do
+                    if i > 5 then break end
+                    P.Row(questStartRow(q))
                 end
+                if #list > 5 then P.Note("and " .. (#list - 5) .. " more quest" .. ((#list - 5) > 1 and "s" or "") .. " for it", GRAY) end
             end
         end
+        if not any then P.Note("No dungeon is at your level right now.", GRAY) end
+        -- Gear rewards and drops are their own list.
+        P.Row({ icon = ICONS.Gear, title = "Gear from quests and dungeons",
+                sub = color(GRAY, "Upgrades for you, where to get each one"), onClick = go("Gear", "Chase") })
     end
 
     P.Section("Zones", "Zones", 3)
