@@ -92,22 +92,24 @@ _NS.db.flightMasters = { Horde = { n = 1, list = {
   { name = "Shyn", area = 357, x = 75.5, y = 44.4 },
   { name = "Bunthen Plainswind", area = 493, x = 44.3, y = 45.9 },
   { name = "Tal", area = 1638, x = 47.0, y = 49.8 },
+  { name = "Michael Garrett", area = 1497, x = 63.3, y = 48.6 },
 } } }
 _NS.db.zoneLevels = { Horde = { zones = { { name = "The Barrens", lo = 10, hi = 25 }, { name = "Desolace", lo = 30, hi = 40 }, { name = "Feralas", lo = 40, hi = 50 } }, hostile = {} } }
-local AREA = { [17] = "The Barrens", [405] = "Desolace", [357] = "Feralas", [493] = "Moonglade", [1638] = "Thunder Bluff" }
+local AREA = { [17] = "The Barrens", [405] = "Desolace", [357] = "Feralas", [493] = "Moonglade", [1638] = "Thunder Bluff", [1497] = "Undercity" }
 local ga = C_Map.GetAreaInfo
 C_Map.GetAreaInfo = function(a) return AREA[a] or ga(a) end
 _NS.Pins.UiMap = function(area) return area end
-local OFF = { [17] = 0, [405] = 3000, [357] = 6000, [493] = 9000, [1638] = 1500, [999] = 0, [1414] = 0 }
+local OFF = { [17] = 0, [405] = 3000, [357] = 6000, [493] = 9000, [1638] = 1500, [999] = 0, [1414] = 0, [1497] = 0, [1415] = 0 }
+local CONT = { [1497] = 0, [1415] = 0 }   -- Undercity and the Eastern Kingdoms flight map: continent 0
 CreateVector2D = function(x, y) return { x = x, y = y, GetXY = function(self) return self.x, self.y end } end
 C_Map.GetBestMapForUnit = function() return 999 end
 C_Map.GetPlayerMapPosition = function() return CreateVector2D(0.5, 0.3) end
-C_Map.GetWorldPosFromMapPos = function(map, v) return 1, CreateVector2D(OFF[map] + v.x * 1000, v.y * 1000) end
+C_Map.GetWorldPosFromMapPos = function(map, v) return CONT[map] or 1, CreateVector2D(OFF[map] + v.x * 1000, v.y * 1000) end
 """)
 fp = ns.Pins.FlightPaths()
 names = [(fp.list[i].name, fp.list[i].rank) for i in range(1, len(fp.list)+1)]
 print("   before:", names, fp.total, fp.seen)
-check("no flight map opened yet: says so, and lists every one", not fp.seen and len(names) == 4)
+check("no flight map opened yet: says so, and lists every one", not fp.seen and len(names) == 5)
 L.execute("""
 _DRAWN = {}
 local P = _NS.PageKit
@@ -117,9 +119,9 @@ P.Row = function(o, ...) if type(o) == 'table' then _DRAWN[#_DRAWN + 1] = tostri
 ns.OpenPage(ns, "Quests"); T.advance(0.3)
 L.execute("_DRAWN = {} _NS.SetPageSection('Quests', 'Flights') _NS.RenderUI()")
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
-check("before the first flight map, the top row says to talk to a flight master", any("Talk to any flight master once" in d.split(" || ")[0] and "all 4 Horde flight masters" in d for d in drawn))
-check("druid-only flights left out for others", "Bunthen Plainswind" not in [n for n, _ in names] and fp.total == 4)
-check("grouped: this zone, safe to reach, later", names == [("Devrak", 2), ("Tal", 3), ("Thalon", 3), ("Shyn", 4)])
+check("before the first flight map, the top row says to talk to a flight master", any("Talk to any flight master once" in d.split(" || ")[0] and "all 5 Horde flight masters" in d for d in drawn))
+check("druid-only flights left out for others", "Bunthen Plainswind" not in [n for n, _ in names] and fp.total == 5)
+check("grouped: this zone, safe to reach, later; other continent last", names == [("Devrak", 2), ("Tal", 3), ("Thalon", 3), ("Michael Garrett", 3), ("Shyn", 4)])
 check("nearest first within a group (Thunder Bluff before Desolace)", names[1][0] == "Tal")
 # The flight map: Thunder Bluff known (modern C_TaxiMap)
 L.execute("""
@@ -133,6 +135,8 @@ ns.Pins.RecordFlightPaths()
 fp = ns.Pins.FlightPaths()
 names = [fp.list[i].name for i in range(1, len(fp.list)+1)]
 check("after a flight map: the known one is gone, unreachable ones stay", fp.seen and fp.known == 1 and "Tal" not in names and "Devrak" in names)
+check("the other continent isn't 'missing', it's unchecked", "Michael Garrett" not in names and fp.total == 4
+      and len(fp.unchecked) == 1 and fp.unchecked[1].name == "Eastern Kingdoms" and fp.unchecked[1].count == 1)
 # Pages
 L.execute("""
 _DRAWN = {}
@@ -144,12 +148,25 @@ ns.OpenPage(ns, "Quests"); T.advance(0.3)
 L.execute("_DRAWN = {} _NS.SetPageSection('Quests', 'Flights') _NS.RenderUI()")
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 for d in drawn[:4]: print("   row:", d[:140])
+L.execute("_NOTES = {} local P = _NS.PageKit local note = P.Note P.Note = function(t, ...) _NOTES[#_NOTES + 1] = tostring(t) return note(t, ...) end _NS.RenderUI()")
+notes = [G._NOTES[i] for i in range(1, len(G._NOTES)+1)]
+check("says to open a flight map in Eastern Kingdoms once", any("Open a flight map in Eastern Kingdoms once to check its 1 flight path." in n for n in notes))
 check("Quests, Flight paths: 1 of 4, then the rows with distance", any(d.startswith("1 of 4 flight paths") for d in drawn)
       and any(d.startswith("Flight path: Devrak") and "right here" in d for d in drawn))
 L.execute("_DRAWN = {}")
 ns.OpenPage(ns, "Overview"); T.advance(0.3)
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 check("Overview: a new flight path in this zone", any(d.startswith("New flight path nearby: Devrak") for d in drawn))
+# A flight map in the Eastern Kingdoms: Undercity known; Kalimdor's kept.
+L.execute("""
+GetTaxiMapID = function() return 1415 end
+C_TaxiMap = { GetAllTaxiNodes = function(map) return { { name = "Undercity, Tirisfal", state = 0, position = CreateVector2D(0.633, 0.486) } } end }
+""")
+ns.Pins.RecordFlightPaths()
+fp = ns.Pins.FlightPaths()
+names = [fp.list[i].name for i in range(1, len(fp.list)+1)]
+check("second continent: its path counts, the first continent's are kept", fp.known == 2 and fp.total == 5 and len(fp.unchecked) == 0 and "Tal" not in names and "Michael Garrett" not in names)
+L.execute("GetTaxiMapID = function() return 1414 end")
 # Older clients: NumTaxiNodes / TaxiNodeGetType
 L.execute("""
 C_TaxiMap = nil
@@ -164,7 +181,10 @@ names = [fp.list[i].name for i in range(1, len(fp.list)+1)]
 check("older clients' flight map works too", "Devrak" not in names)
 L.execute("_NS.char.class = 'DRUID'")
 fp = ns.Pins.FlightPaths()
-check("druids get the druid flight master", fp.total == 5)
+check("druids get the druid flight master", fp.total == 6)
+# Saves from before (one list): still read, grouped by continent.
+L.execute("_NS.char.flightPaths = nil _NS.char.flightNodes = { { cont = 1, x = 1970, y = 498 } }")
+check("an older save's single list still counts", ns.Pins.FlightPaths().known == 1)
 e = ns.db.errors
 errs = [str(e[i].where) + ": " + str(e[i].msg)[:200] for i in range(nErr0 + 1, len(e)+1)] if e else []
 check("no errors", not errs)

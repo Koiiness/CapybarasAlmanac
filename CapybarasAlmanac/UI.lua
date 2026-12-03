@@ -3279,6 +3279,11 @@ pages.Quests = function()
                             .. fp.total .. " " .. UnitFactionGroup("player") .. " flight masters are below.")
                         or (#fp.list > 0 and "Learning one is free: talk to its flight master. Nearest first; tap one for a map pin.")
                         or "You have every one.") })
+            -- A flight map shows only its own continent: the others are unchecked.
+            for _, u in ipairs(fp.unchecked or {}) do
+                P.Note("Open a flight map in " .. u.name .. " once to check its " .. u.count .. " flight path"
+                    .. (u.count > 1 and "s" or "") .. ".", WARN)
+            end
             local GROUPS = { [2] = "In this zone", [3] = "Safe to reach", [4] = "Later (higher-level zones)" }
             for _, rank in ipairs({ 2, 3, 4 }) do
                 local any = false
