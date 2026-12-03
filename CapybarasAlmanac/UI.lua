@@ -2785,6 +2785,25 @@ pages.Settings = function()
         { label = "Tab only: opens when I tap it", active = dockOn and not autoOpen, onClick = setDock(true, false) },
         { label = "Hide", active = not dockOn, onClick = setDock(false, s.dockAutoOpen) },
     })
+    -- A key to open the window: WoW's own Key Bindings has it (Bindings.xml);
+    -- no key by default, so it never clashes with yours.
+    do
+        local key = GetBindingKey and GetBindingKey("CAPYBARASALMANAC_TOGGLE")
+        P.Row({ icon = "Interface\\Icons\\INV_Misc_Key_03", title = "Keyboard shortcut",
+                sub = color(GRAY, key and ("Opens or closes this window: " .. key .. ". Change it in WoW's Key Bindings, under AddOns.")
+                    or "None yet. Set one for \"Toggle window\" in WoW's Key Bindings, under AddOns, Capybaras' Almanac."),
+                right = key and color(GREEN, key) or nil,
+                actions = { { label = "Open Key Bindings", kind = "secondary", onClick = function()
+                    if InCombatLockdown() then ns:Print("Key Bindings can't open during combat.") return end
+                    local ok = false
+                    if Settings and Settings.OpenToCategory and Settings.KEYBINDINGS_CATEGORY_ID then
+                        ok = pcall(Settings.OpenToCategory, Settings.KEYBINDINGS_CATEGORY_ID)
+                    elseif KeyBindingFrame_LoadUI then
+                        ok = pcall(function() KeyBindingFrame_LoadUI() ShowUIPanel(KeyBindingFrame) end)
+                    end
+                    if not ok then ns:Print("open the Game Menu, then Options, Keybindings, AddOns: Capybaras' Almanac.") end
+                end } } })
+    end
     P.Choices("Badges on items in your bags (sell, auction, disenchant, keep, upgrade):", {
         { label = "Show", active = onOff("bagBadges", true), onClick = function() s.bagBadges = true ns.BagBadges.Refresh() ns.RenderUI() end },
         { label = "Hide", active = not onOff("bagBadges", true), onClick = function() s.bagBadges = false ns.BagBadges.Refresh() ns.RenderUI() end },
