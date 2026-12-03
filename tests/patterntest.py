@@ -87,10 +87,15 @@ local C = _NS.C
 local gi, tl = C.GetItemInfo, C.TooltipLines
 -- id: name, bindType (1 soulbound on pickup, 2 when equipped)
 local fake = { [910001] = { "Pattern: Test Robe", 2 }, [910002] = { "Pattern: Known Robe", 2 }, [910003] = { "Pattern: Bound Robe", 1 } }
-local function fid(x) return tonumber(x) or tonumber(tostring(x):match("item:(%d+)")) end
+local byName = {}
+for id, f in pairs(fake) do byName[f[1]] = id end
+local function fid(x) return tonumber(x) or tonumber(tostring(x):match("item:(%d+)")) or byName[x] end
 C.GetItemInfo = function(x, ...)
-  local f = fake[fid(x) or 0]
-  if f then return f[1], "|cff1eff00|Hitem:" .. fid(x) .. "::|h[" .. f[1] .. "]|h|r", 2, 30, 0, "", "", 1, "", 1, 100, 9, 2, f[2] end
+  local id = fid(x)
+  local f = fake[id or 0]
+  if f then return f[1], "|cff1eff00|Hitem:" .. id .. "::|h[" .. f[1] .. "]|h|r", 2, 30, 0, "", "", 1, "", 1, 100, 9, 2, f[2] end
+  -- the robe a pattern makes (a head item)
+  if id == 920001 then return "Test Robe", "|cff1eff00|Hitem:920001::|h[Test Robe]|h|r", 2, 30, 28, "", "", 1, "INVTYPE_HEAD", 1, 1810, 4, 1, 2 end
   return gi(x, ...)
 end
 C.TooltipLines = function(link, ...)
@@ -116,6 +121,32 @@ a = ev(910001, notOwned=True)
 print("   ", a.reason)
 check("on an auction or loot: who hasn't learned it, no 'mail it'", a.altPattern is not None and a.reason.startswith("Peaches Inacastle (Priest 34) hasn't learned this pattern") and "mail" not in a.reason)
 check("binds when picked up, on loot: no (only the one who loots can use it)", ev(910003, notOwned=True).altPattern is None)
+check("bound pattern at a vendor: buy it on them", (lambda a: a.altPattern is not None and "binds to whoever buys it, so buy it on them" in a.reason)(ev(910003, notOwned=True, bound=True, atVendor=True)))
+check("bound pattern as loot (not at a vendor): nothing", ev(910003, notOwned=True, bound=True, count=3).altPattern is None)
+# The tooltip: WoW hands back the item the pattern makes; the advice is about the pattern.
+L.execute("""
+_TIP = {}
+_NS.db.settings.tooltip = true
+GameTooltipTextLeft1 = { GetText = function() return "Pattern: Test Robe" end }
+GameTooltip.GetItem = function() return "Test Robe", "|cff1eff00|Hitem:920001::|h[Test Robe]|h|r" end
+GameTooltip.AddLine = function(self, t) _TIP[#_TIP + 1] = tostring(t) end
+GameTooltip.AddDoubleLine = function(self, t) _TIP[#_TIP + 1] = tostring(t) end
+IsShiftKeyDown = IsShiftKeyDown or function() return false end
+local f = GameTooltip.scripts and GameTooltip.scripts.OnTooltipSetItem
+if f then f(GameTooltip) end
+""")
+tip = " | ".join(G._TIP[i] for i in range(1, len(G._TIP)+1))
+print("   tooltip:", tip[:260])
+check("recipe tooltip: a line on whether your Priest knows it", "Peaches Inacastle (Priest 34) hasn't learned this pattern" in tip)
+check("and the made item's own advice stays (compared with your head)", "head" in tip.lower())
+L.execute("""
+_TIP = {}
+GameTooltipTextLeft1 = { GetText = function() return "Pattern: Known Robe" end }
+local f = GameTooltip.scripts and GameTooltip.scripts.OnTooltipSetItem
+if f then f(GameTooltip) end
+""")
+tip = " | ".join(G._TIP[i] for i in range(1, len(G._TIP)+1))
+check("one she knows: says she already knows it", "Peaches Inacastle (Priest 34) already knows this recipe" in tip)
 L.execute("_NS.db.chars['Player-6794-PRIEST01'].recipes = nil")
 check("their recipes never read: no claim either way", ev(910001, bound=False, count=2).altPattern is None)
 e = ns.db.errors
