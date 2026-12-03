@@ -368,7 +368,7 @@ local function tierNeeds(profName, tier)
 end
 PR.TierNeeds = tierNeeds
 
-local function areaName(area) return area and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(area) or nil end
+local areaName = ns.C.AreaName
 local function spotFor(e)
     if e.dungeon then
         local s = ns.Pins.ForDungeon(e.dungeon)
@@ -383,18 +383,9 @@ local function placeText(e)
     if zone and e[6] and e[6] ~= zone then return zone .. ", " .. e[6] end
     return zone or e[6]
 end
--- World position of a map spot: continent and yards, for "nearest".
-local function worldPos(map, x, y)
-    if not (map and C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D) then return end
-    local ok, cont, pos = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(x, y))
-    if ok and cont and pos then local wx, wy = pos:GetXY() return cont, wx, wy end
-end
-local function playerPos()
-    local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
-    local pos = map and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(map, "player")
-    if not pos then return end
-    return worldPos(map, pos:GetXY())
-end
+-- World positions (continent and yards, for "nearest"): Pins' own.
+local function worldPos(map, x, y) return ns.Pins.WorldPos(map, x, y) end
+local function playerPos() return ns.Pins.PlayerWorldPos() end
 local function nearest(list)
     local me = SIDE[UnitFactionGroup("player") or ""]
     local hc, hx, hy = playerPos()

@@ -3,6 +3,9 @@
 -- in game. Tables still marked "Classic" below are waiting to be replaced.
 local _, ns = ...
 local D = {}
+-- Recipe items' subclass (GetItemInfo's 13th value) -> the profession.
+D.RecipeProf = { [1] = "Leatherworking", [2] = "Tailoring", [3] = "Engineering", [4] = "Blacksmithing",
+                 [5] = "Cooking", [6] = "Alchemy", [7] = "First Aid", [8] = "Enchanting", [9] = "Fishing", [10] = "Jewelcrafting" }
 ns.Data = D
 
 ----------------------------------------------------------------------

@@ -52,30 +52,59 @@ local function specForTree(specs, tree)
     for _, sp in ipairs(specs) do if sp.tree == tree then return sp end end
 end
 
+-- The spellbook, read the same way on every client: its tabs (General
+-- first, then a tab per talent tree) as { name, offset, count } (false for
+-- one the game didn't describe), and the spell in one of its slots.
+local function modernBook()
+    return C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetSpellBookSkillLineInfo
+        and C_SpellBook.GetSpellBookItemName and true or false
+end
+local function bookTabs()
+    local out = {}
+    if modernBook() then
+        for i = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+            local line = C_SpellBook.GetSpellBookSkillLineInfo(i)
+            out[i] = line and { name = line.name, offset = line.itemIndexOffset, count = line.numSpellBookItems } or false
+        end
+    elseif GetNumSpellTabs and GetSpellTabInfo then
+        for i = 1, GetNumSpellTabs() do
+            local name, _, offset, count = GetSpellTabInfo(i)
+            out[i] = { name = name, offset = offset, count = count }
+        end
+    end
+    return out
+end
+-- The spell in slot j: name, its subtext ("Rank 3"), and (withID) its spell ID.
+local function bookSpell(j, withID)
+    if modernBook() then
+        local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+        local n, sub = C_SpellBook.GetSpellBookItemName(j, bank)
+        local info = withID and C_SpellBook.GetSpellBookItemInfo and C_SpellBook.GetSpellBookItemInfo(j, bank)
+        return n, sub, info and (info.spellID or info.actionID)
+    end
+    local getName = GetSpellBookItemName or GetSpellName
+    if not getName then return end
+    local n, sub = getName(j, BOOKTYPE_SPELL or "spell")
+    -- (spellType, spellID: an "X and X()" would keep only the first.)
+    local id = withID and GetSpellBookItemInfo and select(2, GetSpellBookItemInfo(j, BOOKTYPE_SPELL or "spell"))
+    return n, sub, id
+end
+-- Calls fn(tabIndex, tabName, slot) for every spell in the spellbook.
+local function eachBookSpell(fn)
+    for i, t in ipairs(bookTabs()) do
+        if t then
+            for j = t.offset + 1, t.offset + t.count do fn(i, t.name, j) end
+        end
+    end
+end
+
 -- Spell names in your spellbook (talents that give abilities show up here).
 local function spellbookNames()
     local names = {}
-    if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetSpellBookItemName then
-        local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
-        for i = 1, C_SpellBook.GetNumSpellBookSkillLines() do
-            local line = C_SpellBook.GetSpellBookSkillLineInfo(i)
-            if line then
-                for j = line.itemIndexOffset + 1, line.itemIndexOffset + line.numSpellBookItems do
-                    local n = C_SpellBook.GetSpellBookItemName(j, bank)
-                    if n then names[#names + 1] = n end
-                end
-            end
-        end
-    elseif GetNumSpellTabs and GetSpellTabInfo then
-        local getName = GetSpellBookItemName or GetSpellName
-        for i = 1, GetNumSpellTabs() do
-            local _, _, offset, num = GetSpellTabInfo(i)
-            for j = offset + 1, offset + num do
-                local n = getName and getName(j, BOOKTYPE_SPELL or "spell")
-                if n then names[#names + 1] = n end
-            end
-        end
-    end
+    eachBookSpell(function(_, _, j)
+        local n = bookSpell(j)
+        if n then names[#names + 1] = n end
+    end)
     return names
 end
 
@@ -91,29 +120,11 @@ function G.SpellbookTabs()
     if tabsCache then return tabsCache end
     local tabs = {}
     generalTab = nil
-    if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetSpellBookItemName then
-        local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
-        for i = 1, C_SpellBook.GetNumSpellBookSkillLines() do
-            local line = C_SpellBook.GetSpellBookSkillLineInfo and C_SpellBook.GetSpellBookSkillLineInfo(i)
-            if line and line.name then
-                if i == 1 then generalTab = line.name end
-                for j = line.itemIndexOffset + 1, line.itemIndexOffset + line.numSpellBookItems do
-                    local n = C_SpellBook.GetSpellBookItemName(j, bank)
-                    if n then tabs[n] = line.name end
-                end
-            end
-        end
-    elseif GetNumSpellTabs and GetSpellTabInfo then
-        local getName = GetSpellBookItemName or GetSpellName
-        for i = 1, GetNumSpellTabs() do
-            local tabName, _, offset, num = GetSpellTabInfo(i)
-            if i == 1 then generalTab = tabName end
-            for j = offset + 1, offset + num do
-                local n = getName and getName(j, BOOKTYPE_SPELL or "spell")
-                if n and tabName then tabs[n] = tabName end
-            end
-        end
-    end
+    eachBookSpell(function(i, tabName, j)
+        if i == 1 then generalTab = tabName end
+        local n = bookSpell(j)
+        if n and tabName then tabs[n] = tabName end
+    end)
     tabsCache = tabs
     return tabs
 end
@@ -125,38 +136,15 @@ ns:On("LEARNED_SPELL_IN_TAB", function() tabsCache = nil end)
 -- what you already have without a trainer visit.
 function G.SpellbookRanks()
     local ranks, ids, sawRanks = {}, {}, false
-    local function add(name, sub, id)
+    eachBookSpell(function(_, _, j)
+        local name, sub, id = bookSpell(j, true)
         if not name then return end
         local r = tonumber(sub and tostring(sub):match("(%d+)"))
         if r then sawRanks = true end
         r = r or 1
         if not ranks[name] or r > ranks[name] then ranks[name] = r end
         if id then ids[id] = true end
-    end
-    if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetSpellBookItemName then
-        local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
-        for i = 1, C_SpellBook.GetNumSpellBookSkillLines() do
-            local line = C_SpellBook.GetSpellBookSkillLineInfo(i)
-            if line then
-                for j = line.itemIndexOffset + 1, line.itemIndexOffset + line.numSpellBookItems do
-                    local n, sub = C_SpellBook.GetSpellBookItemName(j, bank)
-                    local info = C_SpellBook.GetSpellBookItemInfo and C_SpellBook.GetSpellBookItemInfo(j, bank)
-                    add(n, sub, info and (info.spellID or info.actionID))
-                end
-            end
-        end
-    elseif GetNumSpellTabs and GetSpellTabInfo then
-        local getName = GetSpellBookItemName or GetSpellName
-        for i = 1, GetNumSpellTabs() do
-            local _, _, offset, num = GetSpellTabInfo(i)
-            for j = offset + 1, offset + num do
-                local n, sub = getName(j, BOOKTYPE_SPELL or "spell")
-                -- (spellType, spellID: an "X and X()" would keep only the first.)
-                local id = GetSpellBookItemInfo and select(2, GetSpellBookItemInfo(j, BOOKTYPE_SPELL or "spell"))
-                add(n, sub, id)
-            end
-        end
-    end
+    end)
     -- sawRanks: the spellbook shows "Rank N" (some clients don't; then only
     -- spell IDs can tell which rank you have).
     return ranks, ids, sawRanks
@@ -1003,14 +991,7 @@ local function spellFingerprint()
     local parts = {}
     for i, sp in ipairs(PROF_LIST) do parts[i] = knows(sp) and "1" or "0" end
     -- The spellbook's shape: how many spells on each of its tabs.
-    if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetSpellBookSkillLineInfo then
-        for i = 1, C_SpellBook.GetNumSpellBookSkillLines() do
-            local line = C_SpellBook.GetSpellBookSkillLineInfo(i)
-            parts[#parts + 1] = line and tostring(line.numSpellBookItems) or "?"
-        end
-    elseif GetNumSpellTabs and GetSpellTabInfo then
-        for i = 1, GetNumSpellTabs() do parts[#parts + 1] = tostring((select(4, GetSpellTabInfo(i)))) end
-    end
+    for _, t in ipairs(bookTabs()) do parts[#parts + 1] = t and tostring(t.count) or "?" end
     return table.concat(parts, ",")
 end
 G.SpellFingerprint = spellFingerprint

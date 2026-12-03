@@ -11,7 +11,7 @@ local PN = {}
 ns.Pins = PN
 
 local function DB() return _G.LibQuestieDB end
-local function areaName(areaId) return areaId and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(areaId) or nil end
+local areaName = ns.C.AreaName
 -- Who takes a quest in, even when Questie has no map spot for them (inside a
 -- dungeon): "Deathstalker Adamant, Shadowfang Keep".
 function PN.TurnInText(qid)
