@@ -3,8 +3,9 @@
 ## Unreleased
 
 **Dungeons and Adventure**
+- A low-level quest (gray for you) says its "!" is hidden unless low-level quests are turned on (minimap tracking, and Questie's options). Deviate Hides at level 30: the pin was right, but Nalpak showed nothing to pick up.
 - Scarlet Monastery's quests (Vorrel's Revenge, Hearts of Zeal and the rest) show for its wings. They were never found: QuestieDB files them under "Scarlet Monastery", and only the wings' names counted as dungeons.
-- Dungeons for your level (Quests, Worth doing): each dungeon's quests fold away under it, and it says how many you've done ("2 to pick up · 3 done", or "you've done its 3 quests") instead of "no quests known".
+- Dungeons for your level (Quests, Worth doing): each dungeon's quests are in its details (tap the row), and it says how many you've done ("2 to pick up · 3 done", or "you've done its 3 quests") instead of "no quests known".
 - Next up and Adventure's zone row use the same zone list, so they never show the same zone, and Adventure's rows don't jump when the two lists disagreed (dungeon rows were pushed off the bottom).
 
 **Quests for later**

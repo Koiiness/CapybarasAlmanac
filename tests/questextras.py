@@ -150,10 +150,17 @@ drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 for d in drawn[-8:]: print("   row:", d[:160])
 check("Quests page, Worth doing: the bag quest", any("Stronger than Steel" in d for d in drawn))
 check("Quests page, Worth doing: the dungeon says how many quests to pick up", any(d.startswith("Razorfen Kraul ||") and "2 quests to pick up" in d for d in drawn))
-check("its quests are folded away at first", not any("Mortality Wanes" in d for d in drawn))
-L.execute("_NS.db.ui.fold['Quests:wdq:Razorfen Kraul'] = true _DRAWN = {} _NS.RenderUI()")
-drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
-check("opened: the dungeon's chain quest", any("Mortality Wanes" in d and "A Visit to Mother" in d for d in drawn))
+check("its quests aren't rows of their own (one thing to open per dungeon)", not any("Mortality Wanes" in d for d in drawn))
+L.execute('''
+_MORE = nil
+local P = _NS.PageKit
+local row = P.Row
+P.Row = function(o, ...) if type(o) == "table" and tostring(o.title) == "Razorfen Kraul" then _MORE = o.more end return row(o, ...) end
+_DRAWN = {} _NS.RenderUI()
+''')
+more = G._MORE() if G._MORE else None
+lines = [str(more[i]) for i in range(1, len(more)+1)] if more else []
+check("tapped: its details list the chain quest and where it starts", any("Mortality Wanes" in l and "A Visit to Mother" in l for l in lines))
 L.execute("_DONE[700] = true _NS.QuestDB.ClearQuestCaches() _DRAWN = {} _NS.RenderUI()")
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 rk = [d for d in drawn if d.startswith("Razorfen Kraul ||")]
@@ -206,6 +213,23 @@ print("   next up:", G._HERO, "| zone row:", zrows)
 heroZone = (G._HERO or "").replace("Good place to quest: ", "")
 check("Next up and the zone row name different zones", G._HERO and zrows and ("Quest in " + heroZone) not in zrows)
 check("Next up is the zone list's first (Thousand Needles)", G._HERO == "Good place to quest: Thousand Needles")
+# A gray quest (low level for you): its giver's "!" is hidden unless
+# low-level quests are turned on; the row says so. (Stronger than Steel is
+# level 29: gray at 38, not at 30.)
+T.level = 38
+L.execute("_NS.QuestDB.ClearQuestCaches() _DRAWN = {}")
+ns.OpenPage(ns, "Quests"); T.advance(0.3)
+L.execute("_NS.SetPageSection('Quests', 'Worth') _DRAWN = {} _NS.RenderUI()")
+drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
+st = [d for d in drawn if "Stronger than Steel" in d]
+print("   ", [d[:220] for d in st[:1]])
+check("level 38: a level 29 quest's row says its ! is hidden", st and "Low level for you" in st[0])
+T.level = 30
+L.execute("_NS.QuestDB.ClearQuestCaches() _DRAWN = {} _NS.RenderUI()")
+drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
+st = [d for d in drawn if "Stronger than Steel" in d]
+check("level 30: no such note", st and "Low level for you" not in st[0])
+T.level = 34
 L.execute('''
 _GO = nil
 local P = _NS.PageKit
