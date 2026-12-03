@@ -426,6 +426,9 @@ end
 function Q.WhereToStart(info)
     if not info then return end
     if info.inLog then return "in your quest log" end
+    if info.books and info.books > 0 then
+        return "hand in " .. info.books .. " more library book" .. (info.books > 1 and "s" or "") .. " (Quests, Library)"
+    end
     if info.needs then
         return "start " .. info.needs .. (info.first and info.first.how and (": " .. info.first.how) or " first")
     end

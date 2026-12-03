@@ -664,7 +664,7 @@ local function buildIndex()
             if not (dungeon and dlo and not R.DungeonNow(dlo, dhi, false, level)) then
                 add(bySlot, rw.item, { kind = "quest", quest = info.name, questID = rw.quest, pickup = true, starter = info.starter,
                                        zone = info.zone, needs = info.needs, qlevel = info.level, req = info.req,
-                                       firstHow = info.first and info.first.how,
+                                       firstHow = info.first and info.first.how, books = info.books,
                                        dungeon = dungeon, raid = info.raid })
                 counts.quest = counts.quest + 1
             end
@@ -1656,7 +1656,11 @@ local function shortForm(f, opts)
             add(hue("f0a040", src.raid and "raid" or "bring a group", opts))
         end
     elseif src.kind == "quest" then
-        if src.pickup and src.needs then
+        if src.pickup and (src.books or 0) > 0 then
+            -- A librarian's reward: library books to hand in first.
+            add("Quest: " .. (src.quest or "?"))
+            add(hue("f0a040", "hand in " .. src.books .. " more library book" .. (src.books > 1 and "s" or ""), opts))
+        elseif src.pickup and src.needs then
             -- Can't pick it up yet: say what comes first (the details say where it starts).
             add("Quest: " .. (src.quest or "?") .. (src.qlevel and (" [" .. src.qlevel .. "]") or ""))
             add(hue("f0a040", "do " .. src.needs .. " first", opts))
@@ -1692,7 +1696,10 @@ function R.Describe(entry, form, opts)
     if s.kind == "quest" and s.pickup then
         text = "pick up " .. (s.quest or "a quest") .. (s.qlevel and (" [" .. s.qlevel .. "]") or "")
             .. (s.starter and (" from " .. s.starter) or "") .. (s.zone and (" in " .. s.zone) or "")
-        if s.needs then
+        if (s.books or 0) > 0 then
+            text = text .. " |cffff8040(hand in " .. s.books .. " more library book" .. (s.books > 1 and "s" or "") .. " first)|r"
+            detail = "|cffffd100Library books:|r find them out in the world; the Quests page's Library tab shows where."
+        elseif s.needs then
             text = text .. " |cffff8040(" .. (s.needs == s.quest and "do its earlier part first" or ("do " .. s.needs .. " first")) .. ")|r"
             -- Where that earlier part starts (it may not be where this one is).
             if s.firstHow then detail = "|cffffd100Start with " .. s.needs .. ":|r " .. s.firstHow end

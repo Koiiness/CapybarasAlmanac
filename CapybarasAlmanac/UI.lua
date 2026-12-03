@@ -1275,6 +1275,10 @@ local function worthRow(w)
         sub = color(GREEN, w.why) .. "\n" .. color(GRAY, ns.Quests.WhereToStart(w.quest) or ""),
         why = (w.link or "") .. color(GRAY, "  (the reward)") })
 end
+-- The next librarian reward you haven't reached: { books, quest, name, reward }.
+local function libraryNext(handed)
+    for _, st in ipairs(ns.QuestDB.LIBRARY_STEPS or {}) do if handed < st[1] then return st end end
+end
 -- A library book (QuestDB.LibraryBooks) as a row: one to hand in, or where
 -- one lies, with a map pin.
 local BOOK_ICON = "Interface\\Icons\\INV_Misc_Book_09"
@@ -3057,43 +3061,14 @@ pages.Quests = function()
             if i > 8 then break end
             P.Row(worthRow(w))
         end
-        -- Library books: find them in the world, hand them to the librarian.
+        -- Library books: one line here; the Library tab has the rest.
         local okL, lib = pcall(ns.QuestDB.LibraryBooks)
         if okL and lib and lib.total > 0 then
-            P.SubHeader("Library books")
-            local who = lib.librarian
-            local city = who and who.spot and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(who.spot.area)
-            local bring = (who and who.name or "your librarian") .. (city and (" in " .. city) or "")
-            -- The librarians' rewards, by books handed in (warcraft.wiki.gg,
-            -- Forever's reward items): you choose one item at each step.
-            local STEPS = { { 10, "Friend of the Library", "a neck" }, { 20, "Greater Friend of the Library", "a ring" },
-                            { 25, "Greater Friend of the Library", "a bow, shield or off-hand" },
-                            { 35, "Greater Friend of the Library", "a level 60 reward" } }
-            local nextStep
-            for _, st in ipairs(STEPS) do if lib.handed < st[1] then nextStep = st break end end
-            P.Row({ key = "lib:sum", icon = BOOK_ICON,
-                    title = lib.handed .. " of " .. lib.total .. " library books handed in",
-                    sub = (nextStep and color("ffd100", (nextStep[1] - lib.handed) .. " more for " .. nextStep[2]
-                            .. " (" .. nextStep[3] .. ")") .. "\n" or "")
-                        .. color(GRAY, "Books, scrolls and tomes lie out in the world. Bring them to " .. bring .. "."),
-                    more = function()
-                        local lines = {}
-                        for _, st in ipairs(STEPS) do
-                            lines[#lines + 1] = color(lib.handed >= st[1] and GREEN or "ffd100", st[1] .. " books: ")
-                                .. st[2] .. ", " .. st[3]
-                        end
-                        lines[#lines + 1] = (#lib.handedNames > 0)
-                            and (color(GREEN, "Handed in: ") .. table.concat(lib.handedNames, ", "))
-                            or color(GRAY, "None handed in yet on this character.")
-                        lines[#lines + 1] = who and who.spot and ns.Pins.Directions(who.spot) or nil
-                        return lines
-                    end,
-                    actions = function() return who and who.spot and { ns.Pins.Action(who.spot) } or nil end })
-            for i, b in ipairs(lib.books) do
-                if i > 5 then break end
-                P.Row(bookRow(b, lib))
-            end
-            if #lib.books > 5 then P.Note("and " .. (#lib.books - 5) .. " more to find, farther away", GRAY) end
+            local nextStep = libraryNext(lib.handed)
+            P.Row({ icon = BOOK_ICON, title = "Library books: " .. lib.handed .. " of " .. lib.total .. " handed in",
+                    sub = color(GRAY, nextStep and ((nextStep[1] - lib.handed) .. " more for " .. nextStep[3] .. " (" .. nextStep[4] .. ")  ·  where to find them")
+                        or "Where the rest are"),
+                    onClick = go("Quests", "Library") })
         end
         local level = UnitLevel("player")
         local faction = UnitFactionGroup("player")
@@ -3130,6 +3105,53 @@ pages.Quests = function()
         -- Gear rewards and drops are their own list.
         P.Row({ icon = ICONS.Gear, title = "Gear from quests and dungeons",
                 sub = color(GRAY, "Upgrades for you, where to get each one"), onClick = go("Gear", "Chase") })
+    end
+
+    -- Library books: a collection you fill over many levels. Books lie out
+    -- in the world; the librarian rewards 10, 20, 25 and 35 handed in.
+    P.Section("Library", "Library", 2.7)
+    do
+        local okL, lib = pcall(ns.QuestDB.LibraryBooks)
+        if not (okL and lib and lib.total > 0) then
+            P.Note("Install Questie to see where library books are (from its WoW: Forever quest data).", GRAY)
+        else
+            local who = lib.librarian
+            local city = who and who.spot and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(who.spot.area)
+            local bring = (who and who.name or "your librarian") .. (city and (" in " .. city) or "")
+            local nextStep = libraryNext(lib.handed)
+            P.Row({ key = "lib:sum", icon = BOOK_ICON,
+                    title = lib.handed .. " of " .. lib.total .. " library books handed in",
+                    sub = (nextStep and (color("ffd100", (nextStep[1] - lib.handed) .. " more for " .. nextStep[3]
+                            .. " (" .. nextStep[4] .. ")") .. "\n") or "")
+                        .. color(GRAY, "Books, scrolls and tomes lie out in the world. Bring them to " .. bring .. "."),
+                    more = function()
+                        local lines = {}
+                        for _, st in ipairs(ns.QuestDB.LIBRARY_STEPS) do
+                            lines[#lines + 1] = color(lib.handed >= st[1] and GREEN or "ffd100", st[1] .. " books: ")
+                                .. st[3] .. ", " .. st[4]
+                        end
+                        lines[#lines + 1] = (#lib.handedNames > 0)
+                            and (color(GREEN, "Handed in: ") .. table.concat(lib.handedNames, ", "))
+                            or color(GRAY, "None handed in yet on this character.")
+                        lines[#lines + 1] = who and who.spot and ns.Pins.Directions(who.spot) or nil
+                        return lines
+                    end,
+                    actions = function() return who and who.spot and { ns.Pins.Action(who.spot) } or nil end })
+            -- Grouped: in your bags, this zone, zones for your level, elsewhere.
+            local GROUPS = { "To hand in", "In this zone", "Zones for your level", "Elsewhere" }
+            local shown = 0
+            for rank, header in ipairs(GROUPS) do
+                local any = false
+                for _, b in ipairs(lib.books) do
+                    if b.rank == rank then
+                        if not any then P.SubHeader(header) any = true end
+                        P.Row(bookRow(b, lib))
+                        shown = shown + 1
+                    end
+                end
+            end
+            if shown == 0 then P.Note("You've handed in every library book this character can reach.", GREEN) end
+        end
     end
 
     P.Section("Zones", "Zones", 3)

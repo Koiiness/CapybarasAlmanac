@@ -43,6 +43,17 @@ end
 -- QuestieDB doesn't say so, so these wait until you've handed in a book.
 -- (The book quests are the ones Research Access, a Mage quest, lists.)
 local LIBRARY = { [78150] = true, [79536] = true, [82208] = true }
+-- The librarians' rewards, by library books handed in (counted together;
+-- warcraft.wiki.gg's pages for Forever's reward items). One item to choose
+-- at each step. { books, quest (nil: not in Questie's data), name, reward }
+QD.LIBRARY_STEPS = {
+    { 10, 78150, "Friend of the Library", "a neck" },
+    { 20, 79536, "Greater Friend of the Library", "a ring" },
+    { 25, 82208, "Greater Friend of the Library", "a bow, shield or off-hand" },
+    { 35, nil, "Greater Friend of the Library", "a level 60 reward" },
+}
+local STEP_BOOKS = {}
+for _, st in ipairs(QD.LIBRARY_STEPS) do if st[2] then STEP_BOOKS[st[2]] = st[1] end end
 local RESEARCH_ACCESS = 97286
 local libraryBook
 local function handedInBook()
@@ -101,6 +112,16 @@ local function libraryStatic()
     end
     bookStatic = out
     return out
+end
+
+-- How many library books this character has handed in (nil: unknown).
+function QD.LibraryHanded()
+    if not QD.Has() then return nil end
+    local static = libraryStatic()
+    if not static then return nil end
+    local n = 0
+    for _, b in ipairs(static) do if completed(b.id) then n = n + 1 end end
+    return n
 end
 
 function QD.LibraryBooks()
@@ -381,6 +402,15 @@ function QD.Info(qid)
         -- Titan Relic in Excavation Site: Wetlands, not in Thunder Bluff).
         local first = QD.FirstStep(qid)
         if first and first.id ~= qid then info.first = first end
+    end
+    -- A librarian's reward: what it really takes is library books handed in
+    -- (not the quest before it): info.books = how many more.
+    if STEP_BOOKS[qid] then
+        local handed = QD.LibraryHanded()
+        if handed then
+            info.books = math.max(0, STEP_BOOKS[qid] - handed)
+            info.needs, info.first = nil, nil
+        end
     end
     info.inLog = C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(qid) ~= nil
     infoCache[qid] = info
