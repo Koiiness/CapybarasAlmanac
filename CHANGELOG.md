@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0-beta.3
 
 **Professions**
 - When you're ready for the next rank, the trainer reminder names who teaches it and where, nearest first, with a "Show on map" pin. This covers every profession. For Cooking, Fishing and First Aid it names the Expert book's seller and the Artisan quest giver. The data comes from WoW: Forever's own trainer lists, so the Undercity blacksmith, who stops at 150, is no longer where you get sent for Expert.
