@@ -114,6 +114,30 @@ local function libraryStatic()
     return out
 end
 
+-- The library book an item is (its quest's book), or nil: { id, name, item }.
+function QD.BookForItem(itemID)
+    if not (itemID and QD.Has()) then return end
+    for _, b in ipairs(libraryStatic() or {}) do
+        if b.item == itemID then return b end
+    end
+end
+
+-- What to do with a library book in your bags, in a few words: "bring it to
+-- Owen Thadd in Undercity (6 more for Friend of the Library)".
+function QD.BookAdvice()
+    local lib = QD.LibraryBooks()
+    if not lib then return end
+    local who = lib.librarian
+    local city = who and who.spot and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(who.spot.area)
+    local text = "bring it to " .. (who and who.name or "your librarian") .. (city and (" in " .. city) or "")
+    for _, st in ipairs(QD.LIBRARY_STEPS) do
+        if lib.handed < st[1] then
+            return text .. " (" .. (st[1] - lib.handed) .. " more for " .. st[3] .. ", " .. st[4] .. ")"
+        end
+    end
+    return text
+end
+
 -- How many library books this character has handed in (nil: unknown).
 function QD.LibraryHanded()
     if not QD.Has() then return nil end

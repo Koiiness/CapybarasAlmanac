@@ -502,6 +502,12 @@ evaluate = function(item)
         local alt = DS.PatternFor(name, subclassID, true)
         if alt then return decide("KEEP", "a pattern " .. alt .. " hasn't learned: mail it to them") end
     end
+    -- A library book: what it's for, not just "quest item".
+    local book = ns.QuestDB and ns.QuestDB.BookForItem and ns.QuestDB.BookForItem(id)
+    if book then
+        local advice = ns.QuestDB.BookAdvice and ns.QuestDB.BookAdvice()
+        return decide("KEEP", "a library book" .. (advice and (": " .. advice) or ""))
+    end
     if classID == 12 then return decide("KEEP", "quest item") end
     if ns.Crates then
         local action, why = ns.Crates.Advice(name, quality, a)
