@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Quests**
+- A quest with a long chain before it now says what you actually do next, not just the quest right before it. Heart of Disruption used to say "do Blood in the Streets first", but Magus Wordeen doesn't offer that until Prison Break In, Key to the City and Dalaran Patrols are done. It now says "finish Prison Break In and Key to the City first" when they're in your log, "get … first" when they aren't, and "get … first, at level 30" when you're too low. The details list the whole chain: "finish Prison Break In and Key to the City (in your quest log), then Dalaran Patrols, then Blood in the Streets".
+
 **Class training**
 - Guild sharing of training prices is gone, along with its setting. Every class's WoW: Forever trainer prices are built in, so there was nothing real left to share, and a guildmate could have pushed made-up spells into everyone's training list. Prices guildmates sent before are removed at login; your own trainer visits stay.
 

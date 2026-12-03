@@ -27,18 +27,21 @@ LibQuestieDB = {
     IdsByName = function(n) for id, nm in pairs(items) do if nm == n then return { id } end end return {} end,
   },
   Quest = {
-    name = function(q) return ({ [95664] = "Elder Knowledge", [98823] = "Earthen Echo", [500] = "Talk to Bob", [501] = "Bob's Errand", [502] = "Side Path", [6521] = "An Unholy Alliance", [6522] = "An Unholy Alliance" })[q] or ("Quest " .. q) end,
+    name = function(q) return ({ [95664] = "Elder Knowledge", [98823] = "Earthen Echo", [500] = "Talk to Bob", [501] = "Bob's Errand", [502] = "Side Path", [6521] = "An Unholy Alliance", [6522] = "An Unholy Alliance",
+      [96984] = "Heart of Disruption", [92434] = "Blood in the Streets", [545] = "Dalaran Patrols", [544] = "Prison Break In", [93680] = "Key to the City" })[q] or ("Quest " .. q) end,
     startedBy = function(q)
       if q == 95664 then return { nil, nil, { 270866 } } end
       if q == 6522 then return { nil, nil, { 17008 } } end
       if q == 6521 then return { { 2425 } } end
       if q == 98823 then return { { 9087 } } end
       if q == 500 or q == 501 or q == 502 then return { { 77 } } end
+      if q == 92434 or q == 545 or q == 544 or q == 93680 then return { { 2410 } } end
     end,
     finishedBy = function(q) return { { 9087 } } end,
-    preQuestSingle = function(q) if q == 6521 then return { 6522 } elseif q == 98823 then return { 95664 } elseif q == 501 then return { 500, 502 } end end,
-    preQuestGroup = function(q) end,
-    questLevel = function() return 31 end, requiredLevel = function() return 24 end,
+    preQuestSingle = function(q) if q == 6521 then return { 6522 } elseif q == 98823 then return { 95664 } elseif q == 501 then return { 500, 502 }
+      elseif q == 96984 then return { 92434 } elseif q == 92434 then return { 545 } end end,
+    preQuestGroup = function(q) if q == 545 then return { 544, 93680 } end end,
+    questLevel = function() return 31 end, requiredLevel = function(q) if q == 544 or q == 93680 or q == 545 or q == 92434 then return 30 end return 24 end,
     zoneOrSort = function() return 16732 end, questFlags = function() return 0 end,
   },
   Npc = { name = function(n) _CALLS.npcName = _CALLS.npcName + 1 if n == 4421 then return "Charlga Razorflank" elseif n == 260326 then return "Relic Guardian" elseif n == 9087 then return "Bashana Runetotem" elseif n == 77 then return "Nina Surefire" elseif n == 78 then return "Some Vendor" end return "Mob " .. n end,
@@ -90,4 +93,27 @@ ua = QD.Info(6521)
 print("   unholy:", ua.needs, "|", ua.first and ua.first.name, "|", ns.Quests.WhereToStart(ua))
 check("same-name chain: 'its first part', not its own name", ua.needs == "its first part" and ua.first.name == "An Unholy Alliance (first part)")
 check("and says where the first part starts", "loot a Small Scroll from Charlga Razorflank in Razorfen Kraul" in ns.Quests.WhereToStart(ua))
+# Heart of Disruption: Prison Break In + Key to the City (both), then Dalaran
+# Patrols, then Blood in the Streets. Naming only "Blood in the Streets" sent
+# players to an NPC who wouldn't offer it yet.
+def heart(inlog, level, done=()):
+    L.execute("_INLOG = { %s } C_QuestLog.GetLogIndexForQuestID = function(q) return _INLOG[q] end" % ", ".join("[%d] = 1" % q for q in inlog))
+    T.level = level
+    for q in (544, 93680): G._DONE[q] = q in done
+    T.fire("QUEST_ACCEPTED", 0, 0)   # (as in game: accepting a quest clears what was worked out)
+    info = QD.Info(96984)
+    return info.nextStep, ns.Quests.WhereToStart(info)
+nxt, where = heart([544, 93680], 30)
+print("   ", nxt, "|", where)
+check("both first steps in your log: 'finish them first'", nxt == "finish Prison Break In and Key to the City first")
+check("and the whole chain after them", where == "finish Prison Break In and Key to the City (in your quest log), then Dalaran Patrols, then Blood in the Streets")
+nxt, where = heart([], 30)
+check("not picked up: 'get them first'", nxt == "get Prison Break In and Key to the City first")
+nxt, where = heart([], 28)
+print("   ", nxt, "|", where)
+check("too low: 'get them first, at level 30'", nxt == "get Prison Break In and Key to the City first, at level 30" and "at level 30" in where)
+nxt, where = heart([544], 30)
+check("one in your log, one not: finish one and get the other", nxt == "finish Prison Break In and get Key to the City first")
+nxt, where = heart([], 30, done=(93680,))
+check("one already done: only the other", nxt == "get Prison Break In first" and where.endswith("then Dalaran Patrols, then Blood in the Streets"))
 print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))
