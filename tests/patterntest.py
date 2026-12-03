@@ -163,6 +163,15 @@ tip = " | ".join(G._TIP[i] for i in range(1, len(G._TIP)+1))
 print("   vendor:", tip[:200])
 check("at a vendor: the pattern from the vendor's list, and buy it on her", "hasn't learned this pattern" in tip and "buy it on them" in tip)
 L.execute("MerchantFrame:Hide()")
+# Other client languages: the skill line is read through WoW's own wording.
+L.execute("""
+ITEM_MIN_SKILL = "Benötigt %s (%d)"
+local tl = _NS.C.TooltipLines
+_NS.C.TooltipLines = function(link, ...) if tostring(link):find("item:940001") then return { "Muster: Testrobe", "Benötigt Schneiderei (125)" }, true end return tl(link, ...) end
+_SKILL = _NS.C.RecipeSkill("|cff1eff00|Hitem:940001::|h[x]|h|r", "Schneiderei")
+ITEM_MIN_SKILL = nil
+""")
+check("a German client's 'Benötigt Schneiderei (125)' reads as 125", G._SKILL == 125)
 # Settings, "whether your other characters know them": Hide says nothing.
 L.execute("_NS.db.settings.altRecipes = false _NS:Fire('SETTINGS_CHANGED', 'altRecipes')")
 check("setting off: no other-character advice on a pattern", ev(910001, bound=False, count=5).altPattern is None)

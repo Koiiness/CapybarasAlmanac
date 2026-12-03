@@ -454,13 +454,7 @@ function DS.PatternKnownBy(name, subclassID)
 end
 
 -- The skill a pattern needs, from its tooltip ("Requires Tailoring (125)").
-local function patternSkill(link, prof)
-    if not (link and prof) then return end
-    for _, line in ipairs((C.TooltipLines(link))) do
-        local n = line:match("^Requires " .. prof .. " %((%d+)%)")
-        if n then return tonumber(n) end
-    end
-end
+local function patternSkill(link, prof) return C.RecipeSkill(link, prof) end
 
 -- " (needs Enchanting)", or " (needs 75 Enchanting)" when a skill level is known to matter.
 function DS.NeedsText(a)

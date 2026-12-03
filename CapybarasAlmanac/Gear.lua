@@ -83,15 +83,20 @@ G.SpellbookNames = spellbookNames
 
 -- Which spellbook tab each spell is on: { [name] = "Retribution" }. A class's
 -- spells sit on its talent trees' tabs, so this says which tree a spell is.
-local tabsCache
+local tabsCache, generalTab
+-- The spellbook's first tab (General: not a talent tree), by position so it
+-- works in any language.
+function G.SpellbookGeneralTab() G.SpellbookTabs() return generalTab end
 function G.SpellbookTabs()
     if tabsCache then return tabsCache end
     local tabs = {}
+    generalTab = nil
     if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetSpellBookItemName then
         local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
         for i = 1, C_SpellBook.GetNumSpellBookSkillLines() do
-            local line = C_SpellBook.GetSpellBookSkillLineInfo(i)
+            local line = C_SpellBook.GetSpellBookSkillLineInfo and C_SpellBook.GetSpellBookSkillLineInfo(i)
             if line and line.name then
+                if i == 1 then generalTab = line.name end
                 for j = line.itemIndexOffset + 1, line.itemIndexOffset + line.numSpellBookItems do
                     local n = C_SpellBook.GetSpellBookItemName(j, bank)
                     if n then tabs[n] = line.name end
@@ -102,6 +107,7 @@ function G.SpellbookTabs()
         local getName = GetSpellBookItemName or GetSpellName
         for i = 1, GetNumSpellTabs() do
             local tabName, _, offset, num = GetSpellTabInfo(i)
+            if i == 1 then generalTab = tabName end
             for j = offset + 1, offset + num do
                 local n = getName and getName(j, BOOKTYPE_SPELL or "spell")
                 if n and tabName then tabs[n] = tabName end
