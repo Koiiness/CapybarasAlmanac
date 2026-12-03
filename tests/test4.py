@@ -409,9 +409,23 @@ print("-- D: redraws")
 L, ns, T = new_runtime(setup=STUBS + "\nSetPortraitTexture = function() end GetZoneText = function() return 'Elwynn' end")
 start(L, ns, T, advance=5)
 import re
+L.globals()._NS4 = ns
+# Page draws, counted at ns.RenderUI (every draw goes through it), so this
+# works in player builds too (their profiler records nothing, see test2).
+L.execute("""
+_RENDERS = {}
+local render = _NS4.RenderUI
+_NS4.RenderUI = function(...)
+  local page = tostring(_NS4.CurrentPage and _NS4.CurrentPage())
+  _RENDERS[page] = (_RENDERS[page] or 0) + 1
+  return render(...)
+end
+""")
 def renders(page):
+    return L.globals()._RENDERS[page] or 0
+def perf_renders(page):
     lines, _ = ns.PerfReport(500)
-    for i in range(1, len(lines)+1):
+    for i in range(1, len(lines or {})+1):
         m = re.match(r'render %s: .*?, (\d+) calls' % page, lines[i])
         if m: return int(m.group(1))
     return 0
@@ -423,6 +437,9 @@ T.fire("PLAYER_MONEY"); T.advance(0.3)
 check("Overview: a gold change redraws it once (safety-net cards)", renders("Overview") == r0 + 1)
 ns.Fire(ns, "QUESTS_CHANGED"); T.advance(0.3)
 check("Overview: a real change still redraws it", renders("Overview") == r0 + 2)
+if ns.dev:   # (the developer build's profiler counts the same draws)
+    check("Overview: draws counted here match the profiler (%d, %d)" % (renders("Overview"), perf_renders("Overview")),
+          renders("Overview") == perf_renders("Overview"))
 check("Overview: the header updates in place without errors", ns.UpdateHeader() and not [e for e in errors(ns) if 'Overview' in e[0] or 'header' in e[1]])
 
 print("errors:", errors(ns)[:3])

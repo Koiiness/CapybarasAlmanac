@@ -3,7 +3,8 @@
 #   1. ## Version in CapybarasAlmanac.toc is <version>
 #   2. CHANGELOG.md has a "## <version>" section (not only "## Unreleased")
 #   3. the addon's files are fine (TOC entries, Lua 5.1 syntax) and every
-#      test suite passes
+#      test suite passes, as the developer build and as players get it
+#      (without Dev.lua)
 #   4. the player zip built from the commit has no Dev.lua
 #
 #   scripts/check-release.sh 0.6.0-beta.3       (a leading v is fine too)
@@ -57,7 +58,7 @@ else
         cat "$tmp/files.txt"; fail "addon file checks failed"
     fi
     if "$PYTHON" tests/run_all.py > "$tmp/tests.txt" 2>&1; then
-        ok "tests: $(tail -1 "$tmp/tests.txt")"
+        ok "tests, with and without Dev.lua: $(tail -1 "$tmp/tests.txt")"
     else
         cat "$tmp/tests.txt"; fail "tests failed"
     fi

@@ -2,7 +2,8 @@
 #   - addon files: every .lua in the TOC exists, every .lua is in the TOC,
 #     and every file compiles under Lua 5.1 (WoW's Lua: no goto, no //)
 #   - luacheck: unknown globals (usually typos) and other real mistakes
-#   - the test suites in tests/ (WoW API stubs + a made-up save file)
+#   - the test suites in tests/ (WoW API stubs + a made-up save file), once
+#     as the developer build and once as players get it (without Dev.lua)
 #   - the release gate still refuses a version that doesn't match the TOC
 #   - the tests for v0.6.0-beta.2's bugs still fail on that release
 # The same release gate runs before a CurseForge upload (curseforge.yml).
@@ -36,8 +37,28 @@ jobs:
       - name: Addon files (TOC entries, Lua 5.1 syntax)
         run: python tests/check_files.py
 
-      - name: Test suites
-        run: python tests/run_all.py
+      - name: Test suites (developer build, with Dev.lua)
+        run: python tests/run_all.py --dev
+
+  player-build:
+    name: Test suites, player build (no Dev.lua)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+
+      - run: pip install -r tests/requirements.txt
+
+      # Players get the addon without Dev.lua (the zip leaves it out): every
+      # suite runs that way too, so code that only works with the testing
+      # tools can't slip through. (The release gate runs both builds.)
+      - name: Test suites without Dev.lua
+        run: python tests/run_all.py --player
 
   luacheck:
     name: luacheck (Lua 5.1, WoW globals)

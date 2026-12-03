@@ -17,7 +17,8 @@ python3 -m venv .venv
 Then:
 
 ```sh
-.venv/bin/python tests/run_all.py          # every suite (add -v for full output)
+.venv/bin/python tests/run_all.py          # every suite, with and without Dev.lua (add -v for full output)
+.venv/bin/python tests/run_all.py --player # only as players get it (without Dev.lua)
 .venv/bin/python tests/run_all.py libtest  # one suite
 .venv/bin/python tests/check_files.py      # TOC entries and Lua 5.1 syntax
 scripts/check-release.sh 0.6.0-beta.3      # is this commit ready to release?
@@ -59,7 +60,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `nodata.py` | Without AtlasLoot or Questie (or with Questie only), every section that would use them names the missing add-on, even with tips hidden |
 | `docktest.py` | The panel beside WoW's windows opens by itself only where you left it open, never with "Tab only"; Settings offers the three choices |
 | `old_release.sh` | Runs `outside_player`, `nodata` and `docktest` against v0.6.0-beta.2 and expects them to fail (they test bugs that release had) |
-| `run_all.py` | Runs every suite (and the ones that take `--nodev` also as a player build, without Dev.lua) |
+| `run_all.py` | Runs every suite twice: as the developer build and as the player build (`--nodev`: without Dev.lua, the way CurseForge ships it) |
 | `check_files.py` | Every `.lua` in the TOC exists, every `.lua` is in the TOC, all compile under Lua 5.1 |
 
 ## Rules

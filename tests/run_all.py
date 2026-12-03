@@ -4,6 +4,8 @@
     python tests/run_all.py            all suites
     python tests/run_all.py libtest    just these (names without .py)
     python tests/run_all.py -v         print each suite's full output
+    python tests/run_all.py --dev      only the developer build (with Dev.lua)
+    python tests/run_all.py --player   only the player build (without Dev.lua)
 
 A suite fails if it exits with an error, prints a Python traceback or a
 line starting with FAIL, or doesn't end with "PASS n / n".
@@ -17,22 +19,12 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-# (suite, extra arguments). Suites that take --nodev also run as a player
-# build, without Dev.lua (that's what CurseForge ships).
-SUITES = [
-    ("savetest", []),
-    ("alttest", []), ("alttest", ["--nodev"]),
-    ("libtest", []), ("libtest", ["--nodev"]),
-    ("questextras", []), ("questextras", ["--nodev"]),
-    ("questchain", []), ("questchain", ["--nodev"]),
-    ("test2", []),
-    ("test3", []),
-    ("test4", []),
-    ("trainers", []),
-    ("outside_player", []), ("outside_player", ["--nodev"]),
-    ("nodata", []), ("nodata", ["--nodev"]),
-    ("docktest", []), ("docktest", ["--nodev"]),
-]
+# Every suite runs twice: as the developer build (with Dev.lua) and as the
+# player build (--nodev: without Dev.lua, the way CurseForge ships it), so
+# code that only works with the testing tools can't slip through.
+NAMES = ["savetest", "alttest", "libtest", "questextras", "questchain", "test2", "test3", "test4",
+         "trainers", "outside_player", "nodata", "docktest"]
+SUITES = [(n, []) for n in NAMES] + [(n, ["--nodev"]) for n in NAMES]
 
 PASS_RE = re.compile(r"^PASS (\d+) / (\d+)\s*$")
 
@@ -58,6 +50,8 @@ def main(argv):
     verbose = "-v" in argv
     only = [a for a in argv if not a.startswith("-")]
     suites = [s for s in SUITES if not only or s[0] in only]
+    if "--dev" in argv: suites = [s for s in suites if "--nodev" not in s[1]]
+    if "--player" in argv: suites = [s for s in suites if "--nodev" in s[1]]
     unknown = set(only) - {s[0] for s in SUITES}
     if unknown:
         print("unknown suite(s): " + ", ".join(sorted(unknown)))

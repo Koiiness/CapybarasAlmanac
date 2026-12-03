@@ -1,7 +1,7 @@
 import sys; import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from load import *
 toc = [l.strip() for l in open(ADDON + 'CapybarasAlmanac.toc') if l.strip().endswith('.lua')]
-def boot(dev=True):
+def boot(dev=None):   # (None: --nodev decides; see load.py)
     L, ns, errs = new(toc, dev)
     assert not errs, errs
     T = L.globals()._TEST

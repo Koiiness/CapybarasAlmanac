@@ -3,7 +3,7 @@
 import sys
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lupa import lua51
-from load import ADDON, HERE
+from load import ADDON, HERE, DEV_DEFAULT
 toc = [l.strip() for l in open(ADDON + 'CapybarasAlmanac.toc') if l.strip().endswith('.lua')]
 
 EXTRA = r'''
@@ -47,7 +47,8 @@ T.versions = { QuestieDB = "1.1.6", AtlasLootClassic = "v1.5.0" }
 C_AddOns.GetAddOnMetadata = function(addon, field) if field == "Version" then return T.versions[addon] end end
 '''
 
-def new_runtime(db=None, dev=True, setup=None):
+def new_runtime(db=None, dev=None, setup=None):
+    if dev is None: dev = DEV_DEFAULT   # (--nodev: as players get it, without Dev.lua)
     L = lua51.LuaRuntime(unpack_returned_tuples=True)
     L.execute(open(HERE + 'stubs.lua').read())
     L.execute(EXTRA)
