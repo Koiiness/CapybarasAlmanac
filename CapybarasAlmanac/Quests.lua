@@ -106,7 +106,7 @@ function Q.GroupInfo(questID, zone, group)
     if tag == 62 or tag == 88 or tag == 89 then return "raid", 10 end
     local info
     if questID and ns.QuestDB and _G.LibQuestieDB then
-        local ok, i = pcall(ns.QuestDB.Info, questID)
+        local ok, i = ns.Try("QuestDB.Info", ns.QuestDB.Info, questID)
         info = ok and i or nil
     end
     if info and info.raid then return "raid", 10 end
@@ -412,7 +412,7 @@ function Q.WorthDoing()
                 score = 10
             end
             if why then
-                local ok, info = pcall(QD.Info, e.quest)
+                local ok, info = ns.Try("QuestDB.Info", QD.Info, e.quest)
                 if ok and info then
                     -- (Later: the quest, or the start of its chain, needs a higher level.)
                     local need = QD.LevelNeeded and QD.LevelNeeded(info) or (info.req or 0)

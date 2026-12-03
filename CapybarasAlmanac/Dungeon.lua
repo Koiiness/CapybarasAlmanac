@@ -108,7 +108,7 @@ function DG.Refresh(announce)
         return
     end
     local name = GetInstanceInfo()
-    local ok, list, full = pcall(ns.Research.WantedHere, name)
+    local ok, list, full = ns.Try("Research.WantedHere", ns.Research.WantedHere, name)
     if not ok then ns:LogError("wanted here", list) list, full = {}, false end
     if name ~= current then announcePending = nil end
     current = name

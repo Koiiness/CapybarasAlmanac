@@ -387,7 +387,7 @@ buildUpcoming = function(upTo, fromLevel)
         local function knows(name)
             if not knownNames then
                 knownNames = {}
-                local ok, names = pcall(ns.Gear.SpellbookNames)
+                local ok, names = ns.Try("Gear.SpellbookNames", ns.Gear.SpellbookNames)
                 for _, nm in ipairs(ok and names or {}) do knownNames[nm] = true end
                 local talents = ns.C.GetTalentTrees()
                 for _, tree in ipairs(talents and talents.trees or {}) do
@@ -409,7 +409,7 @@ buildUpcoming = function(upTo, fromLevel)
         end
         -- And what your spellbook says you have right now (no trainer visit needed):
         -- the same or a higher rank, or that exact rank's spell ID.
-        local okB, bookRanks, bookIds = pcall(ns.Gear.SpellbookRanks)
+        local okB, bookRanks, bookIds = ns.Try("Gear.SpellbookRanks", ns.Gear.SpellbookRanks)
         if not okB then bookRanks, bookIds = {}, {} end
         -- Highest rank you have of each spell, by its spell IDs.
         local knownMax = {}
@@ -511,15 +511,15 @@ end
 --   cost, specCost (just yours), forSpec (how many are for your spec or new), spec }.
 function T.TrainNow()
     local level = UnitLevel("player")
-    local ok, _, items = pcall(T.Upcoming, level)
+    local ok, _, items = ns.Try("Training.Upcoming", T.Upcoming, level)
     if not ok then return end
-    local okT, tabs = pcall(ns.Gear.SpellbookTabs)
+    local okT, tabs = ns.Try("Gear.SpellbookTabs", ns.Gear.SpellbookTabs)
     tabs = okT and tabs or {}
     -- (Spellbook not readable: no tree for anything, and nothing called new.)
     local readTabs = next(tabs) ~= nil
-    local okG, general = pcall(ns.Gear.SpellbookGeneralTab)
+    local okG, general = ns.Try("Gear.SpellbookGeneralTab", ns.Gear.SpellbookGeneralTab)
     general = okG and general or nil
-    local okS, spec = pcall(ns.GetSpec, ns)
+    local okS, spec = ns.Try("GetSpec", ns.GetSpec, ns)
     local specWord = okS and spec and spec.name and tostring(spec.name):match("^(%a+)")
     local list, cost, forSpec, specCost = {}, 0, 0, 0
     for _, s in ipairs(items or {}) do

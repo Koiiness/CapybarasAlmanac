@@ -833,12 +833,12 @@ local function recordTrainer()
         for i = 1, GetNumTrainerServices() do
             local name, _, category = GetTrainerServiceInfo(i)
             if name and category ~= "header" and ns.Gear and ns.Gear.RecordWeaponSkill then
-                pcall(ns.Gear.RecordWeaponSkill, npc, zone, name, GetTrainerServiceCost and GetTrainerServiceCost(i),
+                ns.Try("Gear.RecordWeaponSkill", ns.Gear.RecordWeaponSkill, npc, zone, name, GetTrainerServiceCost and GetTrainerServiceCost(i),
                       GetTrainerServiceLevelReq and GetTrainerServiceLevelReq(i))
             end
             if name and category ~= "header" and name:find("Riding") and ns.Gold and ns.Gold.RecordRiding then
                 -- Riding skill (a riding trainer): its real Forever price, for the savings goal.
-                pcall(ns.Gold.RecordRiding, name, GetTrainerServiceCost and GetTrainerServiceCost(i),
+                ns.Try("Gold.RecordRiding", ns.Gold.RecordRiding, name, GetTrainerServiceCost and GetTrainerServiceCost(i),
                       GetTrainerServiceLevelReq and GetTrainerServiceLevelReq(i), npc, zone)
             end
             if name and category ~= "header" then

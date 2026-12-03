@@ -234,7 +234,7 @@ build = function()
                             end
                         end
                         -- The Professions page must agree it's a money maker (same recipe plan).
-                        local okPlan, pp = pcall(ns.Professions.Plan, r)
+                        local okPlan, pp = ns.Try("Professions.Plan", ns.Professions.Plan, r)
                         local agrees = not okPlan or not pp or (pp.profit and pp.profit > 0)
                         if cost and value - cost > 0 and agrees then
                             -- How you'd get the materials, and what that costs in gold and time.

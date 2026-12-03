@@ -150,7 +150,7 @@ function SH.ReportText()
     local function add(x) lines[#lines + 1] = x end
     add(string.format("**Capybaras' Almanac %s report** from %s, %s", version(),
         ns.CharLabel(c, ns:CharKey()), date("%Y-%m-%d %H:%M")))
-    local okSpec, spec = pcall(ns.SpecLabel, ns)
+    local okSpec, spec = ns.Try("SpecLabel", ns.SpecLabel, ns)
     add(string.format("Char: %s %s %s, spec %s, style %s, avg ilvl %.1f", tostring(UnitFactionGroup("player")),
         tostring(c.class), tostring(UnitLevel("player")), okSpec and tostring(spec) or "?",
         tostring(ns:PlayStyle()), c.avgIlvl or 0))
@@ -168,7 +168,7 @@ function SH.ReportText()
         yes(not R.Settled or R.Settled()), yes(R.FromSaved and R.FromSaved()), n.quest or 0, n.dungeon or 0, n.ah or 0, n.craft or 0))
     local picks = {}
     for _, slot in ipairs(ns.Data.SlotOrder) do
-        local ok, f = pcall(R.BestNow, slot)
+        local ok, f = ns.Try("Research.BestNow", R.BestNow, slot)
         if ok and f and f.cmp and ns.Gear.IsUpgrade(f.cmp, true) then
             local name = f.link and f.link:match("%[(.-)%]") or tostring(f.id)
             picks[#picks + 1] = string.format("%s: %s (%s, %s)", ns.Data.SlotNames[slot] or slot, name,
@@ -177,7 +177,7 @@ function SH.ReportText()
         if #picks >= 6 then break end
     end
     add("What to chase: " .. (#picks > 0 and table.concat(picks, "; ") or "nothing"))
-    local okW, weak = pcall(ns.Gear.WeakSlots)
+    local okW, weak = ns.Try("Gear.WeakSlots", ns.Gear.WeakSlots)
     add("Weak slots: " .. (okW and #weak or "?"))
     local errors = ns.db.errors or {}
     for i = #errors, math.max(1, #errors - 2), -1 do

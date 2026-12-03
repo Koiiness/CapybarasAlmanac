@@ -52,7 +52,7 @@ local paint, eachButton   -- defined below; the badge worker uses them
 -- Works out each slot's badge a few items at a time (about 3 ms a frame),
 -- painting as it goes, so opening a bag or the bank never freezes the game.
 local function kindFor(item, level)
-    local ok, a = pcall(ns.Disposition.Evaluate, item)
+    local ok, a = ns.Try("Disposition.Evaluate", ns.Disposition.Evaluate, item)
     if not (ok and a) then return end
     local cmp = a.cmp
     if ns.Gear.IsUpgrade(cmp) then
@@ -239,7 +239,7 @@ local function paintSlots()
     if not (CharacterFrame and CharacterFrame:IsShown()) then return end
     wipe(slotUpgrade)
     wipe(slotBest)
-    local ok, ups = pcall(ns.Gear.BagUpgrades)
+    local ok, ups = ns.Try("Gear.BagUpgrades", ns.Gear.BagUpgrades)
     for _, u in ipairs(ok and ups or {}) do
         local req = select(5, ns.C.GetItemInfo(u.link)) or 0
         if u.cmp and u.cmp.slot and req <= UnitLevel("player") and not slotUpgrade[u.cmp.slot] then slotUpgrade[u.cmp.slot] = u end
@@ -292,7 +292,7 @@ slotLines = function(self)
     if c and (c.best or GetTime() - c.t < 2) then
         best = c.best
     else
-        okB, best = pcall(ns.Research.Best, id)
+        okB, best = ns.Try("Research.Best", ns.Research.Best, id)
         -- "Nothing yet" is only kept briefly: item info may still be loading.
         slotBest[id] = { best = okB and best or nil, t = GetTime() }
     end
