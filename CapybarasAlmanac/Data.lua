@@ -38,9 +38,11 @@ D.ProfessionTierRules = {
 
 ----------------------------------------------------------------------
 -- Disenchanting: Forever disenchants everything from Enchanting 1 (the
--- wow-professions Forever guide); bands and odds checked against Forever
--- loot counts up to item level 30. Shown as a guess until your own
--- Forever disenchants replace it (Disposition.lua).
+-- wow-professions Forever guide). Bands checked against Wowhead's Forever
+-- disenchant counts (2026-12-04): armor follows this table by item level;
+-- green WEAPONS of item level 16-30 give Greater Magic Essence, never Lesser
+-- or Greater Astral (the 7th column). Your own Forever disenchants refine
+-- the odds as you go (Disposition.lua).
 -- Probabilities for armor; weapons swap dust and essence odds.
 ----------------------------------------------------------------------
 local STRANGE, SOUL, VISION, DREAM, ILLUSION = 10940, 11083, 11137, 11176, 16204
@@ -49,11 +51,12 @@ local LMYSTIC, GMYSTIC, LNETHER, GNETHER, LETERNAL, GETERNAL = 11134, 11135, 111
 local SGLIM, LGLIM, SGLOW, LGLOW, SRAD, LRAD, SBRIL, LBRIL, NEXUS = 10978, 11084, 11138, 11139, 11177, 11178, 14343, 14344, 20725
 
 D.Disenchant = {
-    -- min, max ilvl, enchanting skill (Forever: 1 for everything), dust {id,min,max}, essence {id,min,max}, shard id
+    -- min, max ilvl, enchanting skill (Forever: 1 for everything), dust {id,min,max}, essence {id,min,max}, shard id,
+    -- and (when Forever differs) the essence weapons give
     { 5,  15, 1,   { STRANGE, 1, 2 },  { LMAGIC, 1, 2 },   nil   },
     { 16, 20, 1,   { STRANGE, 2, 3 },  { GMAGIC, 1, 2 },   SGLIM },
-    { 21, 25, 1,   { STRANGE, 4, 6 },  { LASTRAL, 1, 2 },  SGLIM },
-    { 26, 30, 1,   { SOUL, 1, 2 },     { GASTRAL, 1, 2 },  LGLIM },
+    { 21, 25, 1,   { STRANGE, 4, 6 },  { LASTRAL, 1, 2 },  SGLIM, { GMAGIC, 1, 2 } },
+    { 26, 30, 1,   { SOUL, 1, 2 },     { GASTRAL, 1, 2 },  LGLIM, { GMAGIC, 1, 2 } },
     { 31, 35, 1,   { SOUL, 2, 5 },     { LMYSTIC, 1, 2 },  SGLOW },
     { 36, 40, 1,   { VISION, 1, 2 },   { GMYSTIC, 1, 2 },  LGLOW },
     { 41, 45, 1,   { VISION, 2, 5 },   { LNETHER, 1, 2 },  SRAD  },

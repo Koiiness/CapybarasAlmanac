@@ -6,6 +6,10 @@
 - Make room (Bags page tab): what to drop when your bags fill up, cheapest per bag slot first; its tab says how many slots are free once it's 3 or fewer. Ranked from the same advice as the rest of the page (anything it says to keep is left out). Each row has "Pick up to delete": it puts one stack on your cursor (only if it's still in that slot); click outside your bags and WoW asks before destroying it. (WoW doesn't let addons destroy items; a first version's Delete button was blocked.)
 - Food, drink and potions more than 15 levels below you no longer say "vendor": they say to use them up (a vendor pays a fraction of their price), and Make room lists them first when your bags are full. One for a higher level says to keep it for then.
 
+**Disenchanting**
+- Green weapons of item level 21-30 now show Greater Magic Essence, which is what they give in Forever (Wowhead's Forever disenchant counts, and your own results). The addon expected Lesser or Greater Astral Essence, so it overvalued them. Armor was already right.
+- Your own disenchants now refine the odds a little at a time instead of replacing them after 5. Before, 2 shards in 7 disenchants showed as a 29% shard chance; now it's about 11% and moves closer to your results the more you disenchant. The odds note says how many of yours are included.
+
 **Tooltips**
 - A recipe's line about your other characters now has two colors: green when one of them hasn't learned it (worth getting for them), gray when they already know it. Both were the same purple.
 
