@@ -158,18 +158,18 @@ function C.FreeSlots()
     return n
 end
 
--- Deletes what's in a bag slot, only if it's still that item (it may have
--- moved since the list was drawn). Needs a click: call it from one.
-function C.DeleteSlot(bag, slot, itemID)
+-- Picks up what's in a bag slot onto the cursor, only if it's still that
+-- item (it may have moved since the list was drawn). WoW doesn't let addons
+-- destroy items (DeleteCursorItem is protected): the player drops it outside
+-- their bags and WoW asks whether to destroy it.
+function C.PickUpSlot(bag, slot, itemID)
     local cur = C.SlotInfo(bag, slot)
     if not (cur and cur.id == itemID) then return false end
     if ClearCursor then ClearCursor() end
     local pick = (CC and CC.PickupContainerItem) or PickupContainerItem
-    if not (pick and DeleteCursorItem) then return false end
+    if not pick then return false end
     pick(bag, slot)
-    if CursorHasItem and not CursorHasItem() then return false end
-    DeleteCursorItem()
-    return true
+    return not CursorHasItem or CursorHasItem() and true or false
 end
 
 function C.BagIDs()
