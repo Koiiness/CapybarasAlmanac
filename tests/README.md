@@ -73,7 +73,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `npchints.py` | A quest giver whose map spot doesn't show how to reach them (Nalpak, above the Wailing Caverns entrance): their pin's directions say how |
 | `trytest.py` | `ns.Try`: pcall for the addon's own code; the first failure of each label goes in the error list |
 | `makeroom.py` | The Bags page's Make room tab: what to drop, cheapest per bag slot first (kept items left out); 'Pick up to delete' picks up one stack (WoW doesn't let addons destroy items), only if it's still in that slot |
-| `deodds.py` | Disenchant odds: always Forever's (armor 75/20/5, weapons 20/75/5; green weapons of item level 16-30 give Greater Magic Essence, per Wowhead's Forever counts). Your recorded disenchants never move the odds; they only swap in a material the table doesn't list (3+ times, the listed one never seen) |
+| `deodds.py` | Disenchant odds: always Forever's (armor 75/20/5, weapons 20/75/5; green weapons of item level 16-30 give Greater Magic Essence, per Wowhead's Forever counts). Your recorded disenchants never move the odds; they only swap in a material the table doesn't list (3+ times, the listed one never seen); shown only when one of your characters enchants |
 | `gearempty.py` | What to chase never says "Every slot is in good shape" when AtlasLoot or Questie is missing (even with tips hidden), names what's missing once, and says so plainly when both are there |
 | `old_release.sh` | Runs `outside_player`, `nodata` and `docktest` against v0.6.0-beta.2 and expects them to fail (they test bugs that release had) |
 | `run_all.py` | Runs every suite twice: as the developer build and as the player build (`--nodev`: without Dev.lua, the way CurseForge ships it) |

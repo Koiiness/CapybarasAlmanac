@@ -48,6 +48,12 @@ def odds(item):
 def ids(o): return set(o[0].keys())
 
 L.eval("function(ns) ns.db.deLog = {} end")(ns)
+# The odds only show when one of your characters enchants.
+L.eval('''function(ns)
+  ns.db.chars = ns.db.chars or {}
+  ns.db.chars["Player-alt"] = { name = "Peaches", fullName = "Peaches Inacastle", class = "PRIEST", level = 34,
+    professions = { { name = "Enchanting", rank = 120 } } }
+end''')(ns)
 
 # Weapons 21-30: Greater Magic Essence, not Astral; dust and shard as the table.
 o = odds(801)
@@ -117,5 +123,11 @@ want = 0.75 * 1.5 * 1000 + 0.2 * 5 * 100 + 0.05 * 1 * 2000
 check("value of a 23 weapon: %d (want %d)" % (v, want), abs(v - want) < 1)
 lines = DS.OddsLines(L.eval("function(o) return { deOutcomes = o } end")(DS.DEOutcomes(801)[0]))
 check("no disenchants of yours: Forever's odds", "(Forever's odds)" in str(lines[len(lines)]))
+# Nobody enchants: no odds (the disenchant value still shows elsewhere).
+L.eval('''function(ns) ns.db.chars["Player-alt"] = nil end''')(ns)
+a = L.eval("function(o) return { deOutcomes = o } end")(DS.DEOutcomes(801)[0])
+check("none of your characters enchants: no odds", len(DS.OddsLines(a)) == 0)
+L.eval('''function(ns) ns.char.professions = { { name = "Enchanting", rank = 1 } } end''')(ns)
+check("you enchant: the odds show", len(DS.OddsLines(a)) > 0)
 check("no errors", not ns.db.errors or len(ns.db.errors) == 0)
 print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))
