@@ -483,6 +483,174 @@ function QD.ChainText(first)
     return head .. (#rest > 0 and (", then " .. table.concat(rest, ", then ")) or "")
 end
 
+----------------------------------------------------------------------
+-- A quest chain as a track you fill in: every step, done ones included,
+-- earliest first, each with where you are on it:
+--   done   handed in                       (green check)
+--   ready  in your log, objectives done    (yellow ?: hand it in)
+--   active in your log                     (gray ?)
+--   next   can be picked up now            (yellow !)
+--   later  an earlier step comes first     (gray dot)
+-- QD.Chain(qid) = { steps = { { id, name, state } ... }, target = qid } or
+-- nil when the quest has no earlier steps. Worked out live (a few quest log
+-- lookups), so it's right the moment you hand something in.
+----------------------------------------------------------------------
+local CHAIN_MAX = 10
+local function prereqsOf(q)
+    local Q = _G.LibQuestieDB.Quest
+    local out = {}
+    local single = Q.preQuestSingle and Q.preQuestSingle(q)
+    if type(single) == "table" and #single > 0 then
+        -- "Any one of": the one you did, else the first.
+        local pick = single[1]
+        for _, p in ipairs(single) do if completed(p) or inLog(p) then pick = p break end end
+        out[#out + 1] = pick
+    end
+    local group = Q.preQuestGroup and Q.preQuestGroup(q)
+    for _, p in ipairs(type(group) == "table" and group or {}) do out[#out + 1] = p end
+    return out
+end
+local function isComplete(q)
+    return C_QuestLog and C_QuestLog.IsComplete and C_QuestLog.IsComplete(q) or false
+end
+function QD.Chain(qid)
+    local L = _G.LibQuestieDB
+    if not (L and L.Quest and qid) then return end
+    if #prereqsOf(qid) == 0 then return end
+    local order, seen, before = {}, {}, {}
+    local function walk(q, depth)
+        if seen[q] or depth > 8 or #order >= CHAIN_MAX then return end
+        seen[q] = true
+        before[q] = prereqsOf(q)
+        for _, p in ipairs(before[q]) do walk(p, depth + 1) end
+        order[#order + 1] = q
+    end
+    walk(qid, 0)
+    local steps, byId = {}, {}
+    for i, q in ipairs(order) do
+        local okN, name = pcall(L.Quest.name, q)
+        local st = { id = q, name = okN and name or ("quest " .. q) }
+        if q ~= qid and st.name == L.Quest.name(qid) then st.name = st.name .. " (first part)" end
+        if completed(q) then st.state = "done"
+        elseif inLog(q) then st.state = isComplete(q) and "ready" or "active"
+        else
+            local ready = true
+            for _, p in ipairs(before[q] or {}) do if not completed(p) then ready = false end end
+            st.state = ready and "next" or "later"
+        end
+        steps[i], byId[q] = st, st
+    end
+    return { steps = steps, target = qid, byId = byId }
+end
+
+local ICON = {
+    done = "Interface\\RaidFrame\\ReadyCheck-Ready",
+    ready = "Interface\\GossipFrame\\ActiveQuestIcon",
+    active = "Interface\\GossipFrame\\IncompleteQuestIcon",
+    next = "Interface\\GossipFrame\\AvailableQuestIcon",
+    later = "Interface\\COMMON\\Indicator-Gray",
+}
+QD.ChainIcons = ICON
+local function icon(state, size)
+    return "|T" .. ICON[state] .. ":" .. (size or 12) .. ":" .. (size or 12) .. "|t"
+end
+-- The track: one icon per step, joined by short gray lines.
+function QD.ChainTrack(chain, size)
+    if not chain then return end
+    local parts = {}
+    for i, st in ipairs(chain.steps) do parts[i] = icon(st.state, size) end
+    return table.concat(parts, "|cff6a6a6a--|r")
+end
+-- How far along: "step 4 of 5" (the first step not done).
+function QD.ChainStepText(chain)
+    if not chain then return end
+    local n = #chain.steps
+    for i, st in ipairs(chain.steps) do
+        if st.state ~= "done" then return "step " .. i .. " of " .. n end
+    end
+    return "all " .. n .. " steps done"
+end
+
+-- Who hands a quest in, and where: name, zone, spot.
+local function finisher(q)
+    local L = _G.LibQuestieDB
+    local ok, who = pcall(L.Quest.finishedBy, q)
+    local npc = ok and type(who) == "table" and who[1] and who[1][1]
+    if not (npc and L.Npc) then return end
+    local okN, name = pcall(L.Npc.name, npc)
+    local okZ, zid = pcall(L.Npc.zoneID, npc)
+    return npc, okN and name or nil, okZ and areaName(zid) or nil
+end
+local function starterNpc(q)
+    local L = _G.LibQuestieDB
+    local ok, who = pcall(L.Quest.startedBy, q)
+    return ok and type(who) == "table" and who[1] and who[1][1] or nil
+end
+
+-- What to do right now, in words, where (a map spot) and for which step
+-- (the spot's quest name): one phrase per
+-- step you can act on. "Hand in Blood in the Streets to Image of Archmage
+-- Modera (Silverpine Forest), who then gives you Heart of Disruption".
+function QD.ChainNext(chain)
+    if not chain then return end
+    local level = UnitLevel("player") or 0
+    local Pins = ns.Pins
+    local phrases, spot, spotFor = {}, nil, nil
+    local steps = chain.steps
+    for i, st in ipairs(steps) do
+        if st.state == "ready" then
+            local npc, who, zone = finisher(st.id)
+            local text = "hand in " .. st.name .. (who and (" to " .. who) or "") .. (zone and (" (" .. zone .. ")") or "")
+            -- The next step from the same person: one trip.
+            local nxt = steps[i + 1]
+            if npc and nxt and nxt.state ~= "done" and starterNpc(nxt.id) == npc then
+                text = text .. ", who then gives you " .. nxt.name
+            end
+            phrases[#phrases + 1] = text
+            if not spot and npc and Pins then spot, spotFor = Pins.ForNpc(npc), st.name end
+        elseif st.state == "active" then
+            phrases[#phrases + 1] = "finish " .. st.name .. " (in your quest log)"
+            if not spot and Pins and Pins.ForQuestObjective then spot, spotFor = Pins.ForQuestObjective(st.id), st.name end
+        elseif st.state == "next" then
+            local how, sp = startHow(st.id)
+            local okR, req = pcall(_G.LibQuestieDB.Quest.requiredLevel, st.id)
+            req = okR and tonumber(req) or 0
+            -- ("from Magus ... in Hillsbrad", or a quest that starts from an
+            -- item: "start it: loot a Small Scroll from ...".)
+            local text = (how and not how:find("^from ")) and ("start " .. st.name .. ": " .. how)
+                or ("pick up " .. st.name .. (how and (" " .. how) or ""))
+            phrases[#phrases + 1] = text .. (req > level and (" at level " .. req) or "")
+            if not spot and sp then spot, spotFor = sp, st.name end
+        end
+    end
+    if #phrases == 0 then return end
+    local text = phrases[1]
+    if #phrases == 2 then text = phrases[1] .. " and " .. phrases[2]
+    elseif #phrases > 2 then text = table.concat(phrases, "; ") end
+    return text, spot, spotFor
+end
+
+-- One label for a row: the track, how far along, and what to do now.
+-- (nil: the quest has no chain before it.)
+function QD.ChainLabel(qid)
+    local ok, chain = ns.Try("QuestDB.Chain", QD.Chain, qid)
+    if not (ok and chain) then return end
+    local nextText = QD.ChainNext(chain)
+    return QD.ChainTrack(chain) .. "  " .. QD.ChainStepText(chain) .. (nextText and (": " .. nextText) or ""), chain
+end
+
+-- The chain as lines for a row's details: each step with its icon.
+local STATE_WORDS = { done = "done", ready = "ready to hand in", active = "in your quest log", next = "pick it up", later = "" }
+function QD.ChainLines(chain)
+    local out = {}
+    if not chain then return out end
+    for i, st in ipairs(chain.steps) do
+        local w = STATE_WORDS[st.state]
+        out[#out + 1] = icon(st.state, 14) .. " " .. i .. ". " .. st.name .. ((w ~= "" and ("  |cff9a9ca3" .. w .. "|r")) or "")
+    end
+    return out
+end
+
 -- Is the quest's giver friendly to you (or not an NPC)?
 local function friendlyStart(qid)
     local L = _G.LibQuestieDB

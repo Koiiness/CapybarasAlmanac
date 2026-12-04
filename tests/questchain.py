@@ -36,6 +36,7 @@ LibQuestieDB = {
       if q == 98823 then return { { 9087 } } end
       if q == 500 or q == 501 or q == 502 then return { { 77 } } end
       if q == 92434 or q == 545 or q == 544 or q == 93680 then return { { 2410 } } end
+      if q == 96984 then return { { 9087 } } end   -- (from whoever Blood in the Streets is handed in to)
     end,
     finishedBy = function(q) return { { 9087 } } end,
     preQuestSingle = function(q) if q == 6521 then return { 6522 } elseif q == 98823 then return { 95664 } elseif q == 501 then return { 500, 502 }
@@ -46,7 +47,8 @@ LibQuestieDB = {
   },
   Npc = { name = function(n) _CALLS.npcName = _CALLS.npcName + 1 if n == 4421 then return "Charlga Razorflank" elseif n == 260326 then return "Relic Guardian" elseif n == 9087 then return "Bashana Runetotem" elseif n == 77 then return "Nina Surefire" elseif n == 78 then return "Some Vendor" end return "Mob " .. n end,
           zoneID = function(n) if n == 4421 then return 491 elseif n == 260326 then return 16732 elseif n == 9087 then return 1638 end return 400 end, friendlyToFaction = function() return "AH" end,
-          minLevel = function() return 30 end, maxLevel = function() return 30 end },
+          minLevel = function() return 30 end, maxLevel = function() return 30 end,
+          spawns = function(n) if n == 9087 then return { [1638] = { { 40.5, 55.2 } } } end end },
 }
 C_Map = C_Map or {}
 C_Map.GetAreaInfo = function(a) return ({ [16732] = "Excavation Site: Wetlands", [491] = "Razorfen Kraul", [1638] = "Thunder Bluff" })[a] or ("Area " .. a) end
@@ -92,7 +94,7 @@ check("details say where to start", detail and "Relic Guardian" in detail)
 ua = QD.Info(6521)
 print("   unholy:", ua.needs, "|", ua.first and ua.first.name, "|", ns.Quests.WhereToStart(ua))
 check("same-name chain: 'its first part', not its own name", ua.needs == "its first part" and ua.first.name == "An Unholy Alliance (first part)")
-check("and says where the first part starts", "loot a Small Scroll from Charlga Razorflank in Razorfen Kraul" in ns.Quests.WhereToStart(ua))
+check("and says where the first part starts", "start An Unholy Alliance (first part): loot a Small Scroll from Charlga Razorflank in Razorfen Kraul" in ns.Quests.WhereToStart(ua))
 # Heart of Disruption: Prison Break In + Key to the City (both), then Dalaran
 # Patrols, then Blood in the Streets. Naming only "Blood in the Streets" sent
 # players to an NPC who wouldn't offer it yet.
@@ -106,7 +108,12 @@ def heart(inlog, level, done=()):
 nxt, where = heart([544, 93680], 30)
 print("   ", nxt, "|", where)
 check("both first steps in your log: 'finish them first'", nxt == "finish Prison Break In and Key to the City first")
-check("and the whole chain after them", where == "finish Prison Break In and Key to the City (in your quest log), then Dalaran Patrols, then Blood in the Streets")
+# The track: a mark per step (5), then what to do now.
+ICON = {k: str(v) for k, v in QD.ChainIcons.items()}
+def marks(text): return [k for pos, k in sorted((text.find("|T" + ICON[k] + ":", i), k) for k in ICON for i in range(0, len(text)) if text.startswith("|T" + ICON[k] + ":", i))]
+print("    marks:", marks(where))
+check("the track: both first steps in your log (?), three to come", marks(where) == ["active", "active", "later", "later", "later"])
+check("  and what to do now: finish both", where.endswith("finish Prison Break In (in your quest log) and finish Key to the City (in your quest log)"))
 nxt, where = heart([], 30)
 check("not picked up: 'get them first'", nxt == "get Prison Break In and Key to the City first")
 nxt, where = heart([], 28)
@@ -115,13 +122,50 @@ check("too low: 'get them first, at level 30'", nxt == "get Prison Break In and 
 nxt, where = heart([544], 30)
 check("one in your log, one not: finish one and get the other", nxt == "finish Prison Break In and get Key to the City first")
 nxt, where = heart([], 30, done=(93680,))
-check("one already done: only the other", nxt == "get Prison Break In first" and where.endswith("then Dalaran Patrols, then Blood in the Streets"))
+check("one already done: only the other", nxt == "get Prison Break In first" and where.endswith("pick up Prison Break In from Mob 2410 in Area 400"))
+check("  its track: ! for the one to pick up, a check for the one done", marks(where) == ["next", "done", "later", "later", "later"], )
 # Further along: the first two done, Dalaran Patrols in your log; then Blood in the Streets in your log.
 nxt, where = heart([545], 30, done=(544, 93680))
 print("   ", nxt, "|", where)
-check("mid-chain: what you're on now (Dalaran Patrols in your log)", nxt == "finish Dalaran Patrols first" and where == "finish Dalaran Patrols (in your quest log), then Blood in the Streets")
+check("mid-chain: what you're on now (Dalaran Patrols in your log)", nxt == "finish Dalaran Patrols first" and where.endswith("  finish Dalaran Patrols (in your quest log)"))
+check("  two checks, then Dalaran Patrols (?), then two to come", marks(where) == ["done", "done", "active", "later", "later"])
+chain = QD.Chain(96984)
+check("  'step 3 of 5'", QD.ChainStepText(chain) == "step 3 of 5")
 G._DONE[545] = True
 nxt, where = heart([92434], 30, done=(544, 93680))
 check("last step: finish Blood in the Streets", nxt == "finish Blood in the Streets first")
+# In game (2026-12-04): Blood in the Streets done but not handed in. It said
+# "finish Blood in the Streets"; what you do is hand it in, and the same
+# person then gives you Heart of Disruption.
+L.execute("C_QuestLog.IsComplete = function(q) return q == 92434 end")
+nxt, where = heart([92434], 30, done=(544, 93680))
+print("   ready:", where[-140:])
+check("ready to hand in: says hand it in, to whom and where", "hand in Blood in the Streets to Bashana Runetotem (Thunder Bluff)" in where)
+check("  and that they then give you Heart of Disruption (one trip)", where.endswith("who then gives you Heart of Disruption"))
+check("  its mark: the yellow ? (hand in)", marks(where) == ["done", "done", "done", "ready", "later"])
+spot = ns.Pins.ForQuest(96984)
+check("  the pin: where you hand it in", spot is not None and str(spot.label) == "Bashana Runetotem" and str(spot.quest) == "Blood in the Streets")
+lines = QD.ChainLines(QD.Chain(96984))
+check("  the details: every step, numbered, with how far you are", len(lines) == 5 and "4. Blood in the Streets" in str(lines[4]) and "ready to hand in" in str(lines[4]))
+L.execute("C_QuestLog.IsComplete = nil")
+# All handed in: Heart of Disruption itself is next.
+G._DONE[92434] = True
+nxt, where = heart([], 30, done=(544, 93680))
+check("all earlier steps done: nothing missing", QD.MissingPrereq(96984) is None)
+chain = QD.Chain(96984)
+check("  its track: four checks, then its !", [s.state for s in [chain.steps[i] for i in range(1, 6)]] == ["done", "done", "done", "done", "next"])
+G._DONE[92434] = False
+# The pages draw with a chain on them (Quests, Overview), without errors.
+L.execute("C_QuestLog.IsComplete = function(q) return q == 92434 end")
+heart([92434], 30, done=(544, 93680))
+L.execute("SetPortraitTexture = SetPortraitTexture or function() end")
+before = len(ns.db.errors) if ns.db.errors else 0
+for page in ("Quests", "Overview"):
+    ns.OpenPage(ns, page); T.advance(0.3)
+    L.eval("function(ns) ns.RenderUI() end")(ns)
+errs = ns.db.errors
+check("pages draw with a chain, no new errors", (len(errs) if errs else 0) == before)
+for i in range(before + 1, (len(errs) if errs else 0) + 1): print("   ERR", str(errs[i].msg)[:600])
+L.execute("C_QuestLog.IsComplete = nil")
 G._DONE[545] = False
 print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))

@@ -108,6 +108,14 @@ function PN.ForQuest(qid, turnIn)
     -- A quest you can't pick up yet: where its chain starts instead.
     if not turnIn and ns.QuestDB and ns.QuestDB.FirstStep and ns.QuestDB.MissingPrereq then
         local okP, missing = ns.Try("QuestDB.MissingPrereq", ns.QuestDB.MissingPrereq, qid)
+        -- The chain's next step: who to hand in to, where to pick up, or
+        -- where its objectives are.
+        if okP and missing and ns.QuestDB.Chain then
+            local okC, chain = ns.Try("QuestDB.Chain", ns.QuestDB.Chain, qid)
+            local sp, stepName
+            if okC and chain then _, sp, stepName = ns.QuestDB.ChainNext(chain) end
+            if sp then sp.quest = stepName return sp end
+        end
         if okP and missing then
             -- (No spot known for that first step: no pin, rather than one at
             -- a quest giver who has nothing for you yet.)

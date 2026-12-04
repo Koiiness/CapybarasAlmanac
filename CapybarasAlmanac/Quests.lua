@@ -439,7 +439,13 @@ function Q.WhereToStart(info)
         return "hand in " .. info.books .. " more library book" .. (info.books > 1 and "s" or "") .. " (Quests, Library)"
     end
     if info.needs then
-        return (info.first and ns.QuestDB.ChainText(info.first)) or ("do " .. info.needs .. " first")
+        -- The chain as a track, and what to do now (live: right the moment
+        -- you hand a step in).
+        local QDx = ns.QuestDB
+        local ok, chain = ns.Try("QuestDB.Chain", QDx.Chain, info.id)
+        local nextText = ok and chain and QDx.ChainNext(chain)
+        if nextText then return QDx.ChainTrack(chain) .. "  " .. nextText end
+        return (info.first and QDx.ChainText(info.first)) or ("do " .. info.needs .. " first")
     end
     -- (QuestDB's wording also covers quests that start from an item or object.)
     local how = ns.QuestDB.StartText and ns.QuestDB.StartText(info.id)
