@@ -4,6 +4,7 @@
 
 **Bags**
 - Make room (Bags page tab): what to drop when your bags fill up, cheapest per bag slot first; its tab says how many slots are free once it's 3 or fewer. Ranked from the same advice as the rest of the page (anything it says to keep is left out). Each row has "Pick up to delete": it puts one stack on your cursor (only if it's still in that slot); click outside your bags and WoW asks before destroying it. (WoW doesn't let addons destroy items; a first version's Delete button was blocked.)
+- Food, drink and potions more than 15 levels below you no longer say "vendor": they say to use them up (a vendor pays a fraction of their price), and Make room lists them first when your bags are full. One for a higher level says to keep it for then.
 
 **Under the hood**
 - Errors in the addon's own code that were caught and dropped silently now go in its error list (Settings, Data, Show errors), the first of each kind per session, so "Share notes and errors" includes them. The first one found: the dungeon "start early" row looked up a quest's chain step even when there wasn't one.

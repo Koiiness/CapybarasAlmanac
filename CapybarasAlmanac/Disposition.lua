@@ -275,7 +275,7 @@ local MATS = {
     [8] = { "Cooking" }, [9] = { "Alchemy" }, [10] = { "Alchemy", "Blacksmithing", "Leatherworking", "Tailoring", "Engineering" },
     [12] = { "Enchanting" }, [1] = { "Engineering" },
 }
-DS.ConsumableOutdated = 15  -- consumables this many levels below you are fair game to sell
+DS.ConsumableOutdated = 15  -- consumables this many levels below you: use them up, or drop them to make room
 
 function DS.ToolFor(itemID, name)
     local prof = (itemID and TOOL_IDS[itemID]) or (name and TOOL_NAMES[name])
@@ -303,8 +303,12 @@ function DS.KeepReason(name, classID, subclassID, reqLevel, itemID)
             if l:find("experience", 1, true) then return "gives bonus experience" end
             if l:find("well fed", 1, true) then return "buff food" end
         end
+        -- Low level for you now: still worth more used up than sold (a vendor
+        -- pays a fraction of its price). The second value marks it as one
+        -- Make room may drop when your bags are full.
         local level = UnitLevel("player")
-        if (reqLevel or 0) > 0 and reqLevel < level - DS.ConsumableOutdated then return nil end
+        if (reqLevel or 0) > level then return "a consumable for level " .. reqLevel .. ": keep it for then" end
+        if (reqLevel or 0) > 0 and reqLevel < level - DS.ConsumableOutdated then return "low level for you now, but worth more used up than sold", true end
         return "consumable you can use"
     end
     if classID == 5 then return "class or spell reagent" end
@@ -573,8 +577,14 @@ evaluate = function(item)
             if not a.ah then return decide("AH", "no price yet, but bags usually sell for more on the auction house than at a vendor") end
         end
     end
-    local keep = DS.KeepReason(name, classID, subclassID, reqLevel, id)
-    if keep then return decide("KEEP", keep) end
+    local keep, spare = DS.KeepReason(name, classID, subclassID, reqLevel, id)
+    if keep then
+        if spare then
+            a.spare = true
+            if a.vendor > 0 then keep = keep .. " (a vendor pays " .. ns.Money(a.vendor) .. ")" end
+        end
+        return decide("KEEP", keep)
+    end
 
     local isGear = equipLoc and equipLoc ~= "" and (classID == 2 or classID == 4)
     -- (Upgrades are this character's: another character's gear isn't compared
@@ -769,7 +779,8 @@ function DS.MakeRoom()
     local out = {}
     for _, item in ipairs(mergedBags()) do
         local a = DS.Evaluate(item)
-        if a and a.action ~= "KEEP" and not a.loading and #item.spots > 0 then
+        -- (Plus low-level consumables: kept to use up, but fine to drop.)
+        if a and (a.action ~= "KEEP" or a.spare) and not a.loading and #item.spots > 0 then
             local worth = (a.action == "AH" and a.ah) or (a.action == "DE" and a.de) or a.vendor or 0
             out[#out + 1] = { a = a, id = item.id, worth = worth, perSlot = worth / #item.spots, spots = item.spots }
         end
