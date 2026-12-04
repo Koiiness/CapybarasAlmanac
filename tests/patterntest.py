@@ -131,7 +131,7 @@ _TIP = {}
 _NS.db.settings.tooltip = true
 GameTooltipTextLeft1 = { GetText = function() return "Pattern: Test Robe" end }
 GameTooltip.GetItem = function() return "Test Robe", "|cff1eff00|Hitem:920001::|h[Test Robe]|h|r" end
-GameTooltip.AddLine = function(self, t) _TIP[#_TIP + 1] = tostring(t) end
+GameTooltip.AddLine = function(self, t, r, g, b) _TIP[#_TIP + 1] = tostring(t) _TIPC = _TIPC or {} _TIPC[tostring(t)] = { r, g, b } end
 GameTooltip.AddDoubleLine = function(self, t) _TIP[#_TIP + 1] = tostring(t) end
 IsShiftKeyDown = IsShiftKeyDown or function() return false end
 local f = GameTooltip.scripts and GameTooltip.scripts.OnTooltipSetItem
@@ -140,6 +140,10 @@ if f then f(GameTooltip) end
 tip = " | ".join(G._TIP[i] for i in range(1, len(G._TIP)+1))
 print("   tooltip:", tip[:260])
 check("recipe tooltip: a line on whether your Priest knows it", "Peaches Inacastle (Priest 34) hasn't learned this pattern" in tip)
+def colorOf(text):
+    for k, v in G._TIPC.items():
+        if text in k: return (v[1], v[2], v[3])
+check("hasn't learned it: green", colorOf("hasn't learned this pattern") == (0.3, 1, 0.3))
 check("and the made item's own advice stays (compared with your head)", "head" in tip.lower())
 L.execute("""
 _TIP = {}
@@ -149,6 +153,7 @@ if f then f(GameTooltip) end
 """)
 tip = " | ".join(G._TIP[i] for i in range(1, len(G._TIP)+1))
 check("one she knows: says she already knows it", "Peaches Inacastle (Priest 34) already knows this recipe" in tip)
+check("already knows it: gray, not the same color", colorOf("already knows this recipe") == (0.6, 0.6, 0.6))
 # At a vendor, a pattern the game can't find by name: found on the vendor's list.
 L.execute("""
 _TIP = {}
