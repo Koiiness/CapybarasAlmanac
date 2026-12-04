@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Bags**
+- Make room (Bags page tab): what to drop when your bags fill up, cheapest per bag slot first; its tab says how many slots are free once it's 3 or fewer. Ranked from the same advice as the rest of the page (anything it says to keep is left out). Each row has Delete: it asks first, says what you'd lose, and deletes only what's still in that slot.
+
 **Under the hood**
 - Errors in the addon's own code that were caught and dropped silently now go in its error list (Settings, Data, Show errors), the first of each kind per session, so "Share notes and errors" includes them. The first one found: the dungeon "start early" row looked up a quest's chain step even when there wasn't one.
 - Code tidy-up: unused code removed (and checked for from now on), and one copy of each shared helper.

@@ -27,6 +27,8 @@ globals = {
 -- APIs (Auctionator, TSM, LibStub). A new one goes here; a name luacheck
 -- doesn't know is usually a typo.
 read_globals = {
+    -- Bags, Make room: free slots and deleting an item (after asking).
+    "GetContainerNumFreeSlots", "ClearCursor", "PickupContainerItem", "DeleteCursorItem", "CursorHasItem", "DELETE",
     -- Key Bindings (Settings, Look and alerts: the window's keyboard shortcut).
     "GetBindingKey", "Settings", "KeyBindingFrame", "KeyBindingFrame_LoadUI",
     "AuctionHouseFrame", "Auctionator", "BANK_CONTAINER", "BOOKTYPE_SPELL", "CANCEL", "C_AddOns",

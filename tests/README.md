@@ -72,6 +72,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `steadyresearch.py` | After a reload, saved finds stand in for items still loading (no row goes away), items are asked for by time, rows keep their order unless clearly overtaken, and an arriving item works out only its own slot |
 | `npchints.py` | A quest giver whose map spot doesn't show how to reach them (Nalpak, above the Wailing Caverns entrance): their pin's directions say how |
 | `trytest.py` | `ns.Try`: pcall for the addon's own code; the first failure of each label goes in the error list |
+| `makeroom.py` | The Bags page's Make room tab: what to drop, cheapest per bag slot first (kept items left out); Delete asks first and deletes only what's still in that slot |
 | `gearempty.py` | What to chase never says "Every slot is in good shape" when AtlasLoot or Questie is missing (even with tips hidden), names what's missing once, and says so plainly when both are there |
 | `old_release.sh` | Runs `outside_player`, `nodata` and `docktest` against v0.6.0-beta.2 and expects them to fail (they test bugs that release had) |
 | `run_all.py` | Runs every suite twice: as the developer build and as the player build (`--nodev`: without Dev.lua, the way CurseForge ships it) |

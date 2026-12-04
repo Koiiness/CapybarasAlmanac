@@ -19,6 +19,7 @@ local ROUNDED = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface
 local WIDTH, HEIGHT, SIDEBAR = 780, 560, 160
 local CONTENT_W = WIDTH - SIDEBAR - 46
 local docked   -- the WoW window Capybaras' Almanac is attached to, if any
+local MAKE_ROOM_AT = 3   -- free bag slots or fewer: the Bags page's Make room tab says how many
 local function sizeMode()
     if docked then return "docked" end
     return (ns.db and ns.db.settings.windowSize == "compact") and "compact" or "full"
@@ -2337,6 +2338,33 @@ pages.Bags = function()
         end
     end
     if #list == 0 then P.Note("Your bags are empty.", GRAY) end
+
+    -- Make room: what to drop when your bags fill up (out in a dungeon, no
+    -- vendor near), cheapest per bag slot first, each with Delete (asks
+    -- first). Its tab says how many slots are free once that's few.
+    local drop = ns.Disposition.MakeRoom()
+    if #drop > 0 then
+        local free = ns.C.FreeSlots and ns.C.FreeSlots()
+        local low = free and free <= MAKE_ROOM_AT
+        if P.Section("ROOM", "Make room" .. (low and (" (" .. free .. " free)") or ""), 5) then
+            P.Note(color(GRAY, "Cheapest to drop first, by what each bag slot is worth. Everything you'd keep is left out.")
+                .. (free and color(GRAY, "  " .. free .. " free bag slot" .. (free == 1 and "" or "s") .. ".") or ""))
+            for i, d in ipairs(drop) do
+                if i > 15 then break end
+                local a = d.a
+                local how = (a.action == "AH" and "auction") or (a.action == "DE" and "disenchant") or "vendor"
+                P.Row({ key = "room:" .. tostring(a.link or d.id), link = a.link,
+                        title = tostring(a.link) .. (a.count > 1 and (" x" .. a.count) or ""),
+                        sub = color(GRAY, (d.worth > 0 and ("worth " .. M(d.worth) .. " (" .. how .. ")") or "worth nothing")
+                            .. (#d.spots > 1 and ("  ·  " .. #d.spots .. " bag slots") or "")),
+                        right = color(GRAY, M(d.perSlot) .. " a slot"),
+                        actions = { { label = "Delete", kind = "secondary", onClick = function()
+                            StaticPopup_Show("CAPYBARASALMANAC_DELETE", tostring(a.link) .. (a.count > 1 and (" x" .. a.count) or ""),
+                                d.worth > 0 and M(d.worth) or "nothing", d)
+                        end } } })
+            end
+        end
+    end
 
     -- Everything on the keep list, including items not in your bags right now.
     local kept = {}
@@ -4882,6 +4910,21 @@ function CapybarasAlmanac_Toggle() ns:ToggleUI() end
 
 ns.CurrentPage = function() return current end
 
+-- Make room (Bags): delete an item's stacks, after asking. data: a MakeRoom entry.
+StaticPopupDialogs["CAPYBARASALMANAC_DELETE"] = {
+    text = "Delete %s? You'd lose %s.",
+    button1 = DELETE or "Delete", button2 = CANCEL,
+    OnAccept = function(self, data)
+        data = data or self.data
+        if not data then return end
+        local n = 0
+        for _, sp in ipairs(data.spots or {}) do
+            if ns.C.DeleteSlot(sp.bag, sp.slot, data.id) then n = n + 1 end
+        end
+        if n == 0 then ns:Print("nothing deleted: it's moved since the list was drawn.") end
+    end,
+    timeout = 0, whileDead = 1, hideOnEscape = 1,
+}
 StaticPopupDialogs["CAPYBARASALMANAC_NOTE"] = {
     text = "Note about the %s page (saved when you /reload or log out):",
     button1 = "Save", button2 = CANCEL,
