@@ -1254,12 +1254,36 @@ function P.SetupChecklist()
     end
 end
 
+-- A quest chain, live (QuestDB.Chain): its track (a check per step done),
+-- how far along, what to do now, and its steps for the details. nil when
+-- the quest has no earlier steps. pending: a step before it isn't done.
+local function chainView(qid)
+    local QDx = ns.QuestDB
+    if not (QDx and QDx.Chain and qid) then return end
+    local ok, chain = ns.Try("QuestDB.Chain", QDx.Chain, qid)
+    if not (ok and chain) then return end
+    local pending = false
+    for _, st in ipairs(chain.steps) do if st.id ~= qid and st.state ~= "done" then pending = true end end
+    local nextText = QDx.ChainNext(chain)
+    if nextText then nextText = nextText:gsub("^%l", string.upper) end
+    return { track = QDx.ChainTrack(chain), step = QDx.ChainStepText(chain), nextText = nextText,
+             pending = pending, lines = QDx.ChainLines(chain) }
+end
+-- "Step 4 of 5: Hand in Blood in the Streets to ..." (orange: what's next).
+local function chainNextLine(cv)
+    if not (cv and cv.pending and cv.nextText) then return end
+    return color("f0a040", cv.step:gsub("^%l", string.upper) .. ": " .. cv.nextText)
+end
+
 -- A quest (QuestDB.Info) as a row: what to do and where to start (the
 -- chain's first step when an earlier quest is missing), with a map pin.
 -- o: key, title, sub, right, link, why (first details line).
 local function questStartRow(info, o)
     o = o or {}
-    local where = ns.Quests.WhereToStart(info)
+    local cv = not info.inLog and chainView(info.id) or nil
+    local nextLine = chainNextLine(cv)
+    -- (The chain's next step says where to go; no second "where".)
+    local where = (not nextLine) and ns.Quests.WhereToStart(info) or nil
     local spot = function() return not info.inLog and ns.Pins.ForQuest(info.id) or nil end
     local level = UnitLevel("player")
     -- One you can't take yet (it, or the start of its chain, needs a higher
@@ -1271,15 +1295,20 @@ local function questStartRow(info, o)
     local low = not info.inLog and not info.needs and info.level and ns.Quests.Difficulty(info.level) == "gray"
     local lowNote = low and ("\n" .. color(WARN, "Low level for you: its ! only shows with low-level quests turned on (minimap tracking, and Questie's options).")) or ""
     local sub = o.sub or (where and color(GRAY, where)) or nil
+    if nextLine then sub = nextLine .. (sub and ("\n" .. sub) or "") end
     return { key = o.key or ("qs:" .. info.id), icon = (not o.link) and ICONS.Quest or nil, link = o.link,
              title = o.title or ((info.inLog and "Finish " or (later and "" or "Pick up ")) .. info.name
-                 .. (info.needs and color("f0a040", "  (" .. (info.nextStep or ("do " .. info.needs .. " first")) .. ")") or "")),
+                 .. ((cv and ("  " .. cv.track))
+                     or (info.needs and color("f0a040", "  (" .. (info.nextStep or ("do " .. info.needs .. " first")) .. ")")) or "")),
              sub = sub and (sub .. lowNote) or (low and lowNote:sub(2)) or nil,
              right = o.right or (later and color(WARN, "at level " .. need))
                  or (info.level and color(GRAY, "level " .. info.level)) or nil,
              more = function()
                  local lines = { o.why }
-                 if info.needs and info.first then
+                 if cv then
+                     lines[#lines + 1] = color("ffd100", "The chain:")
+                     for _, l in ipairs(cv.lines) do lines[#lines + 1] = "  " .. l end
+                 elseif info.needs and info.first then
                      lines[#lines + 1] = color("ffd100", "The chain before it: ") .. ns.QuestDB.ChainText(info.first)
                  end
                  local sp = spot()
@@ -1536,20 +1565,29 @@ pages.Overview = function()
             parts[#parts + 1] = (it.f.link or "?") .. color(GREEN, " " .. ns.Gear.UpText(it.f.cmp)) .. (it.choice and color(GRAY, " (choose it)") or "")
         end
         local where = q.pickup and ((q.starter and ("from " .. q.starter) or "") .. (q.zone and (" in " .. q.zone) or "")) or nil
-        -- Can't pick it up yet: where its chain starts, not where it's handed out.
-        if q.pickup and q.needs then
+        -- Can't pick it up yet: the chain's track and its next step (live),
+        -- not where it's handed out.
+        local cv = q.pickup and q.questID and chainView(q.questID) or nil
+        local nextLine = chainNextLine(cv)
+        if nextLine then where = nil
+        elseif q.pickup and q.needs then
             where = q.chain or (q.firstHow and ("start " .. q.needs .. ": " .. q.firstHow)) or nil
         end
         local spot = function() return q.questID and ns.Pins.ForQuest(q.questID) end
         -- Same wording as the Quests page.
         local group = (q.raid or q.dungeon or (q.group or 0) > 1) and ns.Quests.GroupLabel(q) or nil
         if q.dungeon and q.pickup then where = (where and (where .. ", ") or "") .. "done in " .. q.dungeon end
-        return { key = "q:" .. q.name, icon = ICONS.Quest, title = verb .. q.name .. (q.needs and color("f0a040", "  (" .. (q.nextStep or ("do " .. q.needs .. " first")) .. ")") or "")
+        return { key = "q:" .. q.name, icon = ICONS.Quest, title = verb .. q.name
+                     .. ((cv and ("  " .. cv.track)) or (q.needs and color("f0a040", "  (" .. (q.nextStep or ("do " .. q.needs .. " first")) .. ")")) or "")
                      .. (group and color("f0a040", "  ·  " .. group) or ""),
-                 sub = "Reward: " .. table.concat(parts, ", ") .. (where and color(GRAY, "  ·  " .. where) or ""),
+                 sub = (nextLine and (nextLine .. "\n") or "") .. "Reward: " .. table.concat(parts, ", ") .. (where and color(GRAY, "  ·  " .. where) or ""),
                  -- The reward itself (not the Gear page's pick for that slot).
                  more = function()
                      local lines = itemLines(q.items, 2)
+                     if cv then
+                         lines[#lines + 1] = color("ffd100", "The chain:")
+                         for _, l in ipairs(cv.lines) do lines[#lines + 1] = "  " .. l end
+                     end
                      local sp = spot()
                      if sp then lines[#lines + 1] = ns.Pins.Directions(sp) end
                      return lines

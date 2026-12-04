@@ -1748,6 +1748,17 @@ end
 -- opts (short form): noBoss (narrow docked page), here (the dungeon you're in:
 -- just boss and drop chance), plain (no colors, for item tooltips).
 local function hue(hex, text, opts) if opts and opts.plain then return text end return "|cff" .. hex .. text .. "|r" end
+-- A quest source's chain right now: its track and what to do next ("hand
+-- in Blood in the Streets to ..."). Live, not the text saved with the
+-- research (that was right when the research ran). nil: no chain.
+function R.ChainNow(src)
+    local QDx = ns.QuestDB
+    if not (src and src.questID and QDx and QDx.Chain) then return end
+    local ok, chain = ns.Try("QuestDB.Chain", QDx.Chain, src.questID)
+    if not (ok and chain) then return end
+    local nextText = QDx.ChainNext(chain)
+    return nextText and (QDx.ChainTrack(chain) .. "  " .. nextText) or nil
+end
 local function shortForm(f, opts)
     opts = opts or {}
     local src = f.source or {}
@@ -1769,7 +1780,7 @@ local function shortForm(f, opts)
         elseif src.pickup and src.needs then
             -- Can't pick it up yet: say what comes first (the details say where it starts).
             add("Quest: " .. (src.quest or "?") .. (src.qlevel and (" [" .. src.qlevel .. "]") or ""))
-            add(hue("f0a040", src.nextStep or ("do " .. src.needs .. " first"), opts))
+            add(hue("f0a040", R.ChainNow(src) or src.nextStep or ("do " .. src.needs .. " first"), opts))
         elseif src.pickup then add("Quest: " .. (src.quest or "?") .. (src.qlevel and (" [" .. src.qlevel .. "]") or "")) add(src.zone)
         else add((src.quest or "Quest") .. (src.complete and " (ready to turn in)" or " (in your log)")) end
         if src.raid then add(hue("f0a040", "raid", opts))
@@ -1806,10 +1817,13 @@ function R.Describe(entry, form, opts)
             text = text .. " |cffff8040(hand in " .. s.books .. " more library book" .. (s.books > 1 and "s" or "") .. " first)|r"
             detail = "|cffffd100Library books:|r find them out in the world; the Quests page's Library tab shows where."
         elseif s.needs then
-            text = text .. " |cffff8040(" .. (s.nextStep
+            text = text .. " |cffff8040(" .. (R.ChainNow(s) or s.nextStep
                 or (s.needs == s.quest and "do its earlier part first") or ("do " .. s.needs .. " first")) .. ")|r"
-            -- Where that earlier part starts (it may not be where this one is).
-            if s.chain then detail = "|cffffd100The chain before it:|r " .. s.chain
+            -- The chain, step by step (live).
+            local okC, chain = false, nil
+            if s.questID and ns.QuestDB.Chain then okC, chain = ns.Try("QuestDB.Chain", ns.QuestDB.Chain, s.questID) end
+            if okC and chain then detail = "|cffffd100The chain:|r\n  " .. table.concat(ns.QuestDB.ChainLines(chain), "\n  ")
+            elseif s.chain then detail = "|cffffd100The chain before it:|r " .. s.chain
             elseif s.firstHow then detail = "|cffffd100Start with " .. s.needs .. ":|r " .. s.firstHow end
         end
         if s.req and s.req > UnitLevel("player") then text = text .. " |cffff8040(available at level " .. s.req .. ")|r" end

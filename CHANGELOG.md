@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Quest chains**
+- A quest you can't pick up yet shows its chain as a track you fill in, one mark per step with WoW's own icons: a green check for each step done, a yellow ! for one to pick up, a gray ? for one in your log, a yellow ? for one ready to hand in, and a gray dot for steps still to come.
+- Under it, what to do now: "Step 4 of 5: Hand in Blood in the Streets to Image of Archmage Modera (Silverpine Forest), who then gives you Heart of Disruption." Before, a finished step still said "finish Blood in the Streets".
+- Show on map goes to whoever you need next: the person you hand in to, the one who gives the next step, or where the current step's objectives are.
+- It's worked out as the page draws, so it's right the moment you hand something in (the Gear page's quest sources too). The row's details list every step with how far you are.
+
 **Bags**
 - Make room (Bags page tab): what to drop when your bags fill up, cheapest per bag slot first; its tab says how many slots are free once it's 3 or fewer. Ranked from the same advice as the rest of the page (anything it says to keep is left out). Each row has "Pick up to delete": it puts one stack on your cursor (only if it's still in that slot); click outside your bags and WoW asks before destroying it. (WoW doesn't let addons destroy items; a first version's Delete button was blocked.)
 - Food, drink and potions more than 15 levels below you no longer say "vendor": they say to use them up (a vendor pays a fraction of their price), and Make room lists them first when your bags are full. One for a higher level says to keep it for then.

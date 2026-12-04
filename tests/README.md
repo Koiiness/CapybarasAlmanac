@@ -53,7 +53,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `savetest.py` | The save file loads, keeps its data and saves back the same way |
 | `alttest.py` | Gear for your other characters ("mail it to …") |
 | `libtest.py` | Library books and the librarian rewards |
-| `questextras.py`, `questchain.py` | Quests worth doing, dungeon quests (in each dungeon's details, with how many you've done), Scarlet Monastery's quests for its wings, Next up and the zone row never the same zone, where a chain starts |
+| `questextras.py`, `questchain.py` | Quests worth doing, dungeon quests (in each dungeon's details, with how many you've done), Scarlet Monastery's quests for its wings, Next up and the zone row never the same zone, where a chain starts; a chain's track (a mark per step: done, to pick up, in your log, ready to hand in, to come), what to do now (hand in to whom, and who gives the next step), and its map pin |
 | `test2.py`, `test3.py`, `test4.py` | Caches, saved data versions, gear research, pages drawing |
 | `trainers.py` | Who teaches the next profession rank, and where |
 | `outside_player.py`, `fixtures/outside_mage.lua` | A real level 34 Frost Mage who isn't ours (gear from the public armory) gets What to chase upgrades with AtlasLoot and Questie, and a "can't see dungeon drops or quest rewards" note without them |
