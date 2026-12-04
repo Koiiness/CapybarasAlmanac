@@ -275,6 +275,9 @@ end
 function DS.OddsLines(a)
     local out = {}
     if not a or not a.deOutcomes then return out end
+    -- Only for players who can use them: none of your characters enchants,
+    -- the odds are just noise (the disenchant value still shows).
+    if not (ns.Professions.Rank("Enchanting") or DS.AltEnchanter()) then return out end
     for _, o in ipairs(a.deOutcomes) do
         local qty = (o.min == o.max) and tostring(o.min) or (o.min .. "-" .. o.max)
         out[#out + 1] = string.format("|cffffffff%3d%%|r  %sx %s  %s", math.floor(o.chance * 100 + 0.5), qty,
