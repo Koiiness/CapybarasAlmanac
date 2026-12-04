@@ -4,6 +4,7 @@ local _, ns = ...
 local C = ns.C
 
 local GRAY = { 0.6, 0.6, 0.6 }
+local PATTERN_NEW = { 0.3, 1, 0.3 }   -- a pattern one of your characters hasn't learned
 
 local function bagItemFor(link)
     for _, item in ipairs(ns.char and ns.char.bags or {}) do
@@ -53,7 +54,7 @@ local function addLines(tooltip, data)
     -- that item's link (its advice stays: how it compares with what you
     -- wear). The recipe itself is the tooltip's first line: add whether your
     -- other characters know it (patternLine, below).
-    local patternLine
+    local patternLine, patternColor
     local first = tooltip.GetName and _G[(tooltip:GetName() or "") .. "TextLeft1"]
     local title = first and first.GetText and first:GetText()
     if ns.db.settings.altRecipes ~= false and type(title) == "string" and RECIPE_PREFIX[title:match("^(%a+): ") or ""] then
@@ -64,11 +65,12 @@ local function addLines(tooltip, data)
         if recipeLink then
             local ra = ns.Disposition.Evaluate({ id = C.ItemID(recipeLink), link = recipeLink, count = 1, notOwned = true,
                 bound = recipeBind == 1 or nil, atVendor = (tooltip == GameTooltip and MerchantFrame and MerchantFrame:IsShown()) or nil })
+            -- Green: someone of yours can learn it. Gray: they already know it.
             if ra and ra.altPattern then
-                patternLine = ra.reason:gsub("^%l", string.upper)
+                patternLine, patternColor = ra.reason:gsub("^%l", string.upper), PATTERN_NEW
             else
                 local who = ns.Disposition.PatternKnownBy and ns.Disposition.PatternKnownBy(title, recipeSub)
-                if who then patternLine = who .. " already knows this recipe" end
+                if who then patternLine, patternColor = who .. " already knows this recipe", GRAY end
             end
         end
         -- (Developer builds: what the last recipe tooltip saw, to check in game.)
@@ -99,7 +101,7 @@ local function addLines(tooltip, data)
     -- and how to see more. WoW's own comparison already lists the stat
     -- changes, so they're only shown (with prices and odds) while you hold Shift.
     tooltip:AddLine(" ")
-    if patternLine then tooltip:AddLine(NAME .. patternLine, 0.73, 0.6, 1, true) end
+    if patternLine then tooltip:AddLine(NAME .. patternLine, patternColor[1], patternColor[2], patternColor[3], true) end
     local cmp = a.cmp
     local level = UnitLevel("player")
     local req = select(5, C.GetItemInfo(link)) or 0
