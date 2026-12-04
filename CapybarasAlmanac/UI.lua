@@ -2347,7 +2347,7 @@ pages.Bags = function()
         local free = ns.C.FreeSlots and ns.C.FreeSlots()
         local low = free and free <= MAKE_ROOM_AT
         if P.Section("ROOM", "Make room" .. (low and (" (" .. free .. " free)") or ""), 5) then
-            P.Note(color(GRAY, "Cheapest to drop first, by what each bag slot is worth. Everything you'd keep is left out. Pick one up, then click outside your bags: WoW asks before destroying it.")
+            P.Note(color(GRAY, "Cheapest to drop first, by what each bag slot is worth. Everything you'd keep is left out, except low-level food and potions. Pick one up, then click outside your bags: WoW asks before destroying it.")
                 .. (free and color(GRAY, "  " .. free .. " free bag slot" .. (free == 1 and "" or "s") .. ".") or ""))
             for i, d in ipairs(drop) do
                 if i > 15 then break end
@@ -2356,7 +2356,8 @@ pages.Bags = function()
                 P.Row({ key = "room:" .. tostring(a.link or d.id), link = a.link,
                         title = tostring(a.link) .. (a.count > 1 and (" x" .. a.count) or ""),
                         sub = color(GRAY, (d.worth > 0 and ("worth " .. M(d.worth) .. " (" .. how .. ")") or "worth nothing")
-                            .. (#d.spots > 1 and ("  ·  " .. #d.spots .. " bag slots") or "")),
+                            .. (#d.spots > 1 and ("  ·  " .. #d.spots .. " bag slots") or "")
+                            .. (a.spare and "  ·  low level: use it up, or drop it" or "")),
                         right = color(GRAY, M(d.perSlot) .. " a slot"),
                         -- WoW only lets you destroy items yourself: this picks one
                         -- stack up; drop it outside your bags and WoW asks first.
