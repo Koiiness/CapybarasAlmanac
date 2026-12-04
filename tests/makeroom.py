@@ -1,6 +1,8 @@
 # Bags full (out in a dungeon): the Bags page's Make room tab, what to drop.
 # Everything the advice doesn't keep, cheapest per bag slot first, each with
-# Delete, which asks first and deletes only what's still in that slot.
+# "Pick up to delete": WoW doesn't let addons destroy items (DeleteCursorItem
+# is protected: blocked in game on 2026-12-03), so it picks one stack up and
+# the player drops it outside their bags, where WoW asks first.
 import sys
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from boot3 import new_runtime, start
@@ -41,10 +43,9 @@ end
 ClearCursor = function() _CURSOR = nil end
 C_Container.PickupContainerItem = function(bag, slot) _CURSOR = { bag = bag, slot = slot } end
 CursorHasItem = function() return _CURSOR ~= nil end
-DeleteCursorItem = function() _DONE[#_DONE + 1] = _CURSOR.bag .. ":" .. _CURSOR.slot _CURSOR = nil end
+-- (Protected in WoW: an addon calling it is blocked.)
+DeleteCursorItem = function() error("ADDON_ACTION_BLOCKED: DeleteCursorItem") end
 C_TooltipInfo = { GetHyperlink = function() return { lines = { { leftText = "Item" }, { leftText = "Sell Price" } } } end }
-_POPUP = nil
-StaticPopup_Show = function(which, a, b, data) _POPUP = { which = which, a = a, b = b, data = data } end
 '''
 L, ns, T = new_runtime(setup=SETUP)
 start(L, ns, T)
@@ -91,22 +92,20 @@ rows = [G._ROWS[i] for i in range(1, len(G._ROWS) + 1)]
 titles = [str(r.title) for r in rows]
 print("   rows:", [t[-40:] for t in titles])
 check("on its tab: all three, scales first", len(rows) == 3 and "Rough Scale" in titles[0])
-# Delete asks first.
+# Pick up to delete: one stack onto the cursor, never destroyed by the addon.
 acts = rows[0].actions
+check("its button says what happens", acts[1].label == "Pick up to delete")
 acts[1].onClick()
-pop = G._POPUP
-check("Delete asks first (a confirm, nothing deleted yet)", pop is not None and pop.which == "CAPYBARASALMANAC_DELETE" and len(G._DONE) == 0)
-check("and says what you'd lose", pop is not None and "75" in str(pop.b))
-# Confirmed: every stack of it goes.
-dlg = G.StaticPopupDialogs.CAPYBARASALMANAC_DELETE
-dlg.OnAccept(L.table(), pop.data)
-done = [G._DONE[i] for i in range(1, len(G._DONE) + 1)]
-check("confirmed: its 3 stacks deleted (%s)" % done, done == ["0:1", "0:2", "0:3"])
-# Moved since the list was drawn: never deletes what's there now.
-L.execute("_DONE = {} _SLOTS[0][1] = { id = 903, count = 1 } _SLOTS[0][2] = { id = 900, count = 5 } _SLOTS[0][3] = { id = 900, count = 5 }")
-dlg.OnAccept(L.table(), pop.data)
-done = [G._DONE[i] for i in range(1, len(G._DONE) + 1)]
-check("a stack moved away: only the two still there (%s)" % done, done == ["0:2", "0:3"])
+cur = G._CURSOR
+check("click: the first stack is on your cursor (%s)" % (cur and (cur.bag, cur.slot),), cur is not None and cur.bag == 0 and cur.slot == 1)
+# Moved since the list was drawn: never picks up what's there now.
+L.execute("_CURSOR = nil _SLOTS[0][1] = { id = 903, count = 1 }")
+acts[1].onClick()
+cur = G._CURSOR
+check("its first slot now holds something else: picks up the next stack (%s)" % (cur and (cur.bag, cur.slot),), cur is not None and cur.slot == 2)
+L.execute("_CURSOR = nil _SLOTS[0][2] = nil _SLOTS[0][3] = nil")
+acts[1].onClick()
+check("all moved: nothing picked up", G._CURSOR is None)
 L.execute("_ROWS = {} _TABS = {} C_Container.GetContainerNumFreeSlots = function() return 10, 0 end")
 L.eval("function(ns) ns.RenderUI() end")(ns)
 tabs = [G._TABS[i] for i in range(1, len(G._TABS) + 1)]
