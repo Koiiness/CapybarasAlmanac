@@ -146,6 +146,32 @@ function C.UseContainerItem(bag, slot)
     return UseContainerItem(bag, slot)
 end
 
+-- Free slots in your bags (general bags only: not a quiver or soul bag).
+function C.FreeSlots()
+    local free = (CC and CC.GetContainerNumFreeSlots) or GetContainerNumFreeSlots
+    if not free then return nil end
+    local n = 0
+    for _, bag in ipairs(C.BagIDs()) do
+        local f, kind = free(bag)
+        if (kind or 0) == 0 then n = n + (f or 0) end
+    end
+    return n
+end
+
+-- Deletes what's in a bag slot, only if it's still that item (it may have
+-- moved since the list was drawn). Needs a click: call it from one.
+function C.DeleteSlot(bag, slot, itemID)
+    local cur = C.SlotInfo(bag, slot)
+    if not (cur and cur.id == itemID) then return false end
+    if ClearCursor then ClearCursor() end
+    local pick = (CC and CC.PickupContainerItem) or PickupContainerItem
+    if not (pick and DeleteCursorItem) then return false end
+    pick(bag, slot)
+    if CursorHasItem and not CursorHasItem() then return false end
+    DeleteCursorItem()
+    return true
+end
+
 function C.BagIDs()
     local last = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
     local t = {}

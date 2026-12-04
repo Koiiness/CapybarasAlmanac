@@ -722,9 +722,9 @@ function DS.Describe(a)
 end
 
 -- Evaluate everything in your bags. Returns list, totals by action.
-function DS.EvaluateBags()
-    local list, totals = {}, { KEEP = 0, VENDOR = 0, AH = 0, DE = 0 }
-    -- Stacks of the same item are one row (5 + 2 carcasses = 7).
+-- Stacks of the same item are one row (5 + 2 carcasses = 7); spots: the
+-- bag slots it's in ({ bag, slot }).
+local function mergedBags()
     local merged, byLink = {}, {}
     for _, item in ipairs(ns.char and ns.char.bags or {}) do
         local key = item.link or item.id
@@ -734,10 +734,17 @@ function DS.EvaluateBags()
         else
             m = {}
             for k, v in pairs(item) do m[k] = v end
+            m.spots = {}
             merged[#merged + 1] = m
             if key then byLink[key] = m end
         end
+        if item.bag and item.slot then m.spots[#m.spots + 1] = { bag = item.bag, slot = item.slot } end
     end
+    return merged
+end
+function DS.EvaluateBags()
+    local list, totals = {}, { KEEP = 0, VENDOR = 0, AH = 0, DE = 0 }
+    local merged = mergedBags()
     for _, item in ipairs(merged) do
         local a = DS.Evaluate(item)
         if a then
@@ -752,6 +759,27 @@ function DS.EvaluateBags()
         return (x.ah or x.de or x.vendor or 0) > (y.ah or y.de or y.vendor or 0)
     end)
     return list, totals
+end
+
+-- Bags full: what to drop first. Everything the advice doesn't say to keep,
+-- cheapest per bag slot first: what you'd get for it (auction, disenchant or
+-- vendor, whichever the advice picks) divided by the slots it takes.
+-- Returns a list of { a = the advice, id, worth, perSlot, spots }.
+function DS.MakeRoom()
+    local out = {}
+    for _, item in ipairs(mergedBags()) do
+        local a = DS.Evaluate(item)
+        if a and a.action ~= "KEEP" and not a.loading and #item.spots > 0 then
+            local worth = (a.action == "AH" and a.ah) or (a.action == "DE" and a.de) or a.vendor or 0
+            out[#out + 1] = { a = a, id = item.id, worth = worth, perSlot = worth / #item.spots, spots = item.spots }
+        end
+    end
+    table.sort(out, function(x, y)
+        if x.perSlot ~= y.perSlot then return x.perSlot < y.perSlot end
+        if (x.a.quality or 0) ~= (y.a.quality or 0) then return (x.a.quality or 0) < (y.a.quality or 0) end
+        return tostring(x.a.link) < tostring(y.a.link)
+    end)
+    return out
 end
 
 ns:Command("bags", "advice for every item in your bags: vendor, disenchant or auction", function()
