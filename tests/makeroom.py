@@ -1,4 +1,4 @@
-# Bags full (out in a dungeon): the Bags page leads with what to drop.
+# Bags full (out in a dungeon): the Bags page's Make room tab, what to drop.
 # Everything the advice doesn't keep, cheapest per bag slot first, each with
 # Delete, which asks first and deletes only what's still in that slot.
 import sys
@@ -73,12 +73,24 @@ check("cheapest per bag slot first: scales (25c a slot), shield, bracers", [x[0]
 check("your hearthstone isn't on the list (kept)", 6948 not in [x[0] for x in order])
 check("the scales: 3 stacks, 3 bag slots", len(drop[1].spots) == 3)
 ns.OpenPage(ns, "Bags"); T.advance(0.3)
-L.execute("_ROWS = {} _NS = nil")
-L.eval("function(ns) ns.RenderUI() end")(ns)
+# Its own tab (not at the top of the page): the tab says how many slots are free.
+L.eval('''function(ns)
+  local P = ns.PageKit
+  local sec = P.Section
+  _TABS = {}
+  P.Section = function(name, label, order, ...) _TABS[#_TABS + 1] = tostring(label) return sec(name, label, order, ...) end
+  _ROWS = {}
+  ns.RenderUI()
+end''')(ns)
+tabs = [G._TABS[i] for i in range(1, len(G._TABS) + 1)]
+print("   tabs:", tabs)
+check("a tab of its own, saying the bags are full", "Make room (0 free)" in tabs)
+check("not drawn on the other tabs", len(G._ROWS) == 0)
+L.eval("function(ns) ns.SetPageSection('Bags', 'ROOM') _ROWS = {} ns.RenderUI() end")(ns)
 rows = [G._ROWS[i] for i in range(1, len(G._ROWS) + 1)]
 titles = [str(r.title) for r in rows]
 print("   rows:", [t[-40:] for t in titles])
-check("bags full: the Bags page leads with them", len(rows) == 3 and "Rough Scale" in titles[0])
+check("on its tab: all three, scales first", len(rows) == 3 and "Rough Scale" in titles[0])
 # Delete asks first.
 acts = rows[0].actions
 acts[1].onClick()
@@ -95,8 +107,9 @@ L.execute("_DONE = {} _SLOTS[0][1] = { id = 903, count = 1 } _SLOTS[0][2] = { id
 dlg.OnAccept(L.table(), pop.data)
 done = [G._DONE[i] for i in range(1, len(G._DONE) + 1)]
 check("a stack moved away: only the two still there (%s)" % done, done == ["0:2", "0:3"])
-L.execute("_ROWS = {} C_Container.GetContainerNumFreeSlots = function() return 10, 0 end")
+L.execute("_ROWS = {} _TABS = {} C_Container.GetContainerNumFreeSlots = function() return 10, 0 end")
 L.eval("function(ns) ns.RenderUI() end")(ns)
-check("bags with room: no Make room list", len(G._ROWS) == 0)
+tabs = [G._TABS[i] for i in range(1, len(G._TABS) + 1)]
+check("bags with room: the tab is just 'Make room'", "Make room" in tabs and not any("free)" in t for t in tabs), tabs)
 check("no errors", not ns.db.errors or len(ns.db.errors) == 0, ns.db.errors and [str(ns.db.errors[i].msg)[:150] for i in range(1, len(ns.db.errors) + 1)])
 print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))

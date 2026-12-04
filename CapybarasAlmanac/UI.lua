@@ -19,7 +19,7 @@ local ROUNDED = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface
 local WIDTH, HEIGHT, SIDEBAR = 780, 560, 160
 local CONTENT_W = WIDTH - SIDEBAR - 46
 local docked   -- the WoW window Capybaras' Almanac is attached to, if any
-local MAKE_ROOM_AT = 3   -- free bag slots or fewer: the Bags page leads with what to drop
+local MAKE_ROOM_AT = 3   -- free bag slots or fewer: the Bags page's Make room tab says how many
 local function sizeMode()
     if docked then return "docked" end
     return (ns.db and ns.db.settings.windowSize == "compact") and "compact" or "full"
@@ -2243,32 +2243,6 @@ pages.Bags = function()
     local list, totals = ns.Disposition.EvaluateBags()
     local counts = { AH = 0, DE = 0, VENDOR = 0, KEEP = 0 }
     for _, a in ipairs(list) do counts[a.action] = counts[a.action] + 1 end
-    -- Bags nearly full (out in the world, no vendor near): the cheapest
-    -- things to drop, worth per bag slot, each with Delete (asks first).
-    do
-        local free = ns.C.FreeSlots and ns.C.FreeSlots()
-        if free and free <= MAKE_ROOM_AT then
-            local drop = ns.Disposition.MakeRoom()
-            if #drop > 0 then
-                P.SubHeader(free == 0 and "Bags full: make room" or ("Only " .. free .. " free bag slot" .. (free > 1 and "s" or "") .. ": make room"))
-                P.Note(color(GRAY, "Cheapest to drop first, by what each bag slot is worth. Everything you'd keep is left out."))
-                for i, d in ipairs(drop) do
-                    if i > 6 then break end
-                    local a = d.a
-                    local how = (a.action == "AH" and "auction") or (a.action == "DE" and "disenchant") or "vendor"
-                    P.Row({ key = "room:" .. tostring(a.link or d.id), link = a.link,
-                            title = tostring(a.link) .. (a.count > 1 and (" x" .. a.count) or ""),
-                            sub = color(GRAY, (d.worth > 0 and ("worth " .. M(d.worth) .. " (" .. how .. ")") or "worth nothing")
-                                .. (#d.spots > 1 and ("  ·  " .. #d.spots .. " bag slots") or "")),
-                            right = color(GRAY, M(d.perSlot) .. " a slot"),
-                            actions = { { label = "Delete", kind = "secondary", onClick = function()
-                                StaticPopup_Show("CAPYBARASALMANAC_DELETE", tostring(a.link) .. (a.count > 1 and (" x" .. a.count) or ""),
-                                    d.worth > 0 and M(d.worth) or "nothing", d)
-                            end } } })
-                end
-            end
-        end
-    end
     -- Below your safety net: lead with how selling closes the gap.
     do
         local reserve = ns.Gold.Reserve()
@@ -2364,6 +2338,33 @@ pages.Bags = function()
         end
     end
     if #list == 0 then P.Note("Your bags are empty.", GRAY) end
+
+    -- Make room: what to drop when your bags fill up (out in a dungeon, no
+    -- vendor near), cheapest per bag slot first, each with Delete (asks
+    -- first). Its tab says how many slots are free once that's few.
+    local drop = ns.Disposition.MakeRoom()
+    if #drop > 0 then
+        local free = ns.C.FreeSlots and ns.C.FreeSlots()
+        local low = free and free <= MAKE_ROOM_AT
+        if P.Section("ROOM", "Make room" .. (low and (" (" .. free .. " free)") or ""), 5) then
+            P.Note(color(GRAY, "Cheapest to drop first, by what each bag slot is worth. Everything you'd keep is left out.")
+                .. (free and color(GRAY, "  " .. free .. " free bag slot" .. (free == 1 and "" or "s") .. ".") or ""))
+            for i, d in ipairs(drop) do
+                if i > 15 then break end
+                local a = d.a
+                local how = (a.action == "AH" and "auction") or (a.action == "DE" and "disenchant") or "vendor"
+                P.Row({ key = "room:" .. tostring(a.link or d.id), link = a.link,
+                        title = tostring(a.link) .. (a.count > 1 and (" x" .. a.count) or ""),
+                        sub = color(GRAY, (d.worth > 0 and ("worth " .. M(d.worth) .. " (" .. how .. ")") or "worth nothing")
+                            .. (#d.spots > 1 and ("  ·  " .. #d.spots .. " bag slots") or "")),
+                        right = color(GRAY, M(d.perSlot) .. " a slot"),
+                        actions = { { label = "Delete", kind = "secondary", onClick = function()
+                            StaticPopup_Show("CAPYBARASALMANAC_DELETE", tostring(a.link) .. (a.count > 1 and (" x" .. a.count) or ""),
+                                d.worth > 0 and M(d.worth) or "nothing", d)
+                        end } } })
+            end
+        end
+    end
 
     -- Everything on the keep list, including items not in your bags right now.
     local kept = {}
