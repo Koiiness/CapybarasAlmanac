@@ -41,8 +41,8 @@ D.ProfessionTierRules = {
 -- wow-professions Forever guide). Bands checked against Wowhead's Forever
 -- disenchant counts (2026-12-04): armor follows this table by item level;
 -- green WEAPONS of item level 16-30 give Greater Magic Essence, never Lesser
--- or Greater Astral (the 7th column). Your own Forever disenchants refine
--- the odds as you go (Disposition.lua).
+-- or Greater Astral (the 7th column). Odds by item type from the Forever
+-- guide; your own disenchants only check the materials (Disposition.lua).
 -- Probabilities for armor; weapons swap dust and essence odds.
 ----------------------------------------------------------------------
 local STRANGE, SOUL, VISION, DREAM, ILLUSION = 10940, 11083, 11137, 11176, 16204

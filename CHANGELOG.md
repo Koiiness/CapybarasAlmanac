@@ -8,7 +8,7 @@
 
 **Disenchanting**
 - Green weapons of item level 21-30 now show Greater Magic Essence, which is what they give in Forever (Wowhead's Forever disenchant counts, and your own results). The addon expected Lesser or Greater Astral Essence, so it overvalued them. Armor was already right.
-- Your own disenchants now refine the odds a little at a time instead of replacing them after 5. Before, 2 shards in 7 disenchants showed as a 29% shard chance; now it's about 11% and moves closer to your results the more you disenchant. The odds note says how many of yours are included.
+- The odds are always Forever's (from the Forever disenchanting guide: armor 75% dust, 20% essence, 5% shard; weapons the other way round), whatever your own rolls were: a few dozen disenchants only add luck (2 shards in 7 had shown as a 29% shard chance). Your disenchants are still recorded, as a check on which material a level band gives: if yours give one the table doesn't list 3 or more times, and never the listed one, it's swapped in and the odds note says so.
 
 **Tooltips**
 - A recipe's line about your other characters now has two colors: green when one of them hasn't learned it (worth getting for them), gray when they already know it. Both were the same purple.

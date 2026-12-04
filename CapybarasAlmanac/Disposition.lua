@@ -22,12 +22,14 @@ end
 -- (gathered once, like trainer prices). Grouped by weapon or armor, quality
 -- and the disenchant table's item-level band:
 --   ns.db.deLog["armor:2:b26"] = { n = disenchants, mats = { [id] = { times, qty, min, max } } }
--- Each one refines the table's odds for its group (see blendRecorded).
+-- The odds are always Forever's (fixed by item type, from the Forever
+-- guide): a few dozen of your rolls would only add luck. Your results are a
+-- check on WHICH material a band gives (see checkMaterials).
 ----------------------------------------------------------------------
 local DE_SPELL = 13262
--- The table's odds count as this many disenchants: a handful of yours nudge
--- them (2 shards in 7 isn't a 29% shard chance), many of yours take over.
-local DE_PRIOR = 20
+-- A material the table doesn't list must show up this many times, with the
+-- table's own never showing up, before it replaces the table's.
+local DE_SWAP_MIN = 3
 -- Grouped by the table's own item-level bands ("armor:2:b26" = 26-30), so
 -- one group never mixes two bands' materials. (Groups recorded before this,
 -- "armor:2:25", stay in the log but aren't used for odds.)
@@ -92,7 +94,7 @@ local function finishDE(p)
         rec.mats[id] = m
         got[#got + 1] = qty .. " " .. DS.MatName(id)
     end
-    ns:Recorded("de", string.format("%s disenchanted into %s (%d disenchant%s of this kind recorded; the odds include them).",
+    ns:Recorded("de", string.format("%s disenchanted into %s (%d disenchant%s of this kind recorded; they check which materials it gives).",
         link, #got > 0 and table.concat(got, ", ") or "nothing", rec.n, rec.n > 1 and "s" or ""))
 end
 ns:On("UNIT_SPELLCAST_SENT", function(_, unit, ...)
@@ -154,44 +156,58 @@ end
 ns:On("UNIT_SPELLCAST_FAILED", cancelDE)
 ns:On("UNIT_SPELLCAST_INTERRUPTED", cancelDE)
 
--- The table's odds plus your recorded disenchants of the same kind: the
--- table counts as DE_PRIOR disenchants, each of yours as one.
-local function blendRecorded(est, classID, quality, ilvl)
+-- What kind of material an item is (dust, essence or shard), from the table.
+local matKind
+local function kindOf(id)
+    if not matKind then
+        matKind = { [D.NexusCrystal] = "shard" }
+        for _, row in ipairs(D.Disenchant) do
+            matKind[row[4][1]] = "dust"
+            matKind[row[5][1]] = "essence"
+            if row[7] then matKind[row[7][1]] = "essence" end
+            if row[6] then matKind[row[6]] = "shard" end
+        end
+    end
+    return matKind[id]
+end
+DS.MatKind = kindOf
+
+-- Forever's odds, with your recorded disenchants as a check on the
+-- materials: when yours keep giving a material the table doesn't list
+-- (DE_SWAP_MIN times or more) and never the one it lists, that one is swapped
+-- in, same odds. (How the weapon essences of item level 21-30 were found.)
+local function checkMaterials(est, classID, quality, ilvl)
     local rec = ns.db and ns.db.deLog and ns.db.deLog[deBucket(classID, quality, ilvl)]
     if not rec or (rec.n or 0) == 0 then return est end
-    local out, byId = {}, {}
+    est.recordedN = rec.n
     for _, o in ipairs(est) do
-        local e = { id = o.id, min = o.min, max = o.max, hits = DE_PRIOR * o.chance, qty = DE_PRIOR * o.chance * (o.min + o.max) / 2 }
-        byId[o.id] = e
-        out[#out + 1] = e
-    end
-    for id, m in pairs(rec.mats) do
-        local e = byId[id]
-        if not e then
-            e = { id = id, min = m[3], max = m[4], hits = 0, qty = 0 }
-            byId[id] = e
-            out[#out + 1] = e
+        if not rec.mats[o.id] then
+            local best, bestN
+            for id, m in pairs(rec.mats) do
+                local listed = false
+                for _, e in ipairs(est) do if e.id == id then listed = true end end
+                if not listed and kindOf(id) == o.kind and m[1] >= DE_SWAP_MIN and (not bestN or m[1] > bestN) then
+                    best, bestN = id, m[1]
+                end
+            end
+            if best then
+                local m = rec.mats[best]
+                est.swapped = est.swapped or {}
+                est.swapped[#est.swapped + 1] = { from = o.id, to = best }
+                o.id, o.min, o.max = best, m[3], m[4]
+            end
         end
-        e.hits, e.qty = e.hits + m[1], e.qty + m[2]
-        e.min, e.max = math.min(e.min, m[3]), math.max(e.max, m[4])
     end
-    local total = DE_PRIOR + rec.n
-    for _, e in ipairs(out) do
-        e.chance, e.avg = e.hits / total, e.qty / total
-        e.hits, e.qty = nil, nil
-    end
-    table.sort(out, function(x, y) return x.chance > y.chance end)
-    out.recordedN = rec.n
-    return out
+    return est
 end
 
 -- Possible disenchant results for one item.
 -- Returns a list of { id, chance (0-1), min, max, avg }, and the skill needed.
--- Forever's table, refined by your own recorded Forever disenchants.
+-- Forever's odds; your own recorded disenchants check the materials.
 function DS.DEOutcomes(linkOrID)
     local est, skill, classID, quality, ilvl = DS.DETable(linkOrID)
     if not est then return end
-    return blendRecorded(est, classID, quality, ilvl), skill
+    return checkMaterials(est, classID, quality, ilvl), skill
 end
 
 -- The table's odds alone (also: class, quality and the item level used).
@@ -212,23 +228,23 @@ function DS.DETable(linkOrID)
     if quality == 2 then
         local odds = (classID == 2) and D.DEOdds.weapon or D.DEOdds.armor
         local list = {
-            { id = dust[1], chance = odds.dust, min = dust[2], max = dust[3] },
-            { id = essence[1], chance = odds.essence, min = essence[2], max = essence[3] },
+            { id = dust[1], chance = odds.dust, min = dust[2], max = dust[3], kind = "dust" },
+            { id = essence[1], chance = odds.essence, min = essence[2], max = essence[3], kind = "essence" },
         }
         if row[6] then
-            list[3] = { id = shard, chance = odds.shard, min = 1, max = 1 }
+            list[3] = { id = shard, chance = odds.shard, min = 1, max = 1, kind = "shard" }
         else
             list[1].chance = list[1].chance + odds.shard
         end
         table.sort(list, function(a, b) return a.chance > b.chance end)
         return out(list)
     elseif quality == 3 then
-        return out({ { id = shard, chance = 1, min = 1, max = 1 } })
+        return out({ { id = shard, chance = 1, min = 1, max = 1, kind = "shard" } })
     end
     if (ilvl or 0) >= 56 then
-        return out({ { id = D.NexusCrystal, chance = 1, min = 1, max = 2 } })
+        return out({ { id = D.NexusCrystal, chance = 1, min = 1, max = 2, kind = "shard" } })
     end
-    return out({ { id = shard, chance = 1, min = 2, max = 4 } })
+    return out({ { id = shard, chance = 1, min = 2, max = 4, kind = "shard" } })
 end
 
 -- Expected disenchant value of one item.
@@ -264,12 +280,12 @@ function DS.OddsLines(a)
         out[#out + 1] = string.format("|cffffffff%3d%%|r  %sx %s  %s", math.floor(o.chance * 100 + 0.5), qty,
             DS.MatName(o.id), o.price and ("|cff909090" .. ns.Money(o.price) .. " each|r") or "|cff909090no price yet|r")
     end
-    if a.deOutcomes.recordedN then
-        local n = a.deOutcomes.recordedN
-        out[#out + 1] = "|cff9a9ca3(Forever's odds, with your " .. n .. " disenchant" .. (n == 1 and "" or "s") .. " of this kind)|r"
-    else
-        out[#out + 1] = "|cff9a9ca3(Forever's odds; your own disenchants refine them)|r"
+    local note = "Forever's odds"
+    for _, sw in ipairs(a.deOutcomes.swapped or {}) do
+        note = note .. "; your " .. a.deOutcomes.recordedN .. " disenchants of this kind give " .. DS.MatName(sw.to)
+            .. ", not " .. DS.MatName(sw.from)
     end
+    out[#out + 1] = "|cff9a9ca3(" .. note .. ")|r"
     return out
 end
 
