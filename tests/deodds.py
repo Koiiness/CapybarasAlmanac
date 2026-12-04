@@ -1,10 +1,11 @@
-# Disenchant odds: Forever's table, refined by your own disenchants.
+# Disenchant odds: Forever's (fixed by item type, from the Forever guide:
+# armor 75/20/5, weapons 20/75/5), never moved by your own rolls; a few dozen
+# would only add luck (in game: 2 shards in 7 weapon disenchants). Your
+# recorded results check WHICH material a band gives: one the table doesn't
+# list, 3+ times, with the listed one never seen, is swapped in.
 # Facts from Wowhead's Forever disenchant counts (2026-12-04): armor follows the
 # table by item level; green weapons of item level 16-30 give Greater Magic
-# Essence, never Lesser or Greater Astral. Your recorded disenchants nudge
-# the odds (the table counts as 20 disenchants), instead of replacing them
-# outright after 5 (in game: 2 shards in 7 weapon disenchants read as a 29%
-# shard chance).
+# Essence, never Lesser or Greater Astral.
 import sys
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from boot3 import new_runtime, start
@@ -66,29 +67,46 @@ check("armor, item level 28: Greater Astral Essence (only weapons differ)", 1108
 o = odds(805)
 check("weapon, item level 33: Lesser Mystic Essence (as the table)", 11134 in o[0])
 
-# Your disenchants refine the table: in game, 7 weapons of 21-25 gave Greater
-# Magic Essence 5 times and Small Glimmering Shard twice.
+# Your 7 in game (weapons 21-25): Greater Magic Essence 5 times, Small
+# Glimmering Shard twice. The odds stay Forever's.
 L.eval('''function(ns)
   ns.db.deLog = { ["weapon:2:b21"] = { n = 7, mats = { [10939] = { 5, 7, 1, 2 }, [10978] = { 2, 2, 1, 1 } } } }
 end''')(ns)
 o = odds(801)
 print("   with your 7:", o[0])
-sh = o[0][10978][0]
-check("2 shards in 7 nudge the shard chance up, not to 29%% (%.0f%%)" % (sh * 100), 0.05 < sh < 0.15)
-check("  and no dust in 7 lowers dust, without ruling it out", 0.1 < o[0][10940][0] < 0.2)
-total = sum(v[0] for v in o[0].values())
-check("  chances still add up to 100%% (%.3f)" % total, abs(total - 1) < 0.001)
-check("  says it includes your 7", o[1].recordedN == 7)
+check("2 shards in 7 don't change the odds: shard 5%, dust 20%, essence 75%",
+      o[0][10978][0] == 0.05 and o[0][10940][0] == 0.2 and o[0][10939][0] == 0.75, o[0])
 lines = DS.OddsLines(L.eval("function(o) return { deOutcomes = o } end")(o[1]))
 last = str(lines[len(lines)])
-check("its note: Forever's odds, with your 7 disenchants", "Forever's odds, with your 7 disenchants" in last, last)
-# Many of your own: they take over.
+check("its note: just Forever's odds", last.endswith("(Forever's odds)|r"), last)
+# A material the table doesn't list, 3 times, the listed one never: swapped in.
 L.eval('''function(ns)
-  ns.db.deLog["weapon:2:b21"] = { n = 200, mats = { [10939] = { 150, 225, 1, 2 }, [10940] = { 40, 160, 4, 6 }, [10978] = { 10, 10, 1, 1 } } }
+  ns.db.deLog = { ["armor:2:b21"] = { n = 9, mats = { [10940] = { 6, 30, 4, 6 }, [11082] = { 3, 4, 1, 2 } } } }
 end''')(ns)
-o = odds(801)
-check("200 of yours: close to your own results (essence %.0f%%)" % (o[0][10939][0] * 100), abs(o[0][10939][0] - 0.75) < 0.02)
-# Value: the expected amount uses the blend.
+o = odds(803)
+print("   armor 21-25, Greater Astral 3 times:", o[0])
+check("your results keep giving Greater Astral, never Lesser: Greater Astral at the essence's 20%",
+      o[0].get(11082, (0,))[0] == 0.2 and 10998 not in o[0], o[0])
+check("  dust and shard as the table", o[0][10940][0] == 0.75 and o[0][10978][0] == 0.05)
+lines = DS.OddsLines(L.eval("function(o) return { deOutcomes = o } end")(o[1]))
+last = str(lines[len(lines)])
+check("  its note says why: your 9 disenchants give it, not the listed one", "your 9 disenchants of this kind give" in last and ", not " in last, last)
+# Not enough to swap: only twice, or the listed one also showed up.
+L.eval('''function(ns)
+  ns.db.deLog = { ["armor:2:b21"] = { n = 8, mats = { [10940] = { 6, 30, 4, 6 }, [11082] = { 2, 3, 1, 2 } } } }
+end''')(ns)
+check("only twice: the table's essence stays", 10998 in odds(803)[0])
+L.eval('''function(ns)
+  ns.db.deLog = { ["armor:2:b21"] = { n = 10, mats = { [10940] = { 6, 30, 4, 6 }, [11082] = { 3, 4, 1, 2 }, [10998] = { 1, 1, 1, 1 } } } }
+end''')(ns)
+check("the listed one showed up too: it stays", 10998 in odds(803)[0])
+# A dust never replaces an essence (different kind).
+L.eval('''function(ns)
+  ns.db.deLog = { ["armor:2:b21"] = { n = 5, mats = { [11083] = { 5, 7, 1, 2 } } } }
+end''')(ns)
+o = odds(803)
+check("Soul Dust 5 times, Strange Dust never: dust swapped, essence untouched", 11083 in o[0] and 10940 not in o[0] and 10998 in o[0], o[0])
+# Value: Forever's odds times the middle amount.
 L.eval("function(ns) ns.db.deLog = {} end")(ns)
 L.eval('''function(ns)
   local P = ns.Prices
@@ -98,6 +116,6 @@ v = DS.DEValue(801)[0]
 want = 0.75 * 1.5 * 1000 + 0.2 * 5 * 100 + 0.05 * 1 * 2000
 check("value of a 23 weapon: %d (want %d)" % (v, want), abs(v - want) < 1)
 lines = DS.OddsLines(L.eval("function(o) return { deOutcomes = o } end")(DS.DEOutcomes(801)[0]))
-check("no disenchants of yours: says so", "your own disenchants refine them" in str(lines[len(lines)]))
+check("no disenchants of yours: Forever's odds", "(Forever's odds)" in str(lines[len(lines)]))
 check("no errors", not ns.db.errors or len(ns.db.errors) == 0)
 print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))
