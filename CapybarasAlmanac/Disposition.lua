@@ -22,10 +22,12 @@ end
 -- (gathered once, like trainer prices). Grouped by weapon or armor, quality
 -- and the disenchant table's item-level band:
 --   ns.db.deLog["armor:2:b26"] = { n = disenchants, mats = { [id] = { times, qty, min, max } } }
--- Once a group has 5 or more disenchants, its odds replace the estimate.
+-- Each one refines the table's odds for its group (see blendRecorded).
 ----------------------------------------------------------------------
 local DE_SPELL = 13262
-local DE_MIN = 5
+-- The table's odds count as this many disenchants: a handful of yours nudge
+-- them (2 shards in 7 isn't a 29% shard chance), many of yours take over.
+local DE_PRIOR = 20
 -- Grouped by the table's own item-level bands ("armor:2:b26" = 26-30), so
 -- one group never mixes two bands' materials. (Groups recorded before this,
 -- "armor:2:25", stay in the log but aren't used for odds.)
@@ -90,9 +92,8 @@ local function finishDE(p)
         rec.mats[id] = m
         got[#got + 1] = qty .. " " .. DS.MatName(id)
     end
-    ns:Recorded("de", string.format("%s disenchanted into %s (%d disenchant%s of this kind recorded%s).",
-        link, #got > 0 and table.concat(got, ", ") or "nothing", rec.n, rec.n > 1 and "s" or "",
-        rec.n < DE_MIN and (", odds use your results from " .. DE_MIN) or ", the odds now use your results"))
+    ns:Recorded("de", string.format("%s disenchanted into %s (%d disenchant%s of this kind recorded; the odds include them).",
+        link, #got > 0 and table.concat(got, ", ") or "nothing", rec.n, rec.n > 1 and "s" or ""))
 end
 ns:On("UNIT_SPELLCAST_SENT", function(_, unit, ...)
     if unit ~= "player" then return end
@@ -153,13 +154,31 @@ end
 ns:On("UNIT_SPELLCAST_FAILED", cancelDE)
 ns:On("UNIT_SPELLCAST_INTERRUPTED", cancelDE)
 
--- Recorded odds for an item, when there are enough disenchants of its kind.
-local function recordedOutcomes(classID, quality, ilvl)
+-- The table's odds plus your recorded disenchants of the same kind: the
+-- table counts as DE_PRIOR disenchants, each of yours as one.
+local function blendRecorded(est, classID, quality, ilvl)
     local rec = ns.db and ns.db.deLog and ns.db.deLog[deBucket(classID, quality, ilvl)]
-    if not rec or rec.n < DE_MIN then return end
-    local out = {}
+    if not rec or (rec.n or 0) == 0 then return est end
+    local out, byId = {}, {}
+    for _, o in ipairs(est) do
+        local e = { id = o.id, min = o.min, max = o.max, hits = DE_PRIOR * o.chance, qty = DE_PRIOR * o.chance * (o.min + o.max) / 2 }
+        byId[o.id] = e
+        out[#out + 1] = e
+    end
     for id, m in pairs(rec.mats) do
-        out[#out + 1] = { id = id, chance = m[1] / rec.n, min = m[3], max = m[4], avg = m[2] / rec.n }
+        local e = byId[id]
+        if not e then
+            e = { id = id, min = m[3], max = m[4], hits = 0, qty = 0 }
+            byId[id] = e
+            out[#out + 1] = e
+        end
+        e.hits, e.qty = e.hits + m[1], e.qty + m[2]
+        e.min, e.max = math.min(e.min, m[3]), math.max(e.max, m[4])
+    end
+    local total = DE_PRIOR + rec.n
+    for _, e in ipairs(out) do
+        e.chance, e.avg = e.hits / total, e.qty / total
+        e.hits, e.qty = nil, nil
     end
     table.sort(out, function(x, y) return x.chance > y.chance end)
     out.recordedN = rec.n
@@ -167,42 +186,49 @@ local function recordedOutcomes(classID, quality, ilvl)
 end
 
 -- Possible disenchant results for one item.
--- Returns a list of { id, chance (0-1), min, max }, and the skill needed.
--- Your recorded Forever results are used once there are enough of them;
--- otherwise the odds are an estimate.
+-- Returns a list of { id, chance (0-1), min, max, avg }, and the skill needed.
+-- Forever's table, refined by your own recorded Forever disenchants.
 function DS.DEOutcomes(linkOrID)
+    local est, skill, classID, quality, ilvl = DS.DETable(linkOrID)
+    if not est then return end
+    return blendRecorded(est, classID, quality, ilvl), skill
+end
+
+-- The table's odds alone (also: class, quality and the item level used).
+function DS.DETable(linkOrID)
     local _, _, quality, ilvl, _, _, _, _, equipLoc, _, _, classID = C.GetItemInfo(linkOrID)
     if not quality or quality < 2 or quality > 4 then return end
     if classID ~= 2 and classID ~= 4 then return end
     if not equipLoc or equipLoc == "" or equipLoc == "INVTYPE_BODY" or equipLoc == "INVTYPE_TABARD" then return end
+    -- (The item level the recorder groups by, so the two always agree.)
+    ilvl = (C.EffectiveILvl and C.EffectiveILvl(linkOrID)) or ilvl
     local row = deRow(ilvl or 0)
     if not row then return end
-    local recorded = recordedOutcomes(classID, quality, (C.EffectiveILvl and C.EffectiveILvl(linkOrID)) or ilvl)
     local skill, dust, essence, shard = row[3], row[4], row[5], row[6]
-    if recorded then
-        return recorded, skill
-    end
+    -- Forever: weapons of some bands give a lower essence (Data.lua).
+    if classID == 2 and row[7] then essence = row[7] end
+    local function out(list) return list, skill, classID, quality, ilvl end
     shard = shard or D.Disenchant[2][6]
     if quality == 2 then
         local odds = (classID == 2) and D.DEOdds.weapon or D.DEOdds.armor
-        local out = {
+        local list = {
             { id = dust[1], chance = odds.dust, min = dust[2], max = dust[3] },
             { id = essence[1], chance = odds.essence, min = essence[2], max = essence[3] },
         }
         if row[6] then
-            out[3] = { id = shard, chance = odds.shard, min = 1, max = 1 }
+            list[3] = { id = shard, chance = odds.shard, min = 1, max = 1 }
         else
-            out[1].chance = out[1].chance + odds.shard
+            list[1].chance = list[1].chance + odds.shard
         end
-        table.sort(out, function(a, b) return a.chance > b.chance end)
-        return out, skill
+        table.sort(list, function(a, b) return a.chance > b.chance end)
+        return out(list)
     elseif quality == 3 then
-        return { { id = shard, chance = 1, min = 1, max = 1 } }, skill
+        return out({ { id = shard, chance = 1, min = 1, max = 1 } })
     end
     if (ilvl or 0) >= 56 then
-        return { { id = D.NexusCrystal, chance = 1, min = 1, max = 2 } }, skill
+        return out({ { id = D.NexusCrystal, chance = 1, min = 1, max = 2 } })
     end
-    return { { id = shard, chance = 1, min = 2, max = 4 } }, skill
+    return out({ { id = shard, chance = 1, min = 2, max = 4 } })
 end
 
 -- Expected disenchant value of one item.
@@ -239,9 +265,10 @@ function DS.OddsLines(a)
             DS.MatName(o.id), o.price and ("|cff909090" .. ns.Money(o.price) .. " each|r") or "|cff909090no price yet|r")
     end
     if a.deOutcomes.recordedN then
-        out[#out + 1] = "|cff9a9ca3(from your " .. a.deOutcomes.recordedN .. " Forever disenchants of this kind)|r"
+        local n = a.deOutcomes.recordedN
+        out[#out + 1] = "|cff9a9ca3(Forever's odds, with your " .. n .. " disenchant" .. (n == 1 and "" or "s") .. " of this kind)|r"
     else
-        out[#out + 1] = "|cff9a9ca3(a guess until you've disenchanted " .. DE_MIN .. " like it yourself)|r"
+        out[#out + 1] = "|cff9a9ca3(Forever's odds; your own disenchants refine them)|r"
     end
     return out
 end
