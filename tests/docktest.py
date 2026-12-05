@@ -98,6 +98,15 @@ def open_character():
     return bool(L.eval("CapybarasAlmanacFrame ~= nil and CapybarasAlmanacFrame:IsShown()"))
 L.execute("_NS.db.ui = _NS.db.ui or {} _NS.db.ui.dockOpen = { CharacterFrame = true } _NS.db.settings.dock = true _NS.db.settings.dockAutoOpen = nil")
 check("default: opens beside the Character window where you left it open", open_character())
+# Dragged away from the Character window: once dropped, the full window's
+# look (close and size buttons, page tabs), not the narrow docked one.
+# (In game, 2026-12-05: "can't resize or close it".)
+w_docked = str(L.eval("_NS.WindowLook()"))
+L.execute("local f = CapybarasAlmanacFrame f:GetScript('OnDragStart')(f) f:GetScript('OnDragStop')(f)")
+w_free = str(L.eval("_NS.WindowLook()"))
+print("   look docked: %s, dragged out: %s" % (w_docked, w_free))
+check("dragged out of its dock: the full window's look again (close, size, tabs)", w_docked == "docked" and w_free == "full")
+L.execute("CapybarasAlmanacFrame:Hide()")
 L.execute("_NS.db.ui.dockOpen.CharacterFrame = false")
 check("closed there last time: doesn't open by itself", not open_character())
 L.execute("_NS.db.ui.dockOpen.CharacterFrame = true _NS.db.settings.dockAutoOpen = false")

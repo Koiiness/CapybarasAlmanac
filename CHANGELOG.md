@@ -21,6 +21,7 @@
 - A dungeon for your level whose loot is known but has nothing better than what you wear says "no upgrades for you". It said "loot not recorded yet" (Shadowfang Keep at level 32), which read as if the Almanac didn't know.
 
 **Window**
+- Dragging the page away from a WoW window it was docked beside now brings back the full window: its close and size buttons and page tabs. It kept the narrow docked look, with no way to close or resize it.
 - Folding sections ("Make money", "Trainer", "Recipes to get", "Get set up") look like the other rows: the title, a count, and the arrow that turns when open. No more "+"/"-" bars.
 - Money shows no copper on a silver or more ("+6s", not "+5s 61c"). Make money shows a character's name only for your other characters.
 - Icons: each talent's own on the Talents page, each alt's class on Other characters, and a profession icon for "material for your ..." on the Bags page.
