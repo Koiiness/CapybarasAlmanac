@@ -79,6 +79,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `zonepins.py` | A zone's pin stays in that zone (only givers standing there count); the Zones tab and the Overview's zone row (and Next up's See the quests) open each zone into its quests, each with its own map pin |
 | `noteinsettings.py` | "Leave a note" is a row in Settings > Data (no tab of its own), and a note left there is filed under the page you were on before |
 | `classreagents.py` | A class spell's reagent (Light Feather for Levitate) is kept on that class, or mailed to an alt of it; nobody who uses it gets the usual advice |
+| `factionloot.py` | AtlasLoot entries only the other faction can get ("Alliance Only", "(Alliance Quest)", the Deadmines for the Horde) are never suggested |
 | `dungeonloot.py` | A dungeon whose loot list is known but has nothing for you says "no upgrades for you", not "loot not recorded yet" |
 | `gearempty.py` | What to chase never says "Every slot is in good shape" when AtlasLoot or Questie is missing (even with tips hidden), names what's missing once, and says so plainly when both are there |
 | `old_release.sh` | Runs `outside_player`, `nodata` and `docktest` against v0.6.0-beta.2 and expects them to fail (they test bugs that release had) |

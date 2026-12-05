@@ -149,7 +149,7 @@ L.execute("_NS.SetPageSection('Quests', 'Worth') _NS.RenderUI()")
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 for d in drawn[-8:]: print("   row:", d[:160])
 check("Quests page, Worth doing: the bag quest", any("Stronger than Steel" in d for d in drawn))
-check("Quests page, Worth doing: the dungeon says how many quests to pick up", any(d.startswith("Razorfen Kraul ||") and "2 quests to pick up" in d for d in drawn))
+check("Quests page, Worth doing: the dungeon says how many quests to pick up", any(d.startswith("Razorfen Kraul ||") and "2 to pick up" in d for d in drawn))
 check("its quests aren't rows of their own (one thing to open per dungeon)", not any("Mortality Wanes" in d for d in drawn))
 L.execute('''
 _MORE = nil
@@ -165,11 +165,24 @@ L.execute("_DONE[700] = true _NS.QuestDB.ClearQuestCaches() _DRAWN = {} _NS.Rend
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 rk = [d for d in drawn if d.startswith("Razorfen Kraul ||")]
 print("   ", rk[:1])
-check("one done: '1 quest to pick up', '1 done'", rk and "1 quest to pick up" in rk[0] and "1 done" in rk[0])
+check("one done: '1 to pick up', '1 done'", rk and "1 to pick up" in rk[0] and "1 done" in rk[0])
 L.execute("_DONE[701] = true _NS.QuestDB.ClearQuestCaches() _DRAWN = {} _NS.RenderUI()")
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 rk = [d for d in drawn if d.startswith("Razorfen Kraul ||")]
-check("all done: 'you've done its 2 quests', not 'no quests known'", rk and "done its 2 quests" in rk[0] and "no quests known" not in rk[0])
+check("all done: '2 done', not 'no quests left'", rk and "2 done" in rk[0] and "no quests left" not in rk[0])
+# A dungeon quest in your log (from the quest log itself, even when the scan
+# didn't file it): "1 in your log", not "no quests left". (Rig Wars was in
+# the log while Gnomeregan said "no quests known", 2026-12-04.)
+L.execute("""
+local tri = _NS.Quests.Triage
+_NS.Quests.Triage = function(...) local t = tri(...) t.active[#t.active + 1] = { title = "Rig Wars", dungeon = "Razorfen Kraul", diff = "yellow", level = 35, questID = 2841, xp = 0 } return t end
+_DRAWN = {} _NS.RenderUI()
+_NS.Quests.Triage = tri
+""")
+drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
+rk = [d for d in drawn if d.startswith("Razorfen Kraul ||")]
+print("   ", rk[:1])
+check("a dungeon quest in your log: '1 in your log'", rk and "1 in your log" in rk[0] and "no quests left" not in rk[0])
 L.execute("_DONE[700] = nil _DONE[701] = nil _NS.QuestDB.ClearQuestCaches()")
 L.execute("_DRAWN = {}")
 ns.OpenPage(ns, "Overview"); T.advance(0.3)

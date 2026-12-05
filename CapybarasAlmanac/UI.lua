@@ -1473,6 +1473,12 @@ local function bookRow(b, lib)
 end
 
 -- A dungeon's quests you can still do, one line each, for its row's details.
+-- Dungeon names compared loosely: "The Deadmines" / "Deadmines", and a
+-- wing ("Scarlet Monastery - Library") / the whole dungeon.
+local function normDungeon(n) return (n or ""):lower():gsub("^the ", ""):gsub("[^%a]", "") end
+local function sameDungeon(a, b)
+    return a ~= "" and b ~= "" and (a == b or (#b > 4 and a:find(b, 1, true) == 1) or (#a > 4 and b:find(a, 1, true) == 1))
+end
 local function dungeonQuestLines(name, max)
     local QDx = ns.QuestDB
     local list = (QDx and QDx.DungeonQuests) and QDx.DungeonQuests(name) or {}
@@ -3477,16 +3483,27 @@ pages.Quests = function()
                 local _, list = dungeonQuestLines(d.name)
                 local done = ns.QuestDB.DungeonQuestsDone and ns.QuestDB.DungeonQuestsDone(d.name) or 0
                 local ahead = d.lo > level and (d.lo - level) or nil
-                -- Its quests: to pick up, and the ones you've done.
-                local doneText = done > 0 and (done .. " done") or nil
+                -- Its quests: in your log, to pick up, and done. (In your log
+                -- also from the quest log itself: Rig Wars was in it while
+                -- Gnomeregan said "no quests known", 2026-12-04.)
+                local dk = normDungeon(d.name)
+                local have, pick, seen = 0, 0, {}
+                for _, q in ipairs(list) do
+                    if q.inLog then have = have + 1 seen[q.name] = true else pick = pick + 1 end
+                end
+                for _, q in ipairs(t.active) do
+                    if q.dungeon and not seen[q.title] and sameDungeon(normDungeon(q.dungeon), dk) then have = have + 1 seen[q.title] = true end
+                end
+                local bits = {}
+                if have > 0 then bits[#bits + 1] = color("ffd100", have .. " in your log") end
+                if pick > 0 then bits[#bits + 1] = color("ffd100", pick .. " to pick up (tap for them)") end
+                if done > 0 then bits[#bits + 1] = color(GREEN, done .. " done") end
                 local questsText
-                if #list > 0 then
-                    questsText = color("ffd100", "  ·  " .. #list .. " quest" .. (#list > 1 and "s" or "") .. " to pick up (tap for them)")
-                        .. (doneText and color(GREEN, "  ·  " .. doneText) or "")
-                elseif done > 0 then
-                    questsText = color(GREEN, "  ·  you've done its " .. (done > 1 and (done .. " quests") or "quest"))
+                if #bits > 0 then
+                    questsText = "  ·  " .. table.concat(bits, color(GRAY, "  ·  "))
                 elseif not noQuestie then
-                    questsText = color(GRAY, "  ·  no quests known for it")
+                    -- (Its quests are all below your level, or there are none.)
+                    questsText = color(GRAY, "  ·  no quests left for your level")
                 end
                 P.Row({ key = "wd:" .. d.name, icon = ICONS.Dungeon, title = d.name,
                         sub = color(GRAY, ns.LevelRange(d.lo, d.hi) .. "  ·  bring a group") .. (questsText or ""),

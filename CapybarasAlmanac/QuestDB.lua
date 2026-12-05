@@ -1118,6 +1118,13 @@ function QD.StartZoneScan()
         end)
         QD.zones, QD.zonesStale = list, nil
         QD.dungeonQuestIDs = byDungeon
+        -- (Developer builds: which dungeons the scan found quests for, to
+        -- check one that says "no quests left" in game.)
+        if ns.dev and ns.db.diag then
+            local found = {}
+            for dn, ids in pairs(byDungeon) do found[dn] = table.concat(ids, ",") end
+            ns.db.diag.dungeonQuests = { t = date("%H:%M:%S"), level = level, found = found }
+        end
         if QD.ClearQuestCaches then QD.ClearQuestCaches() end
         if ns.RefreshUI then ns.RefreshUI("QUESTDB") end
     end
@@ -1125,8 +1132,12 @@ function QD.StartZoneScan()
     -- in each zone). Quests don't change, so this is worked out once per
     -- Questie database and kept (ns.db.zoneLevels).
     local zl = ns.db.zoneLevels and ns.db.zoneLevels[faction]
-    local ZONE_VERSION = 4   -- bump to work zone levels out again
+    local ZONE_VERSION = 5   -- bump to work zone levels out again
     local levelsByZone = (type(zl) ~= "table" or zl.n ~= #ids or zl.v ~= ZONE_VERSION) and {} or nil
+    -- Not before AtlasLoot's dungeon list is in (when it's loaded): with only
+    -- the game's list, Gnomeregan and Uldaman were taken for questing zones.
+    -- (The scan runs again once it arrives.)
+    if levelsByZone and _G.AtlasLoot and not (ns.Research and ns.Research.atlasDungeons) then levelsByZone = nil end
     -- The saved quest index answers when it covers your level.
     local key = dbKey(#ids)
     local zones = questIndex().zones
@@ -1172,9 +1183,11 @@ function QD.StartZoneScan()
         local zone = (where and where > 0 and where) or (npc and N.zoneID(npc))
         if not (zone and zone > 0) then return end
         local side = questSide(q, npc)
-        if sides and side then
-            local z = sides[zone] or { A = 0, H = 0 }
-            z[side] = z[side] + 1
+        if sides then
+            -- (Neutral quests count too: Searing Gorge has 7 Alliance quests
+            -- and 24 for both, and isn't Alliance land.)
+            local z = sides[zone] or { A = 0, H = 0, N = 0 }
+            z[side or "N"] = z[side or "N"] + 1
             sides[zone] = z
         end
         if not friendly or side == otherFaction then return end
@@ -1188,10 +1201,10 @@ function QD.StartZoneScan()
         consider(q, ql, req, zone)
     end, function()
         if levelsByZone then
-            local zones, hostile = {}, {}
+            local zones, hostile, minor = {}, {}, {}
             for area, z in pairs(sides) do
                 -- Mostly the other faction's quests: their territory.
-                if z[otherFaction] >= 5 and z[myFaction] < z[otherFaction] * 0.25 then hostile[area] = true end
+                if z[otherFaction] >= 5 and z[myFaction] + z.N < z[otherFaction] * 0.25 then hostile[area] = true end
             end
             for area, t in pairs(levelsByZone) do
                 local name = areaName(area) or ("Zone " .. area)
@@ -1210,6 +1223,14 @@ function QD.StartZoneScan()
                     if zhi - zlo <= 15 then
                         zones[#zones + 1] = { name = name, lo = zlo, hi = math.max(zhi, zlo + 2), quests = #t }
                     end
+                elseif #t >= 3 and not hostile[area] and isLevelingZone(name) then
+                    -- A zone with only a few quests for you (Searing Gorge,
+                    -- Burning Steppes for the Horde): not a questing zone, but
+                    -- its level still says whether its flight path is safe.
+                    -- (They were listed as "Safe to reach" at level 32.)
+                    table.sort(t)
+                    local mid = t[math.ceil(#t / 2)]
+                    minor[name] = { lo = math.max(t[1], mid - 5), hi = math.max(t[#t], mid) }
                 end
             end
             table.sort(zones, function(a, b)
@@ -1217,7 +1238,7 @@ function QD.StartZoneScan()
                 return a.name < b.name
             end)
             ns.db.zoneLevels = ns.db.zoneLevels or {}
-            ns.db.zoneLevels[faction] = { n = #ids, v = ZONE_VERSION, t = time(), zones = zones, hostile = hostile }
+            ns.db.zoneLevels[faction] = { n = #ids, v = ZONE_VERSION, t = time(), zones = zones, hostile = hostile, minor = minor }
             ns:Recorded("zones", string.format("WoW: Forever level ranges for %d %s questing zones, from Questie's quests (done once).", #zones, faction))
         end
         local qi = questIndex()
