@@ -76,6 +76,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `deodds.py` | Disenchant odds: always Forever's (armor 75/20/5, weapons 20/75/5; green weapons of item level 16-30 give Greater Magic Essence, per Wowhead's Forever counts). Your recorded disenchants never move the odds; they only swap in a material the table doesn't list (3+ times, the listed one never seen); shown only when one of your characters enchants |
 | `patternskill.py` | The skill a recipe needs: the pattern's own "Requires Blacksmithing (135)" (Forever's) before AtlasLoot's Classic number; a visited trainer still wins |
 | `sizebutton.py` | The window's size switch: WoW's shrink/grow button next to the close button, arrows that match what a click does, and a tooltip |
+| `zonepins.py` | A zone's pin stays in that zone (only givers standing there count); the Zones tab opens each zone into its quests, each with its own map pin |
 | `gearempty.py` | What to chase never says "Every slot is in good shape" when AtlasLoot or Questie is missing (even with tips hidden), names what's missing once, and says so plainly when both are there |
 | `old_release.sh` | Runs `outside_player`, `nodata` and `docktest` against v0.6.0-beta.2 and expects them to fail (they test bugs that release had) |
 | `run_all.py` | Runs every suite twice: as the developer build and as the player build (`--nodev`: without Dev.lua, the way CurseForge ships it) |

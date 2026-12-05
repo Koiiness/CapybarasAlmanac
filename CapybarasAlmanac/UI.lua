@@ -1706,7 +1706,13 @@ pages.Overview = function()
                                   local a = {}
                                   local sp = ns.Pins.ForZone(z.qz)
                                   if sp then a[#a + 1] = ns.Pins.Action(sp) end
-                                  a[#a + 1] = { label = "See the quests", kind = "secondary", onClick = go("Quests", "Zones") }
+                                  -- (Opens the Zones tab with this zone's quests showing.)
+                                  a[#a + 1] = { label = "See the quests", kind = "secondary", onClick = function()
+                                      ns.db.ui = ns.db.ui or {}
+                                      ns.db.ui.fold = ns.db.ui.fold or {}
+                                      ns.db.ui.fold["Quests:zone:" .. z.name] = true
+                                      go("Quests", "Zones")()
+                                  end }
                                   return a
                               end }
             break
@@ -3547,31 +3553,35 @@ pages.Quests = function()
                 or "Working out Forever zone levels from Questie's quests; check back in a minute.", GRAY)
         end
     end
+    -- Each zone opens into its quests, each with its own map pin (not one
+    -- pin for the whole zone). The first zone starts open.
     for i, z in ipairs(zones) do
         if i > 8 then break end
         local bits = {}
         if z.lo then bits[#bits + 1] = ns.LevelRange(z.lo, z.hi) end
         bits[#bits + 1] = z.count > 0 and (z.count .. " quests for you") or "fits your level"
-        local more
-        if z.qz then
-            local ok, names = ns.Try("QuestDB.SampleNames", ns.QuestDB.SampleNames, z.qz, 10)
-            if ok and #names > 0 then
-                more = {}
-                for _, n in ipairs(names) do more[#more + 1] = n end
-                if z.count > #names then more[#more + 1] = color(GRAY, "and " .. (z.count - #names) .. " more") end
+        if z.qz and z.count > 0 then
+            if P.Fold("zone:" .. z.name, z.name, table.concat(bits, "  ·  "), i == 1) then
+                local infos = {}
+                for _, q in ipairs(z.qz.quests) do
+                    local ok, info = ns.Try("QuestDB.Info", ns.QuestDB.Info, q)
+                    if ok and info then infos[#infos + 1] = info end
+                end
+                table.sort(infos, function(a, b)
+                    if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
+                    return a.name < b.name
+                end)
+                for j, info in ipairs(infos) do
+                    if j > 12 then
+                        P.Note(color(GRAY, "and " .. (#infos - 12) .. " more in " .. z.name), GRAY)
+                        break
+                    end
+                    P.Row(questStartRow(info, { key = "zq:" .. info.id }))
+                end
             end
+        else
+            P.Row({ key = "zone:" .. z.name, icon = ICONS.Zone, title = z.name, sub = table.concat(bits, "  ·  ") })
         end
-        P.Row({ key = "zone:" .. z.name, icon = ICONS.Zone, title = z.name, sub = table.concat(bits, "  ·  "),
-                more = function()
-                    local sp = z.qz and ns.Pins.ForZone(z.qz)
-                    local lines = { sp and ns.Pins.Directions(sp) or nil }
-                    for _, l in ipairs(more or {}) do lines[#lines + 1] = l end
-                    return lines
-                end,
-                actions = function()
-                    local sp = z.qz and ns.Pins.ForZone(z.qz)
-                    return sp and { ns.Pins.Action(sp) } or nil
-                end })
     end
 end
 

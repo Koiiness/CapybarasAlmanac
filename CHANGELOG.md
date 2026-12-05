@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Zones**
+- The Zones tab (Quests) opens each zone into its quests, each with its own Show on map, instead of one pin for the whole zone. "See the quests" on Overview opens that zone.
+- A zone's pin stays in that zone. It went to whoever gives the most of its quests, and Forever files some quests under a zone they don't start in: Thousand Needles' pin landed in Stonetalon (two Test of Lore steps).
+
 **Speed**
 - The Gear research no longer asks the game for the same items over and over. An item whose details arrived but still read as unknown was asked for again at once, in a loop (about 74 arrivals a second on the Mac), so the Gear page and Overview sat on "Checking" for a whole minute after logging in. Now it waits 30 seconds before trying such an item again, and doesn't count it as still loading.
 

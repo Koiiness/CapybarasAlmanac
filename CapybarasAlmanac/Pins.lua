@@ -153,12 +153,24 @@ end
 function PN.ForZone(qz)
     local L = DB()
     if not (L and qz and qz.quests) then return end
-    local Q = L.Quest
+    local Q, N = L.Quest, L.Npc
+    -- Only quest givers who stand in this zone: Forever files some quests
+    -- under a zone they don't start in (two Test of Lore steps are filed
+    -- under Thousand Needles but start in Stonetalon, which put this pin
+    -- in the wrong zone).
+    local here = {}
+    local function inZone(npc)
+        if here[npc] == nil then
+            local okZ, zid = pcall(N.zoneID, npc)
+            here[npc] = (okZ and zid == qz.area) or false
+        end
+        return here[npc]
+    end
     local count, best, bestN = {}, nil, 0
     for _, q in ipairs(qz.quests) do
         local ok, who = pcall(Q.startedBy, q)
         local npc = ok and type(who) == "table" and who[1] and who[1][1]
-        if npc then
+        if npc and (not qz.area or inZone(npc)) then
             count[npc] = (count[npc] or 0) + 1
             if count[npc] > bestN then best, bestN = npc, count[npc] end
         end
