@@ -889,11 +889,36 @@ local function atlasSkill(itemID)
     return d and d[3]
 end
 
+-- The skill a recipe's pattern says it needs ("Requires Blacksmithing
+-- (135)" on Plans: Barbaric Iron Shoulders): Forever's own number, where
+-- AtlasLoot's learn skill is Classic's (160). nil when the recipe has no
+-- pattern, or the pattern isn't loaded yet. Remembered per recipe.
+local patternSkillCache = {}
+local function patternSkill(recipeName, prof)
+    if not (recipeName and prof) then return end
+    local hit = patternSkillCache[recipeName]
+    if hit ~= nil then return hit or nil end
+    local QDx = ns.QuestDB
+    local okS, s = pcall(function() return QDx and QDx.PatternSources and QDx.PatternSources(recipeName) end)
+    local id = okS and s and s.itemID
+    if not id then
+        if okS and s == nil and QDx and QDx.nameIndexReady then patternSkillCache[recipeName] = false end
+        return
+    end
+    local _, link = ns.C.GetItemInfo(id)
+    if not link then ns.C.RequestLoad(id) return end
+    local n = ns.C.RecipeSkill(link, prof)
+    patternSkillCache[recipeName] = n or false
+    return n
+end
+PR.PatternSkill = patternSkill
+
 -- How to learn a recipe from a trainer, if that's where it comes from.
 -- Returns { skill, have, gap, cost, level, npc, zone, known = visited trainer } or nil.
+-- The skill: the trainer's, else the pattern's (Forever's), else AtlasLoot's.
 function PR.TrainInfo(recipeName, itemID, profName)
     local t = ns.db.trainer and ns.db.trainer[recipeName]
-    local skill = t and t.skill or atlasSkill(itemID)
+    local skill = t and t.skill or patternSkill(recipeName, profName) or atlasSkill(itemID)
     if not skill or skill == 0 then return end
     local prof = (t and t.prof) or profName
     local have = prof and PR.Rank(prof) or 0

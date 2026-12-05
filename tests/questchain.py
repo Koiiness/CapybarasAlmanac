@@ -182,6 +182,24 @@ print("   worth row:", r and str(r.title)[-80:], "|", r and repr(str(r.sub)))
 both = (str(r.title) + str(r.sub)) if r else ""
 check("worth row: the track once (5 marks in all)", r is not None and both.count("|T") == 5 and str(r.sub).count("|T") == 0)
 check("  under it: what it's worth, then the next step", r is not None and str(r.sub).find("a handy item") < str(r.sub).find("Step 4 of 5: Hand in Blood in the Streets"))
+check("  no 'Pick up' while an earlier step is open", r is not None and not str(r.title).startswith("Pick up"))
+# Two rewards along one chain (Blood in the Streets, then Heart of Disruption):
+# one row, the earlier one, saying what comes after it.
+L.eval('''function(ns)
+  local a, b = ns.QuestDB.Info(92434), ns.QuestDB.Info(96984)
+  ns.Quests.WorthDoing = function() return {
+    { item = 1, link = "[Battle Spaulders]", why = "a handy item", score = 10, quest = b, soon = false },
+    { item = 2, link = "[Plans: Something]", why = "a Blacksmithing recipe", score = 10, quest = a, soon = false } } end
+  _WROWS = {}
+  ns.RenderUI()
+end''')(ns)
+wr = G._WROWS
+rows = [wr[i] for i in range(1, len(wr) + 1)]
+print("   one chain:", [str(x.title)[:40] for x in rows], "|", rows and repr(str(rows[0].sub))[:200])
+check("one chain, two rewards: one row (the earlier step's)", len(rows) == 1 and "Blood in the Streets" in str(rows[0].title))
+import re
+plain = lambda t: re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", t)
+check("  it says what comes after along the chain", len(rows) == 1 and "Then, along the same chain: Heart of Disruption (1 more reward worth having" in plain(str(rows[0].sub)))
 for i in range(before + 1, (len(errs) if errs else 0) + 1): print("   ERR", str(errs[i].msg)[:600])
 L.execute("C_QuestLog.IsComplete = nil")
 G._DONE[545] = False
