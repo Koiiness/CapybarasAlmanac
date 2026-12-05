@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Dungeons**
+- A dungeon for your level whose loot is known but has nothing better than what you wear says "no upgrades for you". It said "loot not recorded yet" (Shadowfang Keep at level 32), which read as if the Almanac didn't know.
+
 **Window**
 - The window's size switch is WoW's own shrink/grow button (the world map's), next to the close button, with a tooltip. It was a small gray "Compact" text link that was easy to miss. It uses the same red-button art as the close button on this client (the older arrow files aren't in it, which made the first version invisible), and falls back to the text if neither exists.
 
