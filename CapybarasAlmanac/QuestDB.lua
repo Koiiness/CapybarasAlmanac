@@ -323,6 +323,15 @@ end
 -- "from Bashana Runetotem in Thunder Bluff", or for a quest that starts from
 -- an item, "loot a Titan Relic from the Relic Guardian in Excavation Site:
 -- Wetlands". Returns text, spot (either may be nil).
+-- Where in the zone, as WoW's map shows it: " (54, 41)". Empty when the
+-- spot isn't known. (In game, 2026-12-04: "from Dorn Plainstalker in
+-- Thousand Needles" said the zone you were in, not where in it.)
+local function coords(spot)
+    if not (spot and spot.x and spot.y) then return "" end
+    return string.format(" (%d, %d)", math.floor(spot.x + 0.5), math.floor(spot.y + 0.5))
+end
+QD.Coords = coords
+
 local function startHow(qid)
     local L = _G.LibQuestieDB
     local Q, N, I, O = L.Quest, L.Npc, L.Item, L.Object
@@ -332,7 +341,8 @@ local function startHow(qid)
     local npc = who[1] and who[1][1]
     if npc and N then
         local name, zone = N.name(npc), areaName(N.zoneID(npc))
-        return "from " .. (name or "a quest giver") .. (zone and (" in " .. zone) or ""), Pins and Pins.ForNpc(npc)
+        local spot = Pins and Pins.ForNpc(npc)
+        return "from " .. (name or "a quest giver") .. (zone and (" in " .. zone) or "") .. coords(spot), spot
     end
     local obj = who[2] and who[2][1]
     if obj and O then
@@ -600,7 +610,9 @@ function QD.ChainNext(chain)
     for i, st in ipairs(steps) do
         if st.state == "ready" then
             local npc, who, zone = finisher(st.id)
-            local text = "hand in " .. st.name .. (who and (" to " .. who) or "") .. (zone and (" (" .. zone .. ")") or "")
+            -- ("to Image of Archmage Modera in Silverpine Forest (45, 38)")
+            local sp = npc and Pins and Pins.ForNpc(npc)
+            local text = "hand in " .. st.name .. (who and (" to " .. who) or "") .. (zone and (" in " .. zone) or "") .. coords(sp)
             -- The next step from the same person: one trip.
             local nxt = steps[i + 1]
             if npc and nxt and nxt.state ~= "done" and starterNpc(nxt.id) == npc then

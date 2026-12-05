@@ -2,11 +2,14 @@
 
 ## Unreleased
 
+**Where to go**
+- Who gives a quest, or takes it in, comes with WoW map coordinates: "from Dorn Plainstalker in Thousand Needles (54, 41)". It named only the zone, which doesn't help when you're already in it.
+
 **Speed**
 - The Gear research no longer asks the game for the same items over and over. An item whose details arrived but still read as unknown was asked for again at once, in a loop (about 74 arrivals a second on the Mac), so the Gear page and Overview sat on "Checking" for a whole minute after logging in. Now it waits 30 seconds before trying such an item again, and doesn't count it as still loading.
 
 **Window**
-- The window's size switch is WoW's own shrink/grow button (the world map's), next to the close button, with a tooltip. It was a small gray "Compact" text link that was easy to miss. It uses the same red-button art as the close button on this client (the older arrow files aren't in it, which made the first version invisible), and falls back to the text if neither exists.
+- The window's size switch is WoW's own shrink/grow button (the world map's), next to the close button, with a tooltip. It was a small gray "Compact" text link that was easy to miss. It uses the same red-button art as the close button on this client (the older arrow files aren't in it, which made the first version invisible), and falls back to the text if neither exists. It's drawn above the window's title art (the second version was found but drawn under it).
 
 **Quest chains**
 - A quest you can't pick up yet shows its chain as a track you fill in, one mark per step with WoW's own icons: a green check for each step done, a yellow ! for one to pick up, a gray ? for one in your log, a yellow ? for one ready to hand in, and a gray dot for steps still to come.
