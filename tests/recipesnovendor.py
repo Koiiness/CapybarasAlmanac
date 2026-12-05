@@ -1,8 +1,9 @@
-# Cooking items never go to the vendor (the owner, 2026-12-05: "campfire
-# type recipes should never vendor, always use or AH"). A Cooking recipe you
-# know already: the auction house, even when it pays little or has no price
-# yet. Meat isn't included: "vendor makes sense if you dont want to use them
-# and the AH price is low". Meat when you cook: keep it.
+# Recipes never go to the vendor (the owner, 2026-12-05: "basically all
+# recipes, use, ah, or keep for guild bank usually"). One you know already,
+# that nobody of yours needs: the auction house, even when it pays little; no
+# price yet, or it may not sell: keep it for the guild bank. Ingredients
+# aren't included: "vendor makes sense if you dont want to use them and the
+# AH price is low". Meat when you cook: keep it.
 import sys
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from boot3 import new_runtime, start
@@ -17,6 +18,7 @@ _ITEMS = {
   [2697] = { "Recipe: Goretusk Liver Pie", 1, 25, 9, 5 },
   [769]  = { "Chunk of Boar Meat", 1, 4, 7, 8 },
   [2589] = { "Linen Cloth", 1, 13, 7, 5 },
+  [2601] = { "Pattern: Gray Woolen Robe", 2, 250, 9, 2 },
 }
 GetItemInfo = function(x)
   local id = type(x) == "number" and x or tonumber(tostring(x):match("item:(%d+)"))
@@ -46,7 +48,7 @@ end''')(ns)
 prices({2697: 30, 769: 5, 2589: 15})
 act, why = advice(2697)
 print("   known recipe, AH 30c:", act, why)
-check("a Cooking recipe you know: the auction house, not the vendor", act == "AH" and "cooking" in why, (act, why))
+check("a Cooking recipe you know: the auction house, not the vendor", act == "AH" and "recipe" in why, (act, why))
 act, why = advice(769)
 print("   meat, you cook:", act, why)
 check("meat when you cook: keep it", act == "KEEP" and "Cooking" in why, (act, why))
@@ -60,6 +62,17 @@ print("   meat, no cook, AH 5c:", act, why)
 check("meat, nobody cooks, AH barely more: the vendor is fine", act == "VENDOR", (act, why))
 prices({})
 act, why = advice(2697)
-check("the recipe with no price: the auction house", act == "AH", (act, why))
+print("   recipe, no price:", act, why)
+check("a recipe with no price: keep it for the guild bank (or list it)", act == "KEEP" and "guild bank" in why, (act, why))
+# A Tailoring pattern nobody of yours uses: AH even below the vendor's 2s 50c.
+prices({2601: 200})
+act, why = advice(2601)
+print("   tailoring pattern, AH 2s:", act, why)
+check("a Tailoring pattern: the auction house, even under the vendor price", act == "AH", (act, why))
+# Only one up, seen one day: it may not sell, so the guild bank.
+L.eval('function(ns) ns.Prices.Demand = function() return 1, 1 end end')(ns)
+act, why = advice(2601)
+print("   may not sell:", act, why)
+check("a recipe that may not sell: the guild bank, not the vendor", act == "KEEP" and "guild bank" in why, (act, why))
 check("no errors", not ns.db.errors or len(ns.db.errors) == 0)
 print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))
