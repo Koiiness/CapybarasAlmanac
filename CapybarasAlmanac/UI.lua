@@ -4462,11 +4462,6 @@ local function sideExtent(host, right)
     for _, c in ipairs(sideTabs(host, right)) do
         if right then far = math.max(far, c:GetRight() or far) else far = math.min(far, c:GetLeft() or far) end
     end
-    -- Our own side tab where the window has none (the map): the page goes past it.
-    local own = right and tabs and tabs[host]
-    if own and own.side and own:IsShown() and own:GetRight() then
-        far = math.max(far, own:GetRight() * own:GetEffectiveScale() / host:GetEffectiveScale())
-    end
     return math.abs(far - (edge or far))
 end
 
@@ -4614,32 +4609,6 @@ local function nativeTab()
     end
 end
 
--- For a window with no side tabs of its own to copy (the world map): WoW's
--- side-tab art with the capybara, like the Almanac's own page tabs. The
--- bottom tab it had hung under the map, over the chat, and went unseen
--- (in game, 2026-12-05).
-local function plainSideTab()
-    local b = CreateFrame("Button", nil, UIParent)
-    b:SetSize(44, 48)
-    b.tab = b:CreateTexture(nil, "BACKGROUND")
-    b.tab:SetAllPoints()
-    if not pcall(b.tab.SetAtlas, b.tab, "common-sidetab") then b.tab:SetColorTexture(0.1, 0.1, 0.1, 0.9) end
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetTexture("Interface\\AddOns\\CapybarasAlmanac\\icon")
-    b.icon:SetTexCoord(0.04, 0.96, 0.04, 0.96)
-    b.icon:SetSize(44 * 50 / 55, 48 * 50 / 60)
-    b.icon:SetPoint("CENTER")
-    if b.CreateMaskTexture and b.icon.AddMaskTexture then
-        local m = b:CreateMaskTexture()
-        if m and pcall(m.SetAtlas, m, "common-sidetab-mask") then m:SetAllPoints(b.icon) b.icon:AddMaskTexture(m) end
-    end
-    local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    if not pcall(hl.SetAtlas, hl, "common-sidetab-hover") then hl:SetColorTexture(1, 1, 1, 0.1) end
-    b.side = true
-    return b
-end
-
 -- A side tab like the window's own (Forever's Character and Professions
 -- windows have their tabs down the right side), with a book icon.
 local function sideTab(like)
@@ -4777,9 +4746,12 @@ local function dockTab(host, page, tab)
         -- anything drawn outside their edges.
         local side = sideTabs(host, true)
         local isBags = name:find("^ContainerFrame") ~= nil
-        if isBags then
+        if isBags or host == _G.WorldMapFrame then
             -- Beside your bags: a small capybara button (like a bag slot) on top
             -- of the bag window, with a gold count when there's something to do.
+            -- The map and quest log get the same button (no count): a side tab
+            -- there pushed the page a tab's width further out (in game,
+            -- 2026-12-05: "cappy on top so we can reduce how much screen").
             t = CreateFrame("Button", nil, UIParent)
             local sz = ns.db.settings.touch and 36 or 28
             t:SetSize(sz, sz)
@@ -4787,14 +4759,18 @@ local function dockTab(host, page, tab)
             t.icon:SetAllPoints()
             t.icon:SetTexture("Interface\\AddOns\\CapybarasAlmanac\\icon")
             t:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-            t.count = t:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-            t.count:SetPoint("BOTTOMRIGHT", 2, -2)
-            t.count:SetTextColor(1, 0.82, 0)
-            t.bagButton = true
+            if isBags then
+                t.count = t:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+                t.count:SetPoint("BOTTOMRIGHT", 2, -2)
+                t.count:SetTextColor(1, 0.82, 0)
+                t.bagButton = true
+            else
+                t.topButton = true
+            end
         else
-            t = (side[1] and sideTab(side[#side])) or (host == _G.WorldMapFrame and plainSideTab()) or nativeTab()
+            t = (side[1] and sideTab(side[#side])) or nativeTab()
         end
-        if t and (t.side or t.bagButton) then
+        if t and (t.side or t.bagButton or t.topButton) then
             -- nothing more: the icon says it
         elseif t then
             t.native = true
@@ -4852,7 +4828,18 @@ local function dockTab(host, page, tab)
     -- windows without either get it under their bottom-left corner.
     local own = t.side and sideTabs(host, true) or hostTabs(host)
     local last = own[#own]
-    if t.side and last then
+    if t.topButton then
+        -- On top of the map, at its right end. The full-screen map has no room
+        -- above it: beside its own buttons, inside.
+        local mm = host.BorderFrame and host.BorderFrame.MaximizeMinimizeFrame
+        if isFullMap(host) and mm and mm:IsShown() then
+            t:SetPoint("RIGHT", mm, "LEFT", -4, 0)
+        elseif isFullMap(host) then
+            t:SetPoint("TOPRIGHT", host, "TOPRIGHT", -60, -4)
+        else
+            t:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", -10, 2)
+        end
+    elseif t.side and last then
         local prev = own[#own - 1]
         local gap = (prev and prev:GetBottom() and last:GetTop()) and (prev:GetBottom() - last:GetTop()) or 4
         t:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -gap)

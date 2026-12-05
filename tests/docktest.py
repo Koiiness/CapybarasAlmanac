@@ -167,8 +167,8 @@ def open_map(maxed):
     return bool(L.eval("CapybarasAlmanacFrame ~= nil and CapybarasAlmanacFrame:IsShown()"))
 L.execute("_NS.db.ui.dockOpen.WorldMapFrame = nil")
 check("the map, the first time: opens beside it (so you see it's there)", open_map(False))
-check("  its tab is a side tab on the map's edge, not a bottom tab under it",
-      bool(L.eval("(function() local t = _NS.DockTabFor(WorldMapFrame) return t ~= nil and t.side == true and t.icon ~= nil end)()")))
+check("  its tab is a capybara button on top (like the bags'), not a side tab",
+      bool(L.eval("(function() local t = _NS.DockTabFor(WorldMapFrame) return t ~= nil and t.topButton == true and t.icon ~= nil end)()")))
 L.execute("_NS.db.ui.dockOpen.WorldMapFrame = false")
 check("closed there last time: doesn't open", not open_map(False))
 L.execute("_NS.db.ui.dockOpen.WorldMapFrame = true")
