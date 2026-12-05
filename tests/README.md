@@ -79,7 +79,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `zonepins.py` | A zone's pin stays in that zone (only givers standing there count); the Zones tab and the Overview's zone row (and Next up's See the quests) open each zone into its quests, each with its own map pin |
 | `noteinsettings.py` | "Leave a note" is a row in Settings > Data (no tab of its own), and a note left there is filed under the page you were on before |
 | `classreagents.py` | A class spell's reagent (Light Feather for Levitate) is kept on that class, or mailed to an alt of it; nobody who uses it gets the usual advice |
-| `cookingnovendor.py` | Cooking recipes never go to the vendor (the auction house, even with no price yet); meat still can when the AH pays little |
+| `recipesnovendor.py` | Recipes never go to the vendor: the auction house, or kept for the guild bank when there's no price or it may not sell; meat still can when the AH pays little |
 | `factionloot.py` | AtlasLoot entries only the other faction can get ("Alliance Only", "(Alliance Quest)", the Deadmines for the Horde) are never suggested |
 | `favorrecipes.py` | Merchant's Favor recipes show the skill and level they need, and are an upgrade only if you could make and wear them soon |
 | `learnbadge.py` | A recipe of yours you haven't learned gets a book badge in your bags and bank: bright if you can learn it now, gray when your skill isn't there yet |

@@ -727,16 +727,6 @@ evaluate = function(item)
         return decide("KEEP", "a mage comprehension scroll: give it to a guild mage, or list it on the auction house")
     end
 
-    -- Cooking recipes: never the vendor. You learn it (kept above), a cook of
-    -- yours gets it, or it goes on the auction house, where cooks buy it.
-    -- (Meat isn't included: a vendor is fine when the AH pays little.)
-    -- (The owner, 2026-12-05.)
-    if not item.bound and classID == 9 and subclassID == 5 then
-        a.cooking = true
-        if not a.ah then return decide("AH", "cooking: no price yet, but cooks buy these on the auction house") end
-        return decide("AH", "cooking: cooks buy these on the auction house")
-    end
-
     -- Pick the best paying option. Listing on the AH has to be worth the
     -- trip: it must beat the next best option by at least ahMinGain.
     local best, bestVal = "VENDOR", a.vendor
@@ -758,6 +748,16 @@ evaluate = function(item)
         end
     end
     a.ahUnlikely = unlikely
+    -- Recipes: never the vendor. You learn it, an alt of yours gets it (both
+    -- kept above), it goes on the auction house, or it waits in the guild
+    -- bank for a guildmate. (Their ingredients aren't included: a vendor is
+    -- fine when the AH pays little.) (The owner, 2026-12-05.)
+    if classID == 9 and not item.bound then
+        a.recipe = true
+        if a.ah and not unlikely then return decide("AH", "a recipe: crafters buy these on the auction house") end
+        if not a.ah then return decide("KEEP", "a recipe with no AH price yet: list it, or put it in your guild bank for a guildmate") end
+        return decide("KEEP", "a recipe that may not sell here: put it in your guild bank for a guildmate")
+    end
     -- Worth the trip when it pays clearly more: by your minimum gain, or (for
     -- cheap things) at least three times as much and 2s more.
     if a.ah and not unlikely and (a.ah >= bestVal + s.ahMinGain or (a.ah >= bestVal * 3 and a.ah >= bestVal + 200)) then
