@@ -165,6 +165,12 @@ def open_map(maxed):
     L.execute("_MAP_MAX = %s WorldMapFrame:Show()" % ("true" if maxed else "false"))
     T.advance(1)
     return bool(L.eval("CapybarasAlmanacFrame ~= nil and CapybarasAlmanacFrame:IsShown()"))
+L.execute("_NS.db.ui.dockOpen.WorldMapFrame = nil")
+check("the map, the first time: opens beside it (so you see it's there)", open_map(False))
+check("  its tab is a side tab on the map's edge, not a bottom tab under it",
+      bool(L.eval("(function() local t = _NS.DockTabFor(WorldMapFrame) return t ~= nil and t.side == true and t.icon ~= nil end)()")))
+L.execute("_NS.db.ui.dockOpen.WorldMapFrame = false")
+check("closed there last time: doesn't open", not open_map(False))
 L.execute("_NS.db.ui.dockOpen.WorldMapFrame = true")
 check("the map: opens beside it where you left it open", open_map(False))
 check("  on the Quests page", str(L.eval("_NS.CurrentPage()")) == "Quests")
