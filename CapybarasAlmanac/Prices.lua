@@ -4,7 +4,9 @@
 --      time you open the auction house (the server allows one per 15 minutes),
 --      and anything you browse is recorded too. Each item keeps one price per
 --      day for 14 days; the market value is the median of those days, so one
---      odd listing doesn't swing it.
+--      odd listing doesn't swing it. A big move in the newest day's price
+--      (under half or over double the median) is the market moving: that
+--      price is used instead.
 local ADDON, ns = ...
 local C = ns.C
 local P = {}
@@ -32,6 +34,22 @@ end
 -- price is recorded for that item (false: no price to take a median of).
 local medianCache = {}
 
+-- The market value from the daily prices: their median, unless the newest
+-- day's price is under half or over double it. The auction house is a live
+-- market, and a crash or spike you just scanned is news, not noise (in game,
+-- 2026-12-05: Pattern: Green Silk Armor fell from ~63s to ~8s in a day and
+-- the Almanac still said 63s).
+local function marketOf(h)
+    local value = median(h)
+    if not value then return end
+    local newest
+    for day in pairs(h) do if not newest or day > newest then newest = day end end
+    local last = newest and h[newest]
+    if last and (last < value / 2 or last > value * 2) then return last end
+    return value
+end
+P.MarketOf = marketOf   -- (for tests)
+
 -- Returns copper per unit, source name, age in seconds (own data only).
 function P.Market(itemID)
     if not itemID then return end
@@ -49,7 +67,7 @@ function P.Market(itemID)
         local age = time() - (rec.t or 0)
         local value = medianCache[itemID]
         if value == nil then
-            value = (rec.h and median(rec.h)) or rec.p
+            value = (rec.h and marketOf(rec.h)) or rec.p
             medianCache[itemID] = value or false
         end
         if value == false then value = nil end

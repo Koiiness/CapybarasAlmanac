@@ -80,6 +80,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `noteinsettings.py` | "Leave a note" is a row in Settings > Data (no tab of its own), and a note left there is filed under the page you were on before |
 | `classreagents.py` | A class spell's reagent (Light Feather for Levitate) is kept on that class, or mailed to an alt of it; nobody who uses it gets the usual advice |
 | `recipesnovendor.py` | Recipes never go to the vendor: the auction house, or kept for the guild bank when there's no price or it may not sell; meat still can when the AH pays little |
+| `priceswing.py` | The market value is the median of the days, unless the newest day's price is under half or over double it (a crash or spike you just scanned) |
 | `factionloot.py` | AtlasLoot entries only the other faction can get ("Alliance Only", "(Alliance Quest)", the Deadmines for the Horde) are never suggested |
 | `favorrecipes.py` | Merchant's Favor recipes show the skill and level they need, and are an upgrade only if you could make and wear them soon |
 | `learnbadge.py` | A recipe of yours you haven't learned gets a book badge in your bags and bank: bright if you can learn it now, gray when your skill isn't there yet |

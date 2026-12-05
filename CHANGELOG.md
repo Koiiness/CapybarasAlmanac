@@ -63,6 +63,7 @@
 - A recipe's line about your other characters now has two colors: green when one of them hasn't learned it (worth getting for them), gray when they already know it. Both were the same purple.
 
 **Under the hood**
+- Prices follow a big move: when your newest scan is under half or over double the usual, that's the price shown. Pattern: Green Silk Armor fell from about 63s to 8s in a day, and the Almanac kept saying 63s.
 - Errors in the addon's own code that were caught and dropped silently now go in its error list (Settings, Data, Show errors), the first of each kind per session, so "Share notes and errors" includes them. The first one found: the dungeon "start early" row looked up a quest's chain step even when there wasn't one.
 - Code tidy-up: unused code removed (and checked for from now on), and one copy of each shared helper.
 
