@@ -47,5 +47,20 @@ check("Thorium Greatmace (level 55, Blacksmithing 265): for later, not an upgrad
 check("Bronze Favor Helm (level 30, Blacksmithing 160): an upgrade", he is not None and he.upgrade and not he.far)
 check("the one you can use comes first", str(rows[0].name) == "Bronze Favor Helm")
 check("each knows its level and skill", th.reqLevel == 55 and th.train.skill == 265 and he.cost == 20)
+# A Favor recipe with no cost in its source text (QuestieDB said who sells
+# it): the cost read at the vendor's window. (In game, 2026-12-05: no row
+# showed its cost.)
+L.eval(r'''function(ns)
+  ns.char.recipes.Blacksmithing.list["Justicar's Gauntlet"] = { item = 9602, learned = false, source = "Sold by Stondry Darkhammer" }
+  GetMerchantNumItems = function() return 2 end
+  GetMerchantItemInfo = function(i) return ({ "Plans: Justicar's Gauntlet", "Coarse Thread" })[i] end
+  GetMerchantItemCostInfo = function(i) return i == 1 and 1 or 0 end
+  GetMerchantItemCostItem = function(i, j) return 1, 35, nil, "Merchant's Favor" end
+end''')(ns)
+n = ns.Crates.RecordFavorCosts()
+check("the vendor's window: 1 Favor price recorded", n == 1 and ns.db.favorCost["Justicar's Gauntlet"] == 35)
+w = ns.Crates.WantedRecipes()
+jg = [w[i] for i in range(1, len(w) + 1) if str(w[i].name) == "Justicar's Gauntlet"]
+check("  and its row shows 35 Favor", len(jg) == 1 and jg[0].cost == 35)
 check("no errors", not ns.db.errors or len(ns.db.errors) == 0)
 print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))

@@ -197,7 +197,7 @@ P.Choices = function(label, opts, ...) if label then _LABELS[#_LABELS + 1] = tos
 ns.OpenPage(ns, "Settings"); T.advance(0.3)
 L.execute("_NS.SetPageSection('Settings', 'Alerts') _NS.RenderUI()")
 labels = [G._LABELS[i] for i in range(1, len(G._LABELS)+1)]
-check("Settings, Look and alerts offers it", any("whether your other characters know them" in l for l in labels))
+check("Settings, Look and alerts offers it", any("which of your characters can learn them" in l for l in labels))
 L.execute("_NS.db.settings.altRecipes = nil _NS:Fire('SETTINGS_CHANGED', 'altRecipes')")
 L.execute("_NS.db.chars['Player-6794-PRIEST01'].recipes = nil")
 check("their recipes never read: no claim either way", ev(910001, bound=False, count=2).altPattern is None)

@@ -721,9 +721,14 @@ function P.Choices(label, choices, indent, compact)
             return f
         end)
         holder.text:SetText((label:gsub(":$", "")))
+        -- (Wraps rather than running off the page's edge: in game,
+        -- 2026-12-05, three Settings labels were cut off mid-word.)
+        holder.text:SetWidth(CONTENT_W - 4)
+        holder.text:SetWordWrap(true)
+        local h = math.max(20, math.ceil(holder.text:GetStringHeight() or 0) + 4)
         holder:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
-        holder:SetSize(CONTENT_W, 20)
-        y = y + 22
+        holder:SetSize(CONTENT_W, h)
+        y = y + h + 2
     end
     indent = indent or 0
     -- Picking one of several (every choice has active = true/false, no kind):
@@ -3102,7 +3107,7 @@ pages.Settings = function()
     local function setDock(on, auto)
         return function() s.dock, s.dockAutoOpen = on, auto ns:Fire("SETTINGS_CHANGED", "dock") ns.RenderUI() end
     end
-    P.Choices("A Capybaras' Almanac tab on WoW's windows (Character, Bags, Professions, Talents...):", {
+    P.Choices("The Almanac beside WoW's windows (bags, map, professions...):", {
         { label = "Opens where I left it open", active = dockOn and autoOpen, onClick = setDock(true, true) },
         { label = "Tab only: opens when I tap it", active = dockOn and not autoOpen, onClick = setDock(true, false) },
         { label = "Hide", active = not dockOn, onClick = setDock(false, s.dockAutoOpen) },
@@ -3126,11 +3131,11 @@ pages.Settings = function()
                     if not ok then ns:Print("open the Game Menu, then Options, Keybindings, AddOns: Capybaras' Almanac.") end
                 end } } })
     end
-    P.Choices("On recipe patterns, whether your other characters know them (and can learn them):", {
+    P.Choices("On recipe patterns, which of your characters can learn them:", {
         { label = "Show", active = onOff("altRecipes", true), onClick = set("altRecipes", true) },
         { label = "Hide", active = not onOff("altRecipes", true), onClick = set("altRecipes", false) },
     })
-    P.Choices("Badges on items in your bags (sell, auction, disenchant, keep, upgrade):", {
+    P.Choices("Badges on your bag items (sell, auction, learn, upgrade...):", {
         { label = "Show", active = onOff("bagBadges", true), onClick = function() s.bagBadges = true ns.BagBadges.Refresh() ns.RenderUI() end },
         { label = "Hide", active = not onOff("bagBadges", true), onClick = function() s.bagBadges = false ns.BagBadges.Refresh() ns.RenderUI() end },
     })

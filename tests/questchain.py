@@ -209,4 +209,13 @@ check("  its details name the rewards along it", "Rewards along it: Blood in the
 for i in range(before + 1, (len(errs) if errs else 0) + 1): print("   ERR", str(errs[i].msg)[:600])
 L.execute("C_QuestLog.IsComplete = nil")
 G._DONE[545] = False
+# A long chain (Test of Lore, 8 steps) folds runs into one icon and a count,
+# so its track stays on one line: check x2, ?, dot x5.
+long = L.eval('''function(ns)
+  local st = {}
+  for i, s in ipairs({ "done", "done", "active", "later", "later", "later", "later", "later" }) do st[i] = { id = i, name = "s" .. i, state = s } end
+  return ns.QuestDB.ChainTrack({ steps = st })
+end''')(ns)
+print("   8-step track:", long)
+check("an 8-step chain: 3 marks, with x2 and x5", str(long).count("|T") == 3 and "x2" in str(long) and "x5" in str(long))
 print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))
