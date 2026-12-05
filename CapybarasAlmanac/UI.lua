@@ -1754,7 +1754,11 @@ pages.Overview = function()
             and d.lo and ns.Research.DungeonNow(d.lo, d.hi, false, level) then
             local bits = { ns.LevelRange(d.lo, d.hi) }
             if d.source == "forever" then table.insert(bits, 1, "New in Forever") end
-            bits[#bits + 1] = settled and "loot not recorded yet" or "checking its loot..."
+            -- (Its loot is known but nothing in it beats what you wear: say
+            -- that, not "not recorded": Shadowfang Keep at level 32.)
+            bits[#bits + 1] = (not settled and "checking its loot...")
+                or (ns.Research.HasLoot and ns.Research.HasLoot(d.name) and "no upgrades for you")
+                or "loot not recorded yet"
             adv[#adv + 1] = dungeonRow(d, table.concat(bits, "  ·  ") .. color(WARN, "  ·  bring a group"))
             if shownD >= maxD then extra = extra + 1 else shownD = shownD + 1 end
         end
@@ -4135,6 +4139,9 @@ local function build()
         sizeBtn.label:SetPoint("CENTER")
     end
     sizeBtn.art = art
+    -- Above the window's metal title art, like the close button (it was
+    -- drawn under it: found, but invisible).
+    sizeBtn:SetFrameLevel(math.max(close:GetFrameLevel(), frame:GetFrameLevel() + 2) + 1)
     if ns.dev then ns.db.diag = ns.db.diag or {} ns.db.diag.sizeArt = art end
     function sizeBtn:SetMode(compact)
         if art == "atlas" then
@@ -4204,6 +4211,8 @@ local function build()
             frame:SetFrameStrata("HIGH")
         end
         sizeBtn:SetMode(mode == "compact")
+        -- (Kept above the title art when the window moves between layers.)
+        sizeBtn:SetFrameLevel(math.max(close:GetFrameLevel(), chrome and chrome:GetFrameLevel() or 0, frame:GetFrameLevel() + 2) + 1)
     end
     relayout()
     ns.ApplyTheme()

@@ -140,7 +140,7 @@ check("last step: finish Blood in the Streets", nxt == "finish Blood in the Stre
 L.execute("C_QuestLog.IsComplete = function(q) return q == 92434 end")
 nxt, where = heart([92434], 30, done=(544, 93680))
 print("   ready:", where[-140:])
-check("ready to hand in: says hand it in, to whom and where", "hand in Blood in the Streets to Bashana Runetotem (Thunder Bluff)" in where)
+check("ready to hand in: says hand it in, to whom and where", "hand in Blood in the Streets to Bashana Runetotem in Thunder Bluff (41, 55)" in where)
 check("  and that they then give you Heart of Disruption (one trip)", where.endswith("who then gives you Heart of Disruption"))
 check("  its mark: the yellow ? (hand in)", marks(where) == ["done", "done", "done", "ready", "later"])
 spot = ns.Pins.ForQuest(96984)
