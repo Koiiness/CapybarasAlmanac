@@ -29,7 +29,7 @@
 - "Leave a note" moved from the tabs to Settings > Data, next to Share notes. A note left there is still filed under the page you were on before Settings. Right-clicking the minimap button and `/ca note` work as before.
 
 **Quest chains**
-- The Quests page docks beside the world map and its quest log (M or L), with a capybara side tab on the map's right edge, like it does beside your bags and professions. It opens the first time you open the map; after that, as you left it. Over a full-screen map it opens only when you tap the tab.
+- The Quests page docks beside the world map and its quest log (M or L), with a capybara button on top of the map, like your bags', so the page sits right against it. It opens the first time you open the map; after that, as you left it. Over a full-screen map it opens only when you tap the tab.
 - A chain row whose next step is the quest in its title doesn't say it again ("Finish On Iron Pauldrons" twice).
 - "Start early" on Overview > Coming up is the dungeon quest with its chain's track, "For Scarlet Monastery, in 3 levels", and the next step in orange. It said "Start early for Scarlet Monastery - Cathedral: Going, Going, Guano!" with "in 3 levels", though that step was in the log and doable now (and its quest is any wing's).
 - A quest you can't pick up yet shows its chain as a track you fill in, one mark per step with WoW's own icons: a green check for each step done, a yellow ! for one to pick up, a gray ? for one in your log, a yellow ? for one ready to hand in, and a gray dot for steps still to come.
