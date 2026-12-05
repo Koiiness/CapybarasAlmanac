@@ -4100,12 +4100,29 @@ local function build()
     footerText = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     footerText:SetJustifyH("LEFT")
 
-    -- Size switch, small, next to the close button.
-    local sizeBtn = flatButton(frame)
-    sizeBtn:SetHeight(20)
-    sizeBtn:SetKind("plain")
-    sizeBtn:SetPoint("RIGHT", close, "LEFT", 0, 0)
+    -- Size switch: WoW's own shrink/grow button (the world map's), next to
+    -- the close button, so it's seen at a glance. Its arrows show what a
+    -- click does; the tooltip says it in words.
+    local sizeBtn = CreateFrame("Button", nil, frame)
+    sizeBtn:SetSize(32, 32)
+    sizeBtn:SetPoint("RIGHT", close, "LEFT", 8, 0)
+    function sizeBtn:SetMode(compact)
+        local base = compact and "Interface\\Buttons\\UI-Panel-BiggerButton" or "Interface\\Buttons\\UI-Panel-SmallerButton"
+        self:SetNormalTexture(base .. "-Up")
+        self:SetPushedTexture(base .. "-Down")
+        self:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
+        self.compact = compact
+    end
     sizeBtn:SetScript("OnClick", function() ns.SetWindowSize(sizeMode() == "compact" and "full" or "compact") end)
+    sizeBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(self.compact and "Full size" or "Compact window", 1, 1, 1)
+        GameTooltip:AddLine(self.compact and "The full-width page. Click again for the compact one."
+            or "About the character panel's width. Click again for full size.", 0.85, 0.85, 0.85, true)
+        GameTooltip:Show()
+    end)
+    sizeBtn:SetScript("OnLeave", GameTooltip_Hide)
+    ns.sizeButton = sizeBtn   -- (for tests)
 
     function ns.ApplyTheme()
         TH.Reset()
@@ -4147,8 +4164,7 @@ local function build()
             frame:SetScale(ns.db.settings.touch and 1.25 or 1)
             frame:SetFrameStrata("HIGH")
         end
-        sizeBtn:SetLabel(compact and "Full size" or "Compact")
-        sizeBtn:FitWidth(56)
+        sizeBtn:SetMode(mode == "compact")
     end
     relayout()
     ns.ApplyTheme()

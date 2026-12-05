@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Window**
+- The window's size switch is WoW's own shrink/grow button (the world map's), next to the close button, with a tooltip. It was a small gray "Compact" text link that was easy to miss.
+
 **Quest chains**
 - A quest you can't pick up yet shows its chain as a track you fill in, one mark per step with WoW's own icons: a green check for each step done, a yellow ! for one to pick up, a gray ? for one in your log, a yellow ? for one ready to hand in, and a gray dot for steps still to come.
 - Under it, what to do now: "Step 4 of 5: Hand in Blood in the Streets to Image of Archmage Modera (Silverpine Forest), who then gives you Heart of Disruption." Before, a finished step still said "finish Blood in the Streets".
