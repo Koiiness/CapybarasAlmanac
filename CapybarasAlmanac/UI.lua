@@ -430,8 +430,10 @@ end
 
 -- opts: { icon, link, title, sub, right, onClick, tip }
 -- Rows that open in place: give them a `key` plus `more` (extra lines, a
--- string or a list) and/or `actions` (buttons, as for P.Choices). Tapping
--- the row shows them underneath; tapping again closes it.
+-- string or a list) and/or `actions` (buttons, as for P.Choices) and/or
+-- `children` (rows, or a function returning them, drawn indented: a zone
+-- opening into its quests). Tapping the row shows them underneath;
+-- tapping again closes it.
 local rowIndex = 0
 local openRows = {}
 local noteLink   -- (defined below, before any page is drawn)
@@ -439,7 +441,7 @@ function P.Row(opts)
     if sec.skipping then return end
     if noteLink then noteLink(opts.link) noteLink(opts.title) noteLink(opts.sub) end
 
-    local expandable = opts.key and (opts.more or opts.actions or opts.moreTable) and true or false
+    local expandable = opts.key and (opts.more or opts.actions or opts.moreTable or opts.children) and true or false
     if expandable then
         local key = current .. ":" .. opts.key
         opts.onClick = function()
@@ -633,9 +635,17 @@ function P.Row(opts)
         local acts = opts.actions
         if type(acts) == "function" then acts = acts() end
         if acts and #acts > 0 then P.Choices(nil, acts, (opts.indent or 0) + 46, true) end
+        local kids = opts.children
+        if type(kids) == "function" then kids = kids() end
+        for _, k in ipairs(kids or {}) do
+            k.indent = (opts.indent or 0) + 28
+            P.Row(k)
+        end
         y = y + 4
     end
 end
+-- Open (or close) a row from elsewhere: "See the quests" opening a zone.
+function P.SetRowOpen(page, key, open) openRows[page .. ":" .. key] = open and true or nil end
 
 -- A small table under an opened row: { header = { "Spell", "Level", "Cost" },
 -- rows = { { "Smite", "34", "1g 8s" }, ... }, note = "..." }. The first column is
@@ -1282,7 +1292,47 @@ end
 -- quest: the row stands for rewards further along it). A chain's next step
 -- replaces sub and the "where" line (it says where to go), so the track
 -- shows once.
-local function questStartRow(info, o)
+local questStartRow
+-- A zone's quests as rows, each with its own pin. A chain shows once: a
+-- quest that's an earlier step of another one listed goes (that one's track
+-- and "Step 3 of 8: ..." say what to do now). Thousand Needles files four
+-- of the eight Test of Lore steps under itself: one row, not four.
+local function zoneQuestRows(z)
+    local infos, ids = {}, {}
+    for _, q in ipairs(z.qz.quests) do
+        local ok, info = ns.Try("QuestDB.Info", ns.QuestDB.Info, q)
+        if ok and info then infos[#infos + 1] = info ids[info.id] = info end
+    end
+    local covered = {}
+    for _, info in ipairs(infos) do
+        local ok, chain = ns.Try("QuestDB.Chain", ns.QuestDB.Chain, info.id)
+        for id in pairs(ok and chain and chain.byId or {}) do
+            if id ~= info.id and ids[id] then covered[id] = true end
+        end
+    end
+    local kept, seenName = {}, {}
+    for _, info in ipairs(infos) do
+        if not covered[info.id] and not seenName[info.name] then
+            seenName[info.name] = true
+            kept[#kept + 1] = info
+        end
+    end
+    table.sort(kept, function(a, b)
+        if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
+        return a.name < b.name
+    end)
+    local rows = {}
+    for j, info in ipairs(kept) do
+        if j > 12 then
+            rows[#rows + 1] = { title = color(GRAY, "and " .. (#kept - 12) .. " more in " .. z.name) }
+            break
+        end
+        rows[#rows + 1] = questStartRow(info, { key = "zq:" .. info.id })
+    end
+    return rows
+end
+
+questStartRow = function(info, o)
     o = o or {}
     local cv = (o.chainOf and chainView(o.chainOf)) or (not info.inLog and chainView(info.id)) or nil
     local nextLine = chainNextLine(cv)
@@ -1706,7 +1756,11 @@ pages.Overview = function()
                                   local a = {}
                                   local sp = ns.Pins.ForZone(z.qz)
                                   if sp then a[#a + 1] = ns.Pins.Action(sp) end
-                                  a[#a + 1] = { label = "See the quests", kind = "secondary", onClick = go("Quests", "Zones") }
+                                  -- (Opens the Zones tab with this zone's quests showing.)
+                                  a[#a + 1] = { label = "See the quests", kind = "secondary", onClick = function()
+                                      P.SetRowOpen("Quests", "zone:" .. z.name, true)
+                                      go("Quests", "Zones")()
+                                  end }
                                   return a
                               end }
             break
@@ -3551,31 +3605,15 @@ pages.Quests = function()
                 or "Working out Forever zone levels from Questie's quests; check back in a minute.", GRAY)
         end
     end
+    -- Each zone is a row that opens (like the others) into its quests, each
+    -- with its own map pin, not one pin for the whole zone.
     for i, z in ipairs(zones) do
         if i > 8 then break end
         local bits = {}
         if z.lo then bits[#bits + 1] = ns.LevelRange(z.lo, z.hi) end
         bits[#bits + 1] = z.count > 0 and (z.count .. " quests for you") or "fits your level"
-        local more
-        if z.qz then
-            local ok, names = ns.Try("QuestDB.SampleNames", ns.QuestDB.SampleNames, z.qz, 10)
-            if ok and #names > 0 then
-                more = {}
-                for _, n in ipairs(names) do more[#more + 1] = n end
-                if z.count > #names then more[#more + 1] = color(GRAY, "and " .. (z.count - #names) .. " more") end
-            end
-        end
         P.Row({ key = "zone:" .. z.name, icon = ICONS.Zone, title = z.name, sub = table.concat(bits, "  ·  "),
-                more = function()
-                    local sp = z.qz and ns.Pins.ForZone(z.qz)
-                    local lines = { sp and ns.Pins.Directions(sp) or nil }
-                    for _, l in ipairs(more or {}) do lines[#lines + 1] = l end
-                    return lines
-                end,
-                actions = function()
-                    local sp = z.qz and ns.Pins.ForZone(z.qz)
-                    return sp and { ns.Pins.Action(sp) } or nil
-                end })
+                children = (z.qz and z.count > 0) and function() return zoneQuestRows(z) end or nil })
     end
 end
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Zones**
+- The Zones tab (Quests): each zone is a row that opens, like the others, into its quests, each with its own Show on map, instead of one pin for the whole zone. A chain shows once (Thousand Needles files four Test of Lore steps under itself). "See the quests" on Overview opens that zone.
+- A zone's pin stays in that zone. It went to whoever gives the most of its quests, and Forever files some quests under a zone they don't start in: Thousand Needles' pin landed in Stonetalon (two Test of Lore steps).
+
 **Where to go**
 - Who gives a quest, or takes it in, comes with WoW map coordinates: "from Dorn Plainstalker in Thousand Needles (54, 41)". It named only the zone, which doesn't help when you're already in it.
 
