@@ -81,7 +81,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `classreagents.py` | A class spell's reagent (Light Feather for Levitate) is kept on that class, or mailed to an alt of it; nobody who uses it gets the usual advice |
 | `factionloot.py` | AtlasLoot entries only the other faction can get ("Alliance Only", "(Alliance Quest)", the Deadmines for the Horde) are never suggested |
 | `favorrecipes.py` | Merchant's Favor recipes show the skill and level they need, and are an upgrade only if you could make and wear them soon |
-| `learnbadge.py` | A recipe of yours you haven't learned gets a book badge in your bags: bright if you can learn it now, gray when your skill isn't there yet |
+| `learnbadge.py` | A recipe of yours you haven't learned gets a book badge in your bags and bank: bright if you can learn it now, gray when your skill isn't there yet |
 | `dungeonloot.py` | A dungeon whose loot list is known but has nothing for you says "no upgrades for you", not "loot not recorded yet" |
 | `gearempty.py` | What to chase never says "Every slot is in good shape" when AtlasLoot or Questie is missing (even with tips hidden), names what's missing once, and says so plainly when both are there |
 | `old_release.sh` | Runs `outside_player`, `nodata` and `docktest` against v0.6.0-beta.2 and expects them to fail (they test bugs that release had) |

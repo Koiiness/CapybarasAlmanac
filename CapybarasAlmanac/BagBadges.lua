@@ -109,6 +109,12 @@ local function compute()
     for _, item in ipairs(ns.char and ns.char.bags or {}) do
         if item.bag and item.slot then queue[#queue + 1] = item end
     end
+    -- Your bank too, while it's open (in game, 2026-12-05: no badges there).
+    if BB.BankOpen() then
+        for _, item in ipairs(ns.char and ns.char.bank or {}) do
+            if item.bag and item.slot then queue[#queue + 1] = item end
+        end
+    end
     worker:Show()
 end
 
@@ -190,11 +196,33 @@ eachButton = function(fn)
     end
     fromFrame(_G.ContainerFrameCombinedBags)
     for i = 1, (NUM_CONTAINER_FRAMES or 13) do fromFrame(_G["ContainerFrame" .. i]) end
+    -- The bank: WoW's tabbed bank panel (each button knows its tab and slot),
+    -- or the older bank window's own slots (bag -1).
+    local bp = _G.BankPanel
+    if bp and bp:IsVisible() and bp.EnumerateValidItems then
+        pcall(function()
+            for b in bp:EnumerateValidItems() do
+                local bag = b.GetBankTabID and b:GetBankTabID()
+                local slot = b.GetContainerSlotID and b:GetContainerSlotID()
+                if bag and slot then fn(b, bag, slot) end
+            end
+        end)
+    elseif _G.BankFrame and _G.BankFrame:IsVisible() then
+        for j = 1, (NUM_BANKGENERIC_SLOTS or 28) do
+            local b = _G["BankFrameItem" .. j]
+            if b and b:IsShown() then fn(b, BANK_CONTAINER or -1, b:GetID()) end
+        end
+    end
+end
+
+function BB.BankOpen()
+    return (_G.BankPanel and _G.BankPanel:IsVisible()) or (_G.BankFrame and _G.BankFrame:IsVisible()) or false
 end
 
 -- Only worth doing while a bag window is open.
 local function bagsOpen()
     if _G.ContainerFrameCombinedBags and _G.ContainerFrameCombinedBags:IsShown() then return true end
+    if BB.BankOpen() then return true end
     for i = 1, (NUM_CONTAINER_FRAMES or 13) do
         local f = _G["ContainerFrame" .. i]
         if f and f:IsShown() then return true end
@@ -228,6 +256,20 @@ ns:Listen("RECIPES_CHANGED", soon)
 ns:On("BAG_UPDATE_DELAYED", soon)
 ns:On("BAG_OPEN", soon)
 ns:On("MERCHANT_SHOW", soon)
+-- The bank: when it opens (its contents are read a moment later) and when
+-- you switch its tab (WoW redraws the buttons).
+ns:On("BANKFRAME_OPENED", function() C_Timer.After(0.8, soon) end)
+ns:Listen("READY", function()
+    C_Timer.After(1.5, function()
+        local bp = _G.BankPanel
+        if bp then
+            for _, fn in ipairs({ "GenerateItemSlotsForSelectedTab", "RefreshBankPanel", "SelectTab" }) do
+                if type(bp[fn]) == "function" then pcall(hooksecurefunc, bp, fn, soon) end
+            end
+            if bp.HookScript then bp:HookScript("OnShow", soon) end
+        end
+    end)
+end)
 -- Re-paint whenever a bag window opens.
 ns:Listen("READY", function()
     C_Timer.After(1.5, function()
