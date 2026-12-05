@@ -4454,11 +4454,18 @@ local function sideTabs(host, right)
 end
 
 -- How far a window's side tabs reach past its edge.
+local tabs = {}   -- WoW window -> the Almanac tab on it
+function ns.DockTabFor(host) return tabs[host] end   -- (for tests)
 local function sideExtent(host, right)
     local edge = right and host:GetRight() or host:GetLeft()
     local far = edge or 0
     for _, c in ipairs(sideTabs(host, right)) do
         if right then far = math.max(far, c:GetRight() or far) else far = math.min(far, c:GetLeft() or far) end
+    end
+    -- Our own side tab where the window has none (the map): the page goes past it.
+    local own = right and tabs and tabs[host]
+    if own and own.side and own:IsShown() and own:GetRight() then
+        far = math.max(far, own:GetRight() * own:GetEffectiveScale() / host:GetEffectiveScale())
     end
     return math.abs(far - (edge or far))
 end
@@ -4575,7 +4582,6 @@ end
 -- A small tab on the edge of each WoW window; clicking it slides the
 -- matching Capybaras' Almanac page out beside the window. Whether it's open
 -- is remembered per window (ns.db.ui.dockOpen).
-local tabs = {}
 local openDock
 -- The window's own bottom tabs (Character, Reputation, Currency...), in order.
 local function hostTabs(host)
@@ -4606,6 +4612,32 @@ local function nativeTab()
         local ok, b = pcall(CreateFrame, "Button", nil, UIParent, template)
         if ok and b then return b end
     end
+end
+
+-- For a window with no side tabs of its own to copy (the world map): WoW's
+-- side-tab art with the capybara, like the Almanac's own page tabs. The
+-- bottom tab it had hung under the map, over the chat, and went unseen
+-- (in game, 2026-12-05).
+local function plainSideTab()
+    local b = CreateFrame("Button", nil, UIParent)
+    b:SetSize(44, 48)
+    b.tab = b:CreateTexture(nil, "BACKGROUND")
+    b.tab:SetAllPoints()
+    if not pcall(b.tab.SetAtlas, b.tab, "common-sidetab") then b.tab:SetColorTexture(0.1, 0.1, 0.1, 0.9) end
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetTexture("Interface\\AddOns\\CapybarasAlmanac\\icon")
+    b.icon:SetTexCoord(0.04, 0.96, 0.04, 0.96)
+    b.icon:SetSize(44 * 50 / 55, 48 * 50 / 60)
+    b.icon:SetPoint("CENTER")
+    if b.CreateMaskTexture and b.icon.AddMaskTexture then
+        local m = b:CreateMaskTexture()
+        if m and pcall(m.SetAtlas, m, "common-sidetab-mask") then m:SetAllPoints(b.icon) b.icon:AddMaskTexture(m) end
+    end
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    if not pcall(hl.SetAtlas, hl, "common-sidetab-hover") then hl:SetColorTexture(1, 1, 1, 0.1) end
+    b.side = true
+    return b
 end
 
 -- A side tab like the window's own (Forever's Character and Professions
@@ -4760,7 +4792,7 @@ local function dockTab(host, page, tab)
             t.count:SetTextColor(1, 0.82, 0)
             t.bagButton = true
         else
-            t = side[1] and sideTab(side[#side]) or nativeTab()
+            t = (side[1] and sideTab(side[#side])) or (host == _G.WorldMapFrame and plainSideTab()) or nativeTab()
         end
         if t and (t.side or t.bagButton) then
             -- nothing more: the icon says it
@@ -4886,6 +4918,9 @@ local function dockTo(host, page, tab)
     -- (Over the full-screen map only when you tap its tab.)
     if isFullMap(host) then return end
     local remembered = ns.db.ui and ns.db.ui.dockOpen and ns.db.ui.dockOpen[name]
+    -- The map: open the first time too (so you see it's there); after
+    -- that, as you left it.
+    if remembered == nil and host == _G.WorldMapFrame then remembered = true end
     if remembered then openDock(host, page, tab) end
 end
 
