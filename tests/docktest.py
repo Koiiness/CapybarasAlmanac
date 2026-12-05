@@ -76,6 +76,8 @@ G = L.globals(); ns = L.table()
 load = L.eval('function(src, name, ns) _FILE = name local f, err = loadstring(src, "@" .. name) if not f then error(err) end return f("CapybarasAlmanac", ns) end')
 # WoW's Character window, there before the addon loads (as in the game).
 L.execute('CreateFrame("Frame", "CharacterFrame")')
+# And the world map (windowed unless _MAP_MAX).
+L.execute('local m = CreateFrame("Frame", "WorldMapFrame") m:SetSize(700, 500) m.IsMaximized = function() return _MAP_MAX == true end m:Hide()')
 for f in toc:
     if f == 'Dev.lua' and not DEV: continue
     load(open(ADDON + f).read(), f, ns)
@@ -154,6 +156,22 @@ if r is not None:
     L.execute("local a = _ROWS[1].actions if type(a) == 'function' then a = a() end if a and a[1] and a[1].onClick then a[1].onClick() end")
     opened = G._OPENED == 7
 check("its button opens WoW's Key Bindings", opened)
+# The world map: the Quests page docks beside it (2026-12-05: "our quest
+# tab should show up when you open the map/log"); over a full-screen map it
+# only opens when you tap its tab.
+def open_map(maxed):
+    L.execute("CharacterFrame:Hide() WorldMapFrame:Hide() if CapybarasAlmanacFrame then CapybarasAlmanacFrame:Hide() end")
+    T.advance(1)
+    L.execute("_MAP_MAX = %s WorldMapFrame:Show()" % ("true" if maxed else "false"))
+    T.advance(1)
+    return bool(L.eval("CapybarasAlmanacFrame ~= nil and CapybarasAlmanacFrame:IsShown()"))
+L.execute("_NS.db.ui.dockOpen.WorldMapFrame = true")
+check("the map: opens beside it where you left it open", open_map(False))
+check("  on the Quests page", str(L.eval("_NS.CurrentPage()")) == "Quests")
+check("the full-screen map: doesn't open by itself over it", not open_map(True))
+L.execute("WorldMapFrame:Hide()")
+T.advance(1)
+
 e = ns.db.errors
 errs = [str(e[i].where) + ": " + str(e[i].msg)[:200] for i in range(nErr0 + 1, len(e)+1)] if e else []
 check("no errors", not errs)

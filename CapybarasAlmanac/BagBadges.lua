@@ -7,6 +7,7 @@
 --   swirl        disenchant
 --   lock         on your keep list
 --   mailbox      an upgrade for another of your characters: mail it
+--   book         a recipe you can learn now (gray: one for later skill)
 local _, ns = ...
 local BB = {}
 local slotLines   -- defined below
@@ -22,6 +23,8 @@ local ICON = {
     DE = "Interface\\Buttons\\UI-GroupLoot-DE-Up",   -- the group-loot Disenchant glyph
     KEPT = "Interface\\LFGFrame\\UI-LFG-ICON-LOCK",
     MAIL = "Interface\\Minimap\\Tracking\\Mailbox",
+    LEARN = "Interface\\GossipFrame\\TrainerGossipIcon",   -- WoW's trainer book glyph
+    LEARN_LATER = "Interface\\GossipFrame\\TrainerGossipIcon",
 }
 
 -- The badge icon: WoW's green upgrade arrow (as its own bags show) for
@@ -37,6 +40,11 @@ local function paintGlyph(t, kind, r, g, b, a)
     end
     t:SetTexture(ICON[kind])
     t:SetTexCoord(0, 1, 0, 1)
+    -- For later (your skill isn't there yet): the same book, grayed.
+    if kind == "LEARN_LATER" and r == 1 then
+        if t.SetDesaturated then t:SetDesaturated(true) end
+        t:SetVertexColor(0.6, 0.6, 0.6, 0.85)
+    elseif t.SetDesaturated then t:SetDesaturated(false) end
 end
 local function setIcon(t, kind)
     paintGlyph(t, kind, 1, 1, 1)
@@ -61,8 +69,13 @@ local function kindFor(item, level)
     end
     if a.mailGear or a.altPattern then return "MAIL", a.reason:gsub("^%l", string.upper) .. "." end
     if a.kept then return "KEPT" end
+    -- A recipe of yours you haven't learned (in game, 2026-12-05: "an icon
+    -- for if you can learn a recipe would be good").
+    if a.myPattern then return a.myPattern.now and "LEARN" or (a.myPattern.need and "LEARN_LATER") or nil end
     if a.action == "VENDOR" or a.action == "AH" or a.action == "DE" then return a.action end
 end
+
+BB.KindFor = kindFor   -- (for tests)
 
 local worker = CreateFrame("Frame")
 worker:Hide()
@@ -150,9 +163,10 @@ paint = function(button, bag, slot)
     t = badge(button)
     setIcon(t.icon, kind)
     local TIP = { UPGRADE = "An upgrade for you: equip it.", VENDOR = "Sell this to a vendor.",
-                  AH = "Sell this on the auction house.", DE = "Worth more disenchanted.", KEPT = "On your keep list." }
+                  AH = "Sell this on the auction house.", DE = "Worth more disenchanted.", KEPT = "On your keep list.",
+                  LEARN = "A recipe you can learn now: right-click it.", LEARN_LATER = "A recipe for later: your skill isn't there yet." }
     local TAB = { VENDOR = "VENDOR", AH = "AH", DE = "DE", KEPT = "KeepList" }
-    t.tip, t.page, t.tab = entry.tip or TIP[kind], (kind == "UPGRADE") and "Gear" or "Bags", TAB[kind]
+    t.tip, t.page, t.tab = entry.tip or TIP[kind], (kind == "UPGRADE") and "Gear" or ((kind == "LEARN" or kind == "LEARN_LATER") and "Professions") or "Bags", TAB[kind]
     t:Show()
 end
 

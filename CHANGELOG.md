@@ -29,6 +29,7 @@
 - "Leave a note" moved from the tabs to Settings > Data, next to Share notes. A note left there is still filed under the page you were on before Settings. Right-clicking the minimap button and `/ca note` work as before.
 
 **Quest chains**
+- The Quests page docks beside the world map and its quest log, with its tab on the map's edge, like it does beside your bags and professions. Over a full-screen map it opens only when you tap the tab.
 - A chain row whose next step is the quest in its title doesn't say it again ("Finish On Iron Pauldrons" twice).
 - "Start early" on Overview > Coming up is the dungeon quest with its chain's track, "For Scarlet Monastery, in 3 levels", and the next step in orange. It said "Start early for Scarlet Monastery - Cathedral: Going, Going, Guano!" with "in 3 levels", though that step was in the log and doable now (and its quest is any wing's).
 - A quest you can't pick up yet shows its chain as a track you fill in, one mark per step with WoW's own icons: a green check for each step done, a yellow ! for one to pick up, a gray ? for one in your log, a yellow ? for one ready to hand in, and a gray dot for steps still to come.
@@ -45,6 +46,7 @@
 - The skill a recipe needs comes from its pattern ("Requires Blacksmithing (135)", Forever's own number) before AtlasLoot's, which is Classic's. Plans: Barbaric Iron Shoulders said 135 while the Almanac said 160 ("you're 159"), so it looked out of reach when it wasn't. A trainer you've visited still wins.
 
 **Bags**
+- A book badge on recipes of yours you haven't learned: bright when you can learn it now, gray when your skill isn't there yet (its tooltip says the skill it needs).
 - Class spell reagents are kept on the class that uses them (Light Feathers on a priest for Levitate, Symbols of Divinity on a paladin, and the rest), or marked to mail to an alt who is that class. It said to sell a priest's Light Feathers.
 - Make room (Bags page tab): what to drop when your bags fill up, cheapest per bag slot first; its tab says how many slots are free once it's 3 or fewer. Ranked from the same advice as the rest of the page (anything it says to keep is left out). Each row has "Pick up to delete": it puts one stack on your cursor (only if it's still in that slot); click outside your bags and WoW asks before destroying it. (WoW doesn't let addons destroy items; a first version's Delete button was blocked.)
 - Food, drink and potions more than 15 levels below you no longer say "vendor": they say to use them up (a vendor pays a fraction of their price), and Make room lists them first when your bags are full. One for a higher level says to keep it for then.
