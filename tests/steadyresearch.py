@@ -143,6 +143,27 @@ check("and it still counts as loading", R.Waiting() >= 1)
 for _ in range(20):
     R.Invalidate("test"); T.tickWorker(3); T.advance(1)
 check("asked 3 times in all, then given up (%s)" % G._ASKED[102], G._ASKED[102] == 3)
+# B2. In game (2026-12-04): an item's details "arrive" but it still reads as
+# unknown. Clearing its count on arrival asked for it again at once, over
+# and over (~74 arrivals a second), and the page sat on "Checking" for a
+# minute. Now: not asked again for 30 s, and not counted as waiting.
+L, ns, T = new_runtime(setup=ITEMS)
+G = L.globals()
+G._LATE[102] = True
+start(L, ns, T)
+setup(L, ns)
+R = ns.Research
+R.ForSlot(8, 3)
+R.Invalidate("test"); T.tickWorker(3); T.advance(0.5)
+asked = G._ASKED[102]
+for _ in range(10):
+    T.fire("GET_ITEM_INFO_RECEIVED", 102, True)   # "arrived", but still unknown
+    R.Invalidate("test"); T.tickWorker(3); T.advance(2)
+check("arrived but still unknown: not asked again for 30 s (%s, then %s)" % (asked, G._ASKED[102]), G._ASKED[102] == asked)
+check("  and not counted as waiting", R.Waiting() == 0)
+for _ in range(8):
+    R.Invalidate("test"); T.tickWorker(3); T.advance(2)
+check("  after 30 s: one more round (the game may have forgotten it)", G._ASKED[102] > asked)
 
 # ---------------------------------------------------------------- C. order
 print("-- C. steady order")
