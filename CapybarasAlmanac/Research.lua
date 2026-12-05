@@ -277,6 +277,7 @@ function R.ScanAtlasLoot()
     R.atlas, R.atlasByItem, R.atlasDungeons = list, byItem, dungeons
     -- The zone scan files dungeon quests by this list: read again with it.
     if ns.QuestDB and ns.QuestDB.zones then ns.QuestDB.zonesStale = true end
+    -- (A scan running now notices the new list when it finishes.)
     -- Which dungeons have a loot list (R.HasLoot).
     local named = {}
     for _, e in ipairs(list) do named[norm(e.instance)] = true end

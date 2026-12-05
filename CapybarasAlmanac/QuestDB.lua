@@ -1078,6 +1078,11 @@ function QD.StartZoneScan()
     local ok, ids = pcall(Q.GetAllIds)
     if not ok or type(ids) ~= "table" then return end
     zoneScanning = true
+    -- (The dungeon list it sorts quests by. AtlasLoot's fuller one can
+    -- arrive mid-scan: then the scan runs again once it's done. In game,
+    -- 2026-12-05: a scan that started on the game's shorter list missed
+    -- Scarlet Monastery and Razorfen Kraul, and kept that.)
+    local atlasAtStart = ns.Research and ns.Research.atlasDungeons
     local level = UnitLevel("player")
     local faction = UnitFactionGroup("player")
     local myFaction = faction == "Horde" and "H" or "A"
@@ -1132,6 +1137,7 @@ function QD.StartZoneScan()
         end)
         QD.zones, QD.zonesStale = list, nil
         QD.dungeonQuestIDs = byDungeon
+        if (ns.Research and ns.Research.atlasDungeons) ~= atlasAtStart then QD.zonesStale = true end
         -- (Developer builds: which dungeons the scan found quests for, to
         -- check one that says "no quests left" in game.)
         if ns.dev and ns.db.diag then
