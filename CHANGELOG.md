@@ -31,6 +31,7 @@
 - The skill a recipe needs comes from its pattern ("Requires Blacksmithing (135)", Forever's own number) before AtlasLoot's, which is Classic's. Plans: Barbaric Iron Shoulders said 135 while the Almanac said 160 ("you're 159"), so it looked out of reach when it wasn't. A trainer you've visited still wins.
 
 **Bags**
+- Class spell reagents are kept on the class that uses them (Light Feathers on a priest for Levitate, Symbols of Divinity on a paladin, and the rest), or marked to mail to an alt who is that class. It said to sell a priest's Light Feathers.
 - Make room (Bags page tab): what to drop when your bags fill up, cheapest per bag slot first; its tab says how many slots are free once it's 3 or fewer. Ranked from the same advice as the rest of the page (anything it says to keep is left out). Each row has "Pick up to delete": it puts one stack on your cursor (only if it's still in that slot); click outside your bags and WoW asks before destroying it. (WoW doesn't let addons destroy items; a first version's Delete button was blocked.)
 - Food, drink and potions more than 15 levels below you no longer say "vendor": they say to use them up (a vendor pays a fraction of their price), and Make room lists them first when your bags are full. One for a higher level says to keep it for then.
 
