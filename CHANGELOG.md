@@ -17,6 +17,7 @@
 
 **Window**
 - The window's size switch is WoW's own shrink/grow button (the world map's), next to the close button, with a tooltip. It was a small gray "Compact" text link that was easy to miss. It uses the same red-button art as the close button on this client (the older arrow files aren't in it, which made the first version invisible), and falls back to the text if neither exists. It's drawn above the window's title art (the second version was found but drawn under it).
+- "Leave a note" moved from the tabs to Settings > Data, next to Share notes. A note left there is still filed under the page you were on before Settings. Right-clicking the minimap button and `/ca note` work as before.
 
 **Quest chains**
 - A quest you can't pick up yet shows its chain as a track you fill in, one mark per step with WoW's own icons: a green check for each step done, a yellow ! for one to pick up, a gray ? for one in your log, a yellow ? for one ready to hand in, and a gray dot for steps still to come.

@@ -26,7 +26,7 @@ function SH.Text()
     local errors = ns.db.errors or {}
     local lines = { header }
     if #notes == 0 and #errors == 0 then
-        lines[#lines + 1] = "(No notes or errors yet. Leave a note with the button in the sidebar or /ca note <text>.)"
+        lines[#lines + 1] = "(No notes or errors yet. Leave a note in Settings > Data, right-click the minimap button, or /ca note <text>.)"
         return table.concat(lines, "\n"), 0, 0
     end
 
