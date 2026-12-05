@@ -366,6 +366,31 @@ function DS.KeepReason(name, classID, subclassID, reqLevel, itemID)
     return nil
 end
 
+-- Class spell reagents: item ID -> { CLASS = "spell" }. Classic's; Forever
+-- kept its reagent vendors and these spells' reagents.
+DS.CLASS_REAGENTS = {
+    [17056] = { PRIEST = "Levitate", MAGE = "Slow Fall" },              -- Light Feather
+    [17028] = { PRIEST = "Prayer of Fortitude" },                         -- Holy Candle
+    [17029] = { PRIEST = "Prayer of Fortitude and Shadow Protection" },  -- Sacred Candle
+    [17020] = { MAGE = "Arcane Brilliance and Polymorph" },              -- Arcane Powder
+    [17031] = { MAGE = "Teleport spells" },                               -- Rune of Teleportation
+    [17032] = { MAGE = "Portal spells" },                                 -- Rune of Portals
+    [17033] = { PALADIN = "Divine Intervention" },                        -- Symbol of Divinity
+    [21177] = { PALADIN = "Greater Blessings" },                          -- Symbol of Kings
+    [17030] = { SHAMAN = "Reincarnation" },                               -- Ankh
+    [17058] = { SHAMAN = "Water Walking" },                               -- Fish Oil
+    [17057] = { SHAMAN = "Water Breathing" },                             -- Shiny Fish Scales
+    [5565]  = { WARLOCK = "Inferno" },                                    -- Infernal Stone
+    [16583] = { WARLOCK = "Ritual of Doom" },                             -- Demonic Figurine
+    [5140]  = { ROGUE = "Vanish" },                                       -- Flash Powder
+    [5530]  = { ROGUE = "Blind" },                                        -- Blinding Powder
+    [17034] = { DRUID = "Rebirth" }, [17035] = { DRUID = "Rebirth" },     -- Maple, Stranglethorn Seed
+    [17036] = { DRUID = "Rebirth" }, [17037] = { DRUID = "Rebirth" },     -- Ashwood, Hornbeam Seed
+    [17038] = { DRUID = "Rebirth" },                                      -- Ironwood Seed
+    [17026] = { DRUID = "Gift of the Wild" },                             -- Wild Thornroot
+    [17021] = { DRUID = "Gift of the Wild" },                             -- Wild Berries
+}
+
 -- Your keep list: items you never want suggested for selling (any character).
 --   ns.db.keep[itemID] = item name
 function DS.IsKept(id) return id ~= nil and ns.db.keep ~= nil and ns.db.keep[id] ~= nil end
@@ -666,6 +691,19 @@ evaluate = function(item)
     -- (After the gear check, so "equipped" and "upgrade" still show.)
     if id == 268484 then return decide("KEEP", "Paladin quest blade: may be needed later in the chain; sell it once the chain is done") end
     if ns.Professions.IsReagent(id) then return decide("KEEP", "used by your recipes") end
+    -- A class spell's reagent (Light Feather for a priest's Levitate): keep
+    -- it on that class, or mail it to an alt who is one. (In game,
+    -- 2026-12-05: the Almanac said to sell a priest's Light Feathers.)
+    local cr = DS.CLASS_REAGENTS[id]
+    if cr then
+        local mine = ns.char and cr[ns.char.class]
+        if mine then return decide("KEEP", "reagent for your " .. mine) end
+        for key, ch in pairs(ns.db.chars or {}) do
+            if ch ~= ns.char and cr[ch.class] then
+                return decide("KEEP", "reagent for " .. cr[ch.class] .. ": mail it to " .. ns.CharLabel(ch, key))
+            end
+        end
+    end
     local alt = ns.Professions.AltReagentOf and ns.Professions.AltReagentOf(id)
     if alt then return decide("KEEP", "your other character " .. alt .. " uses it: mail it to them") end
 
