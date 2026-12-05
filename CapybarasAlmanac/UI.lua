@@ -1278,11 +1278,13 @@ end
 -- A quest (QuestDB.Info) as a row: what to do and where to start (the
 -- chain's first step when an earlier quest is missing), with a map pin.
 -- o: key, title, sub, right, link, why (first details line), lead (a line
--- above the rest: what it's worth). A chain's next step replaces sub and
--- the "where" line (it says where to go), so the track shows once.
+-- above the rest: what it's worth), chainOf (show the chain up to this later
+-- quest: the row stands for rewards further along it). A chain's next step
+-- replaces sub and the "where" line (it says where to go), so the track
+-- shows once.
 local function questStartRow(info, o)
     o = o or {}
-    local cv = not info.inLog and chainView(info.id) or nil
+    local cv = (o.chainOf and chainView(o.chainOf)) or (not info.inLog and chainView(info.id)) or nil
     local nextLine = chainNextLine(cv)
     -- (The chain's next step says where to go; no second "where".)
     local where = (not nextLine) and ns.Quests.WhereToStart(info) or nil
@@ -1335,6 +1337,8 @@ local function worthRow(w)
             .. color(GRAY, " (" .. n .. " more reward" .. (n > 1 and "s" or "") .. " worth having; tap for the chain)")
     end
     return questStartRow(w.quest, { key = "worth:" .. w.item .. ":" .. w.quest.id, link = w.link,
+        -- (The track runs to the chain's last reward: it's one chain.)
+        chainOf = w.then_ and #w.then_ > 0 and w.then_[#w.then_].quest.id or nil,
         lead = color(GREEN, w.why) .. (more and ("\n" .. more) or ""),
         why = (w.link or "") .. color(GRAY, "  (the reward)") })
 end

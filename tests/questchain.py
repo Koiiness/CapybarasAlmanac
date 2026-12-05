@@ -193,12 +193,15 @@ L.eval('''function(ns)
   _WROWS = {}
   ns.RenderUI()
 end''')(ns)
+import re
+plain = lambda t: re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", t)
 wr = G._WROWS
 rows = [wr[i] for i in range(1, len(wr) + 1)]
 print("   one chain:", [str(x.title)[:40] for x in rows], "|", rows and repr(str(rows[0].sub))[:200])
 check("one chain, two rewards: one row (the earlier step's)", len(rows) == 1 and "Blood in the Streets" in str(rows[0].title))
-import re
-plain = lambda t: re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", t)
+both = str(rows[0].title) + str(rows[0].sub) if rows else ""
+check("  and it shows it's a chain: the whole track (5 marks) once, after the title", len(rows) == 1 and both.count("|T") == 5 and str(rows[0].sub).count("|T") == 0)
+check("  with where you are on it", len(rows) == 1 and "Step 4 of 5: Hand in Blood in the Streets" in plain(str(rows[0].sub)))
 check("  it says what comes after along the chain", len(rows) == 1 and "Then, along the same chain: Heart of Disruption (1 more reward worth having" in plain(str(rows[0].sub)))
 for i in range(before + 1, (len(errs) if errs else 0) + 1): print("   ERR", str(errs[i].msg)[:600])
 L.execute("C_QuestLog.IsComplete = nil")
