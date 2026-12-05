@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Speed**
+- The Gear research no longer asks the game for the same items over and over. An item whose details arrived but still read as unknown was asked for again at once, in a loop (about 74 arrivals a second on the Mac), so the Gear page and Overview sat on "Checking" for a whole minute after logging in. Now it waits 30 seconds before trying such an item again, and doesn't count it as still loading.
+
 **Window**
 - The window's size switch is WoW's own shrink/grow button (the world map's), next to the close button, with a tooltip. It was a small gray "Compact" text link that was easy to miss. It uses the same red-button art as the close button on this client (the older arrow files aren't in it, which made the first version invisible), and falls back to the text if neither exists.
 
