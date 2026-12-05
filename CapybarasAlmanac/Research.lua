@@ -76,6 +76,19 @@ function R.Dungeons()
     return list
 end
 
+-- Does AtlasLoot have a loot list for this dungeon (or one of its wings)?
+-- (A dungeon with a list but no upgrades for you isn't "not recorded".)
+function R.HasLoot(name)
+    local named = R.atlasLootNames
+    if not (named and name) then return false end
+    local k = norm(name)
+    if named[k] then return true end
+    for dk in pairs(named) do
+        if #k > 4 and #dk > 4 and (k:find(dk, 1, true) == 1 or dk:find(k, 1, true) == 1) then return true end
+    end
+    return false
+end
+
 local function dungeonLevels(name)
     if not name then return end
     local k = norm(name)
@@ -258,6 +271,10 @@ function R.ScanAtlasLoot()
         end
     end
     R.atlas, R.atlasByItem, R.atlasDungeons = list, byItem, dungeons
+    -- Which dungeons have a loot list (R.HasLoot).
+    local named = {}
+    for _, e in ipairs(list) do named[norm(e.instance)] = true end
+    R.atlasLootNames = named
     R.atlasStatus = #list > 0 and ("" .. #list .. " drops") or "no drops found"
     -- Pattern drops are known now ("drops in ..." for recipes to get); told a
     -- moment later, as this can run in the middle of drawing a page.

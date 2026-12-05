@@ -1748,7 +1748,11 @@ pages.Overview = function()
             and d.lo and ns.Research.DungeonNow(d.lo, d.hi, false, level) then
             local bits = { ns.LevelRange(d.lo, d.hi) }
             if d.source == "forever" then table.insert(bits, 1, "New in Forever") end
-            bits[#bits + 1] = settled and "loot not recorded yet" or "checking its loot..."
+            -- (Its loot is known but nothing in it beats what you wear: say
+            -- that, not "not recorded": Shadowfang Keep at level 32.)
+            bits[#bits + 1] = (not settled and "checking its loot...")
+                or (ns.Research.HasLoot and ns.Research.HasLoot(d.name) and "no upgrades for you")
+                or "loot not recorded yet"
             adv[#adv + 1] = dungeonRow(d, table.concat(bits, "  ·  ") .. color(WARN, "  ·  bring a group"))
             if shownD >= maxD then extra = extra + 1 else shownD = shownD + 1 end
         end
