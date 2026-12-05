@@ -727,10 +727,11 @@ evaluate = function(item)
         return decide("KEEP", "a mage comprehension scroll: give it to a guild mage, or list it on the auction house")
     end
 
-    -- Cooking (campfire recipes and their meat): never the vendor. You learn
-    -- it or cook it (kept above), a cook of yours gets it, or it goes on the
-    -- auction house, where cooks buy it. (The owner, 2026-12-05.)
-    if not item.bound and ((classID == 9 and subclassID == 5) or (classID == 7 and subclassID == 8)) then
+    -- Cooking recipes: never the vendor. You learn it (kept above), a cook of
+    -- yours gets it, or it goes on the auction house, where cooks buy it.
+    -- (Meat isn't included: a vendor is fine when the AH pays little.)
+    -- (The owner, 2026-12-05.)
+    if not item.bound and classID == 9 and subclassID == 5 then
         a.cooking = true
         if not a.ah then return decide("AH", "cooking: no price yet, but cooks buy these on the auction house") end
         return decide("AH", "cooking: cooks buy these on the auction house")
