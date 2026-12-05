@@ -110,6 +110,31 @@ check("Next up 'Good place to quest': its button is See the quests", hero is not
 check("  closed, the zone isn't listed twice", G._OV0 is None)
 check("  tapped: the zone's quests open in Adventure", G._OV is not None and len(rows) >= 3, len(rows))
 check("  each with its own Show on map", all(str((r.actions() if callable(r.actions) else r.actions)[1].label) == "Show on map" for r in rows))
+# A zone with nothing new to pick up but two of your quests (Hillsbrad,
+# 2026-12-04: "fits your level", no arrow): says so, and opens into them.
+L.eval(r'''function(ns)
+  ns.Quests.ZoneList = function() return { { name = "Hillsbrad Foothills", lo = 24, hi = 33, count = 0 } } end
+  local tri = ns.Quests.Triage
+  ns.Quests.Triage = function(...) local t = tri(...)
+    t.active[#t.active + 1] = { title = "Bracers of Binding", zone = "Hillsbrad Foothills", diff = "yellow", level = 33, questID = 545, xp = 0 }
+    t.active[#t.active + 1] = { title = "The Hammer May Fall", zone = "Hillsbrad Foothills", diff = "yellow", level = 32, questID = 676, xp = 0 }
+    return t end
+  local P = ns.PageKit
+  _HB, _ROWS = nil, {}
+  local row = P.Row
+  P.Row = function(o, ...)
+    if type(o) == "table" and o.key == "zone:Hillsbrad Foothills" then _HB = o end
+    if type(o) == "table" and tostring(o.key or ""):find("^zl:") then _ROWS[#_ROWS + 1] = o end
+    return row(o, ...)
+  end
+  ns.OpenPage(ns, "Quests") ns.SetPageSection("Quests", "Zones")
+  P.SetRowOpen("Quests", "zone:Hillsbrad Foothills", true) ns.RenderUI()
+  ns.Quests.Triage = tri
+end''')(ns)
+hb = G._HB
+print("   hillsbrad:", hb and hb.sub)
+check("Hillsbrad: '2 in your log', and it opens", hb is not None and "2 in your log" in str(hb.sub) and hb.children is not None)
+check("  opened: your two quests there", len(G._ROWS) == 2)
 errs = ns.db.errors
 check("no errors", not errs or len(errs) == 0, errs and [str(errs[i].msg)[:200] for i in range(1, len(errs) + 1)])
 print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))

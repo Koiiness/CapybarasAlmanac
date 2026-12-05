@@ -1762,7 +1762,7 @@ pages.Overview = function()
             -- Tapping it opens its quests right here, each with its own pin
             -- (as on the Zones tab): one tap, not a trip to another page.
             local zr = { key = "z:" .. z.name, icon = ICONS.Zone, title = "Quest in " .. z.name,
-                         sub = z.count .. " quests for you" .. (z.lo and ("  ·  " .. ns.LevelRange(z.lo, z.hi)) or ""),
+                         sub = z.count .. " to pick up" .. (z.lo and ("  ·  " .. ns.LevelRange(z.lo, z.hi)) or ""),
                          children = z.qz and function() return zoneQuestRows(z) end or nil }
             -- (Opened from Next up: first, so it's never past the five shown.)
             if z.name == ns.heroZone then table.insert(adv, 1, zr) else adv[#adv + 1] = zr end
@@ -2803,8 +2803,15 @@ pages.Professions = function()
         end
         for i = 1, math.min(5, #wanted) do
             local w = wanted[i]
-            P.Row({ link = w.link, icon = (not w.link) and ICONS.Trainer or nil, title = w.name .. color(GRAY, "  ·  " .. w.prof),
-                    sub = w.upgrade and color(GREEN, "Makes " .. (ns.Gear.SizeWord(w.cmp) and ("a " .. ns.Gear.UpPhrase(w.cmp)) or "an upgrade") .. " for you") or color(GRAY, "Doesn't make an upgrade for you right now"),
+            -- What it needs, at a glance: skill (red until you have it) and level.
+            local needs = {}
+            if w.train then needs[#needs + 1] = color(w.train.gap > 0 and WARN or GRAY, w.prof .. " " .. w.train.skill) end
+            if w.reqLevel and w.reqLevel > 1 then needs[#needs + 1] = color(w.reqLevel > UnitLevel("player") and WARN or GRAY, "level " .. w.reqLevel) end
+            local verdict = w.upgrade and color(GREEN, (ns.Gear.SizeWord(w.cmp) and ns.Gear.UpPhrase(w.cmp) or "an upgrade"))
+                or (w.far and color(GRAY, "for later") or color(GRAY, "not an upgrade for you"))
+            needs[#needs + 1] = verdict
+            P.Row({ link = w.link, icon = (not w.link) and ICONS.Trainer or nil, title = w.name,
+                    sub = table.concat(needs, color(GRAY, "  ·  ")),
                     right = w.cost and (w.cost .. " Favor") or nil })
         end
     end
@@ -3624,13 +3631,31 @@ pages.Quests = function()
     end
     -- Each zone is a row that opens (like the others) into its quests, each
     -- with its own map pin, not one pin for the whole zone.
+    -- Quests in your log, by the zone they're filed under.
+    local logByZone = {}
+    for _, q in ipairs(t.active) do
+        if q.zone then logByZone[q.zone] = logByZone[q.zone] or {} table.insert(logByZone[q.zone], q) end
+    end
     for i, z in ipairs(zones) do
         if i > 8 then break end
         local bits = {}
         if z.lo then bits[#bits + 1] = ns.LevelRange(z.lo, z.hi) end
-        bits[#bits + 1] = z.count > 0 and (z.count .. " quests for you") or "fits your level"
-        P.Row({ key = "zone:" .. z.name, icon = ICONS.Zone, title = z.name, sub = table.concat(bits, "  ·  "),
-                children = (z.qz and z.count > 0) and function() return zoneQuestRows(z) end or nil })
+        local mine = logByZone[z.name] or {}
+        if z.count > 0 then bits[#bits + 1] = z.count .. " to pick up" end
+        if #mine > 0 then bits[#bits + 1] = color("ffd100", #mine .. " in your log") end
+        if z.count == 0 and #mine == 0 then bits[#bits + 1] = "no new quests for you" end
+        -- Opens into its quests to pick up, then yours there (Hillsbrad had
+        -- none new and didn't open, with two of yours there: 2026-12-04).
+        local kids = (z.count > 0 or #mine > 0) and function()
+            local rows = (z.qz and z.count > 0) and zoneQuestRows(z) or {}
+            for _, q in ipairs(mine) do
+                rows[#rows + 1] = { key = "zl:" .. tostring(q.questID or q.title), icon = ICONS.Quest,
+                                    title = color(ns.Quests.DiffHex[q.diff], q.title) .. color(GRAY, "  ·  in your log"),
+                                    actions = q.questID and { { label = "Show on map", kind = "primary", onClick = function() ns.Pins.TrackQuest(q.questID, q.complete) end } } or nil }
+            end
+            return rows
+        end or nil
+        P.Row({ key = "zone:" .. z.name, icon = ICONS.Zone, title = z.name, sub = table.concat(bits, "  ·  "), children = kids })
     end
 end
 
