@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+**Dungeons**
+- A dungeon's quests are found again when AtlasLoot's dungeon list arrives while the zone scan is running. The scan kept the game's shorter list, and Scarlet Monastery and Razorfen Kraul lost their quests ("no quests left for your level").
+
 ## 0.6.0-beta.5
 
 **Zones**

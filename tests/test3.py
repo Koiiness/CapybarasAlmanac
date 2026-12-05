@@ -203,6 +203,21 @@ check("zones: pack/unpack keeps a required level that matters (%s)" % pz, pz == 
 ns.db.questIndex.zones = L.eval('{ Alliance = { key = "1.1.6:300", lo = 1, hi = 60, data = "zz=garbage|1=:;" } }')
 T.fire("PLAYER_LEVEL_UP"); ns.QuestDB.EnsureZones(); T.advance(300)
 check("zones: garbage data -> no error", not errors(ns))
+# AtlasLoot's dungeon list arriving while a scan runs: the scan is marked
+# to run again (it sorted dungeon quests by the game's shorter list; in game,
+# 2026-12-05, Scarlet Monastery and Razorfen Kraul lost their quests).
+QD.zonesStale = True
+L.eval('''function(ns)
+  ns.db.questIndex.zones = nil   -- (the garbage above: a real scan)
+  ns.Research.atlasDungeons = nil
+  -- (It arrives while the scan is sorting quests.)
+  local was = ns.QuestDB.Available
+  ns.QuestDB.Available = function(...) ns.Research.atlasDungeons = ns.Research.atlasDungeons or {} return was(...) end
+end''')(ns)
+ns.QuestDB.EnsureZones(); T.advance(300)
+check("zones: AtlasLoot's list arrived mid-scan -> scanned again", bool(QD.zonesStale))
+ns.QuestDB.EnsureZones(); T.advance(300)
+check("  and the next scan, with the list from the start, is current", not QD.zonesStale)
 
 # ------------------------------------------------------------------ pattern names
 print("-- pattern names")
