@@ -69,6 +69,72 @@ check("  opened: its quests, each a row", len(rows) == 3)
 check("  one chain filed twice under the zone: one row (the later step, with its track)", sum(1 for r in rows if "Test of Lore" in str(r.title)) == 1 and "|T" in [str(r.title) for r in rows if "Test of Lore" in str(r.title)][0])
 acts = [r.actions() if callable(r.actions) else r.actions for r in rows]
 check("  each with its own Show on map", len(acts) == 3 and all(a is not None and len(a) >= 1 and str(a[1].label) == "Show on map" for a in acts))
+# The Overview's "Quest in Thousand Needles" opens the same quests in place
+# (in game, 2026-12-05, on a laptop: fewer taps matter).
+L.eval(r'''function(ns, qz)
+  ns.Quests.ZoneList = function() return {
+    { name = "Hillsbrad Foothills", lo = 24, hi = 33, count = 0 },
+    { name = "Thousand Needles", lo = 25, hi = 35, count = 4, qz = qz } } end
+  local P = ns.PageKit
+  _OV, _ROWS = nil, {}
+  local row = P.Row
+  P.Row = function(o, ...)
+    if type(o) == "table" and o.key == "z:Thousand Needles" then _OV = o end
+    return row(o, ...)
+  end
+  ns.OpenPage(ns, "Overview") ns.SetPageSection("Overview", "Adventure") ns.RenderUI()
+  _OVHERO = ns.heroZone
+  _ROWS = {}
+  P.SetRowOpen("Overview", "z:Thousand Needles", true) ns.RenderUI()
+end''')(ns, qz)
+ov = G._OV
+print("   overview hero zone:", G._OVHERO)
+rows = [G._ROWS[i] for i in range(1, len(G._ROWS) + 1)]
+check("Overview: Quest in Thousand Needles opens its quests (no trip to the Quests page)",
+      ov is not None and ov.children is not None and len(rows) == 3, (ov and ov.title, len(rows)))
+# When it's the Next up card: its button opens those quests in Adventure.
+L.eval(r'''function(ns)
+  local P = ns.PageKit
+  P.SetRowOpen("Overview", "z:Thousand Needles", false)
+  _HERO = nil
+  local hero = P.Hero
+  P.Hero = function(o, ...) _HERO = o return hero(o, ...) end
+  _OV, _ROWS = nil, {}
+  ns.RenderUI()
+  _OV0 = _OV
+  _HERO.action()
+end''')(ns)
+hero = G._HERO
+rows = [G._ROWS[i] for i in range(1, len(G._ROWS) + 1)]
+check("Next up 'Good place to quest': its button is See the quests", hero is not None and str(hero.button) == "See the quests", hero and hero.button)
+check("  closed, the zone isn't listed twice", G._OV0 is None)
+check("  tapped: the zone's quests open in Adventure", G._OV is not None and len(rows) >= 3, len(rows))
+check("  each with its own Show on map", all(str((r.actions() if callable(r.actions) else r.actions)[1].label) == "Show on map" for r in rows))
+# A zone with nothing new to pick up but two of your quests (Hillsbrad,
+# 2026-12-04: "fits your level", no arrow): says so, and opens into them.
+L.eval(r'''function(ns)
+  ns.Quests.ZoneList = function() return { { name = "Hillsbrad Foothills", lo = 24, hi = 33, count = 0 } } end
+  local tri = ns.Quests.Triage
+  ns.Quests.Triage = function(...) local t = tri(...)
+    t.active[#t.active + 1] = { title = "Bracers of Binding", zone = "Hillsbrad Foothills", diff = "yellow", level = 33, questID = 545, xp = 0 }
+    t.active[#t.active + 1] = { title = "The Hammer May Fall", zone = "Hillsbrad Foothills", diff = "yellow", level = 32, questID = 676, xp = 0 }
+    return t end
+  local P = ns.PageKit
+  _HB, _ROWS = nil, {}
+  local row = P.Row
+  P.Row = function(o, ...)
+    if type(o) == "table" and o.key == "zone:Hillsbrad Foothills" then _HB = o end
+    if type(o) == "table" and tostring(o.key or ""):find("^zl:") then _ROWS[#_ROWS + 1] = o end
+    return row(o, ...)
+  end
+  ns.OpenPage(ns, "Quests") ns.SetPageSection("Quests", "Zones")
+  P.SetRowOpen("Quests", "zone:Hillsbrad Foothills", true) ns.RenderUI()
+  ns.Quests.Triage = tri
+end''')(ns)
+hb = G._HB
+print("   hillsbrad:", hb and hb.sub)
+check("Hillsbrad: '2 in your log', and it opens", hb is not None and "2 in your log" in str(hb.sub) and hb.children is not None)
+check("  opened: your two quests there", len(G._ROWS) == 2)
 errs = ns.db.errors
 check("no errors", not errs or len(errs) == 0, errs and [str(errs[i].msg)[:200] for i in range(1, len(errs) + 1)])
 print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))

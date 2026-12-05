@@ -185,6 +185,22 @@ check("druids get the druid flight master", fp.total == 6)
 # Saves from before (one list): still read, grouped by continent.
 L.execute("_NS.char.flightPaths = nil _NS.char.flightNodes = { { cont = 1, x = 1970, y = 498 } }")
 check("an older save's single list still counts", ns.Pins.FlightPaths().known == 1)
+# A zone with only a few quests for you (Searing Gorge for the Horde) has a
+# "minor" level band: its flight path is Later, not "Safe to reach" (it was,
+# at level 32, 2026-12-04, with no level shown).
+L.execute("""
+local fms = _NS.db.flightMasters.Horde.list
+fms[#fms + 1] = { name = "Grisha", area = 51, x = 34.8, y = 30.8 }
+_NS.db.zoneLevels.Horde.minor = { ["Searing Gorge"] = { lo = 45, hi = 52 } }
+local ga = C_Map.GetAreaInfo
+C_Map.GetAreaInfo = function(a) if a == 51 then return "Searing Gorge" end return ga(a) end
+local gw = C_Map.GetWorldPosFromMapPos
+C_Map.GetWorldPosFromMapPos = function(map, v) if map == 51 then return 1, CreateVector2D(500 + v.x * 1000, v.y * 1000) end return gw(map, v) end
+UnitLevel = function() return 32 end
+""")
+fp = ns.Pins.FlightPaths()
+gr = [fp.list[i] for i in range(1, len(fp.list)+1) if str(fp.list[i].name) == "Grisha"]
+check("Searing Gorge (a few quests, level 45-52) at 32: Later, with its level", bool(gr) and gr[0].rank == 4 and gr[0].lo == 45)
 e = ns.db.errors
 errs = [str(e[i].where) + ": " + str(e[i].msg)[:200] for i in range(nErr0 + 1, len(e)+1)] if e else []
 check("no errors", not errs)

@@ -270,6 +270,16 @@ function MA.Text(s)
     return head .. got .. HOW_TEXT[s.how] .. "|cff9a9a9a" .. detail .. "|r"
 end
 
+-- The short form, for a glance: the item's icon, how many you're missing,
+-- and how to get them ("|T..|t 2 vendor ~72c"). Names and places are in the
+-- recipe's details on the Professions page.
+function MA.Short(s)
+    local icon = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(s.id)
+    local head = (icon and ("|T" .. icon .. ":14:14|t") or s.name) .. " " .. (s.missing or s.qty)
+    local cost = (s.how == "vendor" or s.how == "ah") and s.cost and s.cost > 0 and ("|cff9a9a9a ~" .. ns.Money(s.cost) .. "|r") or ""
+    return head .. " " .. HOW_TEXT[s.how] .. cost
+end
+
 local VERDICT = {
     [0] = { "Materials in your bags", "4cff4c" },
     [1] = { "Cheap to make", "4cff4c" },

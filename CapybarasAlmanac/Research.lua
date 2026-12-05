@@ -99,9 +99,13 @@ local function dungeonLevels(name)
 end
 
 -- Is this the name of a dungeon or raid we know?
-local isDungeonCache = {}
+local isDungeonCache, isDungeonFor = {}, nil
 function R.IsDungeon(name)
     if not name then return false end
+    -- (A fuller list, AtlasLoot's, arrived: ask again. A "no" from the game's
+    -- shorter list stuck: Gnomeregan wasn't a dungeon, so its quests were
+    -- missing and it was listed as a questing zone. In game, 2026-12-04.)
+    if isDungeonFor ~= R.atlasDungeons then wipe(isDungeonCache) isDungeonFor = R.atlasDungeons end
     local v = isDungeonCache[name]
     if v == nil then
         -- The name, a part of one ("Scarlet Monastery - Graveyard"), or the
@@ -271,6 +275,8 @@ function R.ScanAtlasLoot()
         end
     end
     R.atlas, R.atlasByItem, R.atlasDungeons = list, byItem, dungeons
+    -- The zone scan files dungeon quests by this list: read again with it.
+    if ns.QuestDB and ns.QuestDB.zones then ns.QuestDB.zonesStale = true end
     -- Which dungeons have a loot list (R.HasLoot).
     local named = {}
     for _, e in ipairs(list) do named[norm(e.instance)] = true end
@@ -667,6 +673,22 @@ local function recipeGap(char, prof, name, itemID)
     return skill, math.max(0, skill - have)
 end
 
+-- An AtlasLoot entry only the other faction can get: a quest marked
+-- "(Alliance Quest)", "Quest Rewards - Alliance Only" or "Horde Only Quest
+-- Rewards", or a dungeon deep
+-- in the other faction's land (The Deadmines for the Horde). (In game,
+-- 2026-12-04: a Horde paladin was shown Sword of Serenity, an "Alliance
+-- Only" Cathedral reward.)
+function R.OtherFaction(e)
+    local mine = UnitFactionGroup("player")
+    if not (e and mine) then return false end
+    local b = e.boss or ""
+    local side = b:match("%((%a+) Quest%)") or b:match("(%a+) Only")
+    local home = e.instance and D.DungeonFaction[e.instance]
+    if home and home ~= mine then side = home end
+    return (side == "Alliance" or side == "Horde") and side ~= mine
+end
+
 local function buildIndex()
     waiting = 0
     local counts = { quest = 0, dungeon = 0, ah = 0, craft = 0 }
@@ -714,15 +736,10 @@ local function buildIndex()
             end
         end
     end
-    -- AtlasLoot lists faction quests as "Quest Name (Alliance Quest)": skip the other side's.
-    local myFaction = UnitFactionGroup("player")
+    -- AtlasLoot entries: the other faction's are skipped (R.OtherFaction).
     for _, e in ipairs(R.atlas or {}) do
-        local side = e.boss and e.boss:match("%((%a+) Quest%)")
-        -- Dungeons deep in the other faction's land (The Deadmines for Horde).
-        local home = D.DungeonFaction[e.instance]
-        if home and myFaction and home ~= myFaction then side = home end
         -- (AtlasLoot gives every dungeon a range: one without is a raid or world boss.)
-        local how = not (side and myFaction and (side == "Alliance" or side == "Horde") and side ~= myFaction)
+        local how = not R.OtherFaction(e)
             and dungeonCandidate(e.instance, e.lo, e.hi, e.raid or not e.lo, level, soon)
         if how then
             add(bySlot, e.id, { kind = "dungeon", instance = e.instance, boss = e.boss, lo = e.lo, hi = e.hi, rate = e.rate,

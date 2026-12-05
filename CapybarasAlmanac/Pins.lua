@@ -354,6 +354,7 @@ function PN.FlightPaths()
     local level, here = UnitLevel("player"), GetZoneText and GetZoneText() or nil
     local zl = ns.db.zoneLevels and ns.db.zoneLevels[faction]
     local band = {}
+    for name, z in pairs(zl and zl.minor or {}) do band[name] = z end
     for _, z in ipairs(zl and zl.zones or {}) do band[z.name] = z end
     local pc, px, py = PN.PlayerWorldPos()
     -- Continents with no flight map opened yet: not "missing", just unchecked.

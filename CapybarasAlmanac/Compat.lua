@@ -268,7 +268,8 @@ local function traitTalents()
                     end
                     local rank = node.ranksPurchased or node.currentRank or 0
                     tree.points = tree.points + rank
-                    tree.talents[#tree.talents + 1] = { name = name, rank = rank, max = node.maxRanks or 1,
+                    local icon = def.spellID and C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(def.spellID)
+                    tree.talents[#tree.talents + 1] = { name = name, rank = rank, max = node.maxRanks or 1, icon = icon,
                                                         tier = node.posY or 0, col = node.posX or 0, available = node.isAvailable }
                 end
             end
@@ -417,8 +418,8 @@ local function readTalentTreesImpl()
         local tree = { name = name, points = tonumber(points) or 0, talents = {} }
         if GetNumTalents and GetTalentInfo then
             for i = 1, (GetNumTalents(t) or 0) do
-                local tname, _, tier, col, rank, max = GetTalentInfo(t, i)
-                if tname then tree.talents[#tree.talents + 1] = { name = tname, rank = rank or 0, max = max or 0, tier = tier or 0, col = col or 0 } end
+                local tname, icon, tier, col, rank, max = GetTalentInfo(t, i)
+                if tname then tree.talents[#tree.talents + 1] = { name = tname, icon = icon, rank = rank or 0, max = max or 0, tier = tier or 0, col = col or 0 } end
             end
             local sum = 0
             for _, tl in ipairs(tree.talents) do sum = sum + tl.rank end

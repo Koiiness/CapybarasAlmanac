@@ -646,6 +646,7 @@ function P.Row(opts)
 end
 -- Open (or close) a row from elsewhere: "See the quests" opening a zone.
 function P.SetRowOpen(page, key, open) openRows[page .. ":" .. key] = open and true or nil end
+function P.IsRowOpen(page, key) return openRows[page .. ":" .. key] and true or false end
 
 -- A small table under an opened row: { header = { "Spell", "Level", "Cost" },
 -- rows = { { "Smite", "34", "1g 8s" }, ... }, note = "..." }. The first column is
@@ -987,8 +988,10 @@ function P.Hero(opts)
     y = y + 10
 end
 
--- A section you can fold away: a tappable header showing +/-. Returns true
--- when it's open (draw its contents after it). Remembered per page.
+-- A section you can fold away: a row like the others (its title, a count on
+-- the right, and the arrow that turns when it's open), not a "+"/"-" bar
+-- (the owner disliked those, 2026-12-04). Returns true when it's open (draw
+-- its contents after it). Remembered per page.
 function P.Fold(key, title, right, defaultOpen)
     if sec.skipping then return false end
     -- (Developer builds: each fold of a section is timed on its own too,
@@ -1004,17 +1007,29 @@ function P.Fold(key, title, right, defaultOpen)
     local open = ns.db.ui.fold[id]
     if open == nil then open = defaultOpen and true or false end
     local w = acquire("fold", function()
-        local f = CreateFrame("Button", nil, content, "BackdropTemplate")
-        f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-        f.sign = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        f.sign:SetPoint("LEFT", 12, 0)
+        local f = CreateFrame("Button", nil, content)
         f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        f.text:SetPoint("LEFT", 34, 0)
-        f.right = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        f.right:SetPoint("RIGHT", -12, 0)
+        f.text:SetFontObject(fontOf("body"))
+        f.text:SetPoint("LEFT", 12, 0)
+        f.arrow = f:CreateTexture(nil, "ARTWORK")
+        f.arrow:SetSize(12, 12)
+        f.arrow:SetPoint("RIGHT", -6, 0)
+        f.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+        f.arrow:SetVertexColor(0.55, 0.56, 0.6)
+        f.right = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        f.right:SetFontObject(fontOf("small"))
+        f.right:SetTextColor(0.62, 0.63, 0.66)
+        f.right:SetPoint("RIGHT", f.arrow, "LEFT", -8, 0)
+        f.div = f:CreateTexture(nil, "BORDER")
+        f.div:SetPoint("BOTTOMLEFT", 0, 0)
+        f.div:SetPoint("BOTTOMRIGHT", 0, 0)
+        f.div:SetHeight(1)
+        f.div:SetColorTexture(1, 1, 1, 0.04)
         local hl = f:CreateTexture(nil, "HIGHLIGHT")
         hl:SetAllPoints()
-        hl:SetColorTexture(1, 1, 1, 0.06)
+        hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+        hl:SetBlendMode("ADD")
+        hl:SetAlpha(0.45)
         f:SetScript("OnMouseDown", dragStart)
         f:SetScript("OnClick", function(self)
             if wasDrag() then return end
@@ -1036,13 +1051,11 @@ function P.Fold(key, title, right, defaultOpen)
     end)
     if ns.foldOpening == id then ns.foldY = y end
     w.id, w.open = id, open
-    w.sign:SetText(open and "-" or "+")
     w.text:SetText(title)
     w.right:SetText(right or "")
-    TH.SkinTooltip(w, open and 0.75 or 0.5)
-    y = y + 6
+    if w.arrow.SetRotation then w.arrow:SetRotation(open and -math.pi / 2 or 0) end
     place(w, 40)
-    y = y + 6
+    y = y + 2
     return open
 end
 
@@ -1275,8 +1288,10 @@ local function chainView(qid)
     local pending = false
     for _, st in ipairs(chain.steps) do if st.id ~= qid and st.state ~= "done" then pending = true end end
     local nextText = QDx.ChainNext(chain)
+    local stepName, stepState
+    for _, st in ipairs(chain.steps) do if st.state ~= "done" then stepName, stepState = st.name, st.state break end end
     if nextText then nextText = nextText:gsub("^%l", string.upper) end
-    return { track = QDx.ChainTrack(chain), step = QDx.ChainStepText(chain), nextText = nextText,
+    return { track = QDx.ChainTrack(chain), step = QDx.ChainStepText(chain), nextText = nextText, stepName = stepName, stepState = stepState,
              pending = pending, lines = QDx.ChainLines(chain) }
 end
 -- "Step 4 of 5: Hand in Blood in the Streets to ..." (orange: what's next).
@@ -1336,6 +1351,11 @@ questStartRow = function(info, o)
     o = o or {}
     local cv = (o.chainOf and chainView(o.chainOf)) or (not info.inLog and chainView(info.id)) or nil
     local nextLine = chainNextLine(cv)
+    -- The next step is this quest, already in your log: the title says it
+    -- and the track shows how far along ("Finish On Iron Pauldrons" was
+    -- said twice, 2026-12-04).
+    -- (One to hand in keeps it: it says who to, and where.)
+    if nextLine and info.inLog and cv.stepName == info.name and cv.stepState == "active" then nextLine = nil end
     -- (The chain's next step says where to go; no second "where".)
     local where = (not nextLine) and ns.Quests.WhereToStart(info) or nil
     local spot = function() return not info.inLog and ns.Pins.ForQuest(info.id) or nil end
@@ -1472,6 +1492,12 @@ local function bookRow(b, lib)
 end
 
 -- A dungeon's quests you can still do, one line each, for its row's details.
+-- Dungeon names compared loosely: "The Deadmines" / "Deadmines", and a
+-- wing ("Scarlet Monastery - Library") / the whole dungeon.
+local function normDungeon(n) return (n or ""):lower():gsub("^the ", ""):gsub("[^%a]", "") end
+local function sameDungeon(a, b)
+    return a ~= "" and b ~= "" and (a == b or (#b > 4 and a:find(b, 1, true) == 1) or (#a > 4 and b:find(a, 1, true) == 1))
+end
 local function dungeonQuestLines(name, max)
     local QDx = ns.QuestDB
     local list = (QDx and QDx.DungeonQuests) and QDx.DungeonQuests(name) or {}
@@ -1565,8 +1591,10 @@ pages.Overview = function()
             if z then
                 hero = { key = "zone", zone = z.name, icon = ICONS.Zone, title = "Good place to quest: " .. z.name,
                          sub = string.format("%d quests at your level you haven't done yet.", z.count),
-                         button = "Show on map", onSkip = skip("zone"),
-                         action = function() if not ns.Pins.Show(ns.Pins.ForZone(z.qz)) then go("Quests", "Zones")() end end }
+                         -- Its quests open right under it, in Adventure (each with its
+                         -- own pin): which quest, and where, in one tap.
+                         button = "See the quests", onSkip = skip("zone"),
+                         action = function() P.SetRowOpen("Overview", "z:" .. z.name, true) go("Overview", "Adventure")() end }
             end
         end
         if hero then P.Hero(hero) end
@@ -1747,22 +1775,16 @@ pages.Overview = function()
     if book and book.have and not book.inLog then adv[#adv + 1] = bookRow(book, lib) end
     local zones = ns.Quests.ZoneList()
     for _, z in ipairs(zones) do
-        -- (Not the zone Next up already shows.)
-        if z.name ~= ns.heroZone and z.count > 0 then
-            adv[#adv + 1] = { key = "z:" .. z.name, icon = ICONS.Zone, title = "Quest in " .. z.name,
-                              sub = z.count .. " quests for you" .. (z.lo and ("  ·  " .. ns.LevelRange(z.lo, z.hi)) or ""),
-                              more = function() local sp = ns.Pins.ForZone(z.qz) return sp and ns.Pins.Directions(sp) or nil end,
-                              actions = function()
-                                  local a = {}
-                                  local sp = ns.Pins.ForZone(z.qz)
-                                  if sp then a[#a + 1] = ns.Pins.Action(sp) end
-                                  -- (Opens the Zones tab with this zone's quests showing.)
-                                  a[#a + 1] = { label = "See the quests", kind = "secondary", onClick = function()
-                                      P.SetRowOpen("Quests", "zone:" .. z.name, true)
-                                      go("Quests", "Zones")()
-                                  end }
-                                  return a
-                              end }
+        -- (Not the zone Next up already shows, unless its "See the quests"
+        -- opened it here.)
+        if (z.name ~= ns.heroZone or P.IsRowOpen("Overview", "z:" .. z.name)) and z.count > 0 then
+            -- Tapping it opens its quests right here, each with its own pin
+            -- (as on the Zones tab): one tap, not a trip to another page.
+            local zr = { key = "z:" .. z.name, icon = ICONS.Zone, title = "Quest in " .. z.name,
+                         sub = z.count .. " to pick up" .. (z.lo and ("  ·  " .. ns.LevelRange(z.lo, z.hi)) or ""),
+                         children = z.qz and function() return zoneQuestRows(z) end or nil }
+            -- (Opened from Next up: first, so it's never past the five shown.)
+            if z.name == ns.heroZone then table.insert(adv, 1, zr) else adv[#adv + 1] = zr end
             break
         end
     end
@@ -1849,10 +1871,13 @@ pages.Overview = function()
                     if f then ok, fi = ns.Try("QuestDB.Info", ns.QuestDB.Info, f.id) end
                     if f and not q.inLog and not started[f.id] and ok and fi and (fi.req or 0) <= level and n < 2 then
                         started[f.id], n = true, n + 1
+                        -- The dungeon quest with its chain's track; the next step
+                        -- (orange) says what to do now. Named for the dungeon
+                        -- QuestieDB files it under: Hearts of Zeal is any
+                        -- Scarlet Monastery wing, not just the Cathedral.
+                        local dname = (q.area and #q.area < #d.name and d.name:lower():find(q.area:lower(), 1, true) == 1) and q.area or d.name
                         soon[#soon + 1] = questStartRow(q, { key = "early:" .. q.id,
-                            title = "Start early for " .. d.name .. ": " .. f.name,
-                            sub = color(GRAY, (f.how or "") .. "  ·  leads to " .. q.name),
-                            right = color(GRAY, "in " .. ahead .. " level" .. (ahead > 1 and "s" or "")) })
+                            lead = color(GRAY, "For " .. dname .. ", in " .. ahead .. " level" .. (ahead > 1 and "s" or "")) })
                     end
                 end
             end
@@ -2355,6 +2380,19 @@ local function keepActions(id, link, reason)
 end
 function ns.KeepPrompt() end   -- older callers; tapping a row now opens it
 
+-- A row's reason, at a glance: "material for your Blacksmithing" (eight
+-- times down the Keep list) becomes the profession's icon and name.
+local PROF_ICON = { Blacksmithing = "Interface\\Icons\\Trade_BlackSmithing", Tailoring = "Interface\\Icons\\Trade_Tailoring",
+    Leatherworking = "Interface\\Icons\\Trade_LeatherWorking", Alchemy = "Interface\\Icons\\Trade_Alchemy",
+    Enchanting = "Interface\\Icons\\Trade_Engraving", Engineering = "Interface\\Icons\\Trade_Engineering",
+    Cooking = "Interface\\Icons\\INV_Misc_Food_15", ["First Aid"] = "Interface\\Icons\\Spell_Holy_SealOfSacrifice",
+    Mining = "Interface\\Icons\\Trade_Mining", Jewelcrafting = "Interface\\Icons\\INV_Misc_Gem_01" }
+local function reasonText(r)
+    if not r then return nil end
+    local prof = r:match("^material for your (.+)$")
+    if prof and PROF_ICON[prof] then return "|T" .. PROF_ICON[prof] .. ":14:14|t " .. prof .. " material" end
+    return r:sub(1, 1):upper() .. r:sub(2)
+end
 pages.Bags = function()
     local list, totals = ns.Disposition.EvaluateBags()
     local counts = { AH = 0, DE = 0, VENDOR = 0, KEEP = 0 }
@@ -2447,7 +2485,7 @@ pages.Bags = function()
                     end
                     local value = (action == "AH" and a.ah) or (action == "DE" and a.de) or (action == "VENDOR" and a.vendor) or nil
                     P.Row({ key = "bag:" .. a.id, link = a.link, title = ((a.link or ""):gsub("%[(.-)%]", "%1")) .. (a.count > 1 and color(GRAY, "  x" .. a.count) or ""),
-                            sub = a.reason and (a.reason:sub(1, 1):upper() .. a.reason:sub(2)) or nil, right = value and M(value) or nil,
+                            sub = reasonText(a.reason), right = value and M(value) or nil,
                             more = more, actions = keepActions(a.id, a.link) })
                 end
             end
@@ -2568,7 +2606,7 @@ pages.Professions = function()
             -- Next up for this profession: one clear thing to do.
             local GATHER_VERB = { Mining = "Mine ore veins", Herbalism = "Pick herbs", Skinning = "Skin beasts", Fishing = "Fish" }
             if gathering and rank < max then
-                P.Hero({ icon = ICONS.Professions, title = (GATHER_VERB[p.name] or "Gather") .. " to level " .. p.name,
+                P.Hero({ icon = ICONS[p.name] or ICONS.Professions, title = (GATHER_VERB[p.name] or "Gather") .. " to level " .. p.name,
                          sub = "Orange nodes always give a point, yellow usually, green sometimes, gray never." .. (#steps > 0 and " Crafting below is a bonus." or "") })
             elseif rank >= max and hint then
                 P.Hero({ icon = ICONS.Trainer, title = hint, sub = "You're at the cap for your current rank. Training raises it so you can keep leveling." })
@@ -2800,8 +2838,15 @@ pages.Professions = function()
         end
         for i = 1, math.min(5, #wanted) do
             local w = wanted[i]
-            P.Row({ link = w.link, icon = (not w.link) and ICONS.Trainer or nil, title = w.name .. color(GRAY, "  ·  " .. w.prof),
-                    sub = w.upgrade and color(GREEN, "Makes " .. (ns.Gear.SizeWord(w.cmp) and ("a " .. ns.Gear.UpPhrase(w.cmp)) or "an upgrade") .. " for you") or color(GRAY, "Doesn't make an upgrade for you right now"),
+            -- What it needs, at a glance: skill (red until you have it) and level.
+            local needs = {}
+            if w.train then needs[#needs + 1] = color(w.train.gap > 0 and WARN or GRAY, w.prof .. " " .. w.train.skill) end
+            if w.reqLevel and w.reqLevel > 1 then needs[#needs + 1] = color(w.reqLevel > UnitLevel("player") and WARN or GRAY, "level " .. w.reqLevel) end
+            local verdict = w.upgrade and color(GREEN, (ns.Gear.SizeWord(w.cmp) and ns.Gear.UpPhrase(w.cmp) or "an upgrade"))
+                or (w.far and color(GRAY, "for later") or color(GRAY, "not an upgrade for you"))
+            needs[#needs + 1] = verdict
+            P.Row({ link = w.link, icon = (not w.link) and ICONS.Trainer or nil, title = w.name,
+                    sub = table.concat(needs, color(GRAY, "  ·  ")),
                     right = w.cost and (w.cost .. " Favor") or nil })
         end
     end
@@ -2811,13 +2856,14 @@ pages.Professions = function()
         if other ~= c and other.professions and #other.professions > 0 then
             local parts = {}
             for _, p in ipairs(other.professions) do parts[#parts + 1] = p.name .. " " .. (p.rank or 0) end
-            others[#others + 1] = { ns.CharLabel(other, key), table.concat(parts, ", ") }
+            others[#others + 1] = { ns.CharLabel(other, key), table.concat(parts, ", "),
+                                    other.class and ("Interface\\Icons\\ClassIcon_" .. other.class:sub(1, 1) .. other.class:sub(2):lower()) or nil }
         end
     end
     if #others > 0 then
         if docked then return end
         P.Section("Alts", "Other characters", 95)
-        for _, o in ipairs(others) do P.Row({ title = o[1], sub = o[2] }) end
+        for _, o in ipairs(others) do P.Row({ icon = o[3], title = o[1], sub = o[2] }) end
     end
 end
 
@@ -2943,7 +2989,8 @@ pages.Money = function()
     for i = 1, math.min(6, #plan.crafts) do
         local cr = plan.crafts[i]
         local link = select(2, ns.C.GetItemInfo(cr.item))
-        P.Row({ key = "craft:" .. cr.recipe .. cr.who, link = link, title = cr.recipe .. color(GRAY, "  ·  " .. cr.who),
+        -- (Only another character's name: yours was on every row.)
+        P.Row({ key = "craft:" .. cr.recipe .. cr.who, link = link, title = cr.recipe .. (cr.mine and "" or color(GRAY, "  ·  " .. cr.who)),
                 sub = string.format("Sells ~%s, materials ~%s", M(cr.value), M(cr.cost)),
                 right = color(GREEN, "+" .. M(cr.profit)),
                 more = { cr.mp and ns.Mats.Line(cr.mp) or nil, cr.mp and ns.Mats.Summary(cr.mp) or nil, color(GRAY, cr.prof .. ", after the auction house's 5% fee") } })
@@ -2959,7 +3006,7 @@ pages.Money = function()
                 nextLine = color(GRAY, string.format("At %d skill: %s%s", g.nextUp.skill, g.nextUp.name,
                     g.nextUp.price and (" ~" .. M(g.nextUp.price) .. " each") or ""))
             end
-            P.Row({ icon = ICONS[g.prof] or ICONS.Zone, title = g.who .. color(GRAY, string.format("  ·  %s %d", g.prof, g.rank)),
+            P.Row({ icon = ICONS[g.prof] or ICONS.Zone, title = g.mine and string.format("%s %d", g.prof, g.rank) or (g.who .. color(GRAY, string.format("  ·  %s %d", g.prof, g.rank))),
                     sub = #parts > 0 and ("Sells best: " .. table.concat(parts, ", ") .. " each") or color(GRAY, "No prices yet for what they can gather"),
                     sub2 = nextLine })
         end
@@ -3035,7 +3082,6 @@ pages.Settings = function()
     })
 
     P.Section("Alerts", "Look and alerts", 3)
-    P.SubHeader("Alerts")
     do
         local style = (s.celebrate == false) and "off" or (s.celebrateStyle or "chat")
         local function setStyle(v) return function()
@@ -3139,6 +3185,13 @@ pages.Settings = function()
             onClick = function() SlashCmdList.CAPYBARASALMANAC("errors") end })
 end
 
+-- A talent's own icon (WoW's), as in the talent window; nil if unknown.
+local function talentIcon(name)
+    local ok, data = pcall(ns.C.GetTalentTrees)
+    for _, tr in pairs(ok and type(data) == "table" and data.trees or {}) do
+        for _, tl in ipairs(type(tr) == "table" and tr.talents or {}) do if tl.name == name and tl.icon then return tl.icon end end
+    end
+end
 pages.Talents = function()
     local r = ns.Spec.Report()
     local spec = r.spec
@@ -3214,7 +3267,7 @@ pages.Talents = function()
             local after = (more == 1 and string.format("Rank %d comes with your next point.", b.target))
                 or (more > 1 and string.format("Ranks %d-%d come with your next %d points.", b.rank + 2, b.target, more)) or nil
             local w = why(b)
-            P.Hero({ icon = ICONS.Talents, title = lead .. b.name .. string.format(", rank %d of %d", b.rank + 1, b.max),
+            P.Hero({ icon = talentIcon(b.name) or ICONS.Talents, title = lead .. b.name .. string.format(", rank %d of %d", b.rank + 1, b.max),
                      sub = (w and after) and (w .. ". " .. after) or w or after })
             if other then
                 local s = other
@@ -3282,7 +3335,7 @@ pages.Talents = function()
                     add(s, pts(s))
                     if shown < 4 then
                         shown = shown + 1
-                        P.Row({ title = s.name .. color(GRAY, ranks(s)), sub = why(s), sub2 = locked and lockedWhy(s) or nil,
+                        P.Row({ icon = talentIcon(s.name), title = s.name .. color(GRAY, ranks(s)), sub = why(s), sub2 = locked and lockedWhy(s) or nil,
                                 right = locked and color(GRAY, "locked") or nil })
                     else
                         rest[#rest + 1] = s.name .. color(GRAY, ranks(s))
@@ -3480,16 +3533,27 @@ pages.Quests = function()
                 local _, list = dungeonQuestLines(d.name)
                 local done = ns.QuestDB.DungeonQuestsDone and ns.QuestDB.DungeonQuestsDone(d.name) or 0
                 local ahead = d.lo > level and (d.lo - level) or nil
-                -- Its quests: to pick up, and the ones you've done.
-                local doneText = done > 0 and (done .. " done") or nil
+                -- Its quests: in your log, to pick up, and done. (In your log
+                -- also from the quest log itself: Rig Wars was in it while
+                -- Gnomeregan said "no quests known", 2026-12-04.)
+                local dk = normDungeon(d.name)
+                local have, pick, seen = 0, 0, {}
+                for _, q in ipairs(list) do
+                    if q.inLog then have = have + 1 seen[q.name] = true else pick = pick + 1 end
+                end
+                for _, q in ipairs(t.active) do
+                    if q.dungeon and not seen[q.title] and sameDungeon(normDungeon(q.dungeon), dk) then have = have + 1 seen[q.title] = true end
+                end
+                local bits = {}
+                if have > 0 then bits[#bits + 1] = color("ffd100", have .. " in your log") end
+                if pick > 0 then bits[#bits + 1] = color("ffd100", pick .. " to pick up (tap for them)") end
+                if done > 0 then bits[#bits + 1] = color(GREEN, done .. " done") end
                 local questsText
-                if #list > 0 then
-                    questsText = color("ffd100", "  ·  " .. #list .. " quest" .. (#list > 1 and "s" or "") .. " to pick up (tap for them)")
-                        .. (doneText and color(GREEN, "  ·  " .. doneText) or "")
-                elseif done > 0 then
-                    questsText = color(GREEN, "  ·  you've done its " .. (done > 1 and (done .. " quests") or "quest"))
+                if #bits > 0 then
+                    questsText = "  ·  " .. table.concat(bits, color(GRAY, "  ·  "))
                 elseif not noQuestie then
-                    questsText = color(GRAY, "  ·  no quests known for it")
+                    -- (Its quests are all below your level, or there are none.)
+                    questsText = color(GRAY, "  ·  no quests left for your level")
                 end
                 P.Row({ key = "wd:" .. d.name, icon = ICONS.Dungeon, title = d.name,
                         sub = color(GRAY, ns.LevelRange(d.lo, d.hi) .. "  ·  bring a group") .. (questsText or ""),
@@ -3610,13 +3674,31 @@ pages.Quests = function()
     end
     -- Each zone is a row that opens (like the others) into its quests, each
     -- with its own map pin, not one pin for the whole zone.
+    -- Quests in your log, by the zone they're filed under.
+    local logByZone = {}
+    for _, q in ipairs(t.active) do
+        if q.zone then logByZone[q.zone] = logByZone[q.zone] or {} table.insert(logByZone[q.zone], q) end
+    end
     for i, z in ipairs(zones) do
         if i > 8 then break end
         local bits = {}
         if z.lo then bits[#bits + 1] = ns.LevelRange(z.lo, z.hi) end
-        bits[#bits + 1] = z.count > 0 and (z.count .. " quests for you") or "fits your level"
-        P.Row({ key = "zone:" .. z.name, icon = ICONS.Zone, title = z.name, sub = table.concat(bits, "  ·  "),
-                children = (z.qz and z.count > 0) and function() return zoneQuestRows(z) end or nil })
+        local mine = logByZone[z.name] or {}
+        if z.count > 0 then bits[#bits + 1] = z.count .. " to pick up" end
+        if #mine > 0 then bits[#bits + 1] = color("ffd100", #mine .. " in your log") end
+        if z.count == 0 and #mine == 0 then bits[#bits + 1] = "no new quests for you" end
+        -- Opens into its quests to pick up, then yours there (Hillsbrad had
+        -- none new and didn't open, with two of yours there: 2026-12-04).
+        local kids = (z.count > 0 or #mine > 0) and function()
+            local rows = (z.qz and z.count > 0) and zoneQuestRows(z) or {}
+            for _, q in ipairs(mine) do
+                rows[#rows + 1] = { key = "zl:" .. tostring(q.questID or q.title), icon = ICONS.Quest,
+                                    title = color(ns.Quests.DiffHex[q.diff], q.title) .. color(GRAY, "  ·  in your log"),
+                                    actions = q.questID and { { label = "Show on map", kind = "primary", onClick = function() ns.Pins.TrackQuest(q.questID, q.complete) end } } or nil }
+            end
+            return rows
+        end or nil
+        P.Row({ key = "zone:" .. z.name, icon = ICONS.Zone, title = z.name, sub = table.concat(bits, "  ·  "), children = kids })
     end
 end
 

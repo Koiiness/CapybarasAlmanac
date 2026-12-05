@@ -147,6 +147,7 @@ local wantedCache, wantedTime
 function CR.WantedRecipes()
     if wantedCache and GetTime() - wantedTime < 10 then return wantedCache end
     local out = {}
+    local level = UnitLevel("player")
     wantedCache, wantedTime = out, GetTime()
     for prof, rec in pairs(ns.char and ns.char.recipes or {}) do
         for name, r in pairs(rec.list or {}) do
@@ -156,15 +157,22 @@ function CR.WantedRecipes()
                 or (ns.QuestDB and ns.QuestDB.PatternFavor and ns.QuestDB.PatternFavor(name))) then
                 local cost = r.source and (tonumber(r.source:match("Cost:%s*(%d+)")) or tonumber(r.source:match("(%d+)%s*Merchant's Favor")))
                 local link = r.item and select(2, C.GetItemInfo(r.item))
+                local reqLevel = r.item and select(5, C.GetItemInfo(r.item)) or nil
+                local train = ns.Professions.TrainInfo and ns.Professions.TrainInfo(name, r.item, prof) or nil
                 local cmp = link and ns.Gear.Compare(link)
-                local upgrade = ns.Gear.IsUpgrade(cmp, true)   -- (a pattern to buy: worth chasing)
+                -- An upgrade only if you could make and wear it soon: Thorium
+                -- recipes were "a big upgrade" at level 32 with Blacksmithing
+                -- 162 (in game, 2026-12-04).
+                local far = (reqLevel and reqLevel > level + 5) or (train and train.gap > 40)
+                local upgrade = not far and ns.Gear.IsUpgrade(cmp, true)   -- (a pattern to buy: worth chasing)
                 out[#out + 1] = { prof = prof, name = name, cost = cost, link = link, upgrade = upgrade, cmp = cmp,
-                                  delta = upgrade and cmp.delta or 0 }
+                                  delta = upgrade and cmp.delta or 0, reqLevel = reqLevel, train = train, far = far }
             end
         end
     end
     table.sort(out, function(a, b)
         if a.upgrade ~= b.upgrade then return a.upgrade end
+        if (a.far and true or false) ~= (b.far and true or false) then return not a.far end
         if a.delta ~= b.delta then return a.delta > b.delta end
         return (a.cost or 999) < (b.cost or 999)
     end)
