@@ -76,7 +76,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `deodds.py` | Disenchant odds: always Forever's (armor 75/20/5, weapons 20/75/5; green weapons of item level 16-30 give Greater Magic Essence, per Wowhead's Forever counts). Your recorded disenchants never move the odds; they only swap in a material the table doesn't list (3+ times, the listed one never seen); shown only when one of your characters enchants |
 | `patternskill.py` | The skill a recipe needs: the pattern's own "Requires Blacksmithing (135)" (Forever's) before AtlasLoot's Classic number; a visited trainer still wins |
 | `sizebutton.py` | The window's size switch: WoW's shrink/grow button next to the close button, arrows that match what a click does, and a tooltip |
-| `zonepins.py` | A zone's pin stays in that zone (only givers standing there count); the Zones tab opens each zone into its quests, each with its own map pin |
+| `zonepins.py` | A zone's pin stays in that zone (only givers standing there count); the Zones tab and the Overview's zone row (and Next up's See the quests) open each zone into its quests, each with its own map pin |
 | `noteinsettings.py` | "Leave a note" is a row in Settings > Data (no tab of its own), and a note left there is filed under the page you were on before |
 | `dungeonloot.py` | A dungeon whose loot list is known but has nothing for you says "no upgrades for you", not "loot not recorded yet" |
 | `gearempty.py` | What to chase never says "Every slot is in good shape" when AtlasLoot or Questie is missing (even with tips hidden), names what's missing once, and says so plainly when both are there |

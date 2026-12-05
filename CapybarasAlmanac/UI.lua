@@ -646,6 +646,7 @@ function P.Row(opts)
 end
 -- Open (or close) a row from elsewhere: "See the quests" opening a zone.
 function P.SetRowOpen(page, key, open) openRows[page .. ":" .. key] = open and true or nil end
+function P.IsRowOpen(page, key) return openRows[page .. ":" .. key] and true or false end
 
 -- A small table under an opened row: { header = { "Spell", "Level", "Cost" },
 -- rows = { { "Smite", "34", "1g 8s" }, ... }, note = "..." }. The first column is
@@ -1565,8 +1566,10 @@ pages.Overview = function()
             if z then
                 hero = { key = "zone", zone = z.name, icon = ICONS.Zone, title = "Good place to quest: " .. z.name,
                          sub = string.format("%d quests at your level you haven't done yet.", z.count),
-                         button = "Show on map", onSkip = skip("zone"),
-                         action = function() if not ns.Pins.Show(ns.Pins.ForZone(z.qz)) then go("Quests", "Zones")() end end }
+                         -- Its quests open right under it, in Adventure (each with its
+                         -- own pin): which quest, and where, in one tap.
+                         button = "See the quests", onSkip = skip("zone"),
+                         action = function() P.SetRowOpen("Overview", "z:" .. z.name, true) go("Overview", "Adventure")() end }
             end
         end
         if hero then P.Hero(hero) end
@@ -1747,22 +1750,16 @@ pages.Overview = function()
     if book and book.have and not book.inLog then adv[#adv + 1] = bookRow(book, lib) end
     local zones = ns.Quests.ZoneList()
     for _, z in ipairs(zones) do
-        -- (Not the zone Next up already shows.)
-        if z.name ~= ns.heroZone and z.count > 0 then
-            adv[#adv + 1] = { key = "z:" .. z.name, icon = ICONS.Zone, title = "Quest in " .. z.name,
-                              sub = z.count .. " quests for you" .. (z.lo and ("  ·  " .. ns.LevelRange(z.lo, z.hi)) or ""),
-                              more = function() local sp = ns.Pins.ForZone(z.qz) return sp and ns.Pins.Directions(sp) or nil end,
-                              actions = function()
-                                  local a = {}
-                                  local sp = ns.Pins.ForZone(z.qz)
-                                  if sp then a[#a + 1] = ns.Pins.Action(sp) end
-                                  -- (Opens the Zones tab with this zone's quests showing.)
-                                  a[#a + 1] = { label = "See the quests", kind = "secondary", onClick = function()
-                                      P.SetRowOpen("Quests", "zone:" .. z.name, true)
-                                      go("Quests", "Zones")()
-                                  end }
-                                  return a
-                              end }
+        -- (Not the zone Next up already shows, unless its "See the quests"
+        -- opened it here.)
+        if (z.name ~= ns.heroZone or P.IsRowOpen("Overview", "z:" .. z.name)) and z.count > 0 then
+            -- Tapping it opens its quests right here, each with its own pin
+            -- (as on the Zones tab): one tap, not a trip to another page.
+            local zr = { key = "z:" .. z.name, icon = ICONS.Zone, title = "Quest in " .. z.name,
+                         sub = z.count .. " quests for you" .. (z.lo and ("  ·  " .. ns.LevelRange(z.lo, z.hi)) or ""),
+                         children = z.qz and function() return zoneQuestRows(z) end or nil }
+            -- (Opened from Next up: first, so it's never past the five shown.)
+            if z.name == ns.heroZone then table.insert(adv, 1, zr) else adv[#adv + 1] = zr end
             break
         end
     end
