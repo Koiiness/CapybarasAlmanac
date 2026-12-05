@@ -596,7 +596,14 @@ evaluate = function(item)
             local recipeName = name:match("^[^:]+:%s*(.+)$") or name
             local r = ns.Professions.Recipe(prof, recipeName)
             if not (r and r.learned ~= false) then
-                return decide("KEEP", "a " .. prof .. " pattern you haven't learned")
+                -- Can you learn it now? (A badge on it in your bags says so.)
+                local need = patternSkill(a.link, prof)
+                -- (Its skill unknown yet: no claim either way.)
+                a.myPattern = { prof = prof, need = need, rank = rank, now = need ~= nil and rank >= need }
+                if need and rank < need then
+                    return decide("KEEP", "a " .. prof .. " pattern you haven't learned: at " .. prof .. " " .. need .. " (you're " .. rank .. ")")
+                end
+                return decide("KEEP", "a " .. prof .. " pattern you " .. (need and "can learn now" or "haven't learned"))
             end
         end
         -- Another of your characters could use it: mail it to them, if it can

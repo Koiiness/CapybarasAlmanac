@@ -4408,7 +4408,22 @@ local DOCK = {
     { "PlayerTalentFrame", "Talents", "Next" },
     { "TalentFrame", "Talents", "Next" },
     { "QuestLogFrame", "Quests", "Active" },
+    -- The world map and its quest log (in game, 2026-12-05: "our quest tab
+    -- should show up when you open the map/log").
+    { "WorldMapFrame", "Quests", "Active" },
 }
+-- The world map filling the screen: no side to dock on. Its tab still
+-- shows; the page opens over the map's right edge only when you tap it.
+local function isFullMap(host)
+    if host ~= _G.WorldMapFrame then return false end
+    if host.IsMaximized then
+        local ok, maxed = pcall(host.IsMaximized, host)
+        return ok and maxed and true or false
+    end
+    -- (No IsMaximized: as wide as the screen counts.)
+    local sw = UIParent:GetWidth() or 0
+    return sw > 0 and (host:GetWidth() or 0) * host:GetEffectiveScale() >= sw * UIParent:GetEffectiveScale() * 0.9
+end
 local dockClosed = {}   -- WoW windows you closed Capybaras' Almanac beside (until they close)
 local savedPoint
 
@@ -4473,6 +4488,11 @@ local function placeDocked(host)
     elseif low then frame:SetHeight(math.max(h or 0, 520))
     elseif h and h > 300 then frame:SetHeight(h) end
     frame:ClearAllPoints()
+    if isFullMap(host) then
+        frame:SetHeight(math.min(h or 600, 620))
+        frame:SetPoint("TOPRIGHT", host, "TOPRIGHT", -16, -70)
+        return
+    end
     -- Separate bag windows stack beside the backpack: dock past all of them.
     local name = host:GetName() or ""
     if name:find("^ContainerFrame") then
@@ -4863,6 +4883,8 @@ local function dockTo(host, page, tab)
     if name:find("^ContainerFrame") then return end
     -- (Settings, "Tab only": it never opens by itself, only when you tap its tab.)
     if ns.db.settings.dockAutoOpen == false then return end
+    -- (Over the full-screen map only when you tap its tab.)
+    if isFullMap(host) then return end
     local remembered = ns.db.ui and ns.db.ui.dockOpen and ns.db.ui.dockOpen[name]
     if remembered then openDock(host, page, tab) end
 end
@@ -5041,6 +5063,17 @@ local function hookHosts()
                 dockTo(self, d[2], d[3])
             end) end)
             f:HookScript("OnHide", function(self) onHostHide(self) end)
+            -- The world map switching between windowed and full screen: the
+            -- tab and the page follow (beside it, or over its right edge).
+            if f == _G.WorldMapFrame then
+                f:HookScript("OnSizeChanged", function(self)
+                    ns:Debounce("map-dock", 0.1, function()
+                        if not self:IsShown() then return end
+                        if tabs[self] then dockTab(self, d[2], d[3]) end
+                        if docked == self and frame and frame:IsShown() then placeDocked(self) end
+                    end)
+                end)
+            end
             if f:IsShown() then dockTo(f, d[2], d[3]) end
         end
     end
@@ -5048,7 +5081,7 @@ end
 ns:Listen("READY", function() C_Timer.After(1, hookHosts) end)
 -- Professions and talents load on demand: hook them when they appear.
 ns:On("ADDON_LOADED", function(_, name)
-    if name and (name:find("Professions") or name:find("TradeSkill") or name:find("Talent")) then C_Timer.After(0.1, hookHosts) end
+    if name and (name:find("Professions") or name:find("TradeSkill") or name:find("Talent") or name:find("WorldMap")) then C_Timer.After(0.1, hookHosts) end
 end)
 -- Closing Capybaras' Almanac beside a WoW window keeps it closed until that
 -- window closes. (The window is built the first time it opens, not at
