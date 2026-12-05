@@ -74,7 +74,7 @@ Then type `/reload` in chat and press Enter (or restart the game).
 
 ## Feedback: send notes to the author
 
-1. In game, click **Leave a note** in the sidebar (or type `/ca note something looks off here`). Each note remembers which page you were on, your level and your zone.
+1. In game, open Settings > Data and tap **Leave a note**, or right-click the minimap button, or type `/ca note something looks off here`. Each note remembers which page you were on, your level and your zone.
 2. When you're ready to send, open **Settings → Data → Share notes and errors** (or type `/ca share`). A window opens with your notes and any recent addon errors, already selected.
 3. Press **Cmd+C** (Mac) or **Ctrl+C** (Windows), then paste it into Discord: in the guild channel for the addon, or as a direct message to its author.
 4. Back in the window, click **Clear notes I've sent** so you don't send the same ones twice.

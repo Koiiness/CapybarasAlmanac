@@ -589,7 +589,7 @@ function ns:AddNote(text)
     text = strtrim(text or "")
     if text == "" then return false end
     ns.db.notes = ns.db.notes or {}
-    local page = ns.CurrentPage and ns.CurrentPage() or nil
+    local page = (ns.NotePage and ns.NotePage()) or (ns.CurrentPage and ns.CurrentPage()) or nil
     table.insert(ns.db.notes, { t = date("%Y-%m-%d %H:%M"), char = ns.CharLabel(ns.char, ns:CharKey()), level = UnitLevel("player"),
                                 page = page, zone = GetZoneText and GetZoneText() or nil, text = text:sub(1, 2000) })
     ns.TrimNotes()

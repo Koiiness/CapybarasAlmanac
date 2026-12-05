@@ -10,7 +10,7 @@ local MINIMAP_ICON = "Interface\\AddOns\\CapybarasAlmanac\\icon-minimap"
 
 local function onClick(button)
     if button == "RightButton" then
-        StaticPopup_Show("CAPYBARASALMANAC_NOTE", ns.CurrentPage and ns.CurrentPage() or "Overview")
+        StaticPopup_Show("CAPYBARASALMANAC_NOTE", ns.NotePage and ns.NotePage() or "Overview")
     else
         ns:ToggleUI()
     end

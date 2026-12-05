@@ -3124,6 +3124,9 @@ pages.Settings = function()
 
     P.Section("Data", "Data", 4)
     P.SubHeader("Feedback")
+    local about = ns.NotePage()
+    P.Row({ icon = "Interface\\Icons\\INV_Misc_Note_02", title = "Leave a note", sub = "About the " .. about .. " page: what looks off, or what would help.",
+            onClick = function() StaticPopup_Show("CAPYBARASALMANAC_NOTE", about) end })
     P.Row({ icon = ICONS.Quest, title = "Share notes and errors", sub = "Opens your notes, ready to copy and paste into Discord for the addon's author.",
             onClick = function() ns.Share.Open() end })
     P.SubHeader("Saved data")
@@ -3744,6 +3747,10 @@ noteLink = function(link)
     end
 end
 ns.NoteLink = noteLink
+-- The page a note is about: the one you're on, or, from Settings (where
+-- "Leave a note" lives), the one you were on before it.
+local notePage
+ns.NotePage = function() return notePage or (current ~= "Settings" and current) or "Overview" end
 local renderPage
 renderPage = function()
     sawUnloaded = false
@@ -3753,6 +3760,7 @@ renderPage = function()
     resetPools()
     resetSections()
     rowIndex = 0
+    if current ~= "Settings" then notePage = current end
     local ok, err = pcall(pages[current])
     -- No section drawn (first visit, or the remembered one is gone): open the
     -- first tab and draw again.
@@ -3923,7 +3931,7 @@ local function navButton(parent, name, index)
         tabButtons[#tabButtons + 1] = b
         b.checked = b:CreateTexture(nil, "OVERLAY")
         b.checked:SetAtlas("common-sidetab-selected")
-        b.checked:Hide()   -- (only the current page's tab; the note tab never)
+        b.checked:Hide()   -- (only the current page's tab)
         local hl = b:CreateTexture(nil, "HIGHLIGHT")
         hl:SetAtlas("common-sidetab-hover")
         b.hover = hl
@@ -4040,18 +4048,6 @@ local function build()
     -- Page tabs down the right edge.
     navButtons = {}
     for i, name in ipairs(PAGE_ORDER) do navButtons[name] = navButton(frame, name, i) end
-    -- "Leave a note" as the last tab.
-    local noteBtn = navButton(frame, "Settings", #PAGE_ORDER + 1)
-    ns.noteButton = noteBtn
-    noteBtn.icon:SetTexture("Interface\\Icons\\INV_Misc_Note_02")
-    noteBtn:SetScript("OnClick", function() StaticPopup_Show("CAPYBARASALMANAC_NOTE", current) end)
-    noteBtn:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Leave a note", 1, 1, 1)
-        GameTooltip:AddLine("About what you see; it's saved with the page you're on. Share notes in Settings > Data.", 0.8, 0.8, 0.8, true)
-        GameTooltip:Show()
-    end)
-    function noteBtn:SetLabel() end
 
     -- Scrollable content with WoW's scrollbar.
     scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
@@ -4212,7 +4208,6 @@ local function build()
         local isDocked = mode == "docked"
         frame:SetSize(WIDTH, HEIGHT)
         for _, nb in pairs(navButtons) do nb:SetShown(not isDocked) end
-        noteBtn:SetShown(not isDocked)
         -- WoW's own window frame (metal border, solid stone background) in
         -- both sizes; the old dialog look only if this client lacks it.
         header:SetShown(not chrome and not isDocked)
