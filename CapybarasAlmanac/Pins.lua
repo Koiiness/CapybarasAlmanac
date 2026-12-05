@@ -523,10 +523,40 @@ if WorldMapFrame then C_Timer.After(1, ensureMapPin) end
 
 function PN.Clear()
     current = nil
+    PN.ourWaypoint = nil
     if mapPin then mapPin:Hide() end
     if C_Map and C_Map.ClearUserWaypoint then pcall(C_Map.ClearUserWaypoint) end
 end
 ns:Command("clearpin", "remove the Capybaras' Almanac map pin", function() PN.Clear() ns:Print("pin cleared.") end)
+
+-- A waypoint this addon set is "tainted" in WoW's eyes: opening the map in
+-- combat with it on then trips WoW's own map ("Interface action failed",
+-- ADDON_ACTION_BLOCKED SetPassThroughButtons; in game, 2026-12-05, 12:13).
+-- So it's lifted as combat starts and put back when it ends, unless you set
+-- a waypoint of your own meanwhile.
+local function isOurs()
+    local w = PN.ourWaypoint
+    local cur = w and C_Map and C_Map.GetUserWaypoint and C_Map.GetUserWaypoint()
+    if not (cur and cur.uiMapID == w.map and cur.position) then return false end
+    local x, y = cur.position.x, cur.position.y
+    if cur.position.GetXY then x, y = cur.position:GetXY() end
+    return math.abs((x or 0) - w.x) < 0.001 and math.abs((y or 0) - w.y) < 0.001
+end
+local liftedForCombat
+ns:On("PLAYER_REGEN_DISABLED", function()
+    if not (C_Map and C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() and isOurs()) then return end
+    liftedForCombat = PN.ourWaypoint
+    pcall(C_Map.ClearUserWaypoint)
+end)
+ns:On("PLAYER_REGEN_ENABLED", function()
+    local w = liftedForCombat
+    liftedForCombat = nil
+    if not (w and PN.ourWaypoint == w and C_Map and C_Map.SetUserWaypoint and UiMapPoint) then return end
+    if C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() then return end   -- (you set one of your own)
+    if pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(w.map, w.x, w.y)) and C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
+        pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
+    end
+end)
 
 ----------------------------------------------------------------------
 -- Show it
@@ -546,6 +576,7 @@ function PN.Show(spot)
     local pinned = false
     if map and C_Map and C_Map.SetUserWaypoint and UiMapPoint and C_Map.CanSetUserWaypointOnMap and C_Map.CanSetUserWaypointOnMap(map) then
         pinned = pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(map, spot.x / 100, spot.y / 100))
+        if pinned then PN.ourWaypoint = { map = map, x = spot.x / 100, y = spot.y / 100 } end
         if pinned and C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
             pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
         end

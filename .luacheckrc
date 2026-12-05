@@ -49,7 +49,7 @@ read_globals = {
     "GetInventoryItemDurability", "GetInventoryItemLink", "GetItemCount", "GetItemIcon",
     "GetItemInfo", "GetItemInfoInstant", "GetItemQualityColor", "GetItemStats",
     "GetItemSubClassInfo", "GetLFDChoiceOrder", "GetLFGDungeonInfo", "GetLootSlotInfo",
-    "GetLootSlotLink", "GetLootSourceInfo", "GetMaxPlayerLevel", "GetMerchantItemInfo",
+    "GetLootSlotLink", "GetLootSourceInfo", "GetMaxPlayerLevel", "GetMerchantItemInfo", "GetMerchantItemCostInfo", "GetMerchantItemCostItem",
     "GetMerchantItemLink", "GetMerchantNumItems", "GetMoney", "GetNormalizedRealmName",
     "GetNumAuctionItems", "GetNumCrafts", "GetNumLootItems", "GetNumQuestLogChoices",
     "GetNumQuestLogEntries", "GetNumQuestLogRewards", "GetNumSkillLines", "GetNumSpellTabs",

@@ -565,11 +565,24 @@ QD.ChainIcons = ICON
 local function icon(state, size)
     return "|T" .. ICON[state] .. ":" .. (size or 12) .. ":" .. (size or 12) .. "|t"
 end
--- The track: one icon per step, joined by short gray lines.
+-- The track: one icon per step, joined by short gray lines. A long chain
+-- (more than 5 steps) folds runs of the same state into one icon and a
+-- count ("check x2 -- ? -- dot x5"), so it stays on one line (in game,
+-- 2026-12-05: Test of Lore's 8 steps wrapped, a lone dot on the next line).
 function QD.ChainTrack(chain, size)
     if not chain then return end
     local parts = {}
-    for i, st in ipairs(chain.steps) do parts[i] = icon(st.state, size) end
+    if #chain.steps <= 5 then
+        for i, st in ipairs(chain.steps) do parts[i] = icon(st.state, size) end
+    else
+        local i, steps = 1, chain.steps
+        while i <= #steps do
+            local j = i
+            while steps[j + 1] and steps[j + 1].state == steps[i].state do j = j + 1 end
+            parts[#parts + 1] = icon(steps[i].state, size) .. ((j > i) and ("|cff9a9ca3x" .. (j - i + 1) .. "|r") or "")
+            i = j + 1
+        end
+    end
     return table.concat(parts, "|cff6a6a6a--|r")
 end
 -- How far along: "step 4 of 5" (the first step not done).

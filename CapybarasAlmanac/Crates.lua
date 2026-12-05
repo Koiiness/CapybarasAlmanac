@@ -65,6 +65,7 @@ end
 ----------------------------------------------------------------------
 -- Merchant's Favor balance
 ----------------------------------------------------------------------
+local wantedCache, wantedTime   -- (CR.WantedRecipes, below)
 function CR.Favor()
     local CI = C_CurrencyInfo
     if CI and CI.GetCurrencyListSize and CI.GetCurrencyListInfo then
@@ -130,6 +131,37 @@ function CR.FillsHeldCrate(name)
 end
 
 ----------------------------------------------------------------------
+-- Favor prices, recorded at the vendor
+----------------------------------------------------------------------
+-- What each Favor recipe costs: read from a Favor vendor's window the first
+-- time you open it (Questie knows who sells them, not for how much).
+-- Account-wide and kept: prices don't change. ns.db.favorCost[recipe] = Favor.
+function CR.RecordFavorCosts()
+    if not (GetMerchantNumItems and GetMerchantItemCostInfo and GetMerchantItemCostItem) then return 0 end
+    ns.db.favorCost = ns.db.favorCost or {}
+    local n = 0
+    for i = 1, GetMerchantNumItems() do
+        local name = GetMerchantItemInfo and GetMerchantItemInfo(i)
+        if not name and C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+            local info = C_MerchantFrame.GetItemInfo(i)
+            name = info and info.name
+        end
+        for j = 1, (GetMerchantItemCostInfo(i) or 0) do
+            local _, value, _, currency = GetMerchantItemCostItem(i, j)
+            if name and value and value > 0 and currency and currency:find("Merchant's Favor", 1, true) then
+                local recipe = name:match("^[^:]+:%s*(.+)$") or name
+                if ns.db.favorCost[recipe] ~= value then ns.db.favorCost[recipe] = value n = n + 1 end
+            end
+        end
+    end
+    if n > 0 then wantedCache = nil end
+    return n
+end
+ns:On("MERCHANT_SHOW", function()
+    C_Timer.After(0.3, function() ns.Try("Crates.RecordFavorCosts", CR.RecordFavorCosts) end)
+end)
+
+----------------------------------------------------------------------
 -- Favor recipes worth buying
 ----------------------------------------------------------------------
 local function isFavorSource(src)
@@ -143,7 +175,6 @@ end
 
 -- Unlearned Favor recipes for your professions, with cost and whether they
 -- make an upgrade for you. Best first.
-local wantedCache, wantedTime
 function CR.WantedRecipes()
     if wantedCache and GetTime() - wantedTime < 10 then return wantedCache end
     local out = {}
@@ -155,7 +186,8 @@ function CR.WantedRecipes()
             -- (Asked only when the profession window's own source text doesn't say.)
             if r.learned == false and (isFavorSource(r.source)
                 or (ns.QuestDB and ns.QuestDB.PatternFavor and ns.QuestDB.PatternFavor(name))) then
-                local cost = r.source and (tonumber(r.source:match("Cost:%s*(%d+)")) or tonumber(r.source:match("(%d+)%s*Merchant's Favor")))
+                local cost = (r.source and (tonumber(r.source:match("Cost:%s*(%d+)")) or tonumber(r.source:match("(%d+)%s*Merchant's Favor"))))
+                    or (ns.db.favorCost and ns.db.favorCost[name])
                 local link = r.item and select(2, C.GetItemInfo(r.item))
                 local reqLevel = r.item and select(5, C.GetItemInfo(r.item)) or nil
                 local train = ns.Professions.TrainInfo and ns.Professions.TrainInfo(name, r.item, prof) or nil

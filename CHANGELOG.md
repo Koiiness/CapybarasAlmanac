@@ -21,6 +21,7 @@
 - A dungeon for your level whose loot is known but has nothing better than what you wear says "no upgrades for you". It said "loot not recorded yet" (Shadowfang Keep at level 32), which read as if the Almanac didn't know.
 
 **Window**
+- Settings labels wrap instead of running off the page (three in Look and alerts were cut off mid-word), and they're shorter.
 - Dragging the page away from a WoW window it was docked beside now brings back the full window: its close and size buttons and page tabs. It kept the narrow docked look, with no way to close or resize it.
 - Folding sections ("Make money", "Trainer", "Recipes to get", "Get set up") look like the other rows: the title, a count, and the arrow that turns when open. No more "+"/"-" bars.
 - Money shows no copper on a silver or more ("+6s", not "+5s 61c"). Make money shows a character's name only for your other characters.
@@ -30,6 +31,7 @@
 - "Leave a note" moved from the tabs to Settings > Data, next to Share notes. A note left there is still filed under the page you were on before Settings. Right-clicking the minimap button and `/ca note` work as before.
 
 **Quest chains**
+- A chain of more than 5 steps folds runs into one icon and a count (two checks, then ?, then five dots), so its track stays on one line.
 - The Quests page docks beside the world map and its quest log (M or L), with a capybara button on top of the map, like your bags', so the page sits right against it. It opens the first time you open the map; after that, as you left it. Over a full-screen map it opens only when you tap the tab.
 - A chain row whose next step is the quest in its title doesn't say it again ("Finish On Iron Pauldrons" twice).
 - "Start early" on Overview > Coming up is the dungeon quest with its chain's track, "For Scarlet Monastery, in 3 levels", and the next step in orange. It said "Start early for Scarlet Monastery - Cathedral: Going, Going, Guano!" with "in 3 levels", though that step was in the log and doable now (and its quest is any wing's).
@@ -41,6 +43,7 @@
 - Rewards worth having: one row per chain. Rewards further along the same chain go under the earlier step's row ("+4 more rewards along this chain"; its details name them), instead of a row each all waiting on the same step (Barbaric Battlements, then four more Blacksmithing plans, had five rows). That row shows the whole chain's track, to its last reward, with where you are on it. A quest behind an unfinished step no longer says "Pick up".
 
 **Professions**
+- Merchant's Favor rows show what each recipe costs, read from the Favor vendor's window the first time you open it.
 - Merchant's Favor recipes show the skill and level each needs (orange until you have it) and are an upgrade only if you could make and wear them within about 5 levels; the rest say "for later". All five Thorium recipes said "Makes a big upgrade for you" at level 32.
 - Beside the profession window, the selected recipe is three short lines: name and skill chance, what to do with it, and the missing materials as icons with counts (it was a paragraph).
 - The Mining card shows the pick, not the anvil.
@@ -63,6 +66,7 @@
 - A recipe's line about your other characters now has two colors: green when one of them hasn't learned it (worth getting for them), gray when they already know it. Both were the same purple.
 
 **Under the hood**
+- A map waypoint the Almanac set is lifted while you're in combat and put back after. Opening the map in combat with it on made WoW block its own map ("Interface action failed").
 - Prices follow a big move: when your newest scan is under half or over double the usual, that's the price shown. Pattern: Green Silk Armor fell from about 63s to 8s in a day, and the Almanac kept saying 63s.
 - Errors in the addon's own code that were caught and dropped silently now go in its error list (Settings, Data, Show errors), the first of each kind per session, so "Share notes and errors" includes them. The first one found: the dungeon "start early" row looked up a quest's chain step even when there wasn't one.
 - Code tidy-up: unused code removed (and checked for from now on), and one copy of each shared helper.
