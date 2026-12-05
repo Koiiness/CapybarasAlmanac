@@ -30,11 +30,13 @@ L.eval('''function(ns)
   b.SetNormalAtlas = function(self, t) _TEX.normal = t end
   b.SetPushedAtlas = function(self, t) _TEX.pushed = t end
   b.SetHighlightAtlas = function(self, t) _TEX.highlight = t end
+  b.SetFrameLevel = function(self, l) _TEX.level = l end
   ns.SetWindowSize("full")
 end''')(ns)
 b = ns.sizeButton
 check("a button next to the close button (not a text link)", b is not None and b.SetMode is not None)
 check("uses the client's red-button art (atlas), like the close button", str(b.art) == "atlas")
+check("drawn above the window's title art (it was under it: invisible)", (G._TEX.level or 0) > 100, G._TEX.level)
 check("full size: WoW's shrink arrows", str(G._TEX.normal) == "RedButton-Condense" and str(G._TEX.pushed) == "RedButton-Condense-Pressed", G._TEX.normal)
 b.scripts.OnEnter(b)
 tip = " | ".join(G._TIP[i] for i in range(1, len(G._TIP) + 1))

@@ -4125,6 +4125,9 @@ local function build()
         sizeBtn.label:SetPoint("CENTER")
     end
     sizeBtn.art = art
+    -- Above the window's metal title art, like the close button (it was
+    -- drawn under it: found, but invisible).
+    sizeBtn:SetFrameLevel(math.max(close:GetFrameLevel(), frame:GetFrameLevel() + 2) + 1)
     if ns.dev then ns.db.diag = ns.db.diag or {} ns.db.diag.sizeArt = art end
     function sizeBtn:SetMode(compact)
         if art == "atlas" then
@@ -4194,6 +4197,8 @@ local function build()
             frame:SetFrameStrata("HIGH")
         end
         sizeBtn:SetMode(mode == "compact")
+        -- (Kept above the title art when the window moves between layers.)
+        sizeBtn:SetFrameLevel(math.max(close:GetFrameLevel(), chrome and chrome:GetFrameLevel() or 0, frame:GetFrameLevel() + 2) + 1)
     end
     relayout()
     ns.ApplyTheme()
