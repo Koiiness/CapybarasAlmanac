@@ -537,10 +537,11 @@ function QD.Chain(qid)
     end
     walk(qid, 0)
     local steps, byId = {}, {}
+    local okT, targetName = pcall(L.Quest.name, qid)
     for i, q in ipairs(order) do
         local okN, name = pcall(L.Quest.name, q)
         local st = { id = q, name = okN and name or ("quest " .. q) }
-        if q ~= qid and st.name == L.Quest.name(qid) then st.name = st.name .. " (first part)" end
+        if q ~= qid and okT and st.name == targetName then st.name = st.name .. " (first part)" end
         if completed(q) then st.state = "done"
         elseif inLog(q) then st.state = isComplete(q) and "ready" or "active"
         else
@@ -1133,11 +1134,12 @@ function QD.StartZoneScan()
     -- Questie database and kept (ns.db.zoneLevels).
     local zl = ns.db.zoneLevels and ns.db.zoneLevels[faction]
     local ZONE_VERSION = 5   -- bump to work zone levels out again
-    local levelsByZone = (type(zl) ~= "table" or zl.n ~= #ids or zl.v ~= ZONE_VERSION) and {} or nil
-    -- Not before AtlasLoot's dungeon list is in (when it's loaded): with only
-    -- the game's list, Gnomeregan and Uldaman were taken for questing zones.
-    -- (The scan runs again once it arrives.)
-    if levelsByZone and _G.AtlasLoot and not (ns.Research and ns.Research.atlasDungeons) then levelsByZone = nil end
+    -- (Worked out again once AtlasLoot's dungeon list is in, if it was done
+    -- without it: with only the game's list, Gnomeregan and Uldaman were
+    -- taken for questing zones.)
+    local haveAtlas = ns.Research and ns.Research.atlasDungeons ~= nil
+    local levelsByZone = (type(zl) ~= "table" or zl.n ~= #ids or zl.v ~= ZONE_VERSION
+        or (haveAtlas and not zl.atlas)) and {} or nil
     -- The saved quest index answers when it covers your level.
     local key = dbKey(#ids)
     local zones = questIndex().zones
@@ -1238,7 +1240,7 @@ function QD.StartZoneScan()
                 return a.name < b.name
             end)
             ns.db.zoneLevels = ns.db.zoneLevels or {}
-            ns.db.zoneLevels[faction] = { n = #ids, v = ZONE_VERSION, t = time(), zones = zones, hostile = hostile, minor = minor }
+            ns.db.zoneLevels[faction] = { n = #ids, v = ZONE_VERSION, t = time(), zones = zones, hostile = hostile, minor = minor, atlas = haveAtlas or nil }
             ns:Recorded("zones", string.format("WoW: Forever level ranges for %d %s questing zones, from Questie's quests (done once).", #zones, faction))
         end
         local qi = questIndex()

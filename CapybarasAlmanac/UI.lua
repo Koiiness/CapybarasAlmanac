@@ -1774,10 +1774,11 @@ pages.Overview = function()
     local book = okLib and lib and lib.books[1]
     if book and book.have and not book.inLog then adv[#adv + 1] = bookRow(book, lib) end
     local zones = ns.Quests.ZoneList()
+    -- (Not the zone Next up already shows, unless its "See the quests"
+    -- opened it here: then that one, wherever it is in the list.)
+    local heroOpen = ns.heroZone and P.IsRowOpen("Overview", "z:" .. ns.heroZone)
     for _, z in ipairs(zones) do
-        -- (Not the zone Next up already shows, unless its "See the quests"
-        -- opened it here.)
-        if (z.name ~= ns.heroZone or P.IsRowOpen("Overview", "z:" .. z.name)) and z.count > 0 then
+        if z.count > 0 and ((heroOpen and z.name == ns.heroZone) or (not heroOpen and z.name ~= ns.heroZone)) then
             -- Tapping it opens its quests right here, each with its own pin
             -- (as on the Zones tab): one tap, not a trip to another page.
             local zr = { key = "z:" .. z.name, icon = ICONS.Zone, title = "Quest in " .. z.name,
@@ -2508,7 +2509,7 @@ pages.Bags = function()
                 local a = d.a
                 local how = (a.action == "AH" and "auction") or (a.action == "DE" and "disenchant") or "vendor"
                 P.Row({ key = "room:" .. tostring(a.link or d.id), link = a.link,
-                        title = tostring(a.link) .. (a.count > 1 and (" x" .. a.count) or ""),
+                        title = (a.link or ns.C.GetItemInfo(d.id) or ("item " .. tostring(d.id))) .. (a.count > 1 and (" x" .. a.count) or ""),
                         sub = color(GRAY, (d.worth > 0 and ("worth " .. M(d.worth) .. " (" .. how .. ")") or "worth nothing")
                             .. (#d.spots > 1 and ("  ·  " .. #d.spots .. " bag slots") or "")
                             .. (a.spare and "  ·  low level: use it up, or drop it" or "")),
@@ -4341,7 +4342,18 @@ local function build()
     -- Dragged away from the window it was docked beside: once dropped, the
     -- full window's look again (its close and size buttons, its page tabs).
     -- It kept the docked look (in game, 2026-12-05: "can't resize or close it").
-    frame:HookScript("OnDragStop", function() if laidOutDocked and not docked then relayout() end end)
+    -- (Its top-left corner stays where you dropped it: the docked page had
+    -- the WoW window's scale, the full window has its own.)
+    frame:HookScript("OnDragStop", function()
+        if not (laidOutDocked and not docked) then return end
+        local l, t, sc = frame:GetLeft(), frame:GetTop(), frame:GetEffectiveScale()
+        relayout()
+        if l and t and sc then
+            local k = sc / frame:GetEffectiveScale()
+            frame:ClearAllPoints()
+            frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l * k, t * k)
+        end
+    end)
     frame:Hide()
 end
 

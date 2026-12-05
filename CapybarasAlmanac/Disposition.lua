@@ -703,10 +703,12 @@ evaluate = function(item)
     -- 2026-12-05: the Almanac said to sell a priest's Light Feathers.)
     local cr = DS.CLASS_REAGENTS[id]
     if cr then
-        local mine = ns.char and cr[ns.char.class]
-        if mine then return decide("KEEP", "reagent for your " .. mine) end
+        -- (The character holding it: another character's bags are theirs.)
+        local holder = owner or ns.char
+        local mine = holder and cr[holder.class]
+        if mine then return decide("KEEP", "reagent for " .. (owner and "their " or "your ") .. mine) end
         for key, ch in pairs(ns.db.chars or {}) do
-            if ch ~= ns.char and cr[ch.class] then
+            if ch ~= holder and cr[ch.class] then
                 return decide("KEEP", "reagent for " .. cr[ch.class] .. ": mail it to " .. ns.CharLabel(ch, key))
             end
         end
@@ -752,7 +754,8 @@ evaluate = function(item)
     -- kept above), it goes on the auction house, or it waits in the guild
     -- bank for a guildmate. (Their ingredients aren't included: a vendor is
     -- fine when the AH pays little.) (The owner, 2026-12-05.)
-    if classID == 9 and not item.bound then
+    -- (Your own items only: not a vendor's or the auction house's.)
+    if classID == 9 and not item.bound and not item.notOwned and not item.atVendor then
         a.recipe = true
         if a.ah and not unlikely then return decide("AH", "a recipe: crafters buy these on the auction house") end
         if not a.ah then return decide("KEEP", "a recipe with no AH price yet: list it, or put it in your guild bank for a guildmate") end

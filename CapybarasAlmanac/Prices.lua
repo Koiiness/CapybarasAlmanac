@@ -38,13 +38,15 @@ local medianCache = {}
 -- day's price is under half or over double it. The auction house is a live
 -- market, and a crash or spike you just scanned is news, not noise (in game,
 -- 2026-12-05: Pattern: Green Silk Armor fell from ~63s to ~8s in a day and
--- the Almanac still said 63s).
-local function marketOf(h)
+-- the Almanac still said 63s). Only a full scan's price counts as the
+-- market moving (fd: the day of the last full scan, fs: its price): browsing
+-- keeps the lowest listing seen, and one misprice isn't the market.
+local function marketOf(h, fd, fs)
     local value = median(h)
     if not value then return end
     local newest
     for day in pairs(h) do if not newest or day > newest then newest = day end end
-    local last = newest and h[newest]
+    local last = newest and fd == newest and fs
     if last and (last < value / 2 or last > value * 2) then return last end
     return value
 end
@@ -67,7 +69,7 @@ function P.Market(itemID)
         local age = time() - (rec.t or 0)
         local value = medianCache[itemID]
         if value == nil then
-            value = (rec.h and marketOf(rec.h)) or rec.p
+            value = (rec.h and marketOf(rec.h, rec.fd, rec.fs)) or rec.p
             medianCache[itemID] = value or false
         end
         if value == false then value = nil end
@@ -190,6 +192,8 @@ local function record(itemID, unitPrice, replace, listings)
         rec.h[d] = unitPrice
     end
     rec.p, rec.t = nil, time()
+    -- (A full scan's price for today: the one a big move is judged by.)
+    if replace then rec.fd, rec.fs = d, unitPrice end
     -- How many auctions were up in the last full scan: a sign of whether it sells.
     if listings then
         if rec.n ~= listings then changed = true end
