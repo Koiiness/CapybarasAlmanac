@@ -1299,7 +1299,8 @@ local function questStartRow(info, o)
     local sub = nextLine or o.sub or (where and color(GRAY, where)) or nil
     if o.lead then sub = o.lead .. (sub and ("\n" .. sub) or "") end
     return { key = o.key or ("qs:" .. info.id), icon = (not o.link) and ICONS.Quest or nil, link = o.link,
-             title = o.title or ((info.inLog and "Finish " or (later and "" or "Pick up ")) .. info.name
+             -- (No "Pick up" while an earlier step of its chain is still open.)
+             title = o.title or ((info.inLog and "Finish " or ((later or (cv and cv.pending)) and "" or "Pick up ")) .. info.name
                  .. ((cv and ("  " .. cv.track))
                      or (info.needs and color("f0a040", "  (" .. (info.nextStep or ("do " .. info.needs .. " first")) .. ")")) or "")),
              sub = sub and (sub .. lowNote) or (low and lowNote:sub(2)) or nil,
@@ -1324,8 +1325,17 @@ local function questStartRow(info, o)
 end
 -- A quest worth doing for its reward (Quests.WorthDoing) as a row.
 local function worthRow(w)
+    -- Rewards further along the same chain: one row, not one each.
+    local more
+    if w.then_ and #w.then_ > 0 then
+        local names = {}
+        for i, f in ipairs(w.then_) do names[i] = f.quest.name end
+        local n = #w.then_
+        more = color(GRAY, "Then, along the same chain: ") .. table.concat(names, ", ")
+            .. color(GRAY, " (" .. n .. " more reward" .. (n > 1 and "s" or "") .. " worth having; tap for the chain)")
+    end
     return questStartRow(w.quest, { key = "worth:" .. w.item .. ":" .. w.quest.id, link = w.link,
-        lead = color(GREEN, w.why),
+        lead = color(GREEN, w.why) .. (more and ("\n" .. more) or ""),
         why = (w.link or "") .. color(GRAY, "  (the reward)") })
 end
 -- A section that uses AtlasLoot or Questie says when it can't (Research.
@@ -3325,6 +3335,44 @@ pages.Quests = function()
     -- quests for dungeons at (or a little above) your level.
     if P.Section("Worth", "Worth doing", 2.5) then
         local worth = ns.Quests.WorthDoing()
+        -- One row per chain: a reward further along a chain whose earlier
+        -- step is also worth having goes under that step's row (Barbaric
+        -- Battlements, then four more Blacksmithing plans: one row, not five).
+        do
+            local steps = {}
+            for _, w in ipairs(worth) do
+                local ok, chain = ns.Try("QuestDB.Chain", ns.QuestDB.Chain, w.quest.id)
+                steps[w] = ok and chain and chain.byId or {}
+            end
+            local function root(w)
+                -- The earliest other reward in this one's chain.
+                local best
+                for _, o in ipairs(worth) do
+                    if o ~= w and o.quest.id ~= w.quest.id and steps[w][o.quest.id] then
+                        if not best or steps[o][best.quest.id] == nil and steps[best][o.quest.id] then best = o end
+                    end
+                end
+                return best
+            end
+            local kept = {}
+            for _, w in ipairs(worth) do w.then_ = nil end
+            for _, w in ipairs(worth) do
+                local r = root(w)
+                if r then r.then_ = r.then_ or {} table.insert(r.then_, w) else kept[#kept + 1] = w end
+            end
+            -- (Along the chain in order: the shorter chain comes first.)
+            for _, w in ipairs(kept) do
+                if w.then_ then
+                    table.sort(w.then_, function(a, b)
+                        local na, nb = 0, 0
+                        for _ in pairs(steps[a]) do na = na + 1 end
+                        for _ in pairs(steps[b]) do nb = nb + 1 end
+                        return na < nb
+                    end)
+                end
+            end
+            worth = kept
+        end
         P.SubHeader("Rewards worth having")
         local noQuestie = missingNote("Quest suggestions need Questie: the addon can't see %s.", { ["quest rewards"] = true })
         if #worth == 0 and not noQuestie then
