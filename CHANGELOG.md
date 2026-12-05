@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0-beta.5
 
 **Zones**
 - Zone rows say "N to pick up" and "N in your log", and a zone with nothing new but quests of yours there opens into them (Hillsbrad said "fits your level" and didn't open).
