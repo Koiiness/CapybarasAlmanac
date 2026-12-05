@@ -67,7 +67,7 @@ read_globals = {
     "ITEM_UNIQUE", "InCombatLockdown", "IsAddOnLoaded", "IsInGuild", "IsInInstance", "IsMacClient",
     "IsModifiedClick", "IsMouseButtonDown", "IsPlayerSpell", "IsShiftKeyDown", "IsSpellKnown",
     "IsTradeskillTrainer", "ItemRefTooltip", "LOCALIZED_CLASS_NAMES_MALE", "LibStub", "LoadAddOn",
-    "MainMenuBar", "Minimap", "NO", "NUM_BAG_SLOTS", "NUM_BANKBAGSLOTS", "NUM_CONTAINER_FRAMES",
+    "MainMenuBar", "Minimap", "NO", "NUM_BAG_SLOTS", "NUM_BANKBAGSLOTS", "NUM_BANKGENERIC_SLOTS", "NUM_CONTAINER_FRAMES",
     "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "NineSliceUtil", "OKAY", "OpenWorldMap",
     "PLAYER_FACTION_COLORS", "PanelTemplates_DeselectTab", "PanelTemplates_SelectTab",
     "PanelTemplates_TabResize", "PlaySound", "ProfessionsFrame", "RAID_CLASS_COLORS",
