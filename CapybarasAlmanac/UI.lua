@@ -4072,6 +4072,8 @@ local function navButton(parent, name, index)
 end
 
 local relayout
+local laidOutDocked   -- (the look relayout last drew: docked beside a window, or the full window)
+function ns.WindowLook() return laidOutDocked and "docked" or "full" end   -- (for tests)
 local onWindowHide   -- what closing the window means for docking (defined with the docking code)
 local function build()
     applySizeVars()
@@ -4288,6 +4290,7 @@ local function build()
         local mode = sizeMode()
         local compact = mode ~= "full"
         local isDocked = mode == "docked"
+        laidOutDocked = isDocked
         frame:SetSize(WIDTH, HEIGHT)
         for _, nb in pairs(navButtons) do nb:SetShown(not isDocked) end
         -- WoW's own window frame (metal border, solid stone background) in
@@ -4325,6 +4328,7 @@ local function build()
         -- (The gear research runs only while the window is open: opening it
         -- brings it up to date. Opening draws the page once.)
         ns:Fire("UI_SHOWN")
+        if laidOutDocked and not docked then relayout() end   -- (no longer docked: the full window's look)
         if docked and ns.StartDockTicker then ns.StartDockTicker() end
         ns.RenderUI()
     end)
@@ -4334,6 +4338,10 @@ local function build()
         if onWindowHide then onWindowHide() end   -- (docking: defined below)
     end)
     frame:HookScript("OnDragStart", function() if docked then docked = nil end end)
+    -- Dragged away from the window it was docked beside: once dropped, the
+    -- full window's look again (its close and size buttons, its page tabs).
+    -- It kept the docked look (in game, 2026-12-05: "can't resize or close it").
+    frame:HookScript("OnDragStop", function() if laidOutDocked and not docked then relayout() end end)
     frame:Hide()
 end
 
