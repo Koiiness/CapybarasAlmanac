@@ -101,9 +101,9 @@ check("default: opens beside the Character window where you left it open", open_
 # Dragged away from the Character window: once dropped, the full window's
 # look (close and size buttons, page tabs), not the narrow docked one.
 # (In game, 2026-12-05: "can't resize or close it".)
-w_docked = str(L.eval("_NS.WindowLook()"))
+w_docked = str(L.eval("_NS.WindowLook and _NS.WindowLook() or \"?\""))
 L.execute("local f = CapybarasAlmanacFrame f:GetScript('OnDragStart')(f) f:GetScript('OnDragStop')(f)")
-w_free = str(L.eval("_NS.WindowLook()"))
+w_free = str(L.eval("_NS.WindowLook and _NS.WindowLook() or \"?\""))
 print("   look docked: %s, dragged out: %s" % (w_docked, w_free))
 check("dragged out of its dock: the full window's look again (close, size, tabs)", w_docked == "docked" and w_free == "full")
 L.execute("CapybarasAlmanacFrame:Hide()")
@@ -177,7 +177,7 @@ def open_map(maxed):
 L.execute("_NS.db.ui.dockOpen.WorldMapFrame = nil")
 check("the map, the first time: opens beside it (so you see it's there)", open_map(False))
 check("  its tab is a capybara button on top (like the bags'), not a side tab",
-      bool(L.eval("(function() local t = _NS.DockTabFor(WorldMapFrame) return t ~= nil and t.topButton == true and t.icon ~= nil end)()")))
+      bool(L.eval("(function() local t = _NS.DockTabFor and _NS.DockTabFor(WorldMapFrame) return t ~= nil and t.topButton == true and t.icon ~= nil end)()")))
 L.execute("_NS.db.ui.dockOpen.WorldMapFrame = false")
 check("closed there last time: doesn't open", not open_map(False))
 L.execute("_NS.db.ui.dockOpen.WorldMapFrame = true")
