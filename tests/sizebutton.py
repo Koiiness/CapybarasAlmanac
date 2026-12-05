@@ -12,6 +12,8 @@ def check(n, c, extra=""):
 
 L, ns, T = new_runtime(setup=r'''
 SetPortraitTexture = SetPortraitTexture or function() end
+-- This client draws WoW's red buttons from atlases (the close button's).
+C_Texture = { GetAtlasInfo = function(n) if n:find("^RedButton%-") then return { width = 32 } end end }
 _TIP = {}
 GameTooltip = GameTooltip or {}
 GameTooltip.SetOwner = function() _TIP = {} end
@@ -25,20 +27,21 @@ L.eval('''function(ns)
   _TEX = {}
   ns.OpenPage(ns, "Overview")
   local b = ns.sizeButton
-  b.SetNormalTexture = function(self, t) _TEX.normal = t end
-  b.SetPushedTexture = function(self, t) _TEX.pushed = t end
-  b.SetHighlightTexture = function(self, t) _TEX.highlight = t end
+  b.SetNormalAtlas = function(self, t) _TEX.normal = t end
+  b.SetPushedAtlas = function(self, t) _TEX.pushed = t end
+  b.SetHighlightAtlas = function(self, t) _TEX.highlight = t end
   ns.SetWindowSize("full")
 end''')(ns)
 b = ns.sizeButton
 check("a button next to the close button (not a text link)", b is not None and b.SetMode is not None)
-check("full size: WoW's shrink arrows", "UI-Panel-SmallerButton-Up" in str(G._TEX.normal), G._TEX.normal)
+check("uses the client's red-button art (atlas), like the close button", str(b.art) == "atlas")
+check("full size: WoW's shrink arrows", str(G._TEX.normal) == "RedButton-Condense" and str(G._TEX.pushed) == "RedButton-Condense-Pressed", G._TEX.normal)
 b.scripts.OnEnter(b)
 tip = " | ".join(G._TIP[i] for i in range(1, len(G._TIP) + 1))
 check("its tooltip says what a click does: 'Compact window'", tip.startswith("Compact window") and "character panel" in tip, tip)
 b.scripts.OnClick(b)
 check("click: the compact window", str(ns.db.settings.windowSize) == "compact")
-check("  and the button now shows WoW's grow arrows", "UI-Panel-BiggerButton-Up" in str(G._TEX.normal), G._TEX.normal)
+check("  and the button now shows WoW's grow arrows", str(G._TEX.normal) == "RedButton-Expand", G._TEX.normal)
 b.scripts.OnEnter(b)
 tip = " | ".join(G._TIP[i] for i in range(1, len(G._TIP) + 1))
 check("  tooltip: 'Full size'", tip.startswith("Full size"), tip)
@@ -46,4 +49,10 @@ b.scripts.OnClick(b)
 check("click again: full size", str(ns.db.settings.windowSize) == "full")
 check("no errors", not ns.db.errors or len(ns.db.errors) == 0)
 for i in range(1, (len(ns.db.errors) if ns.db.errors else 0) + 1): print("   ERR", str(ns.db.errors[i].msg)[:300])
+# Neither the atlas nor the old files: a text label, never an invisible button.
+L2, ns2, T2 = new_runtime(setup="SetPortraitTexture = function() end C_Texture = { GetAtlasInfo = function() end } GetFileIDFromPath = function() end")
+start(L2, ns2, T2)
+L2.eval('function(ns) ns.OpenPage(ns, "Overview") ns.SetWindowSize("full") end')(ns2)
+b2 = ns2.sizeButton
+check("no art on this client: a text label instead (never invisible)", str(b2.art) == "text" and b2.label is not None)
 print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))

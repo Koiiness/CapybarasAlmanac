@@ -4103,14 +4103,43 @@ local function build()
     -- Size switch: WoW's own shrink/grow button (the world map's), next to
     -- the close button, so it's seen at a glance. Its arrows show what a
     -- click does; the tooltip says it in words.
+    -- (This client draws WoW's red buttons from atlases, like the close
+    -- button's; older clients from files. If neither art exists, a small
+    -- text label, so the switch never goes invisible: in game, 2026-12-04,
+    -- the old files were missing and the button didn't show.)
     local sizeBtn = CreateFrame("Button", nil, frame)
-    sizeBtn:SetSize(32, 32)
-    sizeBtn:SetPoint("RIGHT", close, "LEFT", 8, 0)
+    local function hasAtlas(name) return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) ~= nil end
+    local function hasFile(path) return GetFileIDFromPath and GetFileIDFromPath(path) ~= nil end
+    local art = (hasAtlas("RedButton-Condense") and hasAtlas("RedButton-Expand") and "atlas")
+        or (hasFile("Interface\\Buttons\\UI-Panel-SmallerButton-Up") and "file") or "text"
+    if art == "atlas" then
+        sizeBtn:SetSize(24, 24)
+        sizeBtn:SetPoint("RIGHT", close, "LEFT", -2, 0)
+    elseif art == "file" then
+        sizeBtn:SetSize(32, 32)
+        sizeBtn:SetPoint("RIGHT", close, "LEFT", 8, 0)
+    else
+        sizeBtn:SetSize(56, 20)
+        sizeBtn:SetPoint("RIGHT", close, "LEFT", 0, 0)
+        sizeBtn.label = sizeBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        sizeBtn.label:SetPoint("CENTER")
+    end
+    sizeBtn.art = art
+    if ns.dev then ns.db.diag = ns.db.diag or {} ns.db.diag.sizeArt = art end
     function sizeBtn:SetMode(compact)
-        local base = compact and "Interface\\Buttons\\UI-Panel-BiggerButton" or "Interface\\Buttons\\UI-Panel-SmallerButton"
-        self:SetNormalTexture(base .. "-Up")
-        self:SetPushedTexture(base .. "-Down")
-        self:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
+        if art == "atlas" then
+            local base = compact and "RedButton-Expand" or "RedButton-Condense"
+            self:SetNormalAtlas(base)
+            self:SetPushedAtlas(base .. "-Pressed")
+            self:SetHighlightAtlas("RedButton-Highlight", "ADD")
+        elseif art == "file" then
+            local base = compact and "Interface\\Buttons\\UI-Panel-BiggerButton" or "Interface\\Buttons\\UI-Panel-SmallerButton"
+            self:SetNormalTexture(base .. "-Up")
+            self:SetPushedTexture(base .. "-Down")
+            self:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
+        else
+            self.label:SetText(compact and "Full size" or "Compact")
+        end
         self.compact = compact
     end
     sizeBtn:SetScript("OnClick", function() ns.SetWindowSize(sizeMode() == "compact" and "full" or "compact") end)
