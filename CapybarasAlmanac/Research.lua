@@ -484,10 +484,21 @@ local wantLoad   -- (below)
 
 -- Ask the game for an item's details (the research is looked at again
 -- when they arrive; see GET_ITEM_INFO_RECEIVED below).
+-- An item whose details arrived but still reads as unknown isn't asked for
+-- again at once (that looped: in game, 2026-12-04, about 220 items were
+-- asked for over and over, ~74 arrivals a second, and the Gear page sat on
+-- "Checking" for its whole minute). It gets another round after REASK_AFTER
+-- seconds (the game does forget items), and doesn't count as waiting.
+local REASK_AFTER = 30
+R.reasks = 0
 wantLoad = function(itemID)
     if missing[itemID] then return end
     local now = GetTime()
     local p = pending[itemID]
+    if p and p.got then
+        if now - p.got < REASK_AFTER then R.reasks = R.reasks + 1 return end
+        p.n, p.at, p.got = 0, -math.huge, nil
+    end
     if not p then p = { n = 0, at = -math.huge } pending[itemID] = p end
     -- (In batches: at most 1500 asked for at once.)
     if p.n < ASK_TIMES and now - p.at >= ASK_EVERY and waiting < 1500 then
@@ -1269,7 +1280,7 @@ worker:SetScript("OnUpdate", function(self)
             -- (And what the quest finds come from: QuestieDB's reward list, and
             -- how many quest candidates this pass had.)
             local QD = ns.QuestDB
-            ns.Trace("pass", (R.memo == memo) and "shown" or "kept", "waiting " .. waiting .. (loading and " loading" or "") .. (provisional and " prov" or "") .. (savedShown and " saved" or ""),
+            ns.Trace("pass", (R.memo == memo) and "shown" or "kept", "waiting " .. waiting .. " reask " .. R.reasks .. (loading and " loading" or "") .. (provisional and " prov" or "") .. (savedShown and " saved" or ""),
                 string.format("q%d d%d ah%d c%d", n.quest, n.dungeon, n.ah, n.craft),
                 (sig ~= lastAnswer and "CHANGED" or "same") .. string.format(" | quest candidates %d, QuestieDB %s (%s rewards)",
                     counts and counts.quest or -1, tostring(QD and QD.status), QD and QD.rewards and #QD.rewards or "no"))
@@ -2015,8 +2026,9 @@ ns:On("GET_ITEM_INFO_RECEIVED", function(_, itemID, success)
     -- (An item the game doesn't have: drop it, and don't redo the research
     -- for it. Clearing it here made it asked for again every 5 seconds.)
     if itemID and success == false and pending[itemID] then missing[itemID] = true return end
-    if itemID and pending[itemID] then
-        pending[itemID] = nil
+    if itemID and pending[itemID] and not pending[itemID].got then
+        -- (Kept, marked as arrived: see wantLoad.)
+        pending[itemID].got = GetTime()
         if index and not provisional and not savedShown then
             arrived[itemID] = true
             ns:Debounce("research-patch", 1, patchArrived)
