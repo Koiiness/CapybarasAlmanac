@@ -1,7 +1,8 @@
 # Cooking items never go to the vendor (the owner, 2026-12-05: "campfire
 # type recipes should never vendor, always use or AH"). A Cooking recipe you
-# know already, or meat when you don't cook: the auction house, even when it
-# pays little or has no price yet. Meat when you cook: keep it.
+# know already: the auction house, even when it pays little or has no price
+# yet. Meat isn't included: "vendor makes sense if you dont want to use them
+# and the AH price is low". Meat when you cook: keep it.
 import sys
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from boot3 import new_runtime, start
@@ -51,12 +52,13 @@ print("   meat, you cook:", act, why)
 check("meat when you cook: keep it", act == "KEEP" and "Cooking" in why, (act, why))
 act, why = advice(2589)
 check("linen (not cooking) at 15c vs 13c: still the vendor", act == "VENDOR", (act, why))
-# You don't cook, no price yet.
+# You don't cook: meat the AH barely pays for can go to the vendor.
 L.eval('function(ns) ns.char.professions = {} end')(ns)
-prices({})
+prices({769: 5})
 act, why = advice(769)
-print("   meat, no cook, no price:", act, why)
-check("meat, nobody cooks, no AH price: the auction house anyway", act == "AH" and "no price yet" in why, (act, why))
+print("   meat, no cook, AH 5c:", act, why)
+check("meat, nobody cooks, AH barely more: the vendor is fine", act == "VENDOR", (act, why))
+prices({})
 act, why = advice(2697)
 check("the recipe with no price: the auction house", act == "AH", (act, why))
 check("no errors", not ns.db.errors or len(ns.db.errors) == 0)
