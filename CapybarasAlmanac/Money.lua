@@ -243,7 +243,7 @@ build = function()
                             if mp then
                                 factor = ({ [0] = 1.1, [1] = 1, [2] = 1, [3] = 0.95, [4] = 0.85, [5] = 0.6, [6] = 0.35 })[mp.effort] or 1
                             end
-                            local cr = { who = row.label, prof = prof, recipe = name, item = r.item,
+                            local cr = { who = row.label, mine = row.char == ns.char, prof = prof, recipe = name, item = r.item,
                                          value = value, cost = cost, profit = value - cost, estimated = estimated,
                                          mp = mp, factor = factor }
                             scoreCraft(cr)
@@ -270,7 +270,7 @@ build = function()
                     end
                 end
                 table.sort(can, function(a, b) return a.price > b.price end)
-                plan.gather[#plan.gather + 1] = { who = row.label, prof = prof, rank = r, best = can, nextUp = nextUp }
+                plan.gather[#plan.gather + 1] = { who = row.label, mine = row.char == ns.char, prof = prof, rank = r, best = can, nextUp = nextUp }
             end
         end
     end

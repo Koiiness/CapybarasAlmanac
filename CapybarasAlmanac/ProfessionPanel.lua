@@ -150,15 +150,19 @@ function PP.SelectedText(profName)
     local r = rec and rec.list and rec.list[recipeName]
     if not r then return end
     local rank = PR.Rank(profName) or 0
-    local lines = { "|cffffffffSelected: " .. recipeName .. "|r" }
+    -- At a glance (it was a paragraph beside the AH, 2026-12-05): the
+    -- recipe and its skill chance on one line, what to do with what it
+    -- makes, and the missing materials as icons with counts.
     local _, color = PR.Chance(r, rank)
-    lines[#lines + 1] = string.format("|cff%s%s|r", CHANCE_COLOR[color] or "ffffff", CHANCE_TEXT[color] or color)
-    local short, long = PR.Verdict(PR.Plan(r))
-    if short and short ~= "" then lines[#lines + 1] = "Then: " .. short .. (long and long ~= "" and ("  " .. gray(long)) or "") end
+    local lines = { "|cffffffff" .. recipeName .. "|r  " .. string.format("|cff%s%s|r", CHANCE_COLOR[color] or "ffffff", CHANCE_TEXT[color] or color) }
+    local short = PR.Verdict(PR.Plan(r))
+    if short and short ~= "" then lines[#lines + 1] = gray("Then: ") .. short end
+    local need = {}
     for _, m in ipairs(PR.Mats(r)) do
         local src = ns.Mats.Source(m.id, m.qty)
-        if src.missing and src.missing > 0 then lines[#lines + 1] = gray("Missing: ") .. ns.Mats.Text(src) end
+        if src.missing and src.missing > 0 then need[#need + 1] = ns.Mats.Short(src) end
     end
+    if #need > 0 then lines[#lines + 1] = gray("Need: ") .. table.concat(need, "   ") end
     return table.concat(lines, "\n")
 end
 

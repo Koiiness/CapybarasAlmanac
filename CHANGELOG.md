@@ -3,23 +3,34 @@
 ## Unreleased
 
 **Zones**
+- Zone rows say "N to pick up" and "N in your log", and a zone with nothing new but quests of yours there opens into them (Hillsbrad said "fits your level" and didn't open).
+- Searing Gorge and Burning Steppes aren't taken for Alliance land any more (their neutral quests count), and dungeons like Gnomeregan and Uldaman aren't taken for questing zones (zone levels wait for AtlasLoot's dungeon list). Zone levels are worked out once more.
 - The Zones tab (Quests): each zone is a row that opens, like the others, into its quests, each with its own Show on map, instead of one pin for the whole zone. A chain shows once (Thousand Needles files four Test of Lore steps under itself). On the Overview, "Quest in Thousand Needles" opens into the same quests right there (one tap, no trip to the Quests page), and Next up's "Good place to quest" card has a See the quests button that does the same.
 - A zone's pin stays in that zone. It went to whoever gives the most of its quests, and Forever files some quests under a zone they don't start in: Thousand Needles' pin landed in Stonetalon (two Test of Lore steps).
 
 **Where to go**
+- Flight paths in zones with only a few quests for you (Searing Gorge, Burning Steppes) have a level now, so they're under "Later", not "Safe to reach".
 - Who gives a quest, or takes it in, comes with WoW map coordinates: "from Dorn Plainstalker in Thousand Needles (54, 41)". It named only the zone, which doesn't help when you're already in it.
 
 **Speed**
 - The Gear research no longer asks the game for the same items over and over. An item whose details arrived but still read as unknown was asked for again at once, in a loop (about 74 arrivals a second on the Mac), so the Gear page and Overview sat on "Checking" for a whole minute after logging in. Now it waits 30 seconds before trying such an item again, and doesn't count it as still loading.
 
 **Dungeons**
+- Dungeon rows count quests in your log (also straight from the quest log), apart from the ones to pick up, and say "no quests left for your level" instead of "no quests known". Gnomeregan said "no quests known" with Rig Wars in the log.
+- Rewards only the other faction can get ("Quest Rewards - Alliance Only", "Horde Only Quest Rewards") aren't suggested. A Horde paladin was shown Sword of Serenity.
 - A dungeon for your level whose loot is known but has nothing better than what you wear says "no upgrades for you". It said "loot not recorded yet" (Shadowfang Keep at level 32), which read as if the Almanac didn't know.
 
 **Window**
+- Folding sections ("Make money", "Trainer", "Recipes to get", "Get set up") look like the other rows: the title, a count, and the arrow that turns when open. No more "+"/"-" bars.
+- Money shows no copper on a silver or more ("+6s", not "+5s 61c"). Make money shows a character's name only for your other characters.
+- Icons: each talent's own on the Talents page, each alt's class on Other characters, and a profession icon for "material for your ..." on the Bags page.
+- Settings > Look and alerts: one header, not "Alerts" over "Upgrades and level-ups".
 - The window's size switch is WoW's own shrink/grow button (the world map's), next to the close button, with a tooltip. It was a small gray "Compact" text link that was easy to miss. It uses the same red-button art as the close button on this client (the older arrow files aren't in it, which made the first version invisible), and falls back to the text if neither exists. It's drawn above the window's title art (the second version was found but drawn under it).
 - "Leave a note" moved from the tabs to Settings > Data, next to Share notes. A note left there is still filed under the page you were on before Settings. Right-clicking the minimap button and `/ca note` work as before.
 
 **Quest chains**
+- A chain row whose next step is the quest in its title doesn't say it again ("Finish On Iron Pauldrons" twice).
+- "Start early" on Overview > Coming up is the dungeon quest with its chain's track, "For Scarlet Monastery, in 3 levels", and the next step in orange. It said "Start early for Scarlet Monastery - Cathedral: Going, Going, Guano!" with "in 3 levels", though that step was in the log and doable now (and its quest is any wing's).
 - A quest you can't pick up yet shows its chain as a track you fill in, one mark per step with WoW's own icons: a green check for each step done, a yellow ! for one to pick up, a gray ? for one in your log, a yellow ? for one ready to hand in, and a gray dot for steps still to come.
 - Under it, what to do now: "Step 4 of 5: Hand in Blood in the Streets to Image of Archmage Modera (Silverpine Forest), who then gives you Heart of Disruption." Before, a finished step still said "finish Blood in the Streets".
 - Show on map goes to whoever you need next: the person you hand in to, the one who gives the next step, or where the current step's objectives are.
@@ -28,6 +39,9 @@
 - Rewards worth having: one row per chain. Rewards further along the same chain go under the earlier step's row ("+4 more rewards along this chain"; its details name them), instead of a row each all waiting on the same step (Barbaric Battlements, then four more Blacksmithing plans, had five rows). That row shows the whole chain's track, to its last reward, with where you are on it. A quest behind an unfinished step no longer says "Pick up".
 
 **Professions**
+- Merchant's Favor recipes show the skill and level each needs (orange until you have it) and are an upgrade only if you could make and wear them within about 5 levels; the rest say "for later". All five Thorium recipes said "Makes a big upgrade for you" at level 32.
+- Beside the profession window, the selected recipe is three short lines: name and skill chance, what to do with it, and the missing materials as icons with counts (it was a paragraph).
+- The Mining card shows the pick, not the anvil.
 - The skill a recipe needs comes from its pattern ("Requires Blacksmithing (135)", Forever's own number) before AtlasLoot's, which is Classic's. Plans: Barbaric Iron Shoulders said 135 while the Almanac said 160 ("you're 159"), so it looked out of reach when it wasn't. A trainer you've visited still wins.
 
 **Bags**

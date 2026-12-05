@@ -190,7 +190,7 @@ drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 check("Overview draws", len(drawn) > 0)
 for d in drawn:
     if "Stronger" in d or "Start early" in d or "quest" in d.lower(): print("   overview:", d[:200])
-check("Overview: start the dungeon's chain early", any("Start early for Razorfen Kraul: A Visit to Mother" in d for d in drawn))
+check("Overview: start the dungeon's chain early (the dungeon quest, its track, for the dungeon)", any(d.startswith("Mortality Wanes") and "|T" in d and "For Razorfen Kraul" in d for d in drawn))
 T.level = 34
 L.execute("_NS.QuestDB.ClearQuestCaches() _DRAWN = {}")
 ns.OpenPage(ns, "Quests"); T.advance(0.3); ns.OpenPage(ns, "Overview"); T.advance(0.3)

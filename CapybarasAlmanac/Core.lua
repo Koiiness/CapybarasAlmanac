@@ -258,6 +258,13 @@ function ns.Money(copper)
     -- No zero parts ("56s", not "56s 0c"), and a no-break space between the
     -- parts so an amount never splits across lines.
     local NB = "\194\160"
+    -- A silver or more: no copper (a glance, not an invoice: "+6s", not
+    -- "+5s 61c"). Copper only for amounts under a silver.
+    if g == 0 and copper >= 100 then
+        s = math.floor((copper + 50) / 100)
+        if s >= 100 then return string.format("|cffe9c46a%dg|r", 1) end
+        return string.format("|cffc9ccd2%ds|r", s)
+    end
     if g > 0 then return string.format("|cffe9c46a%dg|r", g) .. (s > 0 and (NB .. string.format("|cffc9ccd2%ds|r", s)) or "") end
     if s > 0 then return string.format("|cffc9ccd2%ds|r", s) .. (c > 0 and (NB .. string.format("|cffd39a6a%dc|r", c)) or "") end
     return string.format("|cffd39a6a%dc|r", c)
