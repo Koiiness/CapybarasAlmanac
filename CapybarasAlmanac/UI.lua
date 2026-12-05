@@ -1313,6 +1313,7 @@ local function questStartRow(info, o)
                  if cv then
                      lines[#lines + 1] = color("ffd100", "The chain:")
                      for _, l in ipairs(cv.lines) do lines[#lines + 1] = "  " .. l end
+                     if o.rewardsAlong then lines[#lines + 1] = color("ffd100", "Rewards along it: ") .. o.rewardsAlong end
                  elseif info.needs and info.first then
                      lines[#lines + 1] = color("ffd100", "The chain before it: ") .. ns.QuestDB.ChainText(info.first)
                  end
@@ -1330,15 +1331,18 @@ local function worthRow(w)
     -- Rewards further along the same chain: one row, not one each.
     local more
     if w.then_ and #w.then_ > 0 then
-        local names = {}
-        for i, f in ipairs(w.then_) do names[i] = f.quest.name end
+        -- (Short: the track already shows it's a chain; the details name them.)
         local n = #w.then_
-        more = color(GRAY, "Then, along the same chain: ") .. table.concat(names, ", ")
-            .. color(GRAY, " (" .. n .. " more reward" .. (n > 1 and "s" or "") .. " worth having; tap for the chain)")
+        more = color(GRAY, "+" .. n .. " more reward" .. (n > 1 and "s" or "") .. " along this chain")
     end
     return questStartRow(w.quest, { key = "worth:" .. w.item .. ":" .. w.quest.id, link = w.link,
         -- (The track runs to the chain's last reward: it's one chain.)
         chainOf = w.then_ and #w.then_ > 0 and w.then_[#w.then_].quest.id or nil,
+        rewardsAlong = more and (function()
+            local list = { w.quest.name .. color(GRAY, " (" .. w.why .. ")") }
+            for _, f in ipairs(w.then_) do list[#list + 1] = f.quest.name .. color(GRAY, " (" .. f.why .. ")") end
+            return table.concat(list, ", ")
+        end)() or nil,
         lead = color(GREEN, w.why) .. (more and ("\n" .. more) or ""),
         why = (w.link or "") .. color(GRAY, "  (the reward)") })
 end

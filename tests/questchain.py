@@ -202,7 +202,10 @@ check("one chain, two rewards: one row (the earlier step's)", len(rows) == 1 and
 both = str(rows[0].title) + str(rows[0].sub) if rows else ""
 check("  and it shows it's a chain: the whole track (5 marks) once, after the title", len(rows) == 1 and both.count("|T") == 5 and str(rows[0].sub).count("|T") == 0)
 check("  with where you are on it", len(rows) == 1 and "Step 4 of 5: Hand in Blood in the Streets" in plain(str(rows[0].sub)))
-check("  it says what comes after along the chain", len(rows) == 1 and "Then, along the same chain: Heart of Disruption (1 more reward worth having" in plain(str(rows[0].sub)))
+check("  short: '+1 more reward along this chain'", len(rows) == 1 and "+1 more reward along this chain" in plain(str(rows[0].sub)) and "Heart of Disruption" not in plain(str(rows[0].sub)).split("Step")[0])
+more = rows[0].more() if rows else None
+ml = plain(" | ".join(str(more[i]) for i in range(1, len(more) + 1))) if more else ""
+check("  its details name the rewards along it", "Rewards along it: Blood in the Streets (a Blacksmithing recipe), Heart of Disruption (a handy item)" in ml)
 for i in range(before + 1, (len(errs) if errs else 0) + 1): print("   ERR", str(errs[i].msg)[:600])
 L.execute("C_QuestLog.IsComplete = nil")
 G._DONE[545] = False

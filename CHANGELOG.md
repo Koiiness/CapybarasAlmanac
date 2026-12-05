@@ -8,7 +8,7 @@
 - Show on map goes to whoever you need next: the person you hand in to, the one who gives the next step, or where the current step's objectives are.
 - It's worked out as the page draws, so it's right the moment you hand something in (the Gear page's quest sources too). The row's details list every step with how far you are.
 - Rewards worth having (Quests, Worth doing) shows a chain's track once: after the title, with what the reward is worth and the next step under it (the track showed twice). Quests you can pick up straight away come before ones behind a chain.
-- Rewards worth having: one row per chain. Rewards further along the same chain go under the earlier step's row ("Then, along the same chain: ..."), instead of a row each all waiting on the same step (Barbaric Battlements, then four more Blacksmithing plans, had five rows). That row shows the whole chain's track, to its last reward, with where you are on it. A quest behind an unfinished step no longer says "Pick up".
+- Rewards worth having: one row per chain. Rewards further along the same chain go under the earlier step's row ("+4 more rewards along this chain"; its details name them), instead of a row each all waiting on the same step (Barbaric Battlements, then four more Blacksmithing plans, had five rows). That row shows the whole chain's track, to its last reward, with where you are on it. A quest behind an unfinished step no longer says "Pick up".
 
 **Professions**
 - The skill a recipe needs comes from its pattern ("Requires Blacksmithing (135)", Forever's own number) before AtlasLoot's, which is Classic's. Plans: Barbaric Iron Shoulders said 135 while the Almanac said 160 ("you're 159"), so it looked out of reach when it wasn't. A trainer you've visited still wins.
