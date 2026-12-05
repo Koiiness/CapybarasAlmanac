@@ -1277,7 +1277,9 @@ end
 
 -- A quest (QuestDB.Info) as a row: what to do and where to start (the
 -- chain's first step when an earlier quest is missing), with a map pin.
--- o: key, title, sub, right, link, why (first details line).
+-- o: key, title, sub, right, link, why (first details line), lead (a line
+-- above the rest: what it's worth). A chain's next step replaces sub and
+-- the "where" line (it says where to go), so the track shows once.
 local function questStartRow(info, o)
     o = o or {}
     local cv = not info.inLog and chainView(info.id) or nil
@@ -1294,8 +1296,8 @@ local function questStartRow(info, o)
     -- quests are turned on, so its giver looks like they have nothing.
     local low = not info.inLog and not info.needs and info.level and ns.Quests.Difficulty(info.level) == "gray"
     local lowNote = low and ("\n" .. color(WARN, "Low level for you: its ! only shows with low-level quests turned on (minimap tracking, and Questie's options).")) or ""
-    local sub = o.sub or (where and color(GRAY, where)) or nil
-    if nextLine then sub = nextLine .. (sub and ("\n" .. sub) or "") end
+    local sub = nextLine or o.sub or (where and color(GRAY, where)) or nil
+    if o.lead then sub = o.lead .. (sub and ("\n" .. sub) or "") end
     return { key = o.key or ("qs:" .. info.id), icon = (not o.link) and ICONS.Quest or nil, link = o.link,
              title = o.title or ((info.inLog and "Finish " or (later and "" or "Pick up ")) .. info.name
                  .. ((cv and ("  " .. cv.track))
@@ -1323,7 +1325,7 @@ end
 -- A quest worth doing for its reward (Quests.WorthDoing) as a row.
 local function worthRow(w)
     return questStartRow(w.quest, { key = "worth:" .. w.item .. ":" .. w.quest.id, link = w.link,
-        sub = color(GREEN, w.why) .. "\n" .. color(GRAY, ns.Quests.WhereToStart(w.quest) or ""),
+        lead = color(GREEN, w.why),
         why = (w.link or "") .. color(GRAY, "  (the reward)") })
 end
 -- A section that uses AtlasLoot or Questie says when it can't (Research.

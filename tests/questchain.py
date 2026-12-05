@@ -165,6 +165,23 @@ for page in ("Quests", "Overview"):
     L.eval("function(ns) ns.RenderUI() end")(ns)
 errs = ns.db.errors
 check("pages draw with a chain, no new errors", (len(errs) if errs else 0) == before)
+# Rewards worth having (Quests, Worth doing): the chain's track once, after
+# the title; under it what it's worth, then the next step. (In game it
+# showed twice: the "where to start" line carried the track as well.)
+L.eval('''function(ns)
+  local info = ns.QuestDB.Info(96984)
+  ns.Quests.WorthDoing = function() return { { item = 1, link = "[Battle Spaulders]", why = "a handy item", score = 10, quest = info, soon = false } } end
+  _WROWS = {}
+  local row = ns.PageKit.Row
+  ns.PageKit.Row = function(o, ...) if type(o) == "table" and tostring(o.key or ""):find("^worth:") then _WROWS[#_WROWS + 1] = o end return row(o, ...) end
+  ns.OpenPage(ns, "Quests") ns.SetPageSection("Quests", "Worth") ns.RenderUI()
+end''')(ns)
+wr = G._WROWS
+r = wr[1] if wr and len(wr) > 0 else None
+print("   worth row:", r and str(r.title)[-80:], "|", r and repr(str(r.sub)))
+both = (str(r.title) + str(r.sub)) if r else ""
+check("worth row: the track once (5 marks in all)", r is not None and both.count("|T") == 5 and str(r.sub).count("|T") == 0)
+check("  under it: what it's worth, then the next step", r is not None and str(r.sub).find("a handy item") < str(r.sub).find("Step 4 of 5: Hand in Blood in the Streets"))
 for i in range(before + 1, (len(errs) if errs else 0) + 1): print("   ERR", str(errs[i].msg)[:600])
 L.execute("C_QuestLog.IsComplete = nil")
 G._DONE[545] = False

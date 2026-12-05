@@ -422,8 +422,12 @@ function Q.WorthDoing()
             end
         end
     end
+    -- Ones you can pick up straight away before ones behind a chain (its
+    -- earlier steps come first): quicker to get.
     table.sort(out, function(a, b)
         if a.soon ~= b.soon then return not a.soon end
+        local ac, bc = a.quest.needs ~= nil, b.quest.needs ~= nil
+        if ac ~= bc then return bc end
         if a.score ~= b.score then return a.score > b.score end
         return (a.quest.level or 0) < (b.quest.level or 0)
     end)
