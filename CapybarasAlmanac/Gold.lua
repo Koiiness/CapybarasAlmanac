@@ -37,6 +37,9 @@ end)
 -- mount vendor sells.
 function GO.RecordRiding(name, cost, level, npc, zone)
     if not cost or cost <= 0 then return end
+    -- Every riding skill too, by name (the one at 60 for the Goals tab).
+    ns.db.ridingRanks = ns.db.ridingRanks or {}
+    ns.db.ridingRanks[name] = { cost = cost, level = level, t = time() }
     local cur = ns.db.ridingPrice
     -- Keep the first (cheapest) riding skill.
     if cur and cur.cost and cur.cost < cost and cur.name ~= name then return end
@@ -59,10 +62,14 @@ ns:On("MERCHANT_SHOW", function()
                         local info = C_MerchantFrame.GetItemInfo(i)
                         name, price = info and info.name, info and info.price
                     end
-                    local cur = ns.db.mountPrice
+                    -- A mount for level 60 (the fast one) is kept apart: the
+                    -- Goals tab's riding at 60.
+                    local req = link and select(5, ns.C.GetItemInfo(link)) or 0
+                    local field = (req or 0) >= 60 and "epicMountPrice" or "mountPrice"
+                    local cur = ns.db[field]
                     if price and price > 0 and (not cur or price <= cur.cost) then
-                        ns.db.mountPrice = { name = name, cost = price, npc = UnitName("npc"),
-                                             zone = GetZoneText and GetZoneText(), t = time() }
+                        ns.db[field] = { name = name, cost = price, npc = UnitName("npc"),
+                                         zone = GetZoneText and GetZoneText(), t = time() }
                     end
                 end
             end
@@ -159,6 +166,63 @@ function GO.Goal()
     -- Forever's prices aren't known yet: no made-up amount, just say how to learn them.
     return { name = "Riding and a mount", unknown = true, default = true,
              haveRiding = riding ~= nil, haveMount = mount ~= nil }
+end
+
+-- Goals to save for, apart from your safety net (they never count in it,
+-- and only gold above it counts toward them). Until you have them: riding
+-- and a mount (level 40), dual spec (level 40), riding at 60, and your own
+-- goal. Riding: Forever's prices as you saw them at a riding trainer and
+-- mount vendor; until then about what Forever's guides say (Nov 2026: ~100g
+-- at 40, ~1000g at 60), marked "about". Dual spec ("Secondary Talents"): 50g
+-- at level 40 from your class trainer (Forever's price, Wowhead, 2026-11-11).
+-- Returns a list of { key, name, level, amount, about, own }, by level.
+local GUIDE = { riding40 = 1000000, riding60 = 10000000 }
+local DUAL_SPEC = { cost = 500000, level = 40 }
+local function ridingRank()
+    if IsPlayerSpell and IsPlayerSpell(33391) then return 150 end
+    if IsPlayerSpell and IsPlayerSpell(33388) then return 75 end
+    if GetNumSkillLines and GetSkillLineInfo then
+        for i = 1, GetNumSkillLines() do
+            local skill, _, _, rank = GetSkillLineInfo(i)
+            if skill and skill:find("Riding") then return tonumber(rank) or 75 end
+        end
+    end
+    return 0
+end
+local function rankAt(level)
+    local best
+    for name, r in pairs(ns.db.ridingRanks or {}) do
+        if r.level == level and (not best or r.cost < best.cost) then best = { name = name, cost = r.cost, level = r.level } end
+    end
+    -- (Saved before ranks were kept by name: the cheapest one.)
+    local old = ns.db.ridingPrice
+    if not best and old and old.level == level then best = old end
+    return best
+end
+function GO.Goals()
+    local out = {}
+    local riding = ridingRank()
+    if riding < 75 then
+        local train, mount = rankAt(40), ns.db.mountPrice
+        local known = train and mount
+        out[#out + 1] = { key = "riding40", name = "Riding and a mount", level = 40,
+                          amount = known and (train.cost + mount.cost) or GUIDE.riding40, about = not known }
+    end
+    local groups = (GetNumTalentGroups and GetNumTalentGroups()) or (GetNumSpecGroups and GetNumSpecGroups()) or 1
+    if (groups or 1) < 2 then
+        out[#out + 1] = { key = "dualSpec", name = "Dual spec", level = DUAL_SPEC.level, amount = DUAL_SPEC.cost }
+    end
+    if riding < 150 then
+        local train, mount = rankAt(60), ns.db.epicMountPrice
+        out[#out + 1] = { key = "riding60", name = "Riding at 60", level = 60,
+                          amount = train and (train.cost + (mount and mount.cost or 0)) or GUIDE.riding60, about = train == nil }
+    end
+    local g = ns.char and ns.char.goal
+    if type(g) == "table" and g.amount then
+        out[#out + 1] = { key = "own", name = g.name or "Your goal", amount = g.amount, own = true }
+    end
+    table.sort(out, function(a, b) return (a.level or 0) < (b.level or 0) end)
+    return out
 end
 
 -- Would spending this much be comfortable? Returns ok, reason.
