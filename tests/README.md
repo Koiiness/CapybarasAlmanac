@@ -92,6 +92,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `savingsgoal.py` | The Money page's first tab: the safety net, then Saving for rows (riding and a mount at 40, dual spec with its Settings choice, riding and a fast mount at 60, your own goal): price on the right, "you'll need X in all" with the training at that level, "You have Y: Z to go"; riding prices you saw, else 'about' the guides' |
 | `nomapbutton.py` | No Show on map buttons: rows with details get a map pin button, Next up cards about a place use the pin |
 | `worlddrop.py` | AH gear that drops in the world (Forever's Kaleidoscope Chain data): where it drops first, open world before dungeons, chests/lockboxes, then or buy it |
+| `dungeonpins.py` | Dungeon entrances from Forever's dungeon list: Scarlet Monastery's wings use its entrance; a dungeon the list doesn't have gets no pin |
 | `factionloot.py` | AtlasLoot entries only the other faction can get ("Alliance Only", "(Alliance Quest)", the Deadmines for the Horde) are never suggested; AtlasLoot's paired Horde/Alliance items read as your side's version |
 | `favorrecipes.py` | Merchant's Favor recipes show the skill and level they need, and are an upgrade only if you could make and wear them soon |
 | `learnbadge.py` | A recipe of yours you haven't learned gets a book badge in your bags and bank: bright if you can learn it now, gray when your skill isn't there yet |

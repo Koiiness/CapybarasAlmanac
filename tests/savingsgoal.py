@@ -97,6 +97,10 @@ L.eval("""function(ns)
   P.Choices = choices
 end""")(ns)
 dsOpt = [G._OPTS[i] for i in range(1, len(G._OPTS) + 1) if "Dual spec" in str(G._OPTS[i].label)]
+# The old "Savings goal: Riding and mount / My own goal / None" choice is gone
+# (tour, 2026-12-06: beside Saving for it read like a duplicate, and None hid
+# nothing). Your own goal is added on the Money page.
+check("Settings, Gold: no old Savings goal choice", not any("Savings goal" in str(G._OPTS[i].label) for i in range(1, len(G._OPTS) + 1)))
 check("Settings, Gold: a dual spec choice", len(dsOpt) >= 1)
 if dsOpt:
     opts = dsOpt[0].opts
