@@ -2,10 +2,11 @@
 # combined page that shows your safety net, just what you need to train, how
 # much more you need for big milestones + the training at that level"; "these
 # milestones are at even levels so it's going to be cost of training + the
-# riding training + mount + dual spec if you want it").
+# riding training + mount + dual spec if you want it"; "dual spec should be
+# its own thing on saving for and it should be an option if you want it shown").
 #   Safety net: training now and the next levels, plus repairs.
-#   Saving for: level 40 = class training at 40 + riding + a mount, dual spec
-#   (Forever's 50g) if you want it; level 60 = training at 60 + riding at 60
+#   Saving for: level 40 = class training at 40 + riding + a mount; dual spec
+#   (Forever's 50g at 40) its own row, unless you turn it off in Settings; level 60 = training at 60 + riding at 60
 #   + the fast mount; and your own goal. Training already in your safety net
 #   isn't counted twice. Riding prices are Forever's as you saw them at a
 #   riding trainer or mount vendor, until then "about" the guides' amounts.
@@ -72,10 +73,33 @@ if l40:
     print("   level 40:", r["sub"], "|", r["right"], r["table"])
     check("  it counts class training at 40", part(r, "training at level 40") and M(train40) in part(r, "training")[0][2], r["table"])
     check("  and riding and a mount, about 100g", part(r, "Riding") and "100g" in part(r, "Riding")[0][2] and "guide" in part(r, "Riding")[0][1].lower(), r["table"])
-    check("  dual spec 50g, if you want it", part(r, "Dual spec") and "50g" in part(r, "Dual spec")[0][2] and "want" in part(r, "Dual spec")[0][1].lower(), r["table"])
-    check("  total: training + riding and mount (dual spec on top)", r["right"].replace("about ", "") == M(train40 + 1000000), r["right"])
-    check("  the row says dual spec is extra", "dual spec" in r["sub"].lower() and "50g" in r["sub"], r["sub"])
+    check("  dual spec isn't part of it", not part(r, "Dual spec") and "dual spec" not in r["sub"].lower(), (r["sub"], r["table"]))
+    check("  total: training + riding and mount", r["right"].replace("about ", "") == M(train40 + 1000000), r["right"])
     check("  and how far along you are", "to go" in r["sub"] or "afford" in r["sub"].lower(), r["sub"])
+ds = find(rows, "Dual spec")
+check("dual spec is its own row: Forever's 50g at level 40 (not 'about')", len(ds) == 1 and ds[0]["right"] == M(500000) and "40" in ds[0]["sub"], ds)
+check("  right after level 40", [r["title"] for r in rows].index(ds[0]["title"]) == [r["title"] for r in rows].index(l40[0]["title"]) + 1 if ds and l40 else False)
+# Settings: don't show it.
+L.eval("function(ns) ns.char.dualSpecGoal = false end")(ns)
+meters, rows, secs = draw()
+check("Settings off: no dual spec row", not find(rows, "Dual spec"))
+L.eval("""function(ns)
+  _OPTS = {}
+  local P = ns.PageKit
+  local choices = P.Choices
+  P.Choices = function(label, opts, ...) _OPTS[#_OPTS + 1] = { label = label, opts = opts } return choices(label, opts, ...) end
+  ns.OpenPage(ns, "Settings") ns.SetPageSection("Settings", "Gold") ns.RenderUI()
+  P.Choices = choices
+end""")(ns)
+dsOpt = [G._OPTS[i] for i in range(1, len(G._OPTS) + 1) if "Dual spec" in str(G._OPTS[i].label)]
+check("Settings, Gold: a dual spec choice", len(dsOpt) >= 1)
+if dsOpt:
+    opts = dsOpt[0].opts
+    on = [opts[i] for i in range(1, len(opts) + 1) if "save" in str(opts[i].label).lower()]
+    check("  it shows off now", on and not on[0].active)
+    if on: on[0].onClick()
+meters, rows, secs = draw()
+check("turned back on: the dual spec row is back", len(find(rows, "Dual spec")) == 1)
 l60 = find(rows, "Level 60")
 check("level 60 is a milestone", len(l60) == 1)
 if l60:
@@ -109,6 +133,8 @@ meters, rows, secs = draw()
 r = find(rows, "Level 40")
 check("at 45 without riding: riding and a mount, no training at 40", r and r[0]["right"] == M(900000) and not part(r[0], "training at level 40"), r and r[0]["table"])
 
+d = find(rows, "Dual spec")
+check("at 45: dual spec is at your class trainer now (not 'past it')", d and "past" not in d[0]["title"] and "class trainer" in d[0]["sub"], d)
 # Your own goal is listed too.
 T.level = 33
 L.eval('function(ns) ns.char.goal = { name = "Epic staff", amount = 500000 } end')(ns)
@@ -118,7 +144,7 @@ check("your own goal is listed (Epic staff, 50g)", any("Epic staff" in r["title"
 L.execute("_GROUPS = 2")
 meters, rows, secs = draw()
 r = find(rows, "Level 40")[0]
-check("dual spec learned: not offered", not part(r, "Dual spec") and "dual spec" not in r["sub"].lower(), r)
+check("dual spec learned: not offered", not find(rows, "Dual spec"), [x["title"] for x in rows])
 # Riding learned: no milestones left but your own goal.
 L.execute("IsPlayerSpell = function(id) return id == 33391 end")
 meters, rows, secs = draw()

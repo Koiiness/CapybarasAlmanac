@@ -172,17 +172,19 @@ end
 -- only gold above it counts toward these): the big milestones at even levels
 -- and your own goal (2026-12-06: "cost of training + the riding training +
 -- mount + dual spec if you want it").
---   Level 40: class training at 40, riding and a mount; dual spec
---   ("Secondary Talents", Forever's 50g at 40 from your class trainer,
---   Wowhead 2026-11-11) on top, if you want it.
+--   Level 40: class training at 40, riding and a mount.
+--   Dual spec ("Secondary Talents", Forever's 50g at 40 from your class
+--   trainer, Wowhead 2026-11-11): its own goal, shown unless you turn it off
+--   in Settings (per character; 2026-12-06: "dual spec should be its own
+--   thing on saving for and it should be an option if you want it shown").
 --   Level 60: class training at 60, riding at 60 and the fast mount.
 -- Training already in your safety net (or past) isn't counted again. Riding:
 -- Forever's prices as you saw them at a riding trainer and mount vendor;
 -- until then about what Forever's guides say (Nov 2026: ~100g at 40, ~1000g
 -- at 60), marked "about". A milestone goes once you have its riding (and
 -- dual spec, for 40).
--- Returns a list of { key, name, level, amount, about, parts, extra, own },
--- by level. parts: { label, amount, note, counted }; extra: dual spec.
+-- Returns a list of { key, name, level, amount, about, parts, own }, by
+-- level. parts: { label, amount, note, counted, short }.
 local GUIDE = { riding40 = 1000000, riding60 = 10000000 }
 local DUAL_SPEC = { cost = 500000, level = 40 }
 local function ridingRank()
@@ -220,8 +222,8 @@ function GO.Milestones()
     local out = {}
     local riding = ridingRank()
     local groups = (GetNumTalentGroups and GetNumTalentGroups()) or (GetNumSpecGroups and GetNumSpecGroups()) or 1
-    local wantDual = (groups or 1) < 2
-    if riding < 75 or wantDual then
+    local wantDual = (groups or 1) < 2 and GO.WantDualSpec()
+    if riding < 75 then
         local m = { key = "lvl40", name = "Level 40", level = 40, amount = 0, parts = {} }
         trainingAt(40, m)
         if riding < 75 then
@@ -236,11 +238,10 @@ function GO.Milestones()
                 m.about = true
             end
         end
-        if wantDual then
-            m.extra = DUAL_SPEC.cost
-            m.parts[#m.parts + 1] = { label = "Dual spec", amount = DUAL_SPEC.cost, note = "if you want it", counted = false }
-        end
         out[#out + 1] = m
+    end
+    if wantDual then
+        out[#out + 1] = { key = "dualSpec", name = "Dual spec", level = DUAL_SPEC.level, amount = DUAL_SPEC.cost, order = 1 }
     end
     if riding < 150 then
         local m = { key = "lvl60", name = "Level 60", level = 60, amount = 0, parts = {} }
@@ -264,9 +265,14 @@ function GO.Milestones()
     if type(g) == "table" and g.amount then
         out[#out + 1] = { key = "own", name = g.name or "Your goal", amount = g.amount, own = true }
     end
-    table.sort(out, function(a, b) return (a.level or 99) < (b.level or 99) end)
+    table.sort(out, function(a, b)
+        if (a.level or 99) ~= (b.level or 99) then return (a.level or 99) < (b.level or 99) end
+        return (a.order or 0) < (b.order or 0)
+    end)
     return out
 end
+-- Save for dual spec? Per character; yes unless you turned it off.
+function GO.WantDualSpec() return not (ns.char and ns.char.dualSpecGoal == false) end
 
 -- Would spending this much be comfortable? Returns ok, reason.
 function GO.Affordable(amount)
