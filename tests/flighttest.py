@@ -81,7 +81,7 @@ G._NS = ns
 L.execute("SetPortraitTexture = function() end")
 nErr0 = len(ns.db.errors or [])
 oks = []
-def check(n, c): oks.append(bool(c)); print(("ok   " if c else "FAIL ") + n)
+def check(n, c, extra=""): oks.append(bool(c)); print(("ok   " if c else "FAIL ") + n + ("" if c else ("  " + str(extra) if extra != "" else "")))
 L.execute("""
 UnitFactionGroup = function() return "Horde", "Horde" end
 GetZoneText = function() return "The Barrens" end
@@ -153,6 +153,25 @@ notes = [G._NOTES[i] for i in range(1, len(G._NOTES)+1)]
 check("says to open a flight map in Eastern Kingdoms once", any("Open a flight map in Eastern Kingdoms once to check its 1 flight path." in n for n in notes))
 check("Quests, Flight paths: 1 of 4, then the rows with distance", any(d.startswith("1 of 4 flight paths") for d in drawn)
       and any(d.startswith("Flight path: Devrak") and "right here" in d for d in drawn))
+# A flight path row has nothing to open but the map: a tap pins it, with the
+# map pin icon, no dropdown and no "Show on map" button (2026-12-06:
+# "flight paths should also use the pin thing").
+L.execute("""
+_FP = nil
+local P = _NS.PageKit
+local row = P.Row
+P.Row = function(o, ...) if type(o) == 'table' and tostring(o.key or ''):find('^fp:Devrak') then _FP = o end return row(o, ...) end
+_SHOWN = nil
+local show = _NS.Pins.Show
+_NS.Pins.Show = function(sp, ...) _SHOWN = sp return show(sp, ...) end
+_NS.RenderUI()
+""")
+fpRow = G._FP
+check("flight path row: tap to pin, no dropdown", fpRow is not None and fpRow.pin and fpRow.onClick is not None
+      and fpRow.actions is None and fpRow.more is None, fpRow and (fpRow.pin, fpRow.actions, fpRow.more))
+check("  its tip says it's free to learn", fpRow is not None and "free" in str(fpRow.tip or ""))
+if fpRow is not None and fpRow.onClick: fpRow.onClick()
+check("  tapping it pins Devrak", G._SHOWN is not None and "Devrak" in str(G._SHOWN.label or ""), G._SHOWN and G._SHOWN.label)
 L.execute("_DRAWN = {}")
 ns.OpenPage(ns, "Overview"); T.advance(0.3)
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]

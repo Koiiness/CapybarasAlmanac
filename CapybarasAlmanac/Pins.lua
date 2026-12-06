@@ -645,8 +645,3 @@ function PN.TrackQuest(questID, complete)
     if not InCombatLockdown() and OpenWorldMap then pcall(OpenWorldMap) end
 end
 
--- A "Show on map" button for opened rows (nil when there's nowhere to point).
-function PN.Action(spot, kind)
-    if not spot then return end
-    return { label = "Show on map", kind = kind or "primary", onClick = function() PN.Show(spot) end }
-end

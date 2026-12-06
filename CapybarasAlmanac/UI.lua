@@ -517,6 +517,30 @@ function P.Row(opts)
         f.arrow:SetPoint("RIGHT", -6, 0)
         f.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
         f.arrow:SetVertexColor(0.55, 0.56, 0.6)
+        -- A row with details and a place: a map pin button at its top right
+        -- (the row itself still opens the details).
+        f.pinBtn = CreateFrame("Button", nil, f)
+        f.pinBtn:SetSize(22, 22)
+        f.pinBtn:SetPoint("TOPRIGHT", -22, -2)
+        f.pinBtn.icon = f.pinBtn:CreateTexture(nil, "ARTWORK")
+        f.pinBtn.icon:SetSize(14, 14)
+        f.pinBtn.icon:SetPoint("CENTER")
+        if PIN_ATLAS then f.pinBtn.icon:SetAtlas(PIN_ATLAS) else f.pinBtn.icon:SetTexture("Interface\\Icons\\INV_Misc_Map_01") end
+        f.pinBtn.hl = f.pinBtn:CreateTexture(nil, "HIGHLIGHT")
+        f.pinBtn.hl:SetAllPoints()
+        f.pinBtn.hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+        f.pinBtn.hl:SetBlendMode("ADD")
+        f.pinBtn.tip = "Show it on the map"
+        f.pinBtn:SetScript("OnEnter", function(self)
+            tipBeside(self)
+            GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        f.pinBtn:SetScript("OnLeave", GameTooltip_Hide)
+        f.pinBtn:SetScript("OnClick", function(self)
+            GameTooltip:Hide()
+            if self.spot then ns.Pins.Show(self.spot) end
+        end)
         f:RegisterForClicks("LeftButtonUp")
         f:SetScript("OnEnter", function(self)
             if self.link then
@@ -572,7 +596,7 @@ function P.Row(opts)
     -- Text wraps instead of trailing off; the row grows to fit.
     local indent = opts.indent or 0
     local rowW = CONTENT_W - indent
-    local rightPad = opts.onClick and 22 or 10
+    local rightPad = (opts.onClick and 22 or 10) + (opts.pinAt and 22 or 0)
     w.right:ClearAllPoints()
     w.right:SetText(opts.right or "")
     local rightW = opts.right and math.min(200, w.right:GetStringWidth() + 4) or 0
@@ -639,6 +663,9 @@ function P.Row(opts)
         if w.arrow.SetRotation then w.arrow:SetRotation(opts.open and -math.pi / 2 or 0) end
     end
     w.arrow:SetShown(opts.onClick ~= nil)
+    w.pinBtn.spot = opts.pinAt
+    w.pinBtn:SetShown(opts.pinAt ~= nil)
+    if opts.pinAt then w.pinBtn:ClearAllPoints() w.pinBtn:SetPoint("TOPRIGHT", opts.onClick and -22 or -4, -2) end
     place(w, h, indent)
     y = y + 2
     if opts.open then
@@ -662,6 +689,7 @@ function P.Row(opts)
         end
         y = y + 4
     end
+    return w
 end
 -- Open (or close) a row from elsewhere: "See the quests" opening a zone.
 function P.SetRowOpen(page, key, open) openRows[page .. ":" .. key] = open and true or nil end
@@ -959,6 +987,13 @@ function P.Hero(opts)
 
         f.main:SetKind("primary")
         f.main:SetScript("OnClick", function(self) if self.fn then self.fn() end end)
+        f.main:HookScript("OnEnter", function(self)
+            if not self.tip then return end
+            tipBeside(self)
+            GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        f.main:HookScript("OnLeave", GameTooltip_Hide)
         f.skip = flatButton(f)
         f.skip:SetHeight(24)
 
@@ -978,18 +1013,28 @@ function P.Hero(opts)
     local buttonsW = 0
     w.main:ClearAllPoints()
     w.skip:ClearAllPoints()
-    w.main:SetShown(opts.action ~= nil)
+    -- A card about a place: its button is the map pin (2026-12-06: no
+    -- "Show on map" buttons; the pin says it).
+    local action, label = opts.action, opts.button or "Show me"
+    w.main.isPin, w.main.tip = nil, nil
+    if opts.pinAt then
+        local spot = opts.pinAt
+        action = function() ns.Pins.Show(spot) end
+        label = PIN_ATLAS and ("|A:" .. PIN_ATLAS .. ":16:16|a") or "|TInterface\\Icons\\INV_Misc_Map_01:16|t"
+        w.main.isPin, w.main.tip = true, "Show it on the map"
+    end
+    w.main:SetShown(action ~= nil)
     w.skip:SetShown(opts.onSkip ~= nil)
-    w.main.fn, w.skip.fn = opts.action, opts.onSkip
+    w.main.fn, w.skip.fn = action, opts.onSkip
     local anchor
     if opts.onSkip then
         w.skip:SetPoint("RIGHT", -8, 0)
         buttonsW = buttonsW + w.skip:GetWidth() + 4
         anchor = w.skip
     end
-    if opts.action then
-        w.main:SetLabel(opts.button or "Show me")
-        w.main:FitWidth(80)
+    if action then
+        w.main:SetLabel(label)
+        w.main:FitWidth(w.main.isPin and 40 or 80)
         if anchor then w.main:SetPoint("RIGHT", anchor, "LEFT", -4, 0) else w.main:SetPoint("RIGHT", -10, 0) end
         buttonsW = buttonsW + w.main:GetWidth() + 8
     end
@@ -1010,6 +1055,7 @@ function P.Hero(opts)
     w.sub:SetShown(opts.sub ~= nil and opts.sub ~= "")
     place(w, h)
     y = y + 10
+    return w
 end
 
 -- A section you can fold away: a row like the others (its title, a count on
@@ -1445,11 +1491,10 @@ local function flightRow(f, title)
     return { key = "fp:" .. f.name, icon = icon, title = title or ("Flight path: " .. f.name),
              sub = color(GRAY, (f.zone or "?") .. string.format(" (%.0f, %.0f)", f.spot.x, f.spot.y) .. (away and ("  ·  " .. away) or "")),
              right = (f.rank == 2 and color(GREEN, "in this zone")) or (f.lo and color(f.rank == 4 and WARN or GRAY, ns.LevelRange(f.lo, f.hi))) or nil,
-             more = function()
-                 return { "Talk to the flight master to learn the path: it's free, and you can fly there from then on.",
-                          ns.Pins.Directions(f.spot) }
-             end,
-             actions = function() return { ns.Pins.Action(f.spot) } end }
+             -- A tap pins it (2026-12-06: "flight paths should also use the pin thing").
+             pin = true,
+             tip = "Show it on the map\nTalk to the flight master to learn the path: it's free, and you can fly there from then on.",
+             onClick = function() ns.Pins.Show(f.spot) end }
 end
 
 -- A library book (QuestDB.LibraryBooks) as a row: one to hand in, or where
@@ -1562,11 +1607,9 @@ pages.Overview = function()
             hero = { key = "turnin", icon = ICONS.Quest, title = string.format("Turn in %d finished quest%s", #open, #open > 1 and "s" or ""),
                      sub = (openXP > 0 and (openXP .. " XP") or "Free rewards") .. (levels and ", enough to level up!" or " waiting for you.")
                          .. (#inside > 0 and color(GRAY, string.format("  (%d more inside %s: bring a group)", #inside, inside[1].turnInDungeon)) or ""),
-                     button = "Show on map", onSkip = skip("turnin"),
-                     action = function()
-                         local q = open[1]
-                         if not (q and q.questID and ns.Pins.Show(ns.Pins.ForQuest(q.questID, true))) then go("Quests", "Turn in")() end
-                     end }
+                     onSkip = skip("turnin"),
+                     pinAt = open[1].questID and ns.Pins.ForQuest(open[1].questID, true) or nil,
+                     button = "Quests", action = go("Quests", "Turn in") }
         end
         -- 4. Where to quest: the first of the zones Adventure and the Quests
         -- page list (zones you have quests in, then the best fit for you).
@@ -1692,13 +1735,10 @@ pages.Overview = function()
                      for _, l in ipairs(qLines) do lines[#lines + 1] = l end
                      return lines
                  end,
-                 actions = function()
-                     local a = {}
-                     local sp = ns.Pins.ForDungeon(d.name)
-                     if sp then a[#a + 1] = ns.Pins.Action(sp) end
-                     if d.items then a[#a + 1] = { label = "All upgrades (Gear page)", kind = "secondary", onClick = go("Gear", "Chase") } end
-                     return a
-                 end }
+                 pinAt = ns.Pins.ForDungeon(d.name),
+                 actions = d.items and function()
+                     return { { label = "All upgrades (Gear page)", kind = "secondary", onClick = go("Gear", "Chase") } }
+                 end or nil }
     end
 
     -- Adventure -------------------------------------------------------
@@ -2180,12 +2220,11 @@ pages.Gear = function()
     if top then
         local src = top.source or {}
         local sp = (src.kind == "dungeon" and ns.Pins.ForDungeon(src.instance)) or (src.kind == "quest" and src.questID and ns.Pins.ForQuest(src.questID)) or nil
-        local act = sp and ns.Pins.Action(sp)
         P.Hero({ icon = itemIcon(top.link), title = plain(top.link) .. color(GRAY, "  for your " .. (ns.Gear.SlotLabel(entries[1].slot, top.link) or "gear"):lower()),
                  -- Size word first so a narrow (docked) card never cuts it off.
                  sub = upWord(top.cmp) .. "  ·  " .. where(top),
                  -- Beside a window the card is narrow: no button (the full window has it).
-                 button = (act and not docked) and act.label or nil, action = (act and not docked) and act.onClick or nil })
+                 pinAt = (not docked) and sp or nil })
         start = 2
     end
     -- Beside the Character window the page is as tall as it, so show more.
@@ -2210,12 +2249,9 @@ pages.Gear = function()
                         local sp = spot()
                         return { ns.Gear.Why(link, e.best.cmp, 5), detail, sp and ns.Pins.Directions(sp) or nil, alsoLine(e.finds, e.best, e.slot), now }
                     end,
+                    pinAt = spot(),
                     actions = function()
-                        local a = {}
-                        local sp = spot()
-                        if sp then a[#a + 1] = ns.Pins.Action(sp) end
-                        a[#a + 1] = { label = "Item details", kind = "secondary", onClick = function() showItem(link) end }
-                        return a
+                        return { { label = "Item details", kind = "secondary", onClick = function() showItem(link) end } }
                     end })
         else
             P.Row({ icon = (not e.w.link) and "Interface\\PaperDoll\\UI-Backpack-EmptySlot" or nil, link = e.w.link,
@@ -2565,8 +2601,10 @@ pages.Professions = function()
         local function trainerRow()
             if not advice then return end
             P.Row({ key = "rank:" .. p.name, icon = ICONS.Trainer, title = advice.head, sub = advice.sub,
-                    more = advice.spot and function() return ns.Pins.Directions(advice.spot) end or nil,
-                    actions = advice.spot and function() return { ns.Pins.Action(advice.spot) } end or nil })
+                    -- A tap pins the trainer: the map was all it opened to.
+                    pin = advice.spot and true or nil,
+                    tip = advice.spot and ("Show it on the map\n" .. ns.Pins.Directions(advice.spot)) or nil,
+                    onClick = advice.spot and function() ns.Pins.Show(advice.spot) end or nil })
         end
 
         if rec then
@@ -2755,10 +2793,7 @@ pages.Professions = function()
                                 if sp then lines[#lines + 1] = (sp.label or "Seller") .. ": " .. ns.Pins.Directions(sp) end
                                 return lines
                             end,
-                            actions = function()
-                                local sp = vendorSpot()
-                                return sp and { ns.Pins.Action(sp) } or nil
-                            end })
+                            pinAt = vendorSpot() })
                 end
             end
             local tiers = PR.TrainerTiers(p.name)
@@ -3544,10 +3579,7 @@ pages.Quests = function()
                             for _, l in ipairs(qLines) do lines[#lines + 1] = l end
                             return lines
                         end,
-                        actions = function()
-                            local sp = ns.Pins.ForDungeon(d.name)
-                            return sp and { ns.Pins.Action(sp) } or nil
-                        end })
+                        pinAt = ns.Pins.ForDungeon(d.name) })
             end
         end
         if not any then P.Note("No dungeon is at your level right now.", GRAY) end
@@ -3586,7 +3618,7 @@ pages.Quests = function()
                         lines[#lines + 1] = who and who.spot and ns.Pins.Directions(who.spot) or nil
                         return lines
                     end,
-                    actions = function() return who and who.spot and { ns.Pins.Action(who.spot) } or nil end })
+                    pinAt = who and who.spot or nil })
             -- Grouped: in your bags, this zone, zones for your level, elsewhere.
             local GROUPS = { "To hand in", "In this zone", "Zones for your level", "Elsewhere" }
             local shown = 0

@@ -59,6 +59,7 @@ function frameMT.GetScript(self, k) return self.scripts[k] end
 function frameMT.RegisterEvent(self, e) T.events = T.events or {} T.events[e] = self end
 function frameMT.Show(self) local was = self.shown self.shown = true if not was and self.scripts.OnShow then self.scripts.OnShow(self) end end
 function frameMT.Hide(self) self.shown = false end
+function frameMT.SetShown(self, v) if v then self:Show() else self:Hide() end end
 function frameMT.IsShown(self) return self.shown end
 function frameMT.IsVisible(self) return self.shown end
 function frameMT.CreateTexture() return newObj() end
