@@ -1,0 +1,54 @@
+# WoW: Forever's Druid talent tree as the game reported it (C_Traits, a dev
+# build on the Mac, 2026-12-06). tree|name|max|row(y)|col(x).
+Balance|Starlight Wrath|5|2130|1620
+Balance|Genesis|5|2130|2220
+Balance|Moonglow|3|2730|1020
+Balance|Improved Entangling Roots|3|3330|1020
+Balance|Nature's Majesty|2|2730|2220
+Balance|Nature's Splendor|1|3330|2220
+Balance|Nature's Reach|2|2730|2820
+Balance|Insect Swarm|1|3930|1020
+Balance|Moon and Stars|2|2730|1620
+Balance|Vengeance|5|3930|1620
+Balance|Improved Starfire|2|3930|2220
+Balance|Nature's Grace|1|4530|1620
+Balance|Eclipse|3|4530|2220
+Balance|Dreamstate|5|5130|1620
+Balance|Moonkin Form|1|5730|1620
+Balance|Overgrowth|2|4530|1020
+Feral (Cat)|Ferocity|5|2130|5620
+Feral (Cat)|Furor|5|2130|6220
+Feral (Cat)|Feral Instinct|3|2730|5620
+Feral (Cat)|Brutal Impact|2|2730|6220
+Feral (Cat)|Thick Hide|3|2730|6820
+Feral (Cat)|Feral Swiftness|2|2730|5020
+Feral (Cat)|Feral Charge|1|3330|6220
+Feral (Cat)|Shredding Attacks|3|3330|5020
+Feral (Cat)|Sharpened Claws|2|3330|6820
+Feral (Cat)|Blood Frenzy|2|3930|6820
+Feral (Cat)|Savage Fury|2|3330|5620
+Feral (Cat)|Lacerate|1|3930|5620
+Feral (Cat)|Natural Instinct|2|4530|6820
+Feral (Cat)|Predatory Discipline|1|3930|6220
+Feral (Cat)|Predatory Strikes|3|3930|5020
+Feral (Cat)|Rend and Tear|5|5130|5020
+Feral (Cat)|Natural Reaction|5|5130|6820
+Feral (Cat)|Leader of the Pack|1|4530|5620
+Feral (Cat)|Primal Bite|1|5730|5620
+Feral (Cat)|Shifting Power|1|5730|6220
+Restoration|Improved Tranquility|2|4530|10880
+Restoration|Wild Growth|1|5730|9680
+Restoration|Living Spirit|3|4530|9680
+Restoration|Swiftmend|1|3930|10880
+Restoration|Improved Regrowth|5|5130|10280
+Restoration|Improved Rejuvenation|3|3930|10280
+Restoration|Tranquil Spirit|5|3930|9680
+Restoration|Gift of Nature|5|3330|10280
+Restoration|Subtlety|3|3330|9680
+Restoration|Bloom|1|3330|10880
+Restoration|Natural Shapeshifter|3|2730|10280
+Restoration|Reflection|3|2730|9680
+Restoration|Nature's Swiftness|1|4530|9080
+Restoration|Naturalist|5|2730|9080
+Restoration|Nature's Focus|5|2130|9680
+Restoration|Heart of the Wild|5|2130|10280

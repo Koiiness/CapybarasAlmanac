@@ -87,7 +87,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `lockbox.py` | Lockboxes never go to the vendor or the AH (Forever's AH won't take a locked box): pick it, or a rogue opens it in the trade window; things to open (clams) say open it |
 | `gearusable.py` | What a class can wear and when: armor types learned later (a hunter's mail at 40) count as later, weapons and shields by class |
 | `nevervendor.py` | Items the bag advice must not sell or destroy: a hunter's ammo, quest starters, pets, mounts, a shaman's totems, a warlock's Soul Shards |
-| `buildsvsforever.py` | Every Paladin and Priest talent build checked against Forever's real trees (fixtures/forever_<class>_tree.txt, recorded in game): names, max ranks, row order, 51 points |
+| `buildsvsforever.py` | Every Paladin, Priest and Druid talent build checked against Forever's real trees (fixtures/forever_<class>_tree.txt, recorded in game): names, max ranks, row order, 51 points |
 | `realquests.py` | Quest chains on Forever's real QuestieDB data (fixtures/forever_quests.json, rebuilt by fixtures/make_forever_quests.py): Test of Lore's 8 steps and their names, Hearts of Zeal, Heart of Disruption |
 | `factionloot.py` | AtlasLoot entries only the other faction can get ("Alliance Only", "(Alliance Quest)", the Deadmines for the Horde) are never suggested; AtlasLoot's paired Horde/Alliance items read as your side's version |
 | `favorrecipes.py` | Merchant's Favor recipes show the skill and level they need, and are an upgrade only if you could make and wear them soon |
