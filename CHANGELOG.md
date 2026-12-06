@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Quests**
+- Skyborne characters now see quests open to their race. Quests open to several races (Hearts of Zeal for Scarlet Monastery, for one) were left out for Skyborne Horde and Alliance: their race is past what WoW's bit math can hold.
+- A quest chain moves on as soon as you hand a step in. Before, the step you'd just handed in could stay as the one to do, with its old location, until you picked up another quest (Test of Lore).
+
 ## 0.6.0-beta.6
 
 **Money**

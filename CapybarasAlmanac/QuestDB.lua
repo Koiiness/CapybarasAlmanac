@@ -31,10 +31,29 @@ local function masks()
     return cm, rm
 end
 
+-- Quests handed in this session. Right after you hand one in, the game
+-- doesn't say it's done yet (IsQuestFlaggedCompleted is false for a moment):
+-- a redraw then (the XP you just got) kept the step you'd handed in as the
+-- one to do (Test of Lore, 2026-12-06).
+local turnedIn = {}
 local function completed(qid)
+    if turnedIn[qid] then return true end
     if C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted then return C_QuestLog.IsQuestFlaggedCompleted(qid) end
     return false
 end
+
+-- Does mask a share a bit with mask b? WoW's bit library is 32-bit, and
+-- Forever's Skyborne races are bits 32 and 33 of a quest's race mask:
+-- bit.band dropped them, so a Skyborne character matched no race-limited
+-- quest (Hearts of Zeal was missing, 2026-12-06). Each mask is split into
+-- its low 32 bits and the rest.
+local TWO32 = 4294967296
+local function anyBit(a, b)
+    local ah, bh = math.floor(a / TWO32), math.floor(b / TWO32)
+    if ah > 0 and bh > 0 and bit.band(ah, bh) ~= 0 then return true end
+    return bit.band(a % TWO32, b % TWO32) ~= 0
+end
+QD.AnyBit = anyBit
 
 -- The librarians (Owen Thadd in Undercity, and the Alliance one) offer
 -- "Friend of the Library" only to someone who hands in library books; the
@@ -283,7 +302,7 @@ function QD.Available(qid, cm, rm, evenDone)
     if not Q.Exists(qid) or (completed(qid) and not evenDone) then return false end
     if LIBRARY[qid] and not handedInBook() then return false end
     local races = Q.requiredRaces(qid)
-    if races and races ~= 0 and rm and bit.band(races, rm) == 0 then return false end
+    if races and races ~= 0 and rm and not anyBit(races, rm) then return false end
     local classes = Q.requiredClasses(qid)
     if classes and classes ~= 0 and cm and bit.band(classes, cm) == 0 then return false end
     local maxLevel = Q.requiredMaxLevel and Q.requiredMaxLevel(qid)
@@ -1186,7 +1205,7 @@ function QD.StartZoneScan()
     local function questSide(q, npc)
         local races = Q.requiredRaces(q)
         if races and races ~= 0 and fm.Alliance and fm.Horde then
-            local a, h = bit.band(races, fm.Alliance) ~= 0, bit.band(races, fm.Horde) ~= 0
+            local a, h = anyBit(races, fm.Alliance), anyBit(races, fm.Horde)
             if a and not h then return "A" end
             if h and not a then return "H" end
         end
@@ -1573,6 +1592,9 @@ ns:On("PLAYER_LEVEL_UP", function()
     if QD.zones then QD.zonesStale = true end
     wipe(infoCache)
 end)
-ns:On("QUEST_TURNED_IN", function() wipe(infoCache) QD.ClearQuestCaches() end)
+ns:On("QUEST_TURNED_IN", function(_, qid) if qid then turnedIn[qid] = true end wipe(infoCache) QD.ClearQuestCaches() end)
 ns:On("QUEST_ACCEPTED", function() wipe(infoCache) QD.ClearQuestCaches() end)
+-- (And whenever the quest log itself changed: a quest that left it or came
+-- into it a moment after the event above, read again.)
+ns:Listen("QUESTS_CHANGED", function() wipe(infoCache) QD.ClearQuestCaches() end)
 ns:Listen("LEVEL_CHANGED", function() QD.ClearQuestCaches() end)

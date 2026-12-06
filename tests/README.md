@@ -93,6 +93,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `nomapbutton.py` | No Show on map buttons: rows with details get a map pin button, Next up cards about a place use the pin |
 | `worlddrop.py` | AH gear that drops in the world (Forever's Kaleidoscope Chain data): where it drops first, open world before dungeons, chests/lockboxes, then or buy it |
 | `dungeonpins.py` | Dungeon entrances from Forever's dungeon list: Scarlet Monastery's wings use its entrance; a dungeon the list doesn't have gets no pin |
+| `turninrace.py` | Forever's Skyborne race bits (past 32) match race-limited quests (Hearts of Zeal); a quest just handed in counts as done before the game says so, and quest details are read again when the log changes |
 | `factionloot.py` | AtlasLoot entries only the other faction can get ("Alliance Only", "(Alliance Quest)", the Deadmines for the Horde) are never suggested; AtlasLoot's paired Horde/Alliance items read as your side's version |
 | `favorrecipes.py` | Merchant's Favor recipes show the skill and level they need, and are an upgrade only if you could make and wear them soon |
 | `learnbadge.py` | A recipe of yours you haven't learned gets a book badge in your bags and bank: bright if you can learn it now, gray when your skill isn't there yet |
