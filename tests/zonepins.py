@@ -4,7 +4,7 @@
 # steps are filed under Thousand Needles but start with Braug Dimspirit in
 # Stonetalon. Now only givers standing in the zone count. And the player
 # wanted a pin for the quest they want, not one for the whole zone: the
-# Zones tab opens each zone into its quests, each with Show on map.
+# Zones tab opens each zone into its quests; tapping one shows it on the map.
 import sys
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from boot3 import new_runtime, start
@@ -67,8 +67,12 @@ print("   rows:", [str(r.title)[:60] for r in rows])
 check("the zone is a row like the others (no + bar), closed at first", len(G._ZONES) >= 1 and G._FOLDS == 0 and G._CLOSED == 0)
 check("  opened: its quests, each a row", len(rows) == 3)
 check("  one chain filed twice under the zone: one row (the later step, with its track)", sum(1 for r in rows if "Test of Lore" in str(r.title)) == 1 and "|T" in [str(r.title) for r in rows if "Test of Lore" in str(r.title)][0])
-acts = [r.actions() if callable(r.actions) else r.actions for r in rows]
-check("  each with its own Show on map", len(acts) == 3 and all(a is not None and len(a) >= 1 and str(a[1].label) == "Show on map" for a in acts))
+# Each opens the map at itself on a tap, with the map pin (2026-12-06: "we
+# can get rid of the drop down for quests in zones too"), no Show on map row.
+check("  each a tap-to-map row with the pin, nothing to open", len(rows) == 3 and all(r.onClick is not None and r.pin == True and r.actions is None and r.more is None for r in rows))
+L.eval('function(ns) _SHOWN = nil ns.Pins.Show = function(sp) _SHOWN = sp return true end end')(ns)
+rows[0].onClick()
+check("  tapping one shows its spot on the map", G._SHOWN is not None)
 # The Overview's "Quest in Thousand Needles" opens the same quests in place
 # (in game, 2026-12-05, on a laptop: fewer taps matter).
 L.eval(r'''function(ns, qz)
@@ -109,7 +113,7 @@ rows = [G._ROWS[i] for i in range(1, len(G._ROWS) + 1)]
 check("Next up 'Good place to quest': its button is See the quests", hero is not None and str(hero.button) == "See the quests", hero and hero.button)
 check("  closed, the zone isn't listed twice", G._OV0 is None)
 check("  tapped: the zone's quests open in Adventure", G._OV is not None and len(rows) >= 3, len(rows))
-check("  each with its own Show on map", all(str((r.actions() if callable(r.actions) else r.actions)[1].label) == "Show on map" for r in rows))
+check("  each a tap-to-map row with the pin", all(r.onClick is not None and r.pin == True and r.actions is None for r in rows))
 # A zone with nothing new to pick up but two of your quests (Hillsbrad,
 # 2026-12-04: "fits your level", no arrow): says so, and opens into them.
 L.eval(r'''function(ns)

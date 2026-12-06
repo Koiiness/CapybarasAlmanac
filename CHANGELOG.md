@@ -7,6 +7,7 @@
 - Lockboxes never go to the vendor or the auction house (it won't take a locked one on Forever): pick it if you're a rogue, or have a rogue (yours or anyone's) open it through the trade window's "Will not be traded" slot. Things you open (clams, satchels: "Right Click to Open") say to open them.
 
 **Quests**
+- A zone's quests (Zones tab, and a zone opened on the Overview) also show on the map with one tap and the map pin, instead of opening into a Show on map button. Their chain track and next step stay on the row.
 - Quest rows that open the map on a tap show a small map pin instead of the arrow other rows use to open or expand. Tapping the same quest again re-pins it without printing its directions in chat again (for a minute).
 - Chain steps that share a name are numbered: Test of Lore's five quests named "Test of Lore" read "(part 1 of 5)" to "(part 5 of 5)"; they all read "(first part)".
 - Tapping a quest in your log (In progress, Turn in, and a zone's "in your log" rows) opens the map at it, as clicking a quest in WoW's quest log does. It opened into a Show on map button first.
