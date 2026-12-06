@@ -1,6 +1,6 @@
 # Our talent builds checked against WoW: Forever's real talent trees, as the
 # game reported them (tests/fixtures/forever_<class>_tree.txt, recorded in
-# game: Paladin, Priest). For every build (each spec and play style):
+# game: Paladin, Priest, Druid). For every build (each spec and play style):
 #   - every talent it names exists in Forever's tree (a renamed or Classic
 #     talent would never be found, and its step would never be marked done);
 #   - no talent gets more points than its max;
@@ -70,7 +70,7 @@ def check_class(CLS, Cls):
 
 # One fixture per class recorded in game (log in on the Mac's dev build and
 # open the Talents page to record another).
-for CLS, Cls in (("PALADIN", "Paladin"), ("PRIEST", "Priest")):
+for CLS, Cls in (("PALADIN", "Paladin"), ("PRIEST", "Priest"), ("DRUID", "Druid")):
     ns = check_class(CLS, Cls)
 check("no errors", not ns.db.errors or len(ns.db.errors) == 0)
 print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))
