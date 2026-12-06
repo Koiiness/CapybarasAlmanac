@@ -431,6 +431,8 @@ end
 -- `children` (rows, or a function returning them, drawn indented: a zone
 -- opening into its quests). Tapping the row shows them underneath;
 -- tapping again closes it.
+-- The map pin WoW uses for your own waypoint (modern clients); else a map icon.
+local PIN_ATLAS = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("Waypoint-MapPin-ChatIcon") and "Waypoint-MapPin-ChatIcon" or nil
 local rowIndex = 0
 local openRows = {}
 local noteLink   -- (defined below, before any page is drawn)
@@ -615,8 +617,22 @@ function P.Row(opts)
             w.tip = table.concat(full, "\n")
         end
     end
+    -- A row whose tap shows it on the map (a quest): a map pin, not the
+    -- arrow that opens or expands (2026-12-06: the arrow no longer said
+    -- what a tap does). Rows are reused: set it back each time.
+    w.pin = opts.pin and opts.onClick ~= nil or nil
+    if w.pin then
+        if PIN_ATLAS then w.arrow:SetAtlas(PIN_ATLAS) else w.arrow:SetTexture("Interface\\Icons\\INV_Misc_Map_01") end
+        w.arrow:SetSize(14, 14)
+        w.arrow:SetVertexColor(1, 1, 1)
+        if w.arrow.SetRotation then w.arrow:SetRotation(0) end
+    else
+        w.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+        w.arrow:SetSize(12, 12)
+        w.arrow:SetVertexColor(0.55, 0.56, 0.6)
+        if w.arrow.SetRotation then w.arrow:SetRotation(opts.open and -math.pi / 2 or 0) end
+    end
     w.arrow:SetShown(opts.onClick ~= nil)
-    if w.arrow.SetRotation then w.arrow:SetRotation(opts.open and -math.pi / 2 or 0) end
     place(w, h, indent)
     y = y + 2
     if opts.open then
@@ -3403,7 +3419,7 @@ pages.Quests = function()
                         return who and (color(GRAY, "Turn in to " .. who) .. inside) or (inside ~= "" and inside:gsub("^  ·  ", "") or nil)
                     end)(),
                     -- (Tap: the map, at whoever takes it in.)
-                    tip = q.questID and "Show who takes it in on the map" or nil,
+                    tip = q.questID and "Show who takes it in on the map" or nil, pin = true,
                     onClick = q.questID and function() ns.Pins.TrackQuest(q.questID, true) end or nil })
         end
     end
@@ -3421,7 +3437,7 @@ pages.Quests = function()
         -- clicking on the quest automatically pulls the map").
         P.Row({ title = color(hex, q.title) .. color(GRAY, "  ·  Lvl " .. (q.level or 0)), sub = sub,
                 right = q.xp > 0 and (q.xp .. " XP") or nil,
-                tip = q.questID and "Show it on the map" or nil,
+                tip = q.questID and "Show it on the map" or nil, pin = true,
                 onClick = q.questID and function() ns.Pins.TrackQuest(q.questID, q.complete) end or nil })
     end
     -- Worth doing: quests for a bag, a recipe or a handy item, and the
@@ -3665,7 +3681,7 @@ pages.Quests = function()
             for _, q in ipairs(mine) do
                 rows[#rows + 1] = { key = "zl:" .. tostring(q.questID or q.title), icon = ICONS.Quest,
                                     title = color(ns.Quests.DiffHex[q.diff], q.title) .. color(GRAY, "  ·  in your log"),
-                                    tip = q.questID and "Show it on the map" or nil,
+                                    tip = q.questID and "Show it on the map" or nil, pin = true,
                                     onClick = q.questID and function() ns.Pins.TrackQuest(q.questID, q.complete) end or nil }
             end
             return rows
