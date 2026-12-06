@@ -3435,11 +3435,9 @@ pages.Quests = function()
                         local inside = q.turnInDungeon and color("f0a040", "  ·  inside " .. q.turnInDungeon .. ": bring a group") or ""
                         return who and (color(GRAY, "Turn in to " .. who) .. inside) or (inside ~= "" and inside:gsub("^  ·  ", "") or nil)
                     end)(),
-                    more = function() local sp = q.questID and ns.Pins.ForQuest(q.questID, true) return sp and ("Turn in to " .. (sp.label or "?") .. ". " .. ns.Pins.Directions(sp)) or nil end,
-                    actions = function()
-                        local sp = q.questID and ns.Pins.ForQuest(q.questID, true)
-                        return sp and { ns.Pins.Action(sp) } or nil
-                    end })
+                    -- (Tap: the map, at whoever takes it in.)
+                    tip = q.questID and "Show who takes it in on the map" or nil,
+                    onClick = q.questID and function() ns.Pins.TrackQuest(q.questID, true) end or nil })
         end
     end
     P.Section("Active", "In progress (" .. #t.active .. ")", 2)
@@ -3451,13 +3449,13 @@ pages.Quests = function()
         if (q.group or 0) >= 2 and sub then sub = color(WARN, sub) end
         -- Yellow quests show where they are, unless a group warning matters more.
         if q.diff == "yellow" and q.zone and (q.group or 0) < 2 then sub = q.zone end
-        P.Row({ key = "aq:" .. tostring(q.questID or q.title), title = color(hex, q.title) .. color(GRAY, "  ·  Lvl " .. (q.level or 0)), sub = sub,
+        -- Tapping a quest opens the map at it, as clicking one in WoW's quest
+        -- log does (a guildmate, 2026-12-06: "instead of Show on map,
+        -- clicking on the quest automatically pulls the map").
+        P.Row({ title = color(hex, q.title) .. color(GRAY, "  ·  Lvl " .. (q.level or 0)), sub = sub,
                 right = q.xp > 0 and (q.xp .. " XP") or nil,
-                more = q.questID and function()
-                    local sp = ns.Pins.ForQuestObjective(q.questID)
-                    return sp and (sp.label .. ": " .. ns.Pins.Directions(sp)) or nil
-                end or nil,
-                actions = q.questID and { { label = "Show on map", kind = "primary", onClick = function() ns.Pins.TrackQuest(q.questID, q.complete) end } } or nil })
+                tip = q.questID and "Show it on the map" or nil,
+                onClick = q.questID and function() ns.Pins.TrackQuest(q.questID, q.complete) end or nil })
     end
     -- Worth doing: quests for a bag, a recipe or a handy item, and the
     -- quests for dungeons at (or a little above) your level.
@@ -3700,7 +3698,8 @@ pages.Quests = function()
             for _, q in ipairs(mine) do
                 rows[#rows + 1] = { key = "zl:" .. tostring(q.questID or q.title), icon = ICONS.Quest,
                                     title = color(ns.Quests.DiffHex[q.diff], q.title) .. color(GRAY, "  ·  in your log"),
-                                    actions = q.questID and { { label = "Show on map", kind = "primary", onClick = function() ns.Pins.TrackQuest(q.questID, q.complete) end } } or nil }
+                                    tip = q.questID and "Show it on the map" or nil,
+                                    onClick = q.questID and function() ns.Pins.TrackQuest(q.questID, q.complete) end or nil }
             end
             return rows
         end or nil
