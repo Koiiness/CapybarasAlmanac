@@ -32,7 +32,6 @@ local function applySizeVars()
     CONTENT_W = WIDTH - SIDEBAR - 56
 end
 local TH = ns.Theme
-local ACCENT = { 0.5, 0.83, 1 }   -- the theme's light faction tint; refreshed every render
 
 local frame, scroll, content, subtitle, footerText, footerButtons, navButtons
 local current = "Overview"
@@ -343,8 +342,6 @@ function P.Section(name, label, order)
     -- the others' contents ("if P.Section(...) then ... end").
     return not sec.skipping
 end
-
-function P.Gap(h) if not sec.skipping then y = y + (h or 8) end end
 
 function P.Header(text, right)
     if sec.skipping then return end
@@ -1171,35 +1168,6 @@ function P.Meter(opts)
     w.note:SetTextColor(0.62, 0.63, 0.66)
     place(w, 44 + 12 + ((opts.note and opts.note ~= "") and (5 + w.note:GetStringHeight()) or 0) + 4)
     y = y + 6
-end
-
-function P.Bar(label, value, max, hex, valueText)
-    if sec.skipping then return end
-    local w = acquire("bar", function()
-        local f = CreateFrame("Frame", nil, content)
-        f.bg = f:CreateTexture(nil, "BACKGROUND")
-        f.bg:SetColorTexture(1, 1, 1, 0.08)
-        f.bg:SetPoint("TOPLEFT", 0, -16)
-        f.bg:SetPoint("BOTTOMRIGHT")
-        f.fill = f:CreateTexture(nil, "ARTWORK")
-        f.fill:SetPoint("TOPLEFT", f.bg, "TOPLEFT")
-        f.fill:SetPoint("BOTTOMLEFT", f.bg, "BOTTOMLEFT")
-        f.label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        f.label:SetPoint("TOPLEFT", 0, 0)
-        f.value = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        f.value:SetPoint("TOPRIGHT", 0, 0)
-        return f
-    end)
-    local pct = (max and max > 0) and math.min(1, value / max) or 0
-    local r, g, b = ACCENT[1], ACCENT[2], ACCENT[3]
-    if hex then r, g, b = tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 end
-    w.fill:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
-    w.fill:SetVertexColor(r, g, b, 1)
-    w.fill:SetWidth(math.max(1, (CONTENT_W) * pct))
-    w.label:SetText(label)
-    w.value:SetText(valueText or string.format("%s / %s", value, max))
-    place(w, 26)
-    y = y + 4
 end
 
 ----------------------------------------------------------------------
@@ -2384,7 +2352,6 @@ local function keepActions(id, link, reason)
     if link then acts[#acts + 1] = { label = "Item details", kind = "secondary", onClick = function() showItem(link) end } end
     return acts
 end
-function ns.KeepPrompt() end   -- older callers; tapping a row now opens it
 
 -- A row's reason, at a glance: "material for your Blacksmithing" (eight
 -- times down the Keep list) becomes the profession's icon and name.
@@ -4285,7 +4252,6 @@ local function build()
 
     function ns.ApplyTheme()
         TH.Reset()
-        ACCENT[1], ACCENT[2], ACCENT[3] = 1, 0.82, 0   -- WoW's gold
         if relayout then relayout() end
     end
 
