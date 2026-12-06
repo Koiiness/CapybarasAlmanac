@@ -5158,6 +5158,8 @@ ns:On("PLAYER_XP_UPDATE", function() ns.RefreshUI("XP") end)
 for _, ev in ipairs({ "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED" }) do
     ns:On(ev, function() ns.RefreshUI("TALENTS") end)
 end
+-- (And once more when the trees are read again a moment later: Compat.)
+ns:Listen("TALENTS_READ", function() ns.RefreshUI("TALENTS") end)
 
 -- One render can ask for the same plan several times (Overview's sections,
 -- the Next up card, tab counts). Within a render, each answer is worked out once.

@@ -82,6 +82,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `recipesnovendor.py` | Recipes never go to the vendor: the auction house, or kept for the guild bank when there's no price or it may not sell; meat still can when the AH pays little |
 | `priceswing.py` | The market value is the median of the days, unless the newest day's price is under half or over double it (a crash or spike you just scanned) |
 | `pinscombat.py` | A map waypoint the Almanac set is lifted as combat starts and put back after; one you set yourself is left alone |
+| `talentrefresh.py` | Talent trees are read again a moment after a talent event, so a point you spend shows even when the game reports the old rank at first |
 | `factionloot.py` | AtlasLoot entries only the other faction can get ("Alliance Only", "(Alliance Quest)", the Deadmines for the Horde) are never suggested |
 | `favorrecipes.py` | Merchant's Favor recipes show the skill and level they need, and are an upgrade only if you could make and wear them soon |
 | `learnbadge.py` | A recipe of yours you haven't learned gets a book badge in your bags and bank: bright if you can learn it now, gray when your skill isn't there yet |
