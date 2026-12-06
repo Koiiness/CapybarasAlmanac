@@ -665,7 +665,7 @@ evaluate = function(item)
                     return decide("KEEP", "a lockbox: your rogue " .. ns.CharLabel(ch, key) .. " can pick it, or any rogue " .. how)
                 end
             end
-            return decide("KEEP", "a lockbox: ask a rogue to open it " .. how)
+            return decide("KEEP", "a lockbox: ask a rogue to pick its lock " .. how)
         end
         if opens and not item.notOwned then return decide("KEEP", "open it: right-click it in your bags") end
     end
