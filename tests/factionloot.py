@@ -24,5 +24,33 @@ check("Horde: The Deadmines (deep in Alliance land) is the other side's", R.Othe
 L.execute('UnitFactionGroup = function() return "Alliance" end')
 check("Alliance: 'Quest Rewards - Alliance Only' is yours", not R.OtherFaction(e("Scarlet Monastery - Cathedral", "Quest Rewards - Alliance Only")))
 check("Alliance: 'Horde Only Quest Rewards' isn't", R.OtherFaction(e("Scarlet Monastery - Cathedral", "Horde Only Quest Rewards")))
+# Loot entries with a Horde and an Alliance version (AtlasLoot's
+# [ATLASLOOT_IT_HORDE] = id, [ATLASLOOT_IT_ALLIANCE] = id, e.g. Seafury
+# Gauntlets / Peacekeeper Gauntlets): your faction's version is read, not
+# neither. And one marked for the other faction only isn't offered.
+def scan(faction):
+    L.execute('UnitFactionGroup = function() return "%s" end' % faction)
+    L.eval(r'''function(ns)
+      ATLASLOOT_IT_HORDE, ATLASLOOT_IT_ALLIANCE = 901, 902
+      local db = { Raid = { name = "Ahn'Qiraj", LevelRange = { 60, 60, 60 }, items = {
+        { name = "General Rajaxx", npcID = 15341, [1] = {
+          { 1, 20000 },
+          { 2, [901] = 20257, [902] = 20264 },
+          { 3, 20300, [901] = true },
+        } } } } }
+      _G.AtlasLoot = { ItemDB = { Get = function() return db end } }
+      ns.C.IsAddOnLoaded = function() return true end
+      ns.Research.atlas = nil
+      ns.Research.ScanAtlasLoot()
+    end''')(ns)
+    return {int(R.atlas[i].id) for i in range(1, len(R.atlas) + 1)}
+ids = scan("Horde")
+print("   Horde reads:", sorted(ids))
+check("Horde: the Horde version of a paired item (Seafury Gauntlets)", 20257 in ids and 20264 not in ids, ids)
+check("  and the Horde-only item", 20300 in ids, ids)
+ids = scan("Alliance")
+print("   Alliance reads:", sorted(ids))
+check("Alliance: the Alliance version (Peacekeeper Gauntlets)", 20264 in ids and 20257 not in ids, ids)
+check("  and not the Horde-only item", 20300 not in ids, ids)
 check("no errors", not ns.db.errors or len(ns.db.errors) == 0)
 print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))

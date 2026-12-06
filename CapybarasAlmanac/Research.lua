@@ -239,6 +239,9 @@ function R.ScanAtlasLoot()
     if type(db) ~= "table" then R.atlasStatus = "no dungeon data found" return false end
     local Droprate = AL.Data and AL.Data.Droprate
     local list, byItem, dungeons = {}, {}, {}
+    local horde = UnitFactionGroup("player") == "Horde"
+    local hk, ak = _G.ATLASLOOT_IT_HORDE or 901, _G.ATLASLOOT_IT_ALLIANCE or 902
+    local myKey, otherKey = horde and hk or ak, horde and ak or hk
     for key, content in pairs(db) do
         if type(key) == "string" and type(content) == "table" and type(content.items) == "table" then
             local instance = cleanName(content.name) or key
@@ -259,6 +262,15 @@ function R.ScanAtlasLoot()
                         if type(dk) == "number" and type(entries) == "table" then
                             for _, e in ipairs(entries) do
                                 local id = type(e) == "table" and e[2]
+                                -- AtlasLoot's faction versions: { n, [HORDE] = id,
+                                -- [ALLIANCE] = id } is your side's item; { n, id,
+                                -- [HORDE] = true } is that side's only. (Both were
+                                -- read wrong: neither version, or the other side's.)
+                                if type(e) == "table" then
+                                    local mine = e[myKey]
+                                    if type(mine) == "number" then id = mine
+                                    elseif e[otherKey] == true and mine ~= true then id = nil end
+                                end
                                 if type(id) == "number" and id > 0 and not seen[id] then
                                     seen[id] = true
                                     local rate = Droprate and npc and Droprate:GetData(npc, id) or nil
