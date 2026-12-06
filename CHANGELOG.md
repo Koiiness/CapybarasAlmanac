@@ -20,6 +20,7 @@
 - No more "Show on map" buttons anywhere. Flight paths you haven't learned and your next profession trainer show on the map with one tap and the map pin, like quests. Rows with more to see (dungeons, gear to chase, mats to buy, library books) still open their details, and have a small map pin at the top right that shows the place. A Next up card about a place (turning in finished quests, the gear to chase) has the pin as its button.
 
 **Gear**
+- Gear you can buy on the auction house that also drops out in the world says where it drops first, then "or buy" with the price. For example: "Drops: Bloodscalp Shaman in Stranglethorn Vale and others · or buy about 12g". The details name the enemies nearest your level (out in the world before dungeons), how many more, and chests or lockboxes. It used to say only "Auction house".
 - Armor your class learns later counts as later: a hunter or shaman isn't offered mail before 40 (a level-25 mail vest showed as an upgrade to wear now at level 30). It says "requires level 40" and shows under that level instead.
 
 **Talents**

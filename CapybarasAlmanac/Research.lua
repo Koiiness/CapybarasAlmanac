@@ -1820,6 +1820,83 @@ function R.ChainNow(src)
     local nextText = QDx.ChainNext(chain)
     return nextText and (QDx.ChainTrack(chain) .. "  " .. nextText) or nil
 end
+-- Where gear sold on the auction house also drops out in the world (Forever's
+-- QuestieDB): the enemies nearest your level, how many others, and chests or
+-- lockboxes. Nil when nothing drops it or Questie isn't there. Fixed game
+-- data: read once per item. (2026-12-06: a Kaleidoscope Chain said only
+-- "Auction house"; "it should say where it drops and say or buy on AH".)
+local worldDrops = {}
+function R.WorldDrop(itemID)
+    local hit = worldDrops[itemID]
+    if hit ~= nil then return hit or nil end
+    local L = _G.LibQuestieDB
+    if not (itemID and L and L.Item and L.Item.npcDrops and L.Npc) then return nil end
+    local I, N = L.Item, L.Npc
+    local out = { mobs = {}, total = 0 }
+    local okD, drops = pcall(I.npcDrops, itemID)
+    for _, npc in ipairs(okD and type(drops) == "table" and drops or {}) do
+        out.total = out.total + 1
+        local ok, e = pcall(function()
+            local lo, hi, zid = N.minLevel(npc), N.maxLevel(npc), N.zoneID(npc)
+            local zone = zid and ns.C.AreaName(zid)
+            -- Inside a dungeon: Forever's data has its spawns at -1, -1.
+            local inside
+            local okS, sp = pcall(function() return N.spawns and N.spawns(npc) end)
+            if okS and type(sp) == "table" then
+                inside = true
+                for _, pts in pairs(sp) do
+                    for _, pt in ipairs(type(pts) == "table" and pts or {}) do
+                        if type(pt) == "table" and pt[1] and pt[1] >= 0 then inside = false end
+                    end
+                end
+            end
+            if lo and zone then return { name = N.name(npc), lo = lo, hi = hi or lo, zone = zone, dungeon = inside or nil } end
+        end)
+        if ok and e and e.name then out.mobs[#out.mobs + 1] = e end
+    end
+    local okO, objs = pcall(function() return I.objectDrops and I.objectDrops(itemID) end)
+    out.chests = okO and type(objs) == "table" and #objs > 0 or nil
+    local okI, boxes = pcall(function() return I.itemDrops and I.itemDrops(itemID) end)
+    for _, b in ipairs(okI and type(boxes) == "table" and boxes or {}) do
+        local okN, name = pcall(I.name, b)
+        if okN and name and name:find("Lockbox") then out.lockboxes = true else out.containers = true end
+    end
+    if out.total == 0 and not out.chests and not out.lockboxes and not out.containers then
+        worldDrops[itemID] = false
+        return nil
+    end
+    local level = UnitLevel("player")
+    local function off(e) return math.abs((e.lo + e.hi) / 2 - level) end
+    -- Out in the world first (no group needed), then nearest your level.
+    table.sort(out.mobs, function(a, b)
+        if (a.dungeon or false) ~= (b.dungeon or false) then return not a.dungeon end
+        if off(a) ~= off(b) then return off(a) < off(b) end
+        return a.name < b.name
+    end)
+    worldDrops[itemID] = out
+    return out
+end
+-- "Bloodscalp Shaman (33-34, Stranglethorn Vale), ... and 4 more, chests
+-- and lockboxes" (n enemies named; short: just the first's name and zone).
+local function dropText(wd, n, short)
+    local bits = {}
+    for i = 1, math.min(n, #wd.mobs) do
+        local e = wd.mobs[i]
+        bits[#bits + 1] = short and (e.name .. " in " .. e.zone)
+            or (e.name .. " (" .. (e.lo == e.hi and e.lo or (e.lo .. "-" .. e.hi)) .. ", " .. e.zone .. (e.dungeon and ", dungeon" or "") .. ")")
+    end
+    local more = wd.total - #bits
+    local text = table.concat(bits, ", ")
+    if more > 0 then text = text .. (text ~= "" and (short and " and others" or (" and " .. more .. " more")) or (more .. " enemies")) end
+    if short then return text ~= "" and text or nil end
+    local extra = {}
+    if wd.chests then extra[#extra + 1] = "chests" end
+    if wd.lockboxes then extra[#extra + 1] = "lockboxes" end
+    if wd.containers then extra[#extra + 1] = "containers" end
+    if #extra > 0 then text = text .. (text ~= "" and ", " or "") .. table.concat(extra, " and ") end
+    return text
+end
+
 local function shortForm(f, opts)
     opts = opts or {}
     local src = f.source or {}
@@ -1849,8 +1926,17 @@ local function shortForm(f, opts)
     elseif src.kind == "ah" then
         local price = ns.Prices.Market(f.id)
         local _, days = ns.Prices.Demand(f.id)
-        add("Auction house")
-        add(price and ("about " .. ns.Money(price) .. ((days and days < 2) and hue("9a9ca3", " (seen once)", opts) or "")))
+        -- Drops out in the world too: where first, then "or buy" it.
+        local wd = R.WorldDrop(f.id)
+        local drop = wd and dropText(wd, 1, true)
+        if drop then
+            add("Drops: " .. drop)
+            add("or buy " .. (price and ("about " .. ns.Money(price)) or "on the auction house")
+                .. ((price and days and days < 2) and hue("9a9ca3", " (seen once)", opts) or ""))
+        else
+            add("Auction house")
+            add(price and ("about " .. ns.Money(price) .. ((days and days < 2) and hue("9a9ca3", " (seen once)", opts) or "")))
+        end
         if price and price > GetMoney() then add(hue("f0a040", "can't afford yet (you have " .. ns.Money(GetMoney()) .. ")", opts))
         elseif price and ns.Gold and not ns.Gold.Affordable(price) then add(hue("f0a040", "dips into your safety net", opts)) end
     else
@@ -1903,6 +1989,10 @@ function R.Describe(entry, form, opts)
     elseif s.kind == "ah" then
         local price = ns.Prices.Market(entry.id)
         text = price and ("buy for about " .. ns.Money(price)) or "seen listed"
+        local wd = R.WorldDrop(entry.id)
+        if wd then
+            text = "drops from " .. dropText(wd, 3) .. "; or " .. (price and ("buy it for about " .. ns.Money(price)) or "buy it on the auction house")
+        end
     else
         local who = s.mine and "You" or s.who
         if s.learned then
@@ -1931,7 +2021,8 @@ function R.Describe(entry, form, opts)
         end
     end
     local req = entry.reqLevel > UnitLevel("player") and ("  |cffff8040usable at level " .. entry.reqLevel .. "|r") or ""
-    return R.KindLabel[s.kind] .. ": " .. text .. req, detail
+    local label = (s.kind == "ah" and R.WorldDrop(entry.id)) and "|cffffd700World drop|r" or R.KindLabel[s.kind]
+    return label .. ": " .. text .. req, detail
 end
 
 -- Gear sources the addon can't see at all: an add-on not installed, or

@@ -91,6 +91,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `realquests.py` | Quest chains on Forever's real QuestieDB data (fixtures/forever_quests.json, rebuilt by fixtures/make_forever_quests.py): Test of Lore's 8 steps and their names, Hearts of Zeal, Heart of Disruption |
 | `savingsgoal.py` | The Money page's first tab, one page: the safety net, then Saving for: level 40 (training at 40 + riding + a mount, dual spec 50g if you want it), level 60 (training at 60 + riding + fast mount), your own goal; training in the safety net isn't counted twice; riding prices you saw, else 'about' the guides' |
 | `nomapbutton.py` | No Show on map buttons: rows with details get a map pin button, Next up cards about a place use the pin |
+| `worlddrop.py` | AH gear that drops in the world (Forever's Kaleidoscope Chain data): where it drops first, open world before dungeons, chests/lockboxes, then or buy it |
 | `factionloot.py` | AtlasLoot entries only the other faction can get ("Alliance Only", "(Alliance Quest)", the Deadmines for the Horde) are never suggested; AtlasLoot's paired Horde/Alliance items read as your side's version |
 | `favorrecipes.py` | Merchant's Favor recipes show the skill and level they need, and are an upgrade only if you could make and wear them soon |
 | `learnbadge.py` | A recipe of yours you haven't learned gets a book badge in your bags and bank: bright if you can learn it now, gray when your skill isn't there yet |
