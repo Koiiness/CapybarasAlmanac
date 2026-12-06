@@ -626,9 +626,15 @@ function P.Row(opts)
         w.arrow:SetSize(14, 14)
         w.arrow:SetVertexColor(1, 1, 1)
         if w.arrow.SetRotation then w.arrow:SetRotation(0) end
+        -- On the title line, beside the XP, not the middle of a two-line row
+        -- (2026-12-06: it sat below the XP and looked off).
+        w.arrow:ClearAllPoints()
+        w.arrow:SetPoint("TOPRIGHT", -4, -6)
     else
         w.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
         w.arrow:SetSize(12, 12)
+        w.arrow:ClearAllPoints()
+        w.arrow:SetPoint("RIGHT", -6, 0)
         w.arrow:SetVertexColor(0.55, 0.56, 0.6)
         if w.arrow.SetRotation then w.arrow:SetRotation(opts.open and -math.pi / 2 or 0) end
     end
