@@ -1337,16 +1337,7 @@ local function zoneQuestRows(z)
             rows[#rows + 1] = { title = color(GRAY, "and " .. (#kept - 12) .. " more in " .. z.name) }
             break
         end
-        -- A tap shows it on the map, with the map pin, like the quests in
-        -- your log (2026-12-06: "get rid of the drop down for quests in
-        -- zones too"). Its chain track and next step stay on the row.
-        local r = questStartRow(info, { key = "zq:" .. info.id })
-        r.more, r.actions, r.pin, r.tip = nil, nil, true, "Show it on the map"
-        r.onClick = function()
-            local sp = not info.inLog and ns.Pins.ForQuest(info.id) or nil
-            if sp then ns.Pins.Show(sp) else ns.Pins.TrackQuest(info.id) end
-        end
-        rows[#rows + 1] = r
+        rows[#rows + 1] = questStartRow(info, { key = "zq:" .. info.id })
     end
     return rows
 end
@@ -1382,22 +1373,15 @@ questStartRow = function(info, o)
              sub = sub and (sub .. lowNote) or (low and lowNote:sub(2)) or nil,
              right = o.right or (later and color(WARN, "at level " .. need))
                  or (info.level and color(GRAY, "level " .. info.level)) or nil,
-             more = function()
-                 local lines = { o.why }
-                 if cv then
-                     lines[#lines + 1] = color("ffd100", "The chain:")
-                     for _, l in ipairs(cv.lines) do lines[#lines + 1] = "  " .. l end
-                     if o.rewardsAlong then lines[#lines + 1] = color("ffd100", "Rewards along it: ") .. o.rewardsAlong end
-                 elseif info.needs and info.first then
-                     lines[#lines + 1] = color("ffd100", "The chain before it: ") .. ns.QuestDB.ChainText(info.first)
-                 end
+             -- Every quest row: a tap shows it on the map, with the map pin,
+             -- like WoW's quest log (2026-12-06: "should do that across the
+             -- board for quests"). The track and next step stay on the row;
+             -- a reward's details are in its tooltip (the row's link).
+             pin = true,
+             tip = "Show it on the map" .. (o.rewardsAlong and ("\n" .. color("ffd100", "Rewards along it: ") .. o.rewardsAlong) or ""),
+             onClick = function()
                  local sp = spot()
-                 if sp then lines[#lines + 1] = ns.Pins.Directions(sp) end
-                 return lines
-             end,
-             actions = function()
-                 local sp = spot()
-                 return sp and { ns.Pins.Action(sp) } or nil
+                 if sp then ns.Pins.Show(sp) else ns.Pins.TrackQuest(info.id) end
              end }
 end
 -- A quest worth doing for its reward (Quests.WorthDoing) as a row.
@@ -1479,8 +1463,8 @@ local function bookRow(b, lib)
     if b.have or b.inLog then
         return { key = "book:" .. b.id, icon = BOOK_ICON, title = "Hand in " .. b.name,
                  sub = color(GRAY, "Library book in your bags: bring it to " .. bring),
-                 more = function() return { who and who.spot and ns.Pins.Directions(who.spot) or nil } end,
-                 actions = function() return who and who.spot and { ns.Pins.Action(who.spot) } or nil end }
+                 pin = true, tip = "Show " .. whoText .. " on the map",
+                 onClick = who and who.spot and function() ns.Pins.Show(who.spot) end or nil }
     end
     local where = (b.zone or "?") .. string.format(" (%.0f, %.0f)", b.spot.x, b.spot.y)
         .. ((b.hint and b.hint ~= "") and (": " .. b.hint) or "")
@@ -1488,11 +1472,8 @@ local function bookRow(b, lib)
     return { key = "book:" .. b.id, icon = BOOK_ICON, title = "Library book: " .. b.name,
              sub = color(GRAY, where .. (away and ("  ·  " .. away) or "") .. (b.enemy and "  ·  enemy territory" or "")),
              right = b.here and color(GREEN, "in this zone") or (b.lo and color(GRAY, ns.LevelRange(b.lo, b.hi))) or nil,
-             more = function()
-                 return { "Click the book to pick it up. That starts a quest to bring it to " .. bring .. ".",
-                          ns.Pins.Directions(b.spot) }
-             end,
-             actions = function() return { ns.Pins.Action(b.spot) } end }
+             pin = true, tip = "Show it on the map. Click the book to pick it up: that starts a quest to bring it to " .. bring .. ".",
+             onClick = function() ns.Pins.Show(b.spot) end }
 end
 
 -- A dungeon's quests you can still do, one line each, for its row's details.
@@ -1683,26 +1664,13 @@ pages.Overview = function()
                      .. ((cv and ("  " .. cv.track)) or (q.needs and color("f0a040", "  (" .. (q.nextStep or ("do " .. q.needs .. " first")) .. ")")) or "")
                      .. (group and color("f0a040", "  ·  " .. group) or ""),
                  sub = (nextLine and (nextLine .. "\n") or "") .. "Reward: " .. table.concat(parts, ", ") .. (where and color(GRAY, "  ·  " .. where) or ""),
-                 -- The reward itself (not the Gear page's pick for that slot).
-                 more = function()
-                     local lines = itemLines(q.items, 2)
-                     if cv then
-                         lines[#lines + 1] = color("ffd100", "The chain:")
-                         for _, l in ipairs(cv.lines) do lines[#lines + 1] = "  " .. l end
-                     end
+                 -- A tap shows it on the map (as every quest row); the reward's
+                 -- icon and tooltip are the row's own.
+                 link = q.items[1] and q.items[1].f and q.items[1].f.link or nil,
+                 pin = true, tip = "Show it on the map",
+                 onClick = function()
                      local sp = spot()
-                     if sp then lines[#lines + 1] = ns.Pins.Directions(sp) end
-                     return lines
-                 end,
-                 actions = function()
-                     local a = {}
-                     local sp = spot()
-                     if sp then a[#a + 1] = ns.Pins.Action(sp) end
-                     local first = q.items[1] and q.items[1].f
-                     if first and first.link then
-                         a[#a + 1] = { label = "Item details", kind = "secondary", onClick = function() showItem(first.link) end }
-                     end
-                     return a
+                     if sp then ns.Pins.Show(sp) elseif q.questID then ns.Pins.TrackQuest(q.questID) end
                  end,
                  right = q.when == "soon" and color(GRAY, "at level " .. (q.req or "?")) or (q.complete and color(GREEN, "ready") or nil) }
     end

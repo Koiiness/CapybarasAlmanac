@@ -105,17 +105,11 @@ q = [r for r in rows if "Heart of Disruption" in str(r.title)]
 check("the quest row is on Overview", len(q) > 0)
 if q:
     r = q[0]
-    more = r.more() if callable(r.more) else r.more
-    lines = [more[i] for i in range(1, len(more)+1)] if more else []
-    print("   details:", lines[:2])
-    check("its details show the reward itself, with why", any("Battle Shoulders" in l and "+8 Strength" in l for l in lines))
-    acts = r.actions() if callable(r.actions) else r.actions
-    labels = [acts[i].label for i in range(1, len(acts)+1)]
-    print("   buttons:", labels)
-    check("'Item details' (not the Gear page)", "Item details" in labels and "Gear details" not in labels)
-    item = [acts[i] for i in range(1, len(acts)+1) if acts[i].label == "Item details"][0]
-    item.onClick()
-    check("it opens the reward's own tooltip", G._SHOWN and "Battle Shoulders" in G._SHOWN)
+    # (No dropdown: the reward is the row's own link, its tooltip on hover,
+    # and a tap shows the quest on the map.)
+    print("   link:", r.link)
+    check("the row is the reward itself (its icon and tooltip)", r.link is not None and "Battle Shoulders" in str(r.link))
+    check("  and a tap shows the quest on the map (the pin)", r.onClick is not None and r.pin == True and r.actions is None)
 d = [r for r in rows if "Razorfen Kraul" in str(r.title)]
 if d:
     r = d[0]
