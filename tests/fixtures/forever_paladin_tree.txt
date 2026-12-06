@@ -1,0 +1,53 @@
+# WoW: Forever's Paladin talent tree as the game reported it (C_Traits, a dev
+# build on the Mac, 2026-12-05). name max row(y) col(x) per tree.
+Holy|Light's Vigil|1|5730|1620
+Holy|Holy Power|5|5130|2220
+Holy|Holy Shock|1|4530|1620
+Holy|Divine Precision|2|3930|1020
+Holy|Divine Favor|1|3330|1020
+Holy|Purifying Power|2|2730|2820
+Holy|Illumination|5|3330|1620
+Holy|Oath of Light|1|3930|2220
+Holy|Healing Light|3|2730|1020
+Holy|Improved Seals|5|2730|2220
+Holy|Spiritual Focus|5|2130|1620
+Holy|Holy Conduit|2|3330|2220
+Holy|Reverence|2|2730|1620
+Holy|Consecrated Ground|2|4530|1020
+Holy|Infusion of Light|2|3930|1620
+Holy|Divine Strength|5|2130|2220
+Holy|Boundless Light|2|4530|2220
+Protection|Divine Intellect|5|2130|5620
+Protection|Templar's Bulwark|1|3330|5020
+Protection|Redoubt|5|2130|6220
+Protection|Reckoning|5|4530|6220
+Protection|Holy Shield|1|4530|5620
+Protection|Toughness|5|3330|6820
+Protection|Sacred Duty|2|2730|6820
+Protection|Improved Hammer of Justice|3|3330|5620
+Protection|Improved Righteous Fury|3|3930|5620
+Protection|Anticipation|5|3930|6220
+Protection|Guardian's Favor|2|2730|5620
+Protection|Precision|3|2730|5020
+Protection|Stoicism|2|4530|5020
+Protection|Shield Specialization|2|3330|6220
+Protection|Shieldsworn|1|5730|5620
+Protection|Swift Judgement|1|3930|5020
+Protection|Iron Creed|3|5130|6220
+Retribution|Unyielding Faith|2|3330|9680
+Retribution|Unsealed Wrath|1|5730|9680
+Retribution|Vengeance|3|4530|10280
+Retribution|Repentance|1|4530|9680
+Retribution|Seal of Command|1|3330|10280
+Retribution|Two-Handed Weapon Specialization|3|3930|10880
+Retribution|Eye for an Eye|2|3930|9080
+Retribution|Pursuit of Justice|2|3330|10880
+Retribution|Sacred Arbiter|1|3930|9680
+Retribution|Sanctified Judgement|3|2730|10280
+Retribution|Vindication|3|3330|9080
+Retribution|Conviction|3|2730|9680
+Retribution|Improved Judgement|2|2730|9080
+Retribution|Benediction|5|2130|10280
+Retribution|Deflection|5|2130|9680
+Retribution|Champion of the Light|5|5130|10280
+Retribution|Turn Evil|2|4530|9080
