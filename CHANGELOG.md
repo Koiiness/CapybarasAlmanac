@@ -16,6 +16,9 @@
 - Chain steps that share a name are numbered: Test of Lore's five quests named "Test of Lore" read "(part 1 of 5)" to "(part 5 of 5)"; they all read "(first part)".
 - Tapping a quest in your log (In progress, Turn in, and a zone's "in your log" rows) opens the map at it, as clicking a quest in WoW's quest log does. It opened into a Show on map button first.
 
+**Map pins everywhere**
+- No more "Show on map" buttons anywhere. Flight paths you haven't learned and your next profession trainer show on the map with one tap and the map pin, like quests. Rows with more to see (dungeons, gear to chase, mats to buy, library books) still open their details, and have a small map pin at the top right that shows the place. A Next up card about a place (turning in finished quests, the gear to chase) has the pin as its button.
+
 **Gear**
 - Armor your class learns later counts as later: a hunter or shaman isn't offered mail before 40 (a level-25 mail vest showed as an upgrade to wear now at level 30). It says "requires level 40" and shows under that level instead.
 
