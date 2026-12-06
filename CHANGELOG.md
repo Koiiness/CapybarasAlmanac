@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Feedback**
+- A note left about the Talents page keeps a snapshot of your talents as the game reports them (each rank, points spent and unspent), and Share notes and errors includes it. A guildmate's "it recommends a talent I already have" can then be checked without their saved file.
+
 **Quests**
 - Tapping a quest in your log (In progress, Turn in, and a zone's "in your log" rows) opens the map at it, as clicking a quest in WoW's quest log does. It opened into a Show on map button first.
 

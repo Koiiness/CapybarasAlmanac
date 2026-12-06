@@ -36,6 +36,8 @@ function SH.Text()
         local n = notes[i]
         noteLines[#noteLines + 1] = string.format("- [%s] %s page, level %s%s: %s", n.t or "?", n.page or "?",
             tostring(n.level or "?"), n.zone and (", " .. n.zone) or "", n.text or "")
+            -- (What the game reported then: the talents, for a Talents note.)
+            .. (n.ctx and ("\n  Game says: " .. n.ctx) or "")
     end
     local errLines = {}
     for i = #errors, math.max(1, #errors - 4), -1 do
