@@ -135,6 +135,7 @@ hb = G._HB
 print("   hillsbrad:", hb and hb.sub)
 check("Hillsbrad: '2 in your log', and it opens", hb is not None and "2 in your log" in str(hb.sub) and hb.children is not None)
 check("  opened: your two quests there", len(G._ROWS) == 2)
+check("  tapping one opens the map at it (no Show on map button)", len(G._ROWS) == 2 and G._ROWS[1].onClick is not None and G._ROWS[1].actions is None)
 errs = ns.db.errors
 check("no errors", not errs or len(errs) == 0, errs and [str(errs[i].msg)[:200] for i in range(1, len(errs) + 1)])
 print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))
