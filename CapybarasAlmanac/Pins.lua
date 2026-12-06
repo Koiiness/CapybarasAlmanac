@@ -133,20 +133,25 @@ function PN.ForQuest(qid, turnIn)
     return s
 end
 
--- A dungeon's entrance.
+-- A dungeon's entrance. A wing ("Scarlet Monastery - Armory") uses its
+-- dungeon's: Forever's list has one "Scarlet Monastery" (tour, 2026-12-06:
+-- its wings were the only dungeon rows with no map pin).
 local function norm(name) return (name or ""):lower():gsub("^the ", ""):gsub("[^%a]", "") end
 function PN.ForDungeon(name)
     local z = zoneDB()
     if not (z and z.GetDungeons and name) then return end
     local ok, dungeons = pcall(z.GetDungeons, z)
     if not ok or type(dungeons) ~= "table" then return end
-    local key = norm(name)
-    for _, d in pairs(dungeons) do
-        if type(d) == "table" and d[1] and norm(d[1]) == key and type(d[4]) == "table" then
-            local e = d[4][1]
-            if e and e[1] and e[2] then return { area = e[1], x = e[2], y = e[3], label = d[1] .. " entrance" } end
+    local function find(key, label)
+        for _, d in pairs(dungeons) do
+            if type(d) == "table" and d[1] and norm(d[1]) == key and type(d[4]) == "table" then
+                local e = d[4][1]
+                if e and e[1] and e[2] then return { area = e[1], x = e[2], y = e[3], label = (label or d[1]) .. " entrance" } end
+            end
         end
     end
+    local whole = name:match("^(.-)%s+%-%s+.+$")
+    return find(norm(name)) or (whole and find(norm(whole), name)) or nil
 end
 
 -- A questing zone: the quest giver with the most quests for you there.

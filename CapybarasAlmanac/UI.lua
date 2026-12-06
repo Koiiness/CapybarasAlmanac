@@ -3092,20 +3092,13 @@ pages.Settings = function()
         { label = "Next 4", active = levels == 4, onClick = reserve(4) },
         { label = "Next 6", active = levels == 6, onClick = reserve(6) },
     })
-    local goal = ns.Gold.Goal()
-    P.Choices("Savings goal:", {
-        { label = "Riding and mount", active = goal ~= nil and goal.default == true, onClick = function() ns.char.goal = nil ns.RenderUI() end },
-        { label = (goal and not goal.default) and (goal.name .. ", " .. M(goal.amount)) or "My own goal...",
-          active = goal ~= nil and not goal.default, onClick = function() StaticPopup_Show("CAPYBARASALMANAC_GOAL") end },
-        { label = "None", active = goal == nil, onClick = function() ns.char.goal = false ns.RenderUI() end },
-    })
     local dual = ns.Gold.WantDualSpec()
     local function setDual(v) return function() ns.char.dualSpecGoal = v ns.RenderUI() end end
     P.Choices("Dual spec (50g at level 40):", {
         { label = "Save for it", active = dual, onClick = setDual(nil) },
         { label = "Don't show it", active = not dual, onClick = setDual(false) },
     })
-    P.Note("Training gold and the savings goal are just for " .. (ns.char.fullName or ns.char.name or "this character") .. ".", GRAY)
+    P.Note("Training gold and what you save for are just for " .. (ns.char.fullName or ns.char.name or "this character") .. ".", GRAY)
     P.Section("Selling", "Selling", 2.5)
     P.Choices("Sell gray items at vendors:", {
         { label = "Automatically", active = onOff("autoSellJunk", false), onClick = set("autoSellJunk", true) },

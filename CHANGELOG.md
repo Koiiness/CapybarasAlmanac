@@ -3,7 +3,7 @@
 ## Unreleased
 
 **Money**
-- The Money page's first tab is one simple page, "Your gold": your safety net (class training now and the next levels, plus repairs), what's yours to spend, then what you're saving for. Each goal says what it costs, where you're at, and what you'll need in all at that level. For example, riding and a mount reads "about 100g", then "At level 40: you'll need ~116g in all (with class training)", then "You have 30g: 86g to go". The goals are riding and a mount (level 40), dual spec (50g at 40; Settings → Gold hides it if you don't want it), riding and a fast mount (level 60) and your own goal. Tap one for the breakdown. Riding prices are the ones you saw at a riding trainer and mount vendor, else about the guides' amounts. Each goes away once you have it.
+- The Money page's first tab is one simple page, "Your gold": your safety net (class training now and the next levels, plus repairs), what's yours to spend, then what you're saving for. Each goal says what it costs, where you're at, and what you'll need in all at that level. For example, riding and a mount reads "about 100g", then "At level 40: you'll need ~116g in all (with class training)", then "You have 30g: 86g to go". The goals are riding and a mount (level 40), dual spec (50g at 40; Settings → Gold hides it if you don't want it), riding and a fast mount (level 60) and your own goal. Tap one for the breakdown. The old Settings → Gold "Savings goal" choice is gone; add your own goal on the Money page. Riding prices are the ones you saw at a riding trainer and mount vendor, else about the guides' amounts. Each goes away once you have it.
 
 **Bags**
 - A hunter's ammo, items that start a quest, pets and mounts are no longer sold to a vendor, and a shaman's totems and a warlock's Soul Shards are kept for their class instead of "keep it or destroy it".
@@ -18,6 +18,7 @@
 
 **Map pins everywhere**
 - No more "Show on map" buttons anywhere. Flight paths you haven't learned and your next profession trainer show on the map with one tap and the map pin, like quests. Rows with more to see (dungeons, gear to chase, mats to buy, library books) still open their details, and have a small map pin at the top right that shows the place. A Next up card about a place (turning in finished quests, the gear to chase) has the pin as its button.
+- Scarlet Monastery's wings (Armory, Graveyard, Library, Cathedral) have a map pin to its entrance, like every other dungeon. They had none: Forever's dungeon list has one Scarlet Monastery.
 
 **Gear**
 - Gear you can buy on the auction house that also drops out in the world says where it drops first, then "or buy" with the price. For example: "Drops: Bloodscalp Shaman in Stranglethorn Vale and others · or buy about 12g". The details name the enemies nearest your level (out in the world before dungeons), how many more, and chests or lockboxes. It used to say only "Auction house".
