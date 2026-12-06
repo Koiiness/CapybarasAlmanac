@@ -537,11 +537,24 @@ function QD.Chain(qid)
     end
     walk(qid, 0)
     local steps, byId = {}, {}
-    local okT, targetName = pcall(L.Quest.name, qid)
+    -- Steps that share a name are numbered: Forever's Test of Lore chain has
+    -- five quests called "Test of Lore" (they all read "(first part)").
+    local names, count = {}, {}
     for i, q in ipairs(order) do
         local okN, name = pcall(L.Quest.name, q)
-        local st = { id = q, name = okN and name or ("quest " .. q) }
-        if q ~= qid and okT and st.name == targetName then st.name = st.name .. " (first part)" end
+        names[i] = okN and name or ("quest " .. q)
+        count[names[i]] = (count[names[i]] or 0) + 1
+    end
+    local seenName = {}
+    for i, q in ipairs(order) do
+        local st = { id = q, name = names[i] }
+        if count[st.name] == 2 then
+            -- (Two: "An Unholy Alliance (first part)", then the quest itself.)
+            if not seenName[st.name] then seenName[st.name] = true st.name = st.name .. " (first part)" end
+        elseif count[st.name] > 2 then
+            seenName[st.name] = (seenName[st.name] or 0) + 1
+            st.name = string.format("%s (part %d of %d)", st.name, seenName[st.name], count[st.name])
+        end
         if completed(q) then st.state = "done"
         elseif inLog(q) then st.state = isComplete(q) and "ready" or "active"
         else
