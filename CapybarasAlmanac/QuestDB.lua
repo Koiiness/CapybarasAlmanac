@@ -656,15 +656,6 @@ function QD.ChainNext(chain)
     return text, spot, spotFor
 end
 
--- One label for a row: the track, how far along, and what to do now.
--- (nil: the quest has no chain before it.)
-function QD.ChainLabel(qid)
-    local ok, chain = ns.Try("QuestDB.Chain", QD.Chain, qid)
-    if not (ok and chain) then return end
-    local nextText = QD.ChainNext(chain)
-    return QD.ChainTrack(chain) .. "  " .. QD.ChainStepText(chain) .. (nextText and (": " .. nextText) or ""), chain
-end
-
 -- The chain as lines for a row's details: each step with its icon.
 local STATE_WORDS = { done = "done", ready = "ready to hand in", active = "in your quest log", next = "pick it up", later = "" }
 function QD.ChainLines(chain)
@@ -1555,14 +1546,6 @@ function QD.PatternSourceText(recipeName)
     if #s.objects > 0 then parts[#parts + 1] = "found in " .. s.objects[1] end
     if #parts == 0 then return end
     return table.concat(parts, "; ") .. (s.favor and " |cffffd100(Merchant's Favor)|r" or "")
-end
-
--- A few quest names from a zone, for the plan.
-function QD.SampleNames(zone, max)
-    local Q = _G.LibQuestieDB.Quest
-    local out = {}
-    for i = 1, math.min(max or 3, #zone.quests) do out[#out + 1] = Q.name(zone.quests[i]) or "?" end
-    return out
 end
 
 -- Quest rewards (for the gear research) and questing zones (for the plan and

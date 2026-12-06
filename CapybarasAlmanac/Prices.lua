@@ -157,12 +157,6 @@ function P.PatternFor(recipeName)
     return id, P.Market(id)
 end
 
-function P.SourceName()
-    if TSM_API then return "TradeSkillMaster" end
-    if Auctionator and Auctionator.API then return "Auctionator" end
-    return "Capybaras' Almanac scans"
-end
-
 ----------------------------------------------------------------------
 -- Recording
 ----------------------------------------------------------------------

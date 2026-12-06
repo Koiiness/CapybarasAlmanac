@@ -135,7 +135,7 @@ end
 
 -- The savings goal: yours if set, else riding and a mount. Uses the prices
 -- Forever charged when you visited a riding trainer and a mount vendor;
--- the Classic price (90g at level 40) until both are known.
+-- until both are known, no amount (it says how to learn them).
 function GO.Goal()
     local g = ns.char and ns.char.goal
     if g == false then return end

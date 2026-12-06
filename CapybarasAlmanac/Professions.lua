@@ -646,26 +646,6 @@ profitable = function(profName)
     return out
 end
 
--- Materials as one readable line: icon, amount and name, green when you
--- have enough, red with what you have when you don't.
-function PR.MatsLine(r)
-    local mats = PR.Mats(r)
-    if #mats == 0 then return "|cff9a9a9amaterials not recorded yet|r" end
-    local have = holdings()
-    local parts = {}
-    for _, m in ipairs(mats) do
-        local name = C.GetItemInfo(m.id)
-        if not name then C.RequestLoad(m.id) end
-        local icon = (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(m.id)) or (GetItemIcon and GetItemIcon(m.id))
-        local h = have[m.id] or 0
-        local text = string.format("%d %s", m.qty, name or "...")
-        if h >= m.qty then text = "|cffd0ffd0" .. text .. "|r"
-        else text = text .. " |cff9a9a9a(have " .. h .. ")|r" end
-        parts[#parts + 1] = (icon and ("|T" .. icon .. ":14:14|t ") or "") .. text
-    end
-    return table.concat(parts, "   ")
-end
-
 -- Short verdict for the right side: text, plus a longer explanation.
 function PR.Verdict(plan)
     local a = plan.result

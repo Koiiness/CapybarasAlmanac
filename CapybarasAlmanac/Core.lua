@@ -270,8 +270,6 @@ function ns.Money(copper)
     return string.format("|cffd39a6a%dc|r", c)
 end
 
-function ns.Color(hex, text) return "|cff" .. hex .. tostring(text) .. "|r" end
-
 -- /ca perf: the addon's biggest time costs since login (also saved for troubleshooting).
 function ns.PerfReport(n)
     local list = {}
