@@ -85,6 +85,8 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `talentrefresh.py` | Talent trees are read again a moment after a talent event, so a point you spend shows even when the game reports the old rank at first |
 | `talentread.py` | Forever's talents as the trait API reports them (one tree split in three) for a Frost mage with Winter's Chill 5/5: read right even when a talent appears twice in the data or its rank fields disagree |
 | `lockbox.py` | Lockboxes never go to the vendor or the AH (Forever's AH won't take a locked box): pick it, or a rogue opens it in the trade window; things to open (clams) say open it |
+| `nevervendor.py` | Items the bag advice must not sell or destroy: a hunter's ammo, quest starters, pets, mounts, a shaman's totems, a warlock's Soul Shards |
+| `buildsvsforever.py` | Every Paladin talent build checked against Forever's real tree (fixtures/forever_paladin_tree.txt, recorded in game): names, max ranks, row order, 51 points |
 | `factionloot.py` | AtlasLoot entries only the other faction can get ("Alliance Only", "(Alliance Quest)", the Deadmines for the Horde) are never suggested |
 | `favorrecipes.py` | Merchant's Favor recipes show the skill and level they need, and are an upgrade only if you could make and wear them soon |
 | `learnbadge.py` | A recipe of yours you haven't learned gets a book badge in your bags and bank: bright if you can learn it now, gray when your skill isn't there yet |

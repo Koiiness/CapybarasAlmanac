@@ -389,6 +389,11 @@ DS.CLASS_REAGENTS = {
     [17038] = { DRUID = "Rebirth" },                                      -- Ironwood Seed
     [17026] = { DRUID = "Gift of the Wild" },                             -- Wild Thornroot
     [17021] = { DRUID = "Gift of the Wild" },                             -- Wild Berries
+    -- Not bought reagents, but just as needed by their class (they said
+    -- "keep it or destroy it", 2026-12-06 sweep).
+    [6265] = { WARLOCK = "Soul Shard spells" },                           -- Soul Shard
+    [5175] = { SHAMAN = "Earth totems" }, [5176] = { SHAMAN = "Fire totems" },   -- Earth, Fire Totem
+    [5177] = { SHAMAN = "Water totems" }, [5178] = { SHAMAN = "Air totems" },    -- Water, Air Totem
 }
 
 -- Your keep list: items you never want suggested for selling (any character).
@@ -646,10 +651,18 @@ evaluate = function(item)
     -- Forever it won't take a locked box (in game, 2026-12-06: "why is it
     -- telling me to vendor a lockbox?", then "AH says I can't put it up").
     if classID == 15 then   -- (Miscellaneous: where lockboxes and clams are)
-        local locked, opens
+        local locked, opens, quest
         for _, line in ipairs((C.TooltipLines(a.link))) do
             if line == "Locked" then locked = true end
             if line:find("Right Click to Open", 1, true) then opens = true end
+            if line:find("This Item Begins a Quest", 1, true) then quest = true end
+        end
+        -- (2026-12-06 sweep: these fell through to "Vendor" or "destroy it".)
+        if quest then return decide("KEEP", "starts a quest: right-click it to read it") end
+        if subclassID == 5 then return decide("KEEP", "a mount: keep it") end
+        if subclassID == 2 then
+            if a.ah and not item.bound and not item.notOwned then return decide("AH", "a companion pet: they sell well on the auction house (or keep it)") end
+            return decide("KEEP", "a companion pet: keep it, or list it on the auction house")
         end
         if not locked and name and (name:find("Lockbox$") or name:find("Junkbox$") or name:find("Locked Chest$")) and not opens then locked = true end
         if locked then
@@ -730,6 +743,12 @@ evaluate = function(item)
     -- A class spell's reagent (Light Feather for a priest's Levitate): keep
     -- it on that class, or mail it to an alt who is one. (In game,
     -- 2026-12-05: the Almanac said to sell a priest's Light Feathers.)
+    -- Ammo: a hunter's arrows or bullets are kept (2026-12-06 sweep: they
+    -- said "Vendor"). Anyone else's can go.
+    if classID == 6 then
+        local holder = owner or ns.char
+        if holder and holder.class == "HUNTER" then return decide("KEEP", "ammo for your ranged weapon") end
+    end
     local cr = DS.CLASS_REAGENTS[id]
     if cr then
         -- (The character holding it: another character's bags are theirs.)

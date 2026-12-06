@@ -3,6 +3,7 @@
 ## Unreleased
 
 **Bags**
+- A hunter's ammo, items that start a quest, pets and mounts are no longer sold to a vendor, and a shaman's totems and a warlock's Soul Shards are kept for their class instead of "keep it or destroy it".
 - Lockboxes never go to the vendor or the auction house (it won't take a locked one on Forever): pick it if you're a rogue, or have a rogue (yours or anyone's) open it through the trade window's "Will not be traded" slot. Things you open (clams, satchels: "Right Click to Open") say to open them.
 
 **Quests**
