@@ -367,6 +367,14 @@ function S.SaveDiagnostics()
     lines[#lines + 1] = "spec: " .. spec.name .. (manual and " (manual)" or "") .. ", " .. tostring(how)
     ns.db.diag = ns.db.diag or {}
     ns.db.diag.talents = { t = date("%Y-%m-%d %H:%M"), lines = lines }
+    -- One tree per class too, kept across logins: the tests check our builds
+    -- against Forever's real trees (tests/fixtures/forever_<class>_tree.txt),
+    -- so logging in once on each class collects them all.
+    local class = ns.char and ns.char.class
+    if class and talents and talents.trees and #talents.trees > 0 then
+        ns.db.diag.talentTrees = ns.db.diag.talentTrees or {}
+        ns.db.diag.talentTrees[class] = { t = date("%Y-%m-%d %H:%M"), level = UnitLevel("player"), lines = lines }
+    end
     return lines
 end
 
