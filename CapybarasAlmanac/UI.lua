@@ -2939,7 +2939,8 @@ pages.Money = function()
         local GO = ns.Gold
         local spendable = GO.Spendable()
         local level = UnitLevel("player")
-        local ICON = { lvl40 = "Interface\\Icons\\Ability_Mount_RidingHorse", lvl60 = "Interface\\Icons\\Ability_Mount_NightmareHorse", own = ICONS.Money }
+        local ICON = { lvl40 = "Interface\\Icons\\Ability_Mount_RidingHorse", lvl60 = "Interface\\Icons\\Ability_Mount_NightmareHorse",
+                       dualSpec = ICONS.Talents, own = ICONS.Money }
         P.SubHeader("Saving for")
         for _, g in ipairs(GO.Milestones()) do
             local pct = g.amount > 0 and math.min(100, math.floor(spendable / g.amount * 100)) or 100
@@ -2957,10 +2958,10 @@ pages.Money = function()
             end
             local whatText = #what > 0 and (what[1]:sub(1, 1):upper() .. what[1]:sub(2)
                 .. (#what > 1 and (", " .. table.concat(what, ", ", 2)) or "")) or nil
+            if g.key == "dualSpec" then whatText = level >= g.level and "From your class trainer" or ("At level " .. g.level .. ", from your class trainer") end
             P.Row({ key = g.parts and ("ms:" .. g.key) or nil, icon = ICON[g.key] or ICONS.Money,
-                    title = g.name .. ((g.level and g.level <= level) and color(GRAY, "  (you're past it)") or ""),
-                    sub = (whatText and color(GRAY, whatText .. "  ·  ") or "") .. progress
-                        .. (g.extra and color(GRAY, "  ·  dual spec +" .. M(g.extra) .. " if you want it") or ""),
+                    title = g.name .. ((g.parts and g.level and g.level <= level) and color(GRAY, "  (you're past it)") or ""),
+                    sub = (whatText and color(GRAY, whatText .. "  ·  ") or "") .. progress,
                     right = (g.about and color(GRAY, "about ") or "") .. M(g.amount),
                     moreTable = tbl,
                     onClick = g.own and function() StaticPopup_Show("CAPYBARASALMANAC_GOAL") end or nil })
@@ -3096,6 +3097,12 @@ pages.Settings = function()
         { label = (goal and not goal.default) and (goal.name .. ", " .. M(goal.amount)) or "My own goal...",
           active = goal ~= nil and not goal.default, onClick = function() StaticPopup_Show("CAPYBARASALMANAC_GOAL") end },
         { label = "None", active = goal == nil, onClick = function() ns.char.goal = false ns.RenderUI() end },
+    })
+    local dual = ns.Gold.WantDualSpec()
+    local function setDual(v) return function() ns.char.dualSpecGoal = v ns.RenderUI() end end
+    P.Choices("Dual spec (50g at level 40):", {
+        { label = "Save for it", active = dual, onClick = setDual(nil) },
+        { label = "Don't show it", active = not dual, onClick = setDual(false) },
     })
     P.Note("Training gold and the savings goal are just for " .. (ns.char.fullName or ns.char.name or "this character") .. ".", GRAY)
     P.Section("Selling", "Selling", 2.5)
