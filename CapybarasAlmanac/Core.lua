@@ -597,11 +597,35 @@ function ns:AddNote(text)
     if text == "" then return false end
     ns.db.notes = ns.db.notes or {}
     local page = (ns.NotePage and ns.NotePage()) or (ns.CurrentPage and ns.CurrentPage()) or nil
+    -- What the game reported for that page, so the author can see it (a
+    -- guildmate can't send their saved file). Talents: each talent's rank.
+    local okC, ctx = false, nil
+    if ns.NoteContext then okC, ctx = pcall(ns.NoteContext, page) end
     table.insert(ns.db.notes, { t = date("%Y-%m-%d %H:%M"), char = ns.CharLabel(ns.char, ns:CharKey()), level = UnitLevel("player"),
-                                page = page, zone = GetZoneText and GetZoneText() or nil, text = text:sub(1, 2000) })
+                                page = page, zone = GetZoneText and GetZoneText() or nil, text = text:sub(1, 2000),
+                                ctx = okC and type(ctx) == "string" and ctx ~= "" and ctx:sub(1, 700) or nil })
     ns.TrimNotes()
     return true
 end
+-- A note's snapshot of what the game reported for its page (nil: nothing
+-- for that page). Talents: "Frost 26 (0 unspent): Winter's Chill 5/5, ...".
+function ns.NoteContext(page)
+    if page ~= "Talents" then return end
+    local t = ns.C.GetTalentTrees and ns.C.GetTalentTrees()
+    if not (t and t.trees) then return "the game reported no talent trees" end
+    local parts = {}
+    for _, tr in ipairs(t.trees) do
+        if (tr.points or 0) > 0 then
+            local ranked = {}
+            for _, tl in ipairs(tr.talents or {}) do
+                if (tl.rank or 0) > 0 then ranked[#ranked + 1] = tl.name .. " " .. tl.rank .. "/" .. (tl.max or "?") end
+            end
+            parts[#parts + 1] = (tr.name or "?") .. " " .. tr.points .. ": " .. table.concat(ranked, ", ")
+        end
+    end
+    return (t.unspent and (t.unspent .. " unspent; ") or "") .. (#parts > 0 and table.concat(parts, "; ") or "no points spent")
+end
+
 -- At most MAX_NOTES notes are kept (the oldest go first).
 ns.MAX_NOTES = 200
 function ns.TrimNotes()
