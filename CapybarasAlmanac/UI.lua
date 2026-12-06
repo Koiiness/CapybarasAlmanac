@@ -2886,7 +2886,7 @@ pages.Money = function()
         local money = GetMoney()
         local reserve, parts = GO.Reserve()
         local spendable = GO.Spendable()
-        P.Section("Safety", "Safety net", 0)
+        P.Section("Safety", "Your gold", 0)
         P.Tip("safety", "Your safety net keeps gold for what every character needs: new spells from your class trainer, and repairs. Gold above it is yours to spend on fun.")
         do
             local note
@@ -2932,24 +2932,37 @@ pages.Money = function()
         end
     end
 
-    -- Goals: what you're saving for, apart from the safety net (2026-12-06:
-    -- "that goal shouldn't be your safety net, those are different"). Only
-    -- gold above the safety net counts toward them.
-    if P.Section("Goals", "Goals", 0.5) then
+    -- Saving for: the big milestones and your own goal, on the same page as
+    -- the safety net (2026-12-06: "a simpler combined page"). Only gold above
+    -- the safety net counts toward them.
+    do
         local GO = ns.Gold
         local spendable = GO.Spendable()
         local level = UnitLevel("player")
-        local GOAL_ICON = { riding40 = "Interface\\Icons\\Ability_Mount_RidingHorse", riding60 = "Interface\\Icons\\Ability_Mount_NightmareHorse",
-                            dualSpec = ICONS.Talents, own = ICONS.Money }
-        local goals = GO.Goals()
-        for _, g in ipairs(goals) do
+        local ICON = { lvl40 = "Interface\\Icons\\Ability_Mount_RidingHorse", lvl60 = "Interface\\Icons\\Ability_Mount_NightmareHorse", own = ICONS.Money }
+        P.SubHeader("Saving for")
+        for _, g in ipairs(GO.Milestones()) do
             local pct = g.amount > 0 and math.min(100, math.floor(spendable / g.amount * 100)) or 100
-            local when = (g.level and g.level > level) and ("at level " .. g.level .. "  ·  ") or ""
             local progress = spendable >= g.amount and color(GREEN, "You can afford it")
                 or (pct .. "% there: " .. M(g.amount - spendable) .. " to go")
-            P.Row({ icon = GOAL_ICON[g.key] or ICONS.Money, title = g.name,
-                    sub = color(GRAY, when) .. progress .. (g.about and color(GRAY, "  ·  price from guides until you see it at a trainer") or ""),
+            local what, tbl = {}, nil
+            if g.parts then
+                local rows = {}
+                for _, p in ipairs(g.parts) do
+                    if p.counted and p.short then what[#what + 1] = p.short end
+                    rows[#rows + 1] = { p.label, color(GRAY, p.note or ""), p.counted and M(p.amount) or color(GRAY, M(p.amount)) }
+                end
+                tbl = { header = { "For level " .. g.level, "", "Cost" }, rows = rows,
+                        note = g.about and "Riding prices are the guides' until you see them at a riding trainer and mount vendor." or nil }
+            end
+            local whatText = #what > 0 and (what[1]:sub(1, 1):upper() .. what[1]:sub(2)
+                .. (#what > 1 and (", " .. table.concat(what, ", ", 2)) or "")) or nil
+            P.Row({ key = g.parts and ("ms:" .. g.key) or nil, icon = ICON[g.key] or ICONS.Money,
+                    title = g.name .. ((g.level and g.level <= level) and color(GRAY, "  (you're past it)") or ""),
+                    sub = (whatText and color(GRAY, whatText .. "  ·  ") or "") .. progress
+                        .. (g.extra and color(GRAY, "  ·  dual spec +" .. M(g.extra) .. " if you want it") or ""),
                     right = (g.about and color(GRAY, "about ") or "") .. M(g.amount),
+                    moreTable = tbl,
                     onClick = g.own and function() StaticPopup_Show("CAPYBARASALMANAC_GOAL") end or nil })
         end
         if not (ns.char and type(ns.char.goal) == "table") then
