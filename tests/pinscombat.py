@@ -39,5 +39,18 @@ check("a waypoint you set in combat stays yours", G._WP.uiMapID == 1413)
 T.fire("PLAYER_REGEN_DISABLED")
 check("  and isn't lifted next combat (not ours)", G._WP is not None and G._WP.uiMapID == 1413)
 T.fire("PLAYER_REGEN_ENABLED")
+# Tapping the same quest again re-pins it, but its directions print once
+# (2026-12-06: "if you click the same thing many times it will just keep
+# pinning"); another spot prints its own.
+L.eval('function(ns) _SAID = 0 local p = ns.Print ns.Print = function(self, ...) _SAID = _SAID + 1 return p(self, ...) end end')(ns)
+spot = 'function(ns, x) ns.Pins.Show({ area = 400, x = x, y = 50, label = "Test" }) end'
+L.eval(spot)(ns, 47); L.eval(spot)(ns, 47); L.eval(spot)(ns, 47)
+check("the same spot three times: its directions printed once", G._SAID == 1, G._SAID)
+check("  and it's still pinned", G._WP is not None)
+L.eval(spot)(ns, 60)
+check("another spot: printed", G._SAID == 2, G._SAID)
+T.advance(61)
+L.eval(spot)(ns, 60)
+check("the same spot a minute later: printed again", G._SAID == 3, G._SAID)
 check("no errors", not ns.db.errors or len(ns.db.errors) == 0)
 print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))

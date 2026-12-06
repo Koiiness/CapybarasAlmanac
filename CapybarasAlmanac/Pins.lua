@@ -563,6 +563,7 @@ end)
 ----------------------------------------------------------------------
 -- Pins the spot, opens the map there, and prints the directions.
 local showAfterCombat
+local lastSaid   -- (the spot whose directions were last printed, and when)
 function PN.Show(spot)
     if not spot then ns:Print("couldn't find that place on the map.") return false end
     -- Map waypoints and the map itself wait until combat ends (setting them
@@ -588,8 +589,14 @@ function PN.Show(spot)
         current = { map = map, x = spot.x / 100, y = spot.y / 100, label = spot.label }
         pinned = true
     end
-    local dir = PN.Directions(spot)
-    ns:Print((spot.label and (spot.label .. ": ") or "") .. (dir or "") .. (pinned and " Pinned on your map." or ""))
+    -- The directions line once per spot: tapping the same quest again re-pins
+    -- it and opens the map, without the same line in chat each time.
+    local say = string.format("%s|%s|%s|%s", tostring(spot.area), tostring(spot.x), tostring(spot.y), tostring(spot.label))
+    if not (lastSaid and lastSaid.key == say and GetTime() - lastSaid.t < 60) then
+        local dir = PN.Directions(spot)
+        ns:Print((spot.label and (spot.label .. ": ") or "") .. (dir or "") .. (pinned and " Pinned on your map." or ""))
+    end
+    lastSaid = { key = say, t = GetTime() }
     if map and not InCombatLockdown() then
         if OpenWorldMap then pcall(OpenWorldMap, map)
         elseif WorldMapFrame and ShowUIPanel then ShowUIPanel(WorldMapFrame) WorldMapFrame:SetMapID(map) end
