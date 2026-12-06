@@ -9,6 +9,7 @@
 - Tapping a quest in your log (In progress, Turn in, and a zone's "in your log" rows) opens the map at it, as clicking a quest in WoW's quest log does. It opened into a Show on map button first.
 
 **Talents**
+- A talent you have is no longer suggested again. A guildmate's mage with Winter's Chill was told to take "ranks 2-5": the game's data can list a talent twice, or its rank fields can disagree, and the Almanac took the lower rank. It now takes the highest.
 - A talent point you spend shows on the Talents page (and in the talent tree's advice) right away. The game can report the old rank for a moment after you apply, and that stale read stayed until a reload; the trees are now read again a moment later.
 
 **Dungeons**
