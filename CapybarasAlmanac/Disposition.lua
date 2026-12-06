@@ -640,6 +640,33 @@ evaluate = function(item)
         local crate = ns.Crates.FillsHeldCrate(name)
         if crate then return decide("KEEP", "fills your " .. crate) end
     end
+    -- Lockboxes and things you open (clams, satchels): never the vendor.
+    -- Locked: a rogue picks it for free loot; yours, a rogue of yours, the
+    -- auction house (rogues buy them to train Lockpicking), or ask one.
+    -- (In game, 2026-12-06: "why is it telling me to vendor a lockbox?")
+    if classID == 15 then   -- (Miscellaneous: where lockboxes and clams are)
+        local locked, opens
+        for _, line in ipairs((C.TooltipLines(a.link))) do
+            if line == "Locked" then locked = true end
+            if line:find("Right Click to Open", 1, true) then opens = true end
+        end
+        if not locked and name and (name:find("Lockbox$") or name:find("Junkbox$") or name:find("Locked Chest$")) and not opens then locked = true end
+        if locked then
+            a.lockbox = true
+            local holder = owner or ns.char
+            if holder and holder.class == "ROGUE" then return decide("KEEP", "a lockbox: pick its lock (Pick Lock), then open it") end
+            if not item.bound and not item.notOwned then
+                for key, ch in pairs(ns.db.chars or {}) do
+                    if ch ~= holder and ch.class == "ROGUE" then
+                        return decide("KEEP", "a lockbox: mail it to " .. ns.CharLabel(ch, key) .. " to pick")
+                    end
+                end
+                if a.ah then return decide("AH", "a lockbox: rogues buy these on the auction house to train Lockpicking") end
+            end
+            return decide("KEEP", "a lockbox: ask a rogue to open it (free loot inside)")
+        end
+        if opens and not item.notOwned then return decide("KEEP", "open it: right-click it in your bags") end
+    end
     if quality == 0 then return decide("VENDOR", "junk") end
     -- Bags: bigger than one you're carrying (or a free bag slot)? Equip it.
     -- Otherwise an unbound bag usually sells for more on the auction house.
