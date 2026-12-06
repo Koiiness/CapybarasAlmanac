@@ -3,7 +3,7 @@
 ## Unreleased
 
 **Money**
-- The Money page's first tab is one simple page, "Your gold": your safety net (class training now and the next levels, plus repairs), what's yours to spend, then what you're saving for. Level 40 adds up class training at 40, riding and a mount. Dual spec (50g at 40) is its own goal; Settings → Gold turns it off if you don't want it. Level 60 adds training at 60, riding and the fast mount. Then comes your own goal. Each shows how far along you are; tap a level for the breakdown. Training already in your safety net isn't counted twice, and only gold above the safety net counts toward these. Riding prices are the ones you saw at a riding trainer and mount vendor, else about the guides' amounts. A level goes away once you have its riding (and dual spec).
+- The Money page's first tab is one simple page, "Your gold": your safety net (class training now and the next levels, plus repairs), what's yours to spend, then what you're saving for. Each goal says what it costs, where you're at, and what you'll need in all at that level. For example, riding and a mount reads "about 100g", then "At level 40: you'll need ~116g in all (with class training)", then "You have 30g: 86g to go". The goals are riding and a mount (level 40), dual spec (50g at 40; Settings → Gold hides it if you don't want it), riding and a fast mount (level 60) and your own goal. Tap one for the breakdown. Riding prices are the ones you saw at a riding trainer and mount vendor, else about the guides' amounts. Each goes away once you have it.
 
 **Bags**
 - A hunter's ammo, items that start a quest, pets and mounts are no longer sold to a vendor, and a shaman's totems and a warlock's Soul Shards are kept for their class instead of "keep it or destroy it".
