@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Bags**
+- Lockboxes never go to the vendor: pick it if you're a rogue, mail it to your rogue, list it on the auction house (rogues buy them to train Lockpicking), or ask a rogue to open it. Things you open (clams, satchels: "Right Click to Open") say to open them.
+
 **Quests**
 - Tapping a quest in your log (In progress, Turn in, and a zone's "in your log" rows) opens the map at it, as clicking a quest in WoW's quest log does. It opened into a Show on map button first.
 
