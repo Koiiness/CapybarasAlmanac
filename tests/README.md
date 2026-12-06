@@ -88,6 +88,7 @@ function luacheck doesn't know, add it to `read_globals` there.
 | `gearusable.py` | What a class can wear and when: armor types learned later (a hunter's mail at 40) count as later, weapons and shields by class |
 | `nevervendor.py` | Items the bag advice must not sell or destroy: a hunter's ammo, quest starters, pets, mounts, a shaman's totems, a warlock's Soul Shards |
 | `buildsvsforever.py` | Every Paladin talent build checked against Forever's real tree (fixtures/forever_paladin_tree.txt, recorded in game): names, max ranks, row order, 51 points |
+| `realquests.py` | Quest chains on Forever's real QuestieDB data (fixtures/forever_quests.json, rebuilt by fixtures/make_forever_quests.py): Test of Lore's 8 steps and their names, Hearts of Zeal, Heart of Disruption |
 | `factionloot.py` | AtlasLoot entries only the other faction can get ("Alliance Only", "(Alliance Quest)", the Deadmines for the Horde) are never suggested |
 | `favorrecipes.py` | Merchant's Favor recipes show the skill and level they need, and are an upgrade only if you could make and wear them soon |
 | `learnbadge.py` | A recipe of yours you haven't learned gets a book badge in your bags and bank: bright if you can learn it now, gray when your skill isn't there yet |
