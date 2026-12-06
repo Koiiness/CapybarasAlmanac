@@ -2895,25 +2895,32 @@ pages.Money = function()
                         right = M(p.amount), moreTable = tbl })
             end
         end
-        local goal = GO.Goal()
-        if goal and goal.unknown then
-            local missing = {}
-            if not goal.haveRiding then missing[#missing + 1] = "a riding trainer" end
-            if not goal.haveMount then missing[#missing + 1] = "a mount vendor" end
-            P.Note(color(GRAY, "Saving for riding and a mount: visit " .. table.concat(missing, " and ")
-                .. " (any character) so I can show Forever's real price."))
-        elseif goal then
-            local rate, eta = GO.Rate(), GO.TimeTo(goal.amount)
-            local msg
-            if money >= goal.amount then msg = "You can afford it now."
-            elseif eta then msg = string.format("At this session's pace (%s per hour), about %s of play.", M(rate), ns.Duration(eta))
-            else msg = "Play a little longer this session for an estimate of how long it'll take." end
-            if goal.default and goal.forever then
-                msg = msg .. string.format("  Forever prices you saw: riding %s, mount %s.", M(goal.riding), M(goal.mount))
-            end
-            y = y + 8
-            P.Meter({ label = "Saving for: " .. goal.name, value = money, max = goal.amount, money = true, note = msg, doneText = "Ready" })
+    end
+
+    -- Goals: what you're saving for, apart from the safety net (2026-12-06:
+    -- "that goal shouldn't be your safety net, those are different"). Only
+    -- gold above the safety net counts toward them.
+    if P.Section("Goals", "Goals", 0.5) then
+        local GO = ns.Gold
+        local spendable = GO.Spendable()
+        local level = UnitLevel("player")
+        local GOAL_ICON = { riding40 = "Interface\\Icons\\Ability_Mount_RidingHorse", riding60 = "Interface\\Icons\\Ability_Mount_NightmareHorse",
+                            dualSpec = ICONS.Talents, own = ICONS.Money }
+        local goals = GO.Goals()
+        for _, g in ipairs(goals) do
+            local pct = g.amount > 0 and math.min(100, math.floor(spendable / g.amount * 100)) or 100
+            local when = (g.level and g.level > level) and ("at level " .. g.level .. "  ·  ") or ""
+            local progress = spendable >= g.amount and color(GREEN, "You can afford it")
+                or (pct .. "% there: " .. M(g.amount - spendable) .. " to go")
+            P.Row({ icon = GOAL_ICON[g.key] or ICONS.Money, title = g.name,
+                    sub = color(GRAY, when) .. progress .. (g.about and color(GRAY, "  ·  price from guides until you see it at a trainer") or ""),
+                    right = (g.about and color(GRAY, "about ") or "") .. M(g.amount),
+                    onClick = g.own and function() StaticPopup_Show("CAPYBARASALMANAC_GOAL") end or nil })
         end
+        if not (ns.char and type(ns.char.goal) == "table") then
+            P.Row({ icon = ICONS.Money, title = color(GRAY, "Add your own goal..."), onClick = function() StaticPopup_Show("CAPYBARASALMANAC_GOAL") end })
+        end
+        P.Note(color(GRAY, "Only gold above your safety net counts toward these."))
     end
 
     -- Cash in: what each character could sell.

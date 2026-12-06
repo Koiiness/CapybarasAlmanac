@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Money**
+- A Goals tab on the Money page, apart from the safety net: riding and a mount at 40, dual spec (50g at 40), riding at 60, and your own goal, each with how far along you are. Only gold above your safety net counts toward them, and each goes away once you have it. Riding prices are the ones you saw at a riding trainer and mount vendor, else about the guides' amounts. The goal used to sit inside the Safety net section, or only as a gray note, and your own goal was easy to miss.
+
 **Bags**
 - A hunter's ammo, items that start a quest, pets and mounts are no longer sold to a vendor, and a shaman's totems and a warlock's Soul Shards are kept for their class instead of "keep it or destroy it".
 - Lockboxes never go to the vendor or the auction house (it won't take a locked one on Forever): pick it if you're a rogue, or have a rogue (yours or anyone's) open it through the trade window's "Will not be traded" slot. Things you open (clams, satchels: "Right Click to Open") say to open them.
