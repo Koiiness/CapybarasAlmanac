@@ -641,9 +641,10 @@ evaluate = function(item)
         if crate then return decide("KEEP", "fills your " .. crate) end
     end
     -- Lockboxes and things you open (clams, satchels): never the vendor.
-    -- Locked: a rogue picks it for free loot; yours, a rogue of yours, the
-    -- auction house (rogues buy them to train Lockpicking), or ask one.
-    -- (In game, 2026-12-06: "why is it telling me to vendor a lockbox?")
+    -- Locked: a rogue picks it for free loot, through the trade window's
+    -- "Will not be traded" slot (it stays yours). Not the auction house: on
+    -- Forever it won't take a locked box (in game, 2026-12-06: "why is it
+    -- telling me to vendor a lockbox?", then "AH says I can't put it up").
     if classID == 15 then   -- (Miscellaneous: where lockboxes and clams are)
         local locked, opens
         for _, line in ipairs((C.TooltipLines(a.link))) do
@@ -655,15 +656,16 @@ evaluate = function(item)
             a.lockbox = true
             local holder = owner or ns.char
             if holder and holder.class == "ROGUE" then return decide("KEEP", "a lockbox: pick its lock (Pick Lock), then open it") end
-            if not item.bound and not item.notOwned then
-                for key, ch in pairs(ns.db.chars or {}) do
-                    if ch ~= holder and ch.class == "ROGUE" then
-                        return decide("KEEP", "a lockbox: mail it to " .. ns.CharLabel(ch, key) .. " to pick")
-                    end
+            -- (Not mailed: players got Economy Holds after mailing lockboxes,
+            -- Nov 2026. And whoever opens it gets the loot, since Forever's
+            -- Nov 22 hotfix: the rogue picks it, you open it.)
+            local how = "in the trade window's \"Will not be traded\" slot, then open it yourself (the loot goes to whoever opens it)"
+            for key, ch in pairs(ns.db.chars or {}) do
+                if ch ~= holder and ch.class == "ROGUE" then
+                    return decide("KEEP", "a lockbox: your rogue " .. ns.CharLabel(ch, key) .. " can pick it, or any rogue " .. how)
                 end
-                if a.ah then return decide("AH", "a lockbox: rogues buy these on the auction house to train Lockpicking") end
             end
-            return decide("KEEP", "a lockbox: ask a rogue to open it (free loot inside)")
+            return decide("KEEP", "a lockbox: ask a rogue to open it " .. how)
         end
         if opens and not item.notOwned then return decide("KEEP", "open it: right-click it in your bags") end
     end
