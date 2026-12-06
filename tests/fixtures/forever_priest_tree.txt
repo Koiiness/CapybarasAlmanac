@@ -1,0 +1,54 @@
+# WoW: Forever's Priest talent tree as the game reported it (C_Traits, a dev
+# build on the Mac, 2026-12-06). tree|name|max|row(y)|col(x). (Holy Specialization
+# is in the data twice, placed outside the trees; the game shows no such talent.)
+Discipline|Penance|1|4530|1620
+Discipline|Renewed Hope|5|4530|2220
+Discipline|Power Infusion|1|5730|1620
+Discipline|Mental Strength|5|2730|2220
+Discipline|Improved Mana Burn|2|3930|1620
+Discipline|Soul Warding|1|3930|2220
+Discipline|Divine Aegis|3|5130|2220
+Discipline|Improved Inner Fire|3|3930|1020
+Discipline|Mental Agility|3|3330|1020
+Discipline|Meditation|3|3330|2820
+Discipline|Inner Focus|1|3330|1620
+Discipline|Martyrdom|2|2730|2820
+Discipline|Improved Power Word: Shield|3|3330|2220
+Discipline|Silent Resolve|3|2730|1020
+Discipline|Twin Disciplines|5|2130|2220
+Discipline|Wand Specialization|2|2130|1620
+Discipline|Holy Precision|3|2730|1620
+Discipline|Power in Light|5|2130|1020
+Holy|Prayer of Mending|1|5730|5620
+Holy|Spiritual Healing|3|5130|6220
+Holy|Spiritual Guidance|5|4530|6220
+Holy|Spirit of Redemption|1|4530|5620
+Holy|Litany of Light|2|4530|5020
+Holy|Holy Binding|1|3930|6820
+Holy|Searing Light|2|3930|6220
+Holy|Improved Healing|3|3930|5620
+Holy|Holy Reach|2|3930|5020
+Holy|Inspiration|3|3330|6820
+Holy|Blessed Recovery|3|3330|5620
+Holy|Holy Nova|1|3330|5020
+Holy|Divine Fury|5|2730|6220
+Holy|Spell Warding|5|2730|5620
+Holy|Improved Renew|3|2130|5620
+Holy|Twilight Focus|3|2130|5020
+Shadow|Shadowform|1|5730|9680
+Shadow|Darkness|5|5130|10280
+Shadow|Devouring Contagion|2|4530|10280
+Shadow|Vampiric Embrace|1|3930|9680
+Shadow|Shadow Weaving|3|3930|10280
+Shadow|Dark Inspiration|5|3930|9080
+Shadow|Silence|1|4530|9080
+Shadow|Improved Mind Flay|2|3330|10880
+Shadow|Mind Flay|1|3330|10280
+Shadow|Improved Psychic Scream|2|3330|9680
+Shadow|Shadow Reach|2|2730|10880
+Shadow|Improved Shadow Word: Pain|2|2730|10280
+Shadow|Improved Mind Blast|5|2730|9080
+Shadow|Blackout|5|2130|9680
+Shadow|Spirit Tap|5|2130|10280
+Shadow|Shadow Focus|5|2130|9080
+Shadow|Early Demise|2|5130|9080

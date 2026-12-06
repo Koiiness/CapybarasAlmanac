@@ -850,7 +850,7 @@ D.ForeverBuilds = {
                 order = "Twin Disciplines:5,Mental Strength:5,Improved Power Word: Shield:3,Inner Focus:1,Meditation:1,"
                 .. "Soul Warding:1,Meditation:2,Mental Agility:2,Penance:1,Renewed Hope:5,Divine Aegis:3,"
                 .. "Mental Agility:1,Power Infusion:1,Improved Renew:3,Twilight Focus:2,Divine Fury:5,Holy Nova:1,"
-                .. "Inspiration:3,Holy Specialization:1,Improved Healing:3,Silent Resolve:2",
+                .. "Inspiration:3,Spell Warding:1,Improved Healing:3,Silent Resolve:2",
                 notes = {
                     ["Twin Disciplines"] = "Stronger instant spells, like Renew and SW: Pain",
                     ["Improved Power Word: Shield"] = "Bigger shield on the tank",
@@ -870,8 +870,8 @@ D.ForeverBuilds = {
             solo = {
                 name = "Holy",
                 summary = "Smite and Holy Nova caster that barely drinks: Spirit Tap first, faster Smite, Prayer of Mending.",
-                order = "Spirit Tap:5,Twilight Focus:3,Holy Specialization:2,Divine Fury:5,Holy Nova:1,"
-                .. "Blessed Recovery:3,Holy Specialization:1,Searing Light:2,Holy Specialization:2,Holy Reach:1,"
+                order = "Spirit Tap:5,Twilight Focus:3,Improved Renew:2,Divine Fury:5,Holy Nova:1,"
+                .. "Blessed Recovery:3,Spell Warding:1,Searing Light:2,Spell Warding:2,Holy Reach:1,"
                 .. "Spiritual Guidance:5,Spiritual Healing:3,Spirit of Redemption:1,Holy Reach:1,"
                 .. "Prayer of Mending:1,Power in Light:5,Wand Specialization:2,Twin Disciplines:3,Mental Agility:3,"
                 .. "Improved Healing:2",
@@ -891,10 +891,10 @@ D.ForeverBuilds = {
             group = {
                 name = "Holy",
                 summary = "Big, efficient group healer: faster heals, Holy Nova, Inspiration and Prayer of Mending at 40.",
-                order = "Improved Renew:3,Holy Specialization:2,Divine Fury:5,Holy Nova:1,Inspiration:3,"
-                .. "Holy Specialization:1,Improved Healing:3,Holy Binding:1,Twilight Focus:1,Spirit of Redemption:1,"
+                order = "Improved Renew:3,Twilight Focus:2,Divine Fury:5,Holy Nova:1,Inspiration:3,"
+                .. "Spell Warding:1,Improved Healing:3,Holy Binding:1,Twilight Focus:1,Spirit of Redemption:1,"
                 .. "Spiritual Guidance:5,Spiritual Healing:3,Litany of Light:1,Prayer of Mending:1,"
-                .. "Litany of Light:1,Holy Specialization:2,Twin Disciplines:5,Mental Strength:5,Meditation:3,"
+                .. "Litany of Light:1,Spell Warding:2,Twin Disciplines:5,Mental Strength:5,Meditation:3,"
                 .. "Inner Focus:1,Improved Power Word: Shield:3",
                 notes = {
                     ["Improved Renew"] = "Stronger Renew from level 10",
@@ -1663,7 +1663,7 @@ D.TalentWhy = {
         ["Holy Binding"] = "Flash Heal on others heals you too",
         ["Holy Nova"] = "New ability: hurt nearby enemies, heal nearby allies",
         ["Holy Reach"] = "Smite reaches farther; group heals cover more",
-        ["Holy Specialization"] = "Holy spells land more critical hits",
+        ["Spell Warding"] = "Less damage from spells",
         ["Improved Healing"] = "Your heals cost less mana: less drinking",
         ["Improved Inner Fire"] = "Inner Fire gives more armor and lasts longer",
         ["Improved Mind Blast"] = "Mind Blast is ready more often",
