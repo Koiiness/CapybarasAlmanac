@@ -1337,7 +1337,16 @@ local function zoneQuestRows(z)
             rows[#rows + 1] = { title = color(GRAY, "and " .. (#kept - 12) .. " more in " .. z.name) }
             break
         end
-        rows[#rows + 1] = questStartRow(info, { key = "zq:" .. info.id })
+        -- A tap shows it on the map, with the map pin, like the quests in
+        -- your log (2026-12-06: "get rid of the drop down for quests in
+        -- zones too"). Its chain track and next step stay on the row.
+        local r = questStartRow(info, { key = "zq:" .. info.id })
+        r.more, r.actions, r.pin, r.tip = nil, nil, true, "Show it on the map"
+        r.onClick = function()
+            local sp = not info.inLog and ns.Pins.ForQuest(info.id) or nil
+            if sp then ns.Pins.Show(sp) else ns.Pins.TrackQuest(info.id) end
+        end
+        rows[#rows + 1] = r
     end
     return rows
 end
