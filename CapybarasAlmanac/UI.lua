@@ -2932,44 +2932,45 @@ pages.Money = function()
         end
     end
 
-    -- Saving for: the big milestones and your own goal, on the same page as
-    -- the safety net (2026-12-06: "a simpler combined page"). Only gold above
-    -- the safety net counts toward them.
+    -- Saving for: what it costs, where you're at, and what you'll need at
+    -- that level in all (2026-12-06). "Where you're at" is your gold on
+    -- this character: the safety net covers training now, and the training
+    -- at that level is in the "in all".
     do
         local GO = ns.Gold
-        local spendable = GO.Spendable()
+        local money = GetMoney()
         local level = UnitLevel("player")
         local ICON = { lvl40 = "Interface\\Icons\\Ability_Mount_RidingHorse", lvl60 = "Interface\\Icons\\Ability_Mount_NightmareHorse",
                        dualSpec = ICONS.Talents, own = ICONS.Money }
         P.SubHeader("Saving for")
         for _, g in ipairs(GO.Milestones()) do
-            local pct = g.amount > 0 and math.min(100, math.floor(spendable / g.amount * 100)) or 100
-            local progress = spendable >= g.amount and color(GREEN, "You can afford it")
-                or (pct .. "% there: " .. M(g.amount - spendable) .. " to go")
-            local what, tbl = {}, nil
-            if g.parts then
+            local when
+            if g.key == "dualSpec" then
+                when = level >= g.level and "From your class trainer" or ("At level " .. g.level .. ", from your class trainer")
+            elseif g.level and level < g.level then
+                when = "At level " .. g.level .. (g.training and (": you'll need " .. (g.about and "~" or "") .. M(g.total) .. " in all (with class training)") or "")
+            elseif g.level then
+                when = "Ready to learn now"
+            end
+            local have = money >= g.total and color(GREEN, "You have enough")
+                or ("You have " .. M(money) .. ": " .. M(g.total - money) .. " to go")
+            local tbl
+            if g.parts and #g.parts > 1 then
                 local rows = {}
-                for _, p in ipairs(g.parts) do
-                    if p.counted and p.short then what[#what + 1] = p.short end
-                    rows[#rows + 1] = { p.label, color(GRAY, p.note or ""), p.counted and M(p.amount) or color(GRAY, M(p.amount)) }
-                end
-                tbl = { header = { "For level " .. g.level, "", "Cost" }, rows = rows,
+                for _, p in ipairs(g.parts) do rows[#rows + 1] = { p.label, color(GRAY, p.note or ""), M(p.amount) } end
+                rows[#rows + 1] = { "In all", "", M(g.total) }
+                tbl = { header = { g.name, "", "Cost" }, rows = rows,
                         note = g.about and "Riding prices are the guides' until you see them at a riding trainer and mount vendor." or nil }
             end
-            local whatText = #what > 0 and (what[1]:sub(1, 1):upper() .. what[1]:sub(2)
-                .. (#what > 1 and (", " .. table.concat(what, ", ", 2)) or "")) or nil
-            if g.key == "dualSpec" then whatText = level >= g.level and "From your class trainer" or ("At level " .. g.level .. ", from your class trainer") end
-            P.Row({ key = g.parts and ("ms:" .. g.key) or nil, icon = ICON[g.key] or ICONS.Money,
-                    title = g.name .. ((g.parts and g.level and g.level <= level) and color(GRAY, "  (you're past it)") or ""),
-                    sub = (whatText and color(GRAY, whatText .. "  ·  ") or "") .. progress,
-                    right = (g.about and color(GRAY, "about ") or "") .. M(g.amount),
+            P.Row({ key = tbl and ("ms:" .. g.key) or nil, icon = ICON[g.key] or ICONS.Money, title = g.name,
+                    sub = when and color(GRAY, when) or nil, sub2 = have,
+                    right = (g.about and color(GRAY, "about ") or "") .. M(g.cost),
                     moreTable = tbl,
                     onClick = g.own and function() StaticPopup_Show("CAPYBARASALMANAC_GOAL") end or nil })
         end
         if not (ns.char and type(ns.char.goal) == "table") then
             P.Row({ icon = ICONS.Money, title = color(GRAY, "Add your own goal..."), onClick = function() StaticPopup_Show("CAPYBARASALMANAC_GOAL") end })
         end
-        P.Note(color(GRAY, "Only gold above your safety net counts toward these."))
     end
 
     -- Cash in: what each character could sell.
