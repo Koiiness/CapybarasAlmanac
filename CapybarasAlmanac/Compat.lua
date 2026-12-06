@@ -246,6 +246,11 @@ local function traitTalents()
     local config = C_Traits.GetConfigInfo(configID)
     if not (config and config.treeIDs and #config.treeIDs > 0) then return end
     local trees, byKey, unspent = {}, {}, 0
+    -- (One entry per talent name: the game's data can hold the same talent
+    -- twice; the one with the most ranks is yours. A guildmate's Winter's
+    -- Chill 5/5 read as 1/5, 2026-12-06.)
+    local byName = {}
+    C.talentQuirks = {}
     for _, treeID in ipairs(config.treeIDs) do
         for _, nodeID in ipairs(C_Traits.GetTreeNodes(treeID) or {}) do
             local node = C_Traits.GetNodeInfo(configID, nodeID)
@@ -266,11 +271,32 @@ local function traitTalents()
                         byKey[key] = tree
                         trees[#trees + 1] = tree
                     end
-                    local rank = node.ranksPurchased or node.currentRank or 0
-                    tree.points = tree.points + rank
+                    -- The most of the game's rank fields: ranks bought, ranks
+                    -- you have (bought and granted), and ranks in effect can
+                    -- differ; any of them means you have it.
+                    local rank = math.max(node.ranksPurchased or 0, node.currentRank or 0, node.activeRank or 0)
                     local icon = def.spellID and C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(def.spellID)
-                    tree.talents[#tree.talents + 1] = { name = name, rank = rank, max = node.maxRanks or 1, icon = icon,
-                                                        tier = node.posY or 0, col = node.posX or 0, available = node.isAvailable }
+                    local had = byName[name]
+                    -- (Developer builds: which of these quirks Forever's data has.)
+                    if ns.dev then
+                        local q = C.talentQuirks
+                        if had then q[#q + 1] = "twice: " .. name .. " " .. had.rank .. "/" .. rank end
+                        if (node.ranksPurchased or 0) ~= (node.currentRank or 0) or (node.activeRank and node.activeRank ~= (node.currentRank or 0)) then
+                            q[#q + 1] = string.format("ranks differ: %s bought %s current %s active %s", name,
+                                tostring(node.ranksPurchased), tostring(node.currentRank), tostring(node.activeRank))
+                        end
+                    end
+                    if had then
+                        if rank > had.rank then
+                            had.rank, had.tier, had.col, had.available = rank, node.posY or had.tier, node.posX or had.col, node.isAvailable
+                        end
+                        had.max = math.max(had.max, node.maxRanks or 1)
+                    else
+                        local t = { name = name, rank = rank, max = node.maxRanks or 1, icon = icon,
+                                    tier = node.posY or 0, col = node.posX or 0, available = node.isAvailable }
+                        byName[name] = t
+                        tree.talents[#tree.talents + 1] = t
+                    end
                 end
             end
         end
@@ -281,6 +307,12 @@ local function traitTalents()
         end
     end
     if #trees == 0 then return end
+    if ns.dev and ns.db then ns.db.diag = ns.db.diag or {} ns.db.diag.talentQuirks = { t = date("%H:%M:%S"), list = C.talentQuirks } end
+    -- Points per tree from the talents kept (one entry per name).
+    for _, t in ipairs(trees) do
+        t.points = 0
+        for _, tl in ipairs(t.talents) do t.points = t.points + tl.rank end
+    end
     if #trees == 1 then
         local ok, parts = pcall(splitTree, trees[1])
         if ok and parts then trees = parts
