@@ -37,7 +37,7 @@ end)
 -- mount vendor sells.
 function GO.RecordRiding(name, cost, level, npc, zone)
     if not cost or cost <= 0 then return end
-    -- Every riding skill too, by name (the one at 60 for the Goals tab).
+    -- Every riding skill too, by name (the one at 60 for the level 60 milestone).
     ns.db.ridingRanks = ns.db.ridingRanks or {}
     ns.db.ridingRanks[name] = { cost = cost, level = level, t = time() }
     local cur = ns.db.ridingPrice
@@ -63,7 +63,7 @@ ns:On("MERCHANT_SHOW", function()
                         name, price = info and info.name, info and info.price
                     end
                     -- A mount for level 60 (the fast one) is kept apart: the
-                    -- Goals tab's riding at 60.
+                    -- level 60 milestone.
                     local req = link and select(5, ns.C.GetItemInfo(link)) or 0
                     local field = (req or 0) >= 60 and "epicMountPrice" or "mountPrice"
                     local cur = ns.db[field]
@@ -168,14 +168,21 @@ function GO.Goal()
              haveRiding = riding ~= nil, haveMount = mount ~= nil }
 end
 
--- Goals to save for, apart from your safety net (they never count in it,
--- and only gold above it counts toward them). Until you have them: riding
--- and a mount (level 40), dual spec (level 40), riding at 60, and your own
--- goal. Riding: Forever's prices as you saw them at a riding trainer and
--- mount vendor; until then about what Forever's guides say (Nov 2026: ~100g
--- at 40, ~1000g at 60), marked "about". Dual spec ("Secondary Talents"): 50g
--- at level 40 from your class trainer (Forever's price, Wowhead, 2026-11-11).
--- Returns a list of { key, name, level, amount, about, own }, by level.
+-- What to save for, apart from your safety net (it never counts in it, and
+-- only gold above it counts toward these): the big milestones at even levels
+-- and your own goal (2026-12-06: "cost of training + the riding training +
+-- mount + dual spec if you want it").
+--   Level 40: class training at 40, riding and a mount; dual spec
+--   ("Secondary Talents", Forever's 50g at 40 from your class trainer,
+--   Wowhead 2026-11-11) on top, if you want it.
+--   Level 60: class training at 60, riding at 60 and the fast mount.
+-- Training already in your safety net (or past) isn't counted again. Riding:
+-- Forever's prices as you saw them at a riding trainer and mount vendor;
+-- until then about what Forever's guides say (Nov 2026: ~100g at 40, ~1000g
+-- at 60), marked "about". A milestone goes once you have its riding (and
+-- dual spec, for 40).
+-- Returns a list of { key, name, level, amount, about, parts, extra, own },
+-- by level. parts: { label, amount, note, counted }; extra: dual spec.
 local GUIDE = { riding40 = 1000000, riding60 = 10000000 }
 local DUAL_SPEC = { cost = 500000, level = 40 }
 local function ridingRank()
@@ -199,29 +206,65 @@ local function rankAt(level)
     if not best and old and old.level == level then best = old end
     return best
 end
-function GO.Goals()
+local function trainingAt(level, out)
+    local mine = UnitLevel("player")
+    if mine >= level then return end   -- learned already (or in "now")
+    local total, _, known = ns.Training.Upcoming(level, level)
+    if not total or total <= 0 then return end
+    local covered = level <= mine + lookahead()
+    out.parts[#out.parts + 1] = { label = "Class training at level " .. level, amount = total,
+                                  note = covered and "in your safety net" or (known and "" or "estimate"), counted = not covered, short = "training" }
+    if not covered then out.amount = out.amount + total end
+end
+function GO.Milestones()
     local out = {}
     local riding = ridingRank()
-    if riding < 75 then
-        local train, mount = rankAt(40), ns.db.mountPrice
-        local known = train and mount
-        out[#out + 1] = { key = "riding40", name = "Riding and a mount", level = 40,
-                          amount = known and (train.cost + mount.cost) or GUIDE.riding40, about = not known }
-    end
     local groups = (GetNumTalentGroups and GetNumTalentGroups()) or (GetNumSpecGroups and GetNumSpecGroups()) or 1
-    if (groups or 1) < 2 then
-        out[#out + 1] = { key = "dualSpec", name = "Dual spec", level = DUAL_SPEC.level, amount = DUAL_SPEC.cost }
+    local wantDual = (groups or 1) < 2
+    if riding < 75 or wantDual then
+        local m = { key = "lvl40", name = "Level 40", level = 40, amount = 0, parts = {} }
+        trainingAt(40, m)
+        if riding < 75 then
+            local train, mount = rankAt(40), ns.db.mountPrice
+            if train and mount then
+                m.parts[#m.parts + 1] = { label = "Riding (" .. train.name .. ")", amount = train.cost, note = "", counted = true, short = "riding" }
+                m.parts[#m.parts + 1] = { label = "A mount (" .. (mount.name or "cheapest") .. ")", amount = mount.cost, note = "", counted = true, short = "a mount" }
+                m.amount = m.amount + train.cost + mount.cost
+            else
+                m.parts[#m.parts + 1] = { label = "Riding and a mount", amount = GUIDE.riding40, note = "guide price", counted = true, short = "riding and a mount" }
+                m.amount = m.amount + GUIDE.riding40
+                m.about = true
+            end
+        end
+        if wantDual then
+            m.extra = DUAL_SPEC.cost
+            m.parts[#m.parts + 1] = { label = "Dual spec", amount = DUAL_SPEC.cost, note = "if you want it", counted = false }
+        end
+        out[#out + 1] = m
     end
     if riding < 150 then
+        local m = { key = "lvl60", name = "Level 60", level = 60, amount = 0, parts = {} }
+        trainingAt(60, m)
         local train, mount = rankAt(60), ns.db.epicMountPrice
-        out[#out + 1] = { key = "riding60", name = "Riding at 60", level = 60,
-                          amount = train and (train.cost + (mount and mount.cost or 0)) or GUIDE.riding60, about = train == nil }
+        if train then
+            m.parts[#m.parts + 1] = { label = "Riding (" .. train.name .. ")", amount = train.cost, note = "", counted = true, short = "riding" }
+            m.amount = m.amount + train.cost
+            if mount then
+                m.parts[#m.parts + 1] = { label = "A fast mount (" .. (mount.name or "cheapest") .. ")", amount = mount.cost, note = "", counted = true, short = "a fast mount" }
+                m.amount = m.amount + mount.cost
+            end
+        else
+            m.parts[#m.parts + 1] = { label = "Riding and a fast mount", amount = GUIDE.riding60, note = "guide price", counted = true, short = "riding and a fast mount" }
+            m.amount = m.amount + GUIDE.riding60
+            m.about = true
+        end
+        out[#out + 1] = m
     end
     local g = ns.char and ns.char.goal
     if type(g) == "table" and g.amount then
         out[#out + 1] = { key = "own", name = g.name or "Your goal", amount = g.amount, own = true }
     end
-    table.sort(out, function(a, b) return (a.level or 0) < (b.level or 0) end)
+    table.sort(out, function(a, b) return (a.level or 99) < (b.level or 99) end)
     return out
 end
 
