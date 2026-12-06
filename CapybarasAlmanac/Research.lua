@@ -986,6 +986,7 @@ function R.WhereFor(itemID)
     -- Not in the lists (not among a slot's best few): its sources in the index.
     if not any and index then
         local _, link, _, _, reqLevel = C.GetItemInfo(itemID)
+        if link then reqLevel = ns.Gear.UseLevel(link) end   -- (armor your class learns later counts as later)
         local cmp = link and ns.Gear.Compare(link)
         for _, slots in pairs(index) do
             local e = slots[itemID]
@@ -1133,6 +1134,7 @@ local function forSlot(idx, slot, perKind)
     for itemID, e in pairs(idx[slot] or {}) do
         breathe()
         local _, link, _, _, reqLevel = C.GetItemInfo(itemID)
+        if link then reqLevel = ns.Gear.UseLevel(link) end   -- (armor your class learns later counts as later)
         if not link then wantLoad(itemID) end   -- (placed by its slot; details still loading)
         if link and (reqLevel or 0) <= level + b.ahead then
             local cmp = ns.Gear.Compare(link)
@@ -1662,6 +1664,7 @@ function R.WantedHere(instance)
                     for _, src in ipairs(e.sources) do
                         if src.kind == "dungeon" and here(src.instance) then
                             local _, link, _, _, reqLevel = C.GetItemInfo(itemID)
+                            if link then reqLevel = ns.Gear.UseLevel(link) end   -- (armor your class learns later counts as later)
                             local cmp = link and ns.Gear.Compare(link)
                             if R.Worth(itemID, link, reqLevel, cmp) then
                                 seen[itemID] = true
@@ -1776,7 +1779,7 @@ function R.NextLevel()
     -- Gear already in your bags that unlocks at the next level, then other finds.
     local seen = {}
     for _, u in ipairs(ns.Gear.BagUpgrades()) do
-        local req = select(5, C.GetItemInfo(u.link)) or 0
+        local req = ns.Gear.UseLevel(u.link)
         local id = C.ItemID(u.link)
         if req == nextL and not seen[id] then seen[id] = true out.items[#out.items + 1] = u.link end
     end

@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # player build (--nodev: without Dev.lua, the way CurseForge ships it), so
 # code that only works with the testing tools can't slip through.
 NAMES = ["savetest", "alttest", "libtest", "questextras", "questchain", "test2", "test3", "test4",
-         "trainers", "outside_player", "nodata", "docktest", "reporttest", "gearempty", "flighttest", "patterntest", "trainnow", "rewardrows", "visibletab", "questrows_login", "matsources", "crafthow", "trainerfilters", "steadyresearch", "npchints", "trytest", "makeroom", "deodds", "patternskill", "sizebutton", "dungeonloot", "zonepins", "noteinsettings", "classreagents", "factionloot", "favorrecipes", "learnbadge", "recipesnovendor", "priceswing", "pinscombat", "talentrefresh", "talentread", "lockbox", "nevervendor", "buildsvsforever"]
+         "trainers", "outside_player", "nodata", "docktest", "reporttest", "gearempty", "flighttest", "patterntest", "trainnow", "rewardrows", "visibletab", "questrows_login", "matsources", "crafthow", "trainerfilters", "steadyresearch", "npchints", "trytest", "makeroom", "deodds", "patternskill", "sizebutton", "dungeonloot", "zonepins", "noteinsettings", "classreagents", "factionloot", "favorrecipes", "learnbadge", "recipesnovendor", "priceswing", "pinscombat", "talentrefresh", "talentread", "lockbox", "gearusable", "nevervendor", "buildsvsforever"]
 SUITES = [(n, []) for n in NAMES] + [(n, ["--nodev"]) for n in NAMES]
 
 PASS_RE = re.compile(r"^PASS (\d+) / (\d+)\s*$")

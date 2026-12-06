@@ -844,9 +844,24 @@ function G.OffArmorType(link)
     if subclassID < floor then return armorName(subclassID), armorName(best) end
 end
 
+-- The level you can wear an item at: its own required level, or the level
+-- your class learns its armor type (a hunter's mail at 40), whichever is
+-- later. (2026-12-06 sweep: a hunter at 30 was offered a level-25 mail vest.)
+function G.UseLevel(link)
+    local _, _, _, _, reqLevel, _, _, _, equipLoc, _, _, classID, subclassID = C.GetItemInfo(link)
+    reqLevel = reqLevel or 0
+    if classID == 4 and subclassID and subclassID >= 1 and subclassID <= 4 and equipLoc ~= "INVTYPE_CLOAK"
+        and not knows(PROF_ARMOR[subclassID]) then
+        local class = ns.char and ns.char.class or select(2, UnitClass("player"))
+        local learn = D.ArmorBest[class] and D.ArmorBest[class][subclassID]
+        if learn and learn > reqLevel then return learn end
+    end
+    return reqLevel
+end
+
 -- Returns usable (bool), reason (string or nil), levelRequired
 function G.CanUse(link)
-    local _, _, _, _, reqLevel, _, _, _, equipLoc, _, _, classID, subclassID = C.GetItemInfo(link)
+    local _, _, _, _, _, _, _, _, equipLoc, _, _, classID, subclassID = C.GetItemInfo(link)
     if not equipLoc or equipLoc == "" then return false, "not equippable" end
     local class = ns.char and ns.char.class or select(2, UnitClass("player"))
     local level = UnitLevel("player")
@@ -863,7 +878,8 @@ function G.CanUse(link)
         and not (class == "WARRIOR" or class == "PALADIN" or class == "SHAMAN") then
         return false, "your class can't use shields"
     end
-    if reqLevel and reqLevel > level then return true, "requires level " .. reqLevel, reqLevel end
+    local useAt = G.UseLevel(link)
+    if useAt > level then return true, "requires level " .. useAt, useAt end
     return true
 end
 

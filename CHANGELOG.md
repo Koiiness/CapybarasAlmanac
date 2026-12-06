@@ -9,6 +9,9 @@
 **Quests**
 - Tapping a quest in your log (In progress, Turn in, and a zone's "in your log" rows) opens the map at it, as clicking a quest in WoW's quest log does. It opened into a Show on map button first.
 
+**Gear**
+- Armor your class learns later counts as later: a hunter or shaman isn't offered mail before 40 (a level-25 mail vest showed as an upgrade to wear now at level 30). It says "requires level 40" and shows under that level instead.
+
 **Talents**
 - A talent you have is no longer suggested again. A guildmate's mage with Winter's Chill was told to take "ranks 2-5": the game's data can list a talent twice, or its rank fields can disagree, and the Almanac took the lower rank. It now takes the highest.
 - A talent point you spend shows on the Talents page (and in the talent tree's advice) right away. The game can report the old rank for a moment after you apply, and that stale read stayed until a reload; the trees are now read again a moment later.
