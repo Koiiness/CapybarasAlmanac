@@ -297,7 +297,7 @@ local function paintSlots()
     wipe(slotBest)
     local ok, ups = ns.Try("Gear.BagUpgrades", ns.Gear.BagUpgrades)
     for _, u in ipairs(ok and ups or {}) do
-        local req = select(5, ns.C.GetItemInfo(u.link)) or 0
+        local req = ns.Gear.UseLevel(u.link)
         if u.cmp and u.cmp.slot and req <= UnitLevel("player") and not slotUpgrade[u.cmp.slot] then slotUpgrade[u.cmp.slot] = u end
     end
     for _, n in ipairs(SLOT_BUTTONS) do
