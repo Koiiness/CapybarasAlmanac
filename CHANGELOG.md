@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Talents**
+- A talent point you spend shows on the Talents page (and in the talent tree's advice) right away. The game can report the old rank for a moment after you apply, and that stale read stayed until a reload; the trees are now read again a moment later.
+
 **Dungeons**
 - A dungeon's quests are found again when AtlasLoot's dungeon list arrives while the zone scan is running. The scan kept the game's shorter list, and Scarlet Monastery and Razorfen Kraul lost their quests ("no quests left for your level").
 

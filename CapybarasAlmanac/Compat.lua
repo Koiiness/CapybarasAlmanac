@@ -391,8 +391,29 @@ end
 -- Talent trees are cached: reading Forever's 53-node tree takes four API
 -- calls per node. Cleared when talents change.
 local talentCache
-for _, ev in ipairs({ "TRAIT_CONFIG_UPDATED", "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "PLAYER_LEVEL_UP", "ACTIVE_PLAYER_SPECIALIZATION_CHANGED" }) do
-    ns:On(ev, function() talentCache = nil end)
+-- Every event that can mean a talent changed. The game can still report the
+-- old ranks for a moment after them (in game, 2026-12-06: a point spent and
+-- applied didn't show), so the trees are read again a little later too, and
+-- TALENTS_READ tells the pages.
+C.TalentEvents = { "TRAIT_CONFIG_UPDATED", "TRAIT_NODE_CHANGED", "TRAIT_TREE_CURRENCY_INFO_UPDATED",
+    "TRAIT_CONFIG_LIST_UPDATED", "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "PLAYER_LEVEL_UP",
+    "ACTIVE_PLAYER_SPECIALIZATION_CHANGED", "PLAYER_SPECIALIZATION_CHANGED" }
+for _, ev in ipairs(C.TalentEvents) do
+    ns:On(ev, function()
+        talentCache = nil
+        -- (Developer builds: which of these this client sends, newest first.)
+        if ns.dev and ns.db then
+            ns.db.diag = ns.db.diag or {}
+            local l = ns.db.diag.talentEvents or {}
+            table.insert(l, 1, date("%H:%M:%S") .. " " .. ev)
+            for i = #l, 16, -1 do l[i] = nil end
+            ns.db.diag.talentEvents = l
+        end
+        ns:Debounce("talents-recheck", 1.5, function()
+            talentCache = nil
+            ns:Fire("TALENTS_READ")
+        end)
+    end)
 end
 function C.GetTalentTrees()
     -- Not cached while empty: talent data can arrive a moment after login.
