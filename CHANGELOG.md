@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0-beta.6
 
 **Money**
 - The Money page's first tab is one simple page, "Your gold": your safety net (class training now and the next levels, plus repairs), what's yours to spend, then what you're saving for. Each goal says what it costs, where you're at, and what you'll need in all at that level. For example, riding and a mount reads "about 100g", then "At level 40: you'll need ~116g in all (with class training)", then "You have 30g: 86g to go". The goals are riding and a mount (level 40), dual spec (50g at 40; Settings → Gold hides it if you don't want it), riding and a fast mount (level 60) and your own goal. Tap one for the breakdown. The old Settings → Gold "Savings goal" choice is gone; add your own goal on the Money page. Riding prices are the ones you saw at a riding trainer and mount vendor, else about the guides' amounts. Each goes away once you have it.
@@ -13,7 +13,7 @@
 - Every quest row works the same way now: one tap shows it on the map, with the map pin, no dropdown. That's Worth doing, Coming up, the Overview's quests, a zone's quests and library books. A quest reward is the row's own icon and tooltip; a chain's later rewards are named in its tooltip.
 - A zone's quests (Zones tab, and a zone opened on the Overview) also show on the map with one tap and the map pin, instead of opening into a Show on map button. Their chain track and next step stay on the row.
 - Quest rows that open the map on a tap show a small map pin instead of the arrow other rows use to open or expand. Tapping the same quest again re-pins it without printing its directions in chat again (for a minute).
-- Chain steps that share a name are numbered: Test of Lore's five quests named "Test of Lore" read "(part 1 of 5)" to "(part 5 of 5)"; they all read "(first part)".
+- Chain steps that share a name are numbered: Test of Lore's five quests named "Test of Lore" read "(part 1 of 5)" to "(part 5 of 5)". Before, they all read "(first part)".
 - Tapping a quest in your log (In progress, Turn in, and a zone's "in your log" rows) opens the map at it, as clicking a quest in WoW's quest log does. It opened into a Show on map button first.
 
 **Map pins everywhere**
