@@ -69,18 +69,18 @@ check("the safety net is on it", any("Safety net" in m for m in meters), meters)
 check("  with class training and repairs", find(rows, "Class training") and find(rows, "Repairs"))
 need40 = train40 + 1000000
 r40 = find(rows, "Riding and a mount")
-check("riding and a mount: its own price on the right, about 100g", len(r40) == 1 and r40[0]["right"] == "about 100g", r40)
+check("riding and a mount: its own price on the right, ~100g", len(r40) == 1 and r40[0]["right"] == "~100g", r40)
 if r40:
     r = r40[0]
     print("   riding 40:", r["sub"], "/", r["sub2"], r["table"])
-    check("  at level 40, what you'll need in all, with class training", "level 40" in r["sub"].lower() and M(need40) in r["sub"] and "in all" in r["sub"] and "training" in r["sub"], r["sub"])
+    check("  at level 40, what you'll need in all (class training in its breakdown)", "level 40" in r["sub"].lower() and M(need40) in r["sub"] and "in all" in r["sub"], r["sub"])
     check("  where you're at: your gold, and what's left to go", "You have 30g" in r["sub2"] and M(need40 - 300000) + " to go" in r["sub2"], r["sub2"])
     check("  tap: the breakdown (riding and mount, training at 40)", part(r, "Riding") and part(r, "training at level 40") and M(train40) in part(r, "training")[0][2], r["table"])
 ds = find(rows, "Dual spec")
 check("dual spec: its own row, Forever's 50g (not 'about')", len(ds) == 1 and ds[0]["right"] == "50g" and "level 40" in ds[0]["sub"].lower(), ds)
 check("  You have 30g: 20g to go", ds and "You have 30g" in ds[0]["sub2"] and "20g to go" in ds[0]["sub2"], ds and ds[0]["sub2"])
 r60 = find(rows, "Riding and a fast mount")
-check("riding and a fast mount: about 1000g, at 60 with training", len(r60) == 1 and r60[0]["right"] == "about 1000g"
+check("riding and a fast mount: ~1000g, at 60 with training", len(r60) == 1 and r60[0]["right"] == "~1000g"
       and "level 60" in r60[0]["sub"].lower() and M(train60 + 10000000) in r60[0]["sub"], r60)
 titles = [r["title"] for r in rows]
 check("  in order: riding at 40, dual spec, riding at 60", r40 and ds and r60 and titles.index(r40[0]["title"]) < titles.index(ds[0]["title"]) < titles.index(r60[0]["title"]))

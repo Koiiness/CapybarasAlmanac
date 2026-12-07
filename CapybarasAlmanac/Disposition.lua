@@ -768,7 +768,8 @@ evaluate = function(item)
         end
     end
     local alt = ns.Professions.AltReagentOf and ns.Professions.AltReagentOf(id)
-    if alt then return decide("KEEP", "your other character " .. alt .. " uses it: mail it to them") end
+    -- (Short: "mail to Peaches Inacastle". Audit, 2026-12-06.)
+    if alt then return decide("KEEP", "mail to " .. alt:gsub(" %(.-%)$", "") .. ": they use it") end
 
     -- Mage comprehension scrolls (Forever: "Scroll: STHENIC LUNATE" style,
     -- the word in capitals). Mages use them; a vendor pays almost nothing.

@@ -143,7 +143,7 @@ for d in drawn:
     if "ibrary" in d or "Hand in" in d: print("   row:", d[:220])
 check("Quests, Library: books handed in", any("1 of 3 library books handed in" in d and "9 more for Friend of the Library (a neck)" in d for d in drawn))
 check("Quests: hand in the one you carry to Owen Thadd in Undercity", any(d.startswith("Hand in Nar'thalas Almanac") and "Owen Thadd in Undercity" in d for d in drawn))
-check("Quests: where the next one lies", any("Library book: Goaz Scrolls" in d and "Wetlands (34, 48)" in d for d in drawn))
+check("Quests: where the next one lies", any(d.startswith("Goaz Scrolls ||") and "Wetlands (34, 48)" in d for d in drawn))
 L.execute("_DRAWN = {}")
 ns.OpenPage(ns, "Overview"); T.advance(0.3)
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
