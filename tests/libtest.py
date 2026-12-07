@@ -131,7 +131,7 @@ L.execute("""
 _DRAWN = {}
 local P = _NS.PageKit
 local row = P.Row
-P.Row = function(o, ...) if type(o) == "table" then _DRAWN[#_DRAWN + 1] = tostring(o.title) .. " || " .. tostring(o.sub) end return row(o, ...) end
+P.Row = function(o, ...) if type(o) == "table" then _DRAWN[#_DRAWN + 1] = tostring(o.title) .. " || " .. tostring(o.sub) .. (o.sub2 and (" || " .. tostring(o.sub2)) or "") end return row(o, ...) end
 """)
 ns.OpenPage(ns, "Quests"); T.advance(0.3)
 L.execute("_NS.SetPageSection('Quests', 'Worth') _NS.RenderUI()")
@@ -201,7 +201,7 @@ L.execute("""
 _DRAWN = {}
 local P = _NS.PageKit
 local row = P.Row
-P.Row = function(o, ...) if type(o) == 'table' then _DRAWN[#_DRAWN + 1] = tostring(o.title) .. ' || ' .. tostring(o.sub) end return row(o, ...) end
+P.Row = function(o, ...) if type(o) == 'table' then _DRAWN[#_DRAWN + 1] = tostring(o.title) .. ' || ' .. tostring(o.sub) .. (o.sub2 and (' || ' .. tostring(o.sub2)) or '') end return row(o, ...) end
 """)
 ns.OpenPage(ns, "Quests"); T.advance(0.3)
 L.execute("_DRAWN = {} _NS.SetPageSection('Quests', 'Library') _NS.RenderUI()")
