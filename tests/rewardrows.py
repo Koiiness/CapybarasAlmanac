@@ -117,7 +117,7 @@ if d:
     lines = [more[i] for i in range(1, len(more)+1)]
     acts = r.actions()
     labels = [acts[i].label for i in range(1, len(acts)+1)]
-    check("dungeon row: its upgrades listed, and the Gear page button says so", any("Thornweaver Drape" in l for l in lines) and "All upgrades (Gear page)" in labels)
+    check("dungeon row: its upgrades listed, and a Gear button", any("Thornweaver Drape" in l for l in lines) and "Gear" in labels)
 else:
     check("dungeon row on Overview", False)
 # Worth doing: a quest whose chain starts with a step you're too low for

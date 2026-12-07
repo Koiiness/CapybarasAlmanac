@@ -198,6 +198,24 @@ drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 rk = [d for d in drawn if d.startswith("Run Razorfen Kraul")]
 print("   ", rk[:1])
 check("a dungeon suggested now says how many quests to pick up", rk and "2 quests to pick up" in rk[0])
+# Its buttons: Gear, and Quests (its quests on the Quests page, its row opened).
+L.execute("""
+_RK = nil
+local P = _NS.PageKit
+local row = P.Row
+P.Row = function(o, ...) if type(o) == "table" and tostring(o.title):find("^Run Razorfen Kraul") then _RK = o end return row(o, ...) end
+_NS.RenderUI()
+P.Row = row
+""")
+rko = G._RK
+acts = rko.actions() if rko is not None and rko.actions is not None else None
+labels = [str(acts[i].label) for i in range(1, len(acts) + 1)] if acts is not None else []
+print("    buttons:", labels)
+check("  its buttons say Quests (2), not just gear", "Quests (2)" in labels and not any("page" in l for l in labels))
+if "Quests (2)" in labels:
+    acts[labels.index("Quests (2)") + 1].onClick()
+    T.advance(0.3)
+    check("  (the dungeon's row is open there)", ns.PageKit.IsRowOpen("Quests", "wd:Razorfen Kraul"))
 # Scarlet Monastery: QuestieDB files its quests under the dungeon's own
 # name; the research knows its wings. A zone that's the end of a dungeon's
 # name isn't one ("Wetlands", "Excavation Site: Wetlands").

@@ -1791,8 +1791,19 @@ pages.Overview = function()
                      return lines
                  end,
                  pinAt = ns.Pins.ForDungeon(d.name),
-                 actions = d.items and function()
-                     return { { label = "All upgrades (Gear page)", kind = "secondary", onClick = go("Gear", "Chase") } }
+                 -- Its upgrades (Gear page) and its quests (Quests page, the
+                 -- dungeon's row opened): "it says show gear, but doesn't say
+                 -- show quests", 2026-12-06.
+                 actions = (d.items or #qList > 0) and function()
+                     local a = {}
+                     if d.items then a[#a + 1] = { label = "Gear", kind = "secondary", onClick = go("Gear", "Chase") } end
+                     if #qList > 0 then
+                         a[#a + 1] = { label = "Quests (" .. #qList .. ")", kind = "secondary", onClick = function()
+                             P.SetRowOpen("Quests", "wd:" .. d.name, true)
+                             go("Quests", "Worth")()
+                         end }
+                     end
+                     return a
                  end or nil }
     end
 
