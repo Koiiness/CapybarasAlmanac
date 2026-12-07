@@ -4,7 +4,7 @@
 
 **Overview**
 - Less text: each row is a title and one short line, and the rest is a tap away. Dungeons show their top two upgrades, level and quest count on one line, with drop rates and the level an item needs moved into the row's details; "bring a group" is gone. A quest shows its best reward, or its next step when there's one to do first. Class training names two spells and counts the rest. Next up, repairs, weapon training and the setup steps are a few words each.
-- A dungeon with quests to pick up has a Quests button beside Gear. It opens the Quests page with that dungeon's quests showing (Hearts of Zeal for Scarlet Monastery, for one). The gear button is just "Gear" now.
+- A dungeon with quests to pick up has a Quests button beside Gear. It opens the Quests page's Dungeons tab with that dungeon's quests showing (Hearts of Zeal for Scarlet Monastery, for one). The gear button is just "Gear" now.
 
 **Gear**
 - What to chase is now called Upgrades, and the tab for gear already in your bags is In your bags.
@@ -12,7 +12,7 @@
 - The top upgrade (on the Gear page and beside the Character window) and the Overview's "Upgrade in your bags" card show the item on hover, with the game's compare to what you wear and why it's better. Tap to pin it.
 
 **Quests**
-- The Zones tab lists dungeons too: each dungeon for your level (or a few levels ahead) opens into its quests to pick up, each with its map pin, like a zone. A dungeon's wings are one row (Scarlet Monastery, with Hearts of Zeal).
+- Dungeons have their own tab on the Quests page. Each dungeon for your level (or a few levels ahead) shows its level range and how many quests are to pick up, in your log and done, with a map pin to its entrance. Tap it for its quests, each with its own map pin. A dungeon's wings are one row (Scarlet Monastery, with Hearts of Zeal). Worth doing no longer lists dungeons, and the Overview's link to it is "See all quests for you".
 - Skyborne characters now see quests open to their race. Quests open to several races (Hearts of Zeal for Scarlet Monastery, for one) were left out for Skyborne Horde and Alliance: their race is past what WoW's bit math can hold.
 - A quest chain moves on as soon as you hand a step in. Before, the step you'd just handed in could stay as the one to do, with its old location, until you picked up another quest (Test of Lore).
 

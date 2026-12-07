@@ -149,18 +149,22 @@ L.execute("_NS.SetPageSection('Quests', 'Worth') _NS.RenderUI()")
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 for d in drawn[-8:]: print("   row:", d[:160])
 check("Quests page, Worth doing: the bag quest", any("Stronger than Steel" in d for d in drawn))
-check("Quests page, Worth doing: the dungeon says how many quests to pick up", any(d.startswith("Razorfen Kraul ||") and "2 to pick up" in d for d in drawn))
+check("Worth doing has no dungeon list now (the Dungeons tab has it)", not any(d.startswith("Razorfen Kraul ||") for d in drawn))
+L.execute("_DRAWN = {} _NS.SetPageSection('Quests', 'Dungeons') _NS.RenderUI()")
+drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
+check("Quests page, Dungeons tab: the dungeon says how many quests to pick up", any(d.startswith("Razorfen Kraul ||") and "2 to pick up" in d for d in drawn))
 check("its quests aren't rows of their own (one thing to open per dungeon)", not any("Mortality Wanes" in d for d in drawn))
 L.execute('''
 _MORE = nil
 local P = _NS.PageKit
 local row = P.Row
-P.Row = function(o, ...) if type(o) == "table" and tostring(o.title) == "Razorfen Kraul" then _MORE = o.more end return row(o, ...) end
+P.Row = function(o, ...) if type(o) == "table" and tostring(o.title) == "Razorfen Kraul" then _MORE = o.children end return row(o, ...) end
 _DRAWN = {} _NS.RenderUI()
 ''')
 more = G._MORE() if G._MORE else None
-lines = [str(more[i]) for i in range(1, len(more)+1)] if more else []
-check("tapped: its details list the chain quest and where it starts", any("Mortality Wanes" in l and "A Visit to Mother" in l for l in lines))
+lines = [str(more[i].title) + " || " + str(more[i].sub) for i in range(1, len(more)+1)] if more else []
+for l in lines: print("    opened:", l[:200])
+check("opened: its quests, the chain quest saying where its chain starts", any("Mortality Wanes" in l and "A Visit to Mother" in l for l in lines))
 L.execute("_DONE[700] = true _NS.QuestDB.ClearQuestCaches() _DRAWN = {} _NS.RenderUI()")
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 rk = [d for d in drawn if d.startswith("Razorfen Kraul ||")]
@@ -222,9 +226,9 @@ if "Quests (2)" in labels:
 L.execute("table.insert(_NS.Data.ForeverDungeons, { name = 'Scarlet Monastery - Graveyard', lo = 26, hi = 36 }) table.insert(_NS.Data.ForeverDungeons, { name = 'Excavation Site: Wetlands', lo = 24, hi = 29 }) _NS.Research.atlasDungeons = {}")
 check("'Scarlet Monastery' is a dungeon (its wings are)", ns.Research.IsDungeon("Scarlet Monastery") == True)
 check("'Wetlands' isn't ('Excavation Site: Wetlands' is)", ns.Research.IsDungeon("Wetlands") == False)
-# Zones tab: dungeons are places with quests too ("we have Zones but that
-# should include dungeons"). Each opens into its quests; a dungeon's wings
-# are one row (Scarlet Monastery, not Graveyard and Library apart).
+# Dungeons tab (2026-12-06: Hearts of Zeal looked missing; it was only in
+# Worth doing's dungeon details). Each opens into its quests; a dungeon's
+# wings are one row (Scarlet Monastery, not Graveyard and Library apart).
 L.execute("""
 table.insert(_NS.Data.ForeverDungeons, { name = 'Scarlet Monastery - Library', lo = 29, hi = 39 })
 _NS.QuestDB.dungeonQuestIDs["Scarlet Monastery"] = { 701 }
@@ -234,15 +238,14 @@ local P = _NS.PageKit
 local row, sub = P.Row, P.SubHeader
 P.Row = function(o, ...) if type(o) == "table" then _ZR[#_ZR + 1] = o end return row(o, ...) end
 P.SubHeader = function(t, ...) _HEADS[#_HEADS + 1] = t return sub(t, ...) end
-_NS.OpenPage(_NS, "Quests") _NS.SetPageSection("Quests", "Zones") _NS.RenderUI()
+_NS.OpenPage(_NS, "Quests") _NS.SetPageSection("Quests", "Dungeons") _NS.RenderUI()
 P.Row, P.SubHeader = row, sub
 """)
 zr = [G._ZR[i] for i in range(1, len(G._ZR) + 1)]
 heads = [str(G._HEADS[i]) for i in range(1, len(G._HEADS) + 1)]
-dz = {str(r.title): r for r in zr if str(r.key or "").startswith("zone:")}
-print("    zones tab:", list(dz.keys()), heads)
-check("Zones tab has a Dungeons group", "Dungeons" in heads)
-check("  Razorfen Kraul is a place there, with its quests to pick up", "Razorfen Kraul" in dz and "to pick up" in str(dz["Razorfen Kraul"].sub))
+dz = {str(r.title): r for r in zr if str(r.key or "").startswith("wd:")}
+print("    dungeons tab:", list(dz.keys()))
+check("Dungeons tab: Razorfen Kraul is a place there, with its quests to pick up", "Razorfen Kraul" in dz and "to pick up" in str(dz["Razorfen Kraul"].sub))
 kids = dz["Razorfen Kraul"].children() if "Razorfen Kraul" in dz else None
 names = [str(kids[i].title) for i in range(1, len(kids) + 1)] if kids is not None else []
 print("    its quests:", names)
@@ -291,15 +294,15 @@ L.execute('''
 _GO = nil
 local P = _NS.PageKit
 local row = P.Row
-P.Row = function(o, ...) if type(o) == "table" and tostring(o.title):find("See all quests and dungeons") then _GO = o.onClick end return row(o, ...) end
+P.Row = function(o, ...) if type(o) == "table" and tostring(o.title):find("See all quests for you") then _GO = o.onClick end return row(o, ...) end
 ''')
 ns.OpenPage(ns, "Overview"); T.advance(0.3)
-check("'See all quests and dungeons' has a link", G._GO is not None)
+check("'See all quests for you' has a link", G._GO is not None)
 L.execute("_DRAWN = {} if _GO then _GO() end")
 T.advance(0.3)
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 for d in drawn[:6]: print("   after click:", d[:150])
-check("it opens the Quests page's Worth doing tab, with the dungeon", any(d.startswith("Razorfen Kraul ||") for d in drawn) and any("Gear from quests and dungeons" in d for d in drawn))
+check("it opens the Quests page's Worth doing tab", any("Gear from quests and dungeons" in d for d in drawn))
 e = ns.db.errors
 errs = [str(e[i].where) + ": " + str(e[i].msg)[:160] for i in range(nErr0 + 1, len(e)+1)] if e else []
 check("no errors", not errs)
