@@ -1909,6 +1909,11 @@ local function shortForm(f, opts)
     local src = f.source or {}
     local parts = {}
     local function add(x) if x and x ~= "" then parts[#parts + 1] = x end end
+    -- The group icon sticks to the part before it (no " · ", no line break
+    -- between): it wrapped onto a line of its own (tour, 2026-12-06).
+    local function addMark(m)
+        if opts.plain or #parts == 0 then add(m) else parts[#parts] = parts[#parts] .. "\194\160" .. m end
+    end
     if src.kind == "dungeon" then
         if not opts.here then add(src.instance or "Dungeon") end
         -- (brief: the place and its group icon only; the boss, drop chance
@@ -1917,7 +1922,7 @@ local function shortForm(f, opts)
         if not opts.brief then add(src.rate and (R.FormatRate(src.rate) .. " drop") or (opts.here and "drop chance unknown" or nil)) end
         if not opts.here then
             if not opts.brief then add((src.lo and src.hi) and ("Lvl\194\160" .. src.lo .. "-" .. src.hi) or nil) end
-            add(src.raid and hue("f0a040", "raid", opts) or groupMark(opts))
+            if src.raid then add(hue("f0a040", "raid", opts)) else addMark(groupMark(opts)) end
         end
     elseif src.kind == "quest" then
         if src.pickup and (src.books or 0) > 0 then
@@ -1931,7 +1936,7 @@ local function shortForm(f, opts)
         elseif src.pickup then add("Quest: " .. (src.quest or "?") .. (src.qlevel and (" [" .. src.qlevel .. "]") or "")) add(src.zone)
         else add((src.quest or "Quest") .. (src.complete and " (ready to turn in)" or " (in your log)")) end
         if src.raid then add(hue("f0a040", "raid", opts))
-        elseif src.dungeon or (src.group or 0) >= 5 then add(groupMark(opts)) end
+        elseif src.dungeon or (src.group or 0) >= 5 then addMark(groupMark(opts)) end
     elseif src.kind == "ah" then
         local price = ns.Prices.Market(f.id)
         local _, days = ns.Prices.Demand(f.id)
