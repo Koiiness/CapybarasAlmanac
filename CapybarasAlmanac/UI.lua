@@ -600,14 +600,19 @@ function P.Row(opts)
     local indent = opts.indent or 0
     local rowW = CONTENT_W - indent
     local rightPad = (opts.onClick and 22 or 10) + (opts.pinAt and 22 or 0)
+    -- The map pin sits on the second line, under the right label, so the
+    -- labels ("Big", "Good") line up down the list whether a row has a pin
+    -- or not (2026-12-06: they didn't). One-line rows keep it beside the label.
+    local pinLow = opts.pinAt and opts.sub and opts.sub ~= ""
+    local labelPad = pinLow and (opts.onClick and 22 or 10) or rightPad
     w.right:ClearAllPoints()
     w.right:SetText(opts.right or "")
     local rightW = opts.right and math.min(200, w.right:GetStringWidth() + 4) or 0
     w.right:SetWidth(math.max(rightW, 1))
     -- Centered vertically, in line with the arrow.
-    w.right:SetPoint("TOPRIGHT", -rightPad, -7)   -- beside the title, so lines below can use the full width
+    w.right:SetPoint("TOPRIGHT", -labelPad, -7)   -- beside the title, so lines below can use the full width
     local textW = rowW - x - rightPad - 6
-    local titleW = textW - (rightW > 0 and (rightW + 10) or 0)
+    local titleW = rowW - x - labelPad - 6 - (rightW > 0 and (rightW + 10) or 0)
 
     w.title:ClearAllPoints()
     w.title:SetPoint("TOPLEFT", x, -7)
@@ -668,7 +673,7 @@ function P.Row(opts)
     w.arrow:SetShown(opts.onClick ~= nil)
     w.pinBtn.spot = opts.pinAt
     w.pinBtn:SetShown(opts.pinAt ~= nil)
-    if opts.pinAt then w.pinBtn:ClearAllPoints() w.pinBtn:SetPoint("TOPRIGHT", opts.onClick and -22 or -4, -2) end
+    if opts.pinAt then w.pinBtn:ClearAllPoints() w.pinBtn:SetPoint("TOPRIGHT", opts.onClick and -22 or -4, pinLow and -22 or -2) end
     place(w, h, indent)
     y = y + 2
     if opts.open then
@@ -1055,11 +1060,14 @@ function P.Hero(opts)
     -- "Show on map" buttons; the pin says it).
     local action, label = opts.action, opts.button or "Show me"
     w.main.isPin, w.main.tip = nil, nil
+    w.main:SetKind("primary")
     if opts.pinAt then
         local spot = opts.pinAt
         action = function() ns.Pins.Show(spot) end
-        label = PIN_ATLAS and ("|A:" .. PIN_ATLAS .. ":16:16|a") or "|TInterface\\Icons\\INV_Misc_Map_01:16|t"
+        label = PIN_ATLAS and ("|A:" .. PIN_ATLAS .. ":20:20|a") or "|TInterface\\Icons\\INV_Misc_Map_01:20|t"
         w.main.isPin, w.main.tip = true, "Show it on the map"
+        -- (Just the pin, like the rows' pin: not a big dark button around it.)
+        w.main:SetKind("plain")
     end
     w.main:SetShown(action ~= nil)
     w.skip:SetShown(opts.onSkip ~= nil)
