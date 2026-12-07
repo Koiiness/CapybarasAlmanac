@@ -2707,7 +2707,9 @@ pages.Professions = function()
 
         if rec then
             -- The path: what to make, how many, to reach the next milestone.
-            local target = math.min(max, rank + 25)
+            -- (The next new recipe at your trainer, else 25 points on.)
+            local target, opens = math.min(max, rank + 25), nil
+            if PR.NextGoal then target, opens = PR.NextGoal(p.name) target = target or math.min(max, rank + 25) end
             local path = rank < max and PR.Path(p.name, target) or nil
             local steps = path and path.steps or {}
 
@@ -2723,7 +2725,8 @@ pages.Professions = function()
                 local link = s1.r.item and select(2, ns.C.GetItemInfo(s1.r.item))
                 P.Hero({ icon = link and itemIcon(link) or ICONS.Professions,
                          title = string.format("Make %d x %s", s1.crafts, s1.name),
-                         sub = string.format("Skill %d to %d. %s", s1.from, s1.to,
+                         sub = s1.upgrade and string.format("Skill %d to %d, and it's an upgrade for you: equip it.", s1.from, s1.to)
+                             or string.format("Skill %d to %d. %s", s1.from, s1.to,
                              s1.color == "optimal" and "Orange: every craft gives a point." or
                              (s1.color == "medium" and "Yellow: most crafts give a point." or "Green: some crafts give a point.")) })
             elseif rank < max and not path and PR.PathPending and PR.PathPending(p.name, target) then
@@ -2739,7 +2742,10 @@ pages.Professions = function()
             -- (Gathering's card is about gathering, so its crafting steps all show here.)
             local first = gathering and 1 or 2
             if #steps >= first then
-                P.SubHeader(gathering and string.format("Bonus: crafting to %d", path.reached) or string.format("Then, to %d", path.reached))
+                -- (To the next new recipe at your trainer: it says which.)
+                P.SubHeader(gathering and string.format("Bonus: crafting to %d", path.reached)
+                    or (opens and path.reached >= target and string.format("Then, to %d: learn %s", path.reached, opens[1] .. (#opens > 1 and (" and " .. (#opens - 1) .. " more") or "")))
+                    or string.format("Then, to %d", path.reached))
                 local CHANCE_WORD = { optimal = "orange", medium = "yellow", easy = "green" }
                 for i = first, math.min(first + 2, #steps) do
                     local s = steps[i]

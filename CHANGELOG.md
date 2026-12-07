@@ -9,6 +9,10 @@
 **Bags**
 - A guild tabard (or any tabard) is never suggested for the vendor: it's kept.
 
+**Professions**
+- An upgrade you can make comes first: when a recipe gives a point now (orange) and makes something better than you wear, Next up says to make one and equip it, then goes on with the cheapest way (Crimson Silk Pantaloons before 10 Crimson Silk Vests).
+- The path aims at the next skill where your trainer has a recipe you don't know yet ("Then, to 165: learn Long Silken Cloak"), not a flat 25 points; with none known, 25 points on.
+
 **Gear**
 - What to chase is now called Upgrades, and the tab for gear already in your bags is In your bags.
 - Without AtlasLoot, Upgrades says so in one line at the top: it only knows gear you've come across (what you and your alts can craft, the auction house, drops you've seen), so it's mostly your weakest gear; AtlasLoot knows every item in the game. Your own gear sits under "Your weakest gear", so it no longer reads like something to go get.
