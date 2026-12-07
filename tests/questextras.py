@@ -303,6 +303,21 @@ T.advance(0.3)
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 for d in drawn[:6]: print("   after click:", d[:150])
 check("it opens the Quests page's Worth doing tab", any("Gear from quests and dungeons" in d for d in drawn))
+# The Quests page's tabs in order: your log, where to go next, then the extras.
+L.execute("""
+_TABS = {}
+local P = _NS.PageKit
+local section = P.Section
+P.Section = function(name, label, order, ...) _TABS[#_TABS + 1] = { name = name, order = order } return section(name, label, order, ...) end
+_NS.OpenPage(_NS, "Quests") _NS.RenderUI()
+P.Section = section
+""")
+tabs = sorted({(float(G._TABS[i].order), str(G._TABS[i].name)) for i in range(1, len(G._TABS) + 1)})
+names = [n for _, n in tabs]
+print("    tabs:", names)
+want = ["Turn in", "Active", "Zones", "Dungeons", "Worth", "Library", "Flights"]
+# (Turn in shows only with finished quests: none here.)
+check("Quests tabs: (Turn in,) In progress, Zones, Dungeons, Worth doing, Library, Flight paths", [n for n in names if n in want] == [n for n in want if n in names] and len(names) >= 6)
 e = ns.db.errors
 errs = [str(e[i].where) + ": " + str(e[i].msg)[:160] for i in range(nErr0 + 1, len(e)+1)] if e else []
 check("no errors", not errs)

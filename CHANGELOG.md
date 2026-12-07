@@ -12,7 +12,8 @@
 - The top upgrade (on the Gear page and beside the Character window) and the Overview's "Upgrade in your bags" card show the item on hover, with the game's compare to what you wear and why it's better. Tap to pin it.
 
 **Quests**
-- Dungeons have their own tab on the Quests page. Each dungeon for your level (or a few levels ahead) shows its level range and how many quests are to pick up, in your log and done, with a map pin to its entrance. Tap it for its quests, each with its own map pin. A dungeon's wings are one row (Scarlet Monastery, with Hearts of Zeal). Worth doing no longer lists dungeons, and the Overview's link to it is "See all quests for you".
+- Dungeons have their own tab on the Quests page. Each dungeon for your level (or a few levels ahead) shows its level range and how many quests are to pick up, in your log and done, with a map pin to its entrance. Tap it for its quests, each with its own map pin. A dungeon's wings are one row (Scarlet Monastery, with Hearts of Zeal). Worth doing no longer lists dungeons or library books (the Library tab has them), and the Overview's link to it is "See all quests for you".
+- The Quests page's tabs are in a clearer order: your quest log (Turn in, In progress), where to go next (Zones, Dungeons), then the extras (Worth doing, Library, Flight paths).
 - Skyborne characters now see quests open to their race. Quests open to several races (Hearts of Zeal for Scarlet Monastery, for one) were left out for Skyborne Horde and Alliance: their race is past what WoW's bit math can hold.
 - A quest chain moves on as soon as you hand a step in. Before, the step you'd just handed in could stay as the one to do, with its old location, until you picked up another quest (Test of Lore).
 
