@@ -22,7 +22,7 @@ local docked   -- the WoW window Capybaras' Almanac is attached to, if any
 -- Beside the windowed world map, with the map's side tabs as its tabs
 -- (no tab bar of its own).
 local mapDock = false
-local MAKE_ROOM_AT = 3   -- free bag slots or fewer: the Bags page's Make room tab says how many
+local MAKE_ROOM_AT = 3   -- free bag slots or fewer: the Bags page shows what to drop
 local function sizeMode()
     if docked then return "docked" end
     return (ns.db and ns.db.settings.windowSize == "compact") and "compact" or "full"
@@ -313,7 +313,7 @@ resetSections()
 -- already shows them (the Character window shows your gear and stats).
 -- Beside a WoW window, only what you can act on there: beside your bags,
 -- the sell/auction/disenchant lists (the keep lists are on the full Bags page).
-local DOCK_HIDE = { Gear = { Equipped = true, Spec = true }, Bags = { KEEP = true, KeepList = true } }
+local DOCK_HIDE = { Gear = { Equipped = true, Spec = true }, Bags = { KEEP = true } }
 -- Tabs that only repeat a WoW window (the Character window, the talent tree).
 local ALWAYS_HIDE = { Gear = { Equipped = true }, Talents = { Taken = true } }
 
@@ -2009,7 +2009,7 @@ pages.Overview = function()
         if shownUps < 2 and req <= level and ns.heroKey ~= "up:" .. u.link then
             shownUps = shownUps + 1
             town[#town + 1] = { link = u.link, title = "Equip " .. u.link, sub = (ns.Gear.SlotLabel(u.cmp.slot, u.link) or "") .. ": " .. (ns.Gear.Why(u.link, u.cmp, 3) or "better for your spec"),
-                                right = color(GREEN, ns.Gear.UpText(u.cmp)), onClick = go("Gear", "Upgrades") }
+                                right = color(GREEN, ns.Gear.UpText(u.cmp)), onClick = go("Gear", "Chase") }
         end
     end
     for _, p in ipairs(c.professions or {}) do
@@ -2045,7 +2045,7 @@ pages.Overview = function()
         end
         if ok and mp and mp.mail and #mp.mail > 0 then
             town[#town + 1] = { icon = ICONS.Money, title = "Mail green gear to your enchanter",
-                                sub = "Worth more disenchanted", onClick = go("Money", "Mail") }
+                                sub = "Worth more disenchanted", onClick = go("Money", "Craft") }
         end
     end
     -- Weapon training: a weapon upgrade worth chasing needs a skill you
@@ -2127,7 +2127,7 @@ pages.Overview = function()
     if #adv == 0 then
         P.Note("Nothing specific yet. Keep questing; this fills in as data loads.", GRAY)
     else
-        P.Row({ title = color(GRAY, "See all quests for you"), onClick = go("Quests", "Worth") })
+        P.Row({ title = color(GRAY, "See all quests for you"), onClick = go("Quests", "Zones") })   -- (by zone: the Zones tab)
     end
 
     P.Section("Town", #town > 0 and ("In town (" .. #town .. ")") or "In town", 2)
@@ -2186,20 +2186,13 @@ pages.Gear = function()
                 more = function() return { ns.Gear.Why(u.link, u.cmp, 5), u.cmp.note and color(GRAY, u.cmp.note) or nil } end, actions = actions })
     end
     end
-    -- Beside the Character window, upgrades already show as green arrows on
-    -- your gear slots, so they don't get a tab: any you have sit at the top
-    -- of Upgrades.
-    if not docked and #ups > 0 then
-        P.Section("Upgrades", "In your bags (" .. #ups .. ")", 1)
-        P.Tip("upgrades", "The green arrow says how big an upgrade is for your spec: Big, Good or Small. Tap a row for the exact stats; the Spec and stats tab shows which stats help you most.")
-        if #ups == 0 then P.Note("None right now. Gear you pick up is checked automatically, and you'll get a card when it's an upgrade.", GRAY) end
-        upgradeRows()
-    end
-
-    -- Upgrades: every slot's best find, biggest upgrade first ------------
+    -- Upgrades: any in your bags first (equip now), then every slot's best
+    -- find, biggest upgrade first. One tab: both mean "better gear for you"
+    -- (2026-12-06: "In your bags" was a tab of its own; tab names too long).
     -- (Its key stays "Chase": links and saved tabs use it.)
     P.Section("Chase", "Upgrades", 1.2)
-    if docked and #ups > 0 then
+    if #ups > 0 then
+        P.Tip("upgrades", "The green arrow says how big an upgrade is for your spec: Big, Good or Small. Tap a row for the exact stats; the Stats tab shows which stats help you most.")
         P.Header("In your bags now")
         upgradeRows()
         P.Header("Worth chasing")
@@ -2378,7 +2371,7 @@ pages.Gear = function()
     end
 
     -- Coming soon -------------------------------------------------------
-    P.Section("Soon", "Coming soon", 1.5)
+    P.Section("Soon", "Soon", 1.5)
     -- (The list saved last session has only each slot's best find: Coming
     -- soon waits for the research to run.)
     local fromSaved = R.FromSaved and R.FromSaved()
@@ -2420,7 +2413,7 @@ pages.Gear = function()
     end
 
     -- Spec and stats --------------------------------------------------------
-    P.Section("Spec", "Spec and stats", 3)
+    P.Section("Spec", "Stats", 3)
     -- (SPEC_CHANGED, when the spec really changed, refreshes everything that
     -- depends on it; the page is drawn now so the choice shows.)
     local choices = { { label = "Auto", active = not manual, onClick = function() ns:SetSpec("auto") ns.RenderUI() end } }
@@ -2538,6 +2531,46 @@ pages.Bags = function()
         end
     end
 
+    -- Bags nearly full: a card at the top that opens into what to drop
+    -- (out in a dungeon, no vendor near), cheapest per bag slot first, each
+    -- with Pick up to delete. It was a tab ("Make room (2 free)"): a warning,
+    -- not a list to browse (2026-12-06: tab names too long).
+    do
+        local free = ns.C.FreeSlots and ns.C.FreeSlots()
+        local drop = (free and free <= MAKE_ROOM_AT) and ns.Disposition.MakeRoom() or {}
+        if #drop > 0 then
+            P.Row({ key = "room", icon = ICONS.Bags, title = color(WARN, string.format("Bags almost full: %d free slot%s", free, free == 1 and "" or "s")),
+                    sub = color(GRAY, "What to drop, cheapest first"),
+                    children = function()
+                        local rows = {}
+                        rows[1] = { title = color(GRAY, "Everything you'd keep is left out, except low-level food and potions. Pick one up, then click outside your bags: WoW asks before destroying it.") }
+                        for i, d in ipairs(drop) do
+                            if i > 15 then break end
+                            local a = d.a
+                            local how = (a.action == "AH" and "auction") or (a.action == "DE" and "disenchant") or "vendor"
+                            rows[#rows + 1] = { key = "room:" .. tostring(a.link or d.id), link = a.link,
+                                title = (a.link or ns.C.GetItemInfo(d.id) or ("item " .. tostring(d.id))) .. (a.count > 1 and (" x" .. a.count) or ""),
+                                sub = color(GRAY, (d.worth > 0 and ("worth " .. M(d.worth) .. " (" .. how .. ")") or "worth nothing")
+                                    .. (#d.spots > 1 and ("  ·  " .. #d.spots .. " bag slots") or "")
+                                    .. (a.spare and "  ·  low level: use it up, or drop it" or "")),
+                                right = color(GRAY, M(d.perSlot) .. " a slot"),
+                                -- WoW only lets you destroy items yourself: this picks one
+                                -- stack up; drop it outside your bags and WoW asks first.
+                                actions = { { label = "Pick up to delete", kind = "secondary", onClick = function()
+                                    for _, sp in ipairs(d.spots) do
+                                        if ns.C.PickUpSlot(sp.bag, sp.slot, d.id) then
+                                            ns:Print("picked up " .. tostring(a.link) .. ". Click outside your bags (on the game world) and confirm to destroy it.")
+                                            return
+                                        end
+                                    end
+                                    ns:Print("it's moved since the list was drawn; nothing picked up.")
+                                end } } }
+                        end
+                        return rows
+                    end })
+        end
+    end
+
     -- Nothing to sell: say so plainly (the Keep list follows).
     if counts.AH + counts.DE + counts.VENDOR == 0 then
         if docked then
@@ -2564,11 +2597,16 @@ pages.Bags = function()
         VENDOR = "Gray items are junk: any merchant buys them. The Sell gray junk button below does it in one tap at a vendor.",
         KEEP = "Kept items are things you'll use: upgrades, potions and food, profession tools, and crafting materials.",
     }
+    -- Your keep list (every item on it, in your bags or not): part of the
+    -- Keep tab, not a tab of its own (2026-12-06: tab names too long).
+    local kept = {}
+    for id, name in pairs(ns.db.keep or {}) do kept[#kept + 1] = { id = id, name = type(name) == "string" and name or nil } end
+    table.sort(kept, function(x, y) return (x.name or "") < (y.name or "") end)
     for i, sd in ipairs(sections) do
         local action, label, why = sd[1], sd[2], sd[3]
-        if counts[action] > 0 then
+        if counts[action] > 0 or (action == "KEEP" and #kept > 0) then
             local total = action == "AH" and totals.AH or action == "DE" and totals.DE or action == "VENDOR" and totals.VENDOR or nil
-            P.Section(action, label .. " (" .. counts[action] .. ")", i)
+            P.Section(action, label .. (counts[action] > 0 and (" (" .. counts[action] .. ")") or ""), i)
             P.Tip("bags-" .. action, bagTips[action])
             local line
             if total then line = M(total) .. color(GRAY, " in all.  ") .. color(GRAY, why) else line = color(GRAY, why) end
@@ -2598,58 +2636,18 @@ pages.Bags = function()
                             more = more, actions = keepActions(a.id, a.link) })
                 end
             end
-        end
-    end
-    if #list == 0 then P.Note("Your bags are empty.", GRAY) end
-
-    -- Make room: what to drop when your bags fill up (out in a dungeon, no
-    -- vendor near), cheapest per bag slot first, each with Pick up to delete.
-    -- Its tab says how many slots are free once that's few.
-    local drop = ns.Disposition.MakeRoom()
-    if #drop > 0 then
-        local free = ns.C.FreeSlots and ns.C.FreeSlots()
-        local low = free and free <= MAKE_ROOM_AT
-        if P.Section("ROOM", "Make room" .. (low and (" (" .. free .. " free)") or ""), 5) then
-            P.Note(color(GRAY, "Cheapest to drop first, by what each bag slot is worth. Everything you'd keep is left out, except low-level food and potions. Pick one up, then click outside your bags: WoW asks before destroying it.")
-                .. (free and color(GRAY, "  " .. free .. " free bag slot" .. (free == 1 and "" or "s") .. ".") or ""))
-            for i, d in ipairs(drop) do
-                if i > 15 then break end
-                local a = d.a
-                local how = (a.action == "AH" and "auction") or (a.action == "DE" and "disenchant") or "vendor"
-                P.Row({ key = "room:" .. tostring(a.link or d.id), link = a.link,
-                        title = (a.link or ns.C.GetItemInfo(d.id) or ("item " .. tostring(d.id))) .. (a.count > 1 and (" x" .. a.count) or ""),
-                        sub = color(GRAY, (d.worth > 0 and ("worth " .. M(d.worth) .. " (" .. how .. ")") or "worth nothing")
-                            .. (#d.spots > 1 and ("  ·  " .. #d.spots .. " bag slots") or "")
-                            .. (a.spare and "  ·  low level: use it up, or drop it" or "")),
-                        right = color(GRAY, M(d.perSlot) .. " a slot"),
-                        -- WoW only lets you destroy items yourself: this picks one
-                        -- stack up; drop it outside your bags and WoW asks first.
-                        actions = { { label = "Pick up to delete", kind = "secondary", onClick = function()
-                            for _, sp in ipairs(d.spots) do
-                                if ns.C.PickUpSlot(sp.bag, sp.slot, d.id) then
-                                    ns:Print("picked up " .. tostring(a.link) .. ". Click outside your bags (on the game world) and confirm to destroy it.")
-                                    return
-                                end
-                            end
-                            ns:Print("it's moved since the list was drawn; nothing picked up.")
-                        end } } })
+            if action == "KEEP" and #kept > 0 then
+                P.SubHeader("Your keep list (" .. #kept .. ")")
+                P.Note(color(GRAY, "Never suggested for selling, on any of your characters. Tap one to remove it."))
+                for _, k in ipairs(kept) do
+                    local link = select(2, C.GetItemInfo(k.id))
+                    P.Row({ key = "keep:" .. k.id, link = link, title = link or k.name or ("Item " .. k.id),
+                            actions = keepActions(k.id, link) })
+                end
             end
         end
     end
-
-    -- Everything on the keep list, including items not in your bags right now.
-    local kept = {}
-    for id, name in pairs(ns.db.keep or {}) do kept[#kept + 1] = { id = id, name = type(name) == "string" and name or nil } end
-    if #kept > 0 then
-        table.sort(kept, function(x, y) return (x.name or "") < (y.name or "") end)
-        P.Section("KeepList", "Keep list (" .. #kept .. ")", 10)
-        P.Note(color(GRAY, "Never suggested for selling, on any of your characters. Tap one to remove it."))
-        for _, k in ipairs(kept) do
-            local link = select(2, C.GetItemInfo(k.id))
-            P.Row({ key = "keep:" .. k.id, link = link, title = link or k.name or ("Item " .. k.id),
-                    actions = keepActions(k.id, link) })
-        end
-    end
+    if #list == 0 then P.Note("Your bags are empty.", GRAY) end
 end
 
 pages.Professions = function()
@@ -2711,7 +2709,7 @@ pages.Professions = function()
         if rec then
             -- The path: what to make, how many, to reach the next milestone.
             -- (The next new recipe at your trainer, else 25 points on.)
-            local target, opens = math.min(max, rank + 25), nil
+            local target, opens = math.min(max, math.floor((rank + 25) / 5) * 5), nil
             if PR.NextGoal then target, opens = PR.NextGoal(p.name) target = target or math.min(max, rank + 25) end
             local path = rank < max and PR.Path(p.name, target) or nil
             local steps = path and path.steps or {}
@@ -2941,7 +2939,7 @@ pages.Professions = function()
     local sealed, fillable = CR.Todo()
     if sealed > 0 or #fillable > 0 or #wanted > 0 then
         if docked then return end
-        P.Section("Favor", "Merchant's Favor" .. (favor and (" (" .. favor .. ")") or ""), 90)
+        P.Section("Favor", "Favor" .. (favor and (" (" .. favor .. ")") or ""), 90)
         P.Tip("favor", "Merchant's Favor is earned by turning in filled Waylaid Crates. Spend it on special recipes from the crate merchants.")
         if sealed > 0 then
             P.Row({ icon = ICONS.Bags, title = string.format("Turn in %d sealed crate%s", sealed, sealed > 1 and "s" or ""),
@@ -2976,7 +2974,7 @@ pages.Professions = function()
     end
     if #others > 0 then
         if docked then return end
-        P.Section("Alts", "Other characters", 95)
+        P.Section("Alts", "Alts", 95)
         for _, o in ipairs(others) do P.Row({ icon = o[3], title = o[1], sub = o[2] }) end
     end
 end
@@ -2993,7 +2991,7 @@ pages.Money = function()
         local money = GetMoney()
         local reserve, parts = GO.Reserve()
         local spendable = GO.Spendable()
-        P.Section("Safety", "Your gold", 0)
+        P.Section("Safety", "Gold", 0)
         P.Tip("safety", "Your safety net keeps gold for what every character needs: new spells from your class trainer, and repairs. Gold above it is yours to spend on fun.")
         do
             local note
@@ -3080,8 +3078,13 @@ pages.Money = function()
         end
     end
 
-    -- Cash in: what each character could sell.
-    P.Section("Cash", plan.totalCash > 0 and ("Cash in, all characters (~" .. M(plan.totalCash) .. ")") or "Cash in", 1)
+    -- Make money: every way to more gold in one tab (it was three: "Cash in,
+    -- all characters (~123g)", "Mail to enchanter" and "Make money";
+    -- 2026-12-06: tab names too long). Selling what you have, mailing greens
+    -- to your enchanter, then crafting and gathering to sell.
+    -- (Its key stays "Craft": links and saved tabs use it.)
+    P.Section("Craft", "Make money", 1)
+    P.SubHeader("Sell what you have" .. (plan.totalCash > 0 and color(GRAY, "  ·  ~" .. M(plan.totalCash) .. ", all characters") or ""))
     P.Tip("money-alts", "Other characters' numbers are from the last time you logged in on them. Log in on each once, and open their bank and profession windows, to include them.")
     local any = false
     for _, row in ipairs(plan.chars) do
@@ -3101,7 +3104,7 @@ pages.Money = function()
     P.Row({ title = color(GRAY, "All characters' gold"), right = M(plan.totalGold) })
 
     if plan.enchanter and #plan.mail > 0 then
-        P.Section("Mail", "Mail to enchanter", 2)
+        P.SubHeader("Mail to your enchanter")
         P.Note(color(GRAY, "Worth more as enchanting materials than sold. Mail them to " .. ns.CharLabel(plan.enchanter.char) .. " to disenchant."))
         for _, row in ipairs(plan.mail) do
             local links = {}
@@ -3112,8 +3115,6 @@ pages.Money = function()
         end
     end
 
-    -- Crafting and gathering ideas share one tab (each alone was often a line or two).
-    P.Section("Craft", "Make money", 3)
     P.SubHeader("Craft and sell")
     if (plan.hiddenGrind or 0) > 0 then
         P.Note(color(GRAY, string.format("%d recipe%s hidden because the materials mean slow farming far below your level (Settings changes this).",
@@ -3158,7 +3159,7 @@ pages.Settings = function()
         return v
     end
 
-    P.Section("Play", "How you play", 1)
+    P.Section("Play", "Play", 1)
     local style = ns:PlayStyle()   -- per character
     P.Choices("Leveling:", {
         { label = "Mostly solo", active = style == "solo", onClick = function() ns:SetPlayStyle("solo") ns.RenderUI() end },
@@ -3216,7 +3217,7 @@ pages.Settings = function()
         { label = "Only when I ask", active = not onOff("autoScan", true), onClick = set("autoScan", false) },
     })
 
-    P.Section("Alerts", "Look and alerts", 3)
+    P.Section("Alerts", "Display", 3)
     do
         local style = (s.celebrate == false) and "off" or (s.celebrateStyle or "chat")
         local function setStyle(v) return function()
@@ -3569,7 +3570,7 @@ pages.Quests = function()
                     onClick = q.questID and function() ns.Pins.TrackQuest(q.questID, true) end or nil })
         end
     end
-    P.Section("Active", "In progress (" .. #t.active .. ")", 2)
+    P.Section("Active", "Active (" .. #t.active .. ")", 2)
     P.Tip("quests", "Quest colors compare the quest to your level: yellow and orange give the best XP, green is quick and easy, gray gives little XP, red is too hard for now.")
     if #t.active == 0 then P.Note("Your quest log is empty. The Zones tab shows good places to pick some up.", GRAY) end
     for _, q in ipairs(t.active) do
@@ -3588,7 +3589,7 @@ pages.Quests = function()
     end
     -- Worth doing: quests for a bag, a recipe or a handy item, and the
     -- quests for dungeons at (or a little above) your level.
-    if P.Section("Worth", "Worth doing", 2.5) then
+    if P.Section("Worth", "Rewards", 2.5) then
         local worth = ns.Quests.WorthDoing()
         -- One row per chain: a reward further along a chain whose earlier
         -- step is also worth having goes under that step's row (Barbaric
@@ -3751,7 +3752,7 @@ pages.Quests = function()
     end
 
     -- Flight paths you haven't learned: in this zone, safe to reach, later.
-    if P.Section("Flights", "Flight paths", 2.8) then
+    if P.Section("Flights", "Flights", 2.8) then
         local okF, fp = ns.Try("Pins.FlightPaths", ns.Pins.FlightPaths)
         if not (okF and fp) then
             if not missingNote("Flight paths need Questie: the addon can't see where flight masters are.", { ["quest rewards"] = true }) then
@@ -3787,7 +3788,7 @@ pages.Quests = function()
 
     -- (Each tab above works out its contents only while it's showing.)
     -- (Tabs in order: your log (Turn in, In progress), where to go next
-    -- (Zones, Dungeons), then the extras (Worth doing, Library, Flight paths).)
+    -- (Zones, Dungeons), then the extras (Rewards, Library, Flights).)
     if not P.Section("Zones", "Zones", 2.3) then return end
     local zones = ns.Quests.ZoneList()
     if #zones == 0 then
@@ -4124,11 +4125,26 @@ function ns.FitTabIcons() for _, b in ipairs(tabButtons) do fitTabIcon(b) end en
 -- window's page tabs and the world map's quest tabs.
 local function makeSideTab(parent, name, iconPath)
     local b = CreateFrame("Button", nil, parent)
-    -- (A count in its corner: quests to turn in, quests in your log.)
+    -- (A count in its corner: quests to turn in, quests in your log. On a
+    -- dark badge with an outline: over the icons it was hard to read,
+    -- 2026-12-06.)
     local function addCount()
-        b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-        b.count:SetPoint("BOTTOMRIGHT", -4, 4)
+        b.countBg = b:CreateTexture(nil, "OVERLAY", nil, 6)
+        b.countBg:SetColorTexture(0, 0, 0, 0.8)
+        b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalLarge")
+        local font, size = b.count:GetFont()
+        if font then b.count:SetFont(font, math.max(size or 14, 14), "OUTLINE") end
+        b.count:SetDrawLayer("OVERLAY", 7)
+        b.count:SetPoint("BOTTOMRIGHT", -3, 3)
         b.count:SetTextColor(1, 0.82, 0)
+        b.countBg:SetPoint("TOPLEFT", b.count, "TOPLEFT", -3, 2)
+        b.countBg:SetPoint("BOTTOMRIGHT", b.count, "BOTTOMRIGHT", 2, -2)
+        b.countBg:Hide()
+        function b:SetCount(n)
+            local has = n and n ~= "" and n ~= 0
+            self.count:SetText(has and tostring(n) or "")
+            self.countBg:SetShown(has and true or false)
+        end
     end
     if MODERN_TAB then
         -- 55 x 60 in WoW's own windows; a little smaller here, same shape.
@@ -5087,12 +5103,12 @@ end
 -- "our map/quest shouldn't cover the default blizzard".)
 local MAP_TABS = {
     { key = "Turn in", label = "Turn in", icon = "Interface\\Icons\\INV_Scroll_03", count = "complete", onlyWith = true },
-    { key = "Active", label = "In progress", icon = ICONS.Quest, count = "active" },
+    { key = "Active", label = "Active", icon = ICONS.Quest, count = "active" },
     { key = "Zones", label = "Zones", icon = ICONS.Zone },
     { key = "Dungeons", label = "Dungeons", icon = ICONS.Dungeon },
-    { key = "Worth", label = "Worth doing", icon = "Interface\\Icons\\INV_Misc_Bag_10" },
+    { key = "Worth", label = "Rewards", icon = "Interface\\Icons\\INV_Misc_Bag_10" },
     { key = "Library", label = "Library", icon = BOOK_ICON },
-    { key = "Flights", label = "Flight paths", icon = "Interface\\Icons\\Ability_Mount_Wyvern_01" },
+    { key = "Flights", label = "Flights", icon = "Interface\\Icons\\Ability_Mount_Wyvern_01" },
 }
 local mapTabs = {}
 function ns.MapTabs() return mapTabs end   -- (for tests)
@@ -5163,7 +5179,7 @@ function ns.UpdateMapTabs()
             b:SetFrameLevel(math.max(host:GetFrameLevel(), frame and frame:GetFrameLevel() or 0) + 30)
             b:ClearAllPoints()
             b:SetPoint("TOPLEFT", edge, "TOPRIGHT", MODERN_TAB and -1 or -4, -44 - (i - 1) * step)
-            b.count:SetText(n > 0 and n or "")
+            b:SetCount(n > 0 and n or nil)
             b:SetActive(def.key == selected)
         end
     end

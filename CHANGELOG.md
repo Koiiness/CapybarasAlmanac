@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Shorter tabs, fewer of them**
+- Every tab name is a word or two now, and four tabs folded into others: Gear's "In your bags" is the top of **Upgrades**; Bags' "Keep list" is part of **Keep**, and "Make room" is a "Bags almost full" card at the top of Bags when you're low on space; Money's "Cash in", "Mail to enchanter" and "Make money" are one **Make money** tab (sell what you have, mail to your enchanter, craft and gather to sell).
+- Renamed: Gear's **Stats** and **Soon**; Money's **Gold**; Professions' **Favor** and **Alts**; Quests' **Active**, **Rewards** (was Worth doing) and **Flights**; Settings' **Play** and **Display**. The Overview's "See all quests for you" opens the Zones tab.
+- The counts on the map's side tabs are bigger, outlined and on a dark badge, so they're easy to read.
+
 **Overview**
 - Less text: each row is a title and one short line, and the rest is a tap away. Dungeons show their top two upgrades, level and quest count on one line, with drop rates and the level an item needs moved into the row's details; "bring a group" is gone. A quest shows its best reward, or its next step when there's one to do first. Class training names two spells and counts the rest. Next up, repairs, weapon training and the setup steps are a few words each.
 - A dungeon with quests to pick up has a Quests button beside Gear. It opens the Quests page's Dungeons tab with that dungeon's quests showing (Hearts of Zeal for Scarlet Monastery, for one). The gear button is just "Gear" now.
@@ -11,7 +16,7 @@
 
 **Professions**
 - An upgrade you can make comes first: when a recipe gives a point now (orange) and makes something better than you wear, Next up says to make one and equip it, then goes on with the cheapest way (Crimson Silk Pantaloons before 10 Crimson Silk Vests).
-- The path aims at the next skill where your trainer has a recipe you don't know yet ("Then, to 165: learn Long Silken Cloak"), not a flat 25 points; with none known, 25 points on.
+- The path aims at the next skill where your trainer has a recipe you don't know yet ("Then, to 165: learn Long Silken Cloak"), not a flat 25 points; with none known, about 25 on at a multiple of 5 (185 from 161, not 186).
 
 **Gear**
 - What to chase is now called Upgrades, and the tab for gear already in your bags is In your bags.

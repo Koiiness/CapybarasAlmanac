@@ -1,4 +1,4 @@
-# Bags full (out in a dungeon): the Bags page's Make room tab, what to drop.
+# Bags full (out in a dungeon): the Bags page's "Bags almost full" card, what to drop.
 # Everything the advice doesn't keep, cheapest per bag slot first, each with
 # "Pick up to delete": WoW doesn't let addons destroy items (DeleteCursorItem
 # is protected: blocked in game on 2026-12-03), so it picks one stack up and
@@ -90,24 +90,26 @@ check("the potions aren't on the Make room list", 929 not in [x[0] for x in orde
 check("your hearthstone isn't on the list (kept)", 6948 not in [x[0] for x in order])
 check("the scales: 3 stacks, 3 bag slots", len(drop[2].spots) == 3)
 ns.OpenPage(ns, "Bags"); T.advance(0.3)
-# Its own tab (not at the top of the page): the tab says how many slots are free.
+# A card at the top of the Bags page (it was a tab: "Make room (0 free)";
+# 2026-12-06: tab names too long), opening into what to drop.
 L.eval('''function(ns)
   local P = ns.PageKit
-  local sec = P.Section
-  _TABS = {}
+  local sec, row = P.Section, P.Row
+  _TABS, _ROOM = {}, nil
   P.Section = function(name, label, order, ...) _TABS[#_TABS + 1] = tostring(label) return sec(name, label, order, ...) end
-  _ROWS = {}
+  P.Row = function(o, ...) if type(o) == "table" and o.key == "room" then _ROOM = o end return row(o, ...) end
   ns.RenderUI()
 end''')(ns)
 tabs = [G._TABS[i] for i in range(1, len(G._TABS) + 1)]
-print("   tabs:", tabs)
-check("a tab of its own, saying the bags are full", "Make room (0 free)" in tabs)
-check("not drawn on the other tabs", len(G._ROWS) == 0)
-L.eval("function(ns) ns.SetPageSection('Bags', 'ROOM') _ROWS = {} ns.RenderUI() end")(ns)
-rows = [G._ROWS[i] for i in range(1, len(G._ROWS) + 1)]
+room = G._ROOM
+print("   tabs:", tabs, "| card:", room and str(room.title))
+check("no Make room tab", not any("Make room" in t for t in tabs), tabs)
+check("a card at the top saying the bags are full", room is not None and "Bags almost full: 0 free slots" in str(room.title))
+kids = room.children() if room is not None else None
+rows = [kids[i] for i in range(2, len(kids) + 1)] if kids is not None else []
 titles = [str(r.title) for r in rows]
 print("   rows:", [t[-40:] for t in titles])
-check("on its tab: all four, water first, saying to use it up", len(rows) == 4 and "Melon Juice" in titles[0] and "use it up" in str(rows[0].sub), str(rows[0].sub))
+check("it opens into all four, water first, saying to use it up", len(rows) == 4 and "Melon Juice" in titles[0] and "use it up" in str(rows[0].sub), rows and str(rows[0].sub))
 # Pick up to delete: one stack onto the cursor, never destroyed by the addon.
 acts = rows[1].actions
 check("its button says what happens", acts[1].label == "Pick up to delete")
@@ -122,9 +124,8 @@ check("its first slot now holds something else: picks up the next stack (%s)" % 
 L.execute("_CURSOR = nil _SLOTS[0][2] = nil _SLOTS[0][3] = nil")
 acts[1].onClick()
 check("all moved: nothing picked up", G._CURSOR is None)
-L.execute("_ROWS = {} _TABS = {} C_Container.GetContainerNumFreeSlots = function() return 10, 0 end")
+L.execute("_ROOM = nil _TABS = {} C_Container.GetContainerNumFreeSlots = function() return 10, 0 end")
 L.eval("function(ns) ns.RenderUI() end")(ns)
-tabs = [G._TABS[i] for i in range(1, len(G._TABS) + 1)]
-check("bags with room: the tab is just 'Make room'", "Make room" in tabs and not any("free)" in t for t in tabs), tabs)
+check("bags with room: no card", G._ROOM is None)
 check("no errors", not ns.db.errors or len(ns.db.errors) == 0, ns.db.errors and [str(ns.db.errors[i].msg)[:150] for i in range(1, len(ns.db.errors) + 1)])
 print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))

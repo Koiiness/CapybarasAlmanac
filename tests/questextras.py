@@ -302,7 +302,7 @@ L.execute("_DRAWN = {} if _GO then _GO() end")
 T.advance(0.3)
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 for d in drawn[:6]: print("   after click:", d[:150])
-check("it opens the Quests page's Worth doing tab", any("Gear from quests and dungeons" in d for d in drawn))
+check("it opens the Quests page's Zones tab", str(L.eval("_NS.CurrentPage()")) == "Quests" and any(d.startswith("Thousand Needles") or d.startswith("Hillsbrad") for d in drawn))
 # The Quests page's tabs in order: your log, where to go next, then the extras.
 L.execute("""
 _TABS = {}

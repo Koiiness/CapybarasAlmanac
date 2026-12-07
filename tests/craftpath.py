@@ -72,5 +72,13 @@ check("once you have them: the vest straight away", steps and steps[0][0] == "Cr
 # Past the last recipe the trainer has: 25 on.
 L.eval('function(ns) ns.db.trainer = {} end')(ns)
 check("no new recipe known at a trainer: 25 points on", ns.Professions.NextGoal("Tailoring") == 185)
+L.eval('function(ns) ns.C.GetProfessions = function() return { { name = "Tailoring", rank = 161, max = 225 } } end end')(ns)
+ns.Professions.SnapshotSkills()
+g = ns.Professions.NextGoal("Tailoring")
+print("    from 161:", g)
+check("from 161: 185, a multiple of 5 (not 186)", g == 185)
+L.eval('function(ns) ns.C.GetProfessions = function() return { { name = "Tailoring", rank = 214, max = 225 } } end end')(ns)
+ns.Professions.SnapshotSkills()
+check("near the cap: the cap (225)", ns.Professions.NextGoal("Tailoring") == 225)
 check("no errors", not ns.db.errors or len(ns.db.errors) == 0)
 print("PASS" if all(oks) else "SOME FAILED", sum(oks), "/", len(oks))

@@ -171,7 +171,7 @@ paint = function(button, bag, slot)
     local TIP = { UPGRADE = "An upgrade for you: equip it.", VENDOR = "Sell this to a vendor.",
                   AH = "Sell this on the auction house.", DE = "Worth more disenchanted.", KEPT = "On your keep list.",
                   LEARN = "A recipe you can learn now: right-click it.", LEARN_LATER = "A recipe for later: your skill isn't there yet." }
-    local TAB = { VENDOR = "VENDOR", AH = "AH", DE = "DE", KEPT = "KeepList" }
+    local TAB = { VENDOR = "VENDOR", AH = "AH", DE = "DE", KEPT = "KEEP" }
     t.tip, t.page, t.tab = entry.tip or TIP[kind], (kind == "UPGRADE") and "Gear" or ((kind == "LEARN" or kind == "LEARN_LATER") and "Professions") or "Bags", TAB[kind]
     t:Show()
 end

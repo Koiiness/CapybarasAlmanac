@@ -135,7 +135,7 @@ def gear_page(with_sources, hide_tips=False):
         if R.Settled() and R.Ready(): break
     T.advance(70)
     for _ in range(100): T.tickWorker(2); T.advance(0.1)
-    # The Gear page's tabs: Upgrades, then Coming soon (one draws at a time).
+    # The Gear page's tabs: Upgrades, then Soon (one draws at a time).
     def tab(name):
         L.execute("_SHOWN = {} _NS.SetPageSection('Gear', '%s') _NS.RenderUI()" % name)
         T.advance(1)
@@ -155,7 +155,7 @@ ns, shown, chase, soon, errs = gear_page(True)
 for t in chase: print("    chase:", t[:170])
 for t in soon: print("    soon: ", t[:170])
 now, later = named(chase), named(soon)
-check("the Gear page has Upgrades and Coming soon tabs", "Upgrades" in shown and "Coming soon" in shown, shown[:30])
+check("the Gear page has Upgrades and Soon tabs", "Upgrades" in shown and "Soon" in shown, shown[:30])
 check("research read AtlasLoot's drops (%s)" % ns.Research.atlasStatus, ns.Research.atlas is not None and len(ns.Research.atlas) > 0)
 # Her Forever gear is good: against these Classic stats only her head has an
 # upgrade she can wear now (Embalmed Shroud +31%, or the Gnomeregan
