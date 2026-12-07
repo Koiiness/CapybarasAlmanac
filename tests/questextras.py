@@ -222,6 +222,32 @@ if "Quests (2)" in labels:
 L.execute("table.insert(_NS.Data.ForeverDungeons, { name = 'Scarlet Monastery - Graveyard', lo = 26, hi = 36 }) table.insert(_NS.Data.ForeverDungeons, { name = 'Excavation Site: Wetlands', lo = 24, hi = 29 }) _NS.Research.atlasDungeons = {}")
 check("'Scarlet Monastery' is a dungeon (its wings are)", ns.Research.IsDungeon("Scarlet Monastery") == True)
 check("'Wetlands' isn't ('Excavation Site: Wetlands' is)", ns.Research.IsDungeon("Wetlands") == False)
+# Zones tab: dungeons are places with quests too ("we have Zones but that
+# should include dungeons"). Each opens into its quests; a dungeon's wings
+# are one row (Scarlet Monastery, not Graveyard and Library apart).
+L.execute("""
+table.insert(_NS.Data.ForeverDungeons, { name = 'Scarlet Monastery - Library', lo = 29, hi = 39 })
+_NS.QuestDB.dungeonQuestIDs["Scarlet Monastery"] = { 701 }
+_NS.QuestDB.ClearQuestCaches()
+_ZR, _HEADS = {}, {}
+local P = _NS.PageKit
+local row, sub = P.Row, P.SubHeader
+P.Row = function(o, ...) if type(o) == "table" then _ZR[#_ZR + 1] = o end return row(o, ...) end
+P.SubHeader = function(t, ...) _HEADS[#_HEADS + 1] = t return sub(t, ...) end
+_NS.OpenPage(_NS, "Quests") _NS.SetPageSection("Quests", "Zones") _NS.RenderUI()
+P.Row, P.SubHeader = row, sub
+""")
+zr = [G._ZR[i] for i in range(1, len(G._ZR) + 1)]
+heads = [str(G._HEADS[i]) for i in range(1, len(G._HEADS) + 1)]
+dz = {str(r.title): r for r in zr if str(r.key or "").startswith("zone:")}
+print("    zones tab:", list(dz.keys()), heads)
+check("Zones tab has a Dungeons group", "Dungeons" in heads)
+check("  Razorfen Kraul is a place there, with its quests to pick up", "Razorfen Kraul" in dz and "to pick up" in str(dz["Razorfen Kraul"].sub))
+kids = dz["Razorfen Kraul"].children() if "Razorfen Kraul" in dz else None
+names = [str(kids[i].title) for i in range(1, len(kids) + 1)] if kids is not None else []
+print("    its quests:", names)
+check("  it opens into its quests (Blueleaf Tubers, Mortality Wanes)", any("Blueleaf Tubers" in n for n in names) and any("Mortality Wanes" in n for n in names))
+check("  Scarlet Monastery's wings are one row, by the dungeon's name", "Scarlet Monastery" in dz and not any(" - " in t for t in dz))
 # Next up and Adventure's zone row: never the same zone, even when QuestDB's
 # scan order and the zone list Adventure uses disagree.
 L.execute('''

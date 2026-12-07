@@ -3796,6 +3796,48 @@ pages.Quests = function()
         end or nil
         P.Row({ key = "zone:" .. z.name, icon = ICONS.Zone, title = z.name, sub = table.concat(bits, "  ·  "), children = kids })
     end
+    -- Dungeons are places with quests too: each one for your level (or a
+    -- few levels ahead) opens into the quests to pick up for it, like a zone
+    -- ("I think it's because we have Zones but that should include
+    -- dungeons", 2026-12-06: Hearts of Zeal was only under Worth doing).
+    -- A dungeon's wings share its quests: one row, by the dungeon's name.
+    local level = UnitLevel("player")
+    local faction = UnitFactionGroup("player")
+    local places, order = {}, {}
+    for _, d in ipairs(ns.Research.Dungeons()) do
+        if not d.raid and d.lo and (not d.faction or d.faction == faction)
+            and (ns.Research.DungeonNow(d.lo, d.hi, false, level) or (d.lo > level and d.lo - level <= 8)) then
+            local name = d.name:match("^(.-)%s+%-%s+.+$") or d.name
+            local pl = places[name]
+            if not pl then
+                pl = { name = name, lo = d.lo, hi = d.hi or d.lo }
+                places[name] = pl
+                order[#order + 1] = pl
+            else
+                pl.lo, pl.hi = math.min(pl.lo, d.lo), math.max(pl.hi, d.hi or d.lo)
+            end
+        end
+    end
+    local saidHead = false
+    for _, pl in ipairs(order) do
+        local okQ, list = ns.Try("QuestDB.DungeonQuests", ns.QuestDB.DungeonQuests, pl.name)
+        list = okQ and list or {}
+        if #list > 0 then
+            if not saidHead then saidHead = true P.SubHeader("Dungeons") end
+            local pick = 0
+            for _, q in ipairs(list) do if not q.inLog then pick = pick + 1 end end
+            local bits = { ns.LevelRange(pl.lo, pl.hi) }
+            if pick > 0 then bits[#bits + 1] = pick .. " to pick up" end
+            if #list > pick then bits[#bits + 1] = color("ffd100", (#list - pick) .. " in your log") end
+            P.Row({ key = "zone:" .. pl.name, icon = ICONS.Dungeon, title = pl.name, sub = table.concat(bits, "  ·  "),
+                    right = pl.lo > level and color(GRAY, "in " .. (pl.lo - level) .. " level" .. (pl.lo - level > 1 and "s" or "")) or nil,
+                    children = function()
+                        local rows = {}
+                        for _, q in ipairs(list) do rows[#rows + 1] = questStartRow(q, { key = "zdq:" .. q.id }) end
+                        return rows
+                    end })
+        end
+    end
 end
 
 ----------------------------------------------------------------------

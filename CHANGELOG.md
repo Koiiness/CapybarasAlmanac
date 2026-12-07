@@ -12,6 +12,7 @@
 - The top upgrade (on the Gear page and beside the Character window) and the Overview's "Upgrade in your bags" card show the item on hover, with the game's compare to what you wear and why it's better. Tap to pin it.
 
 **Quests**
+- The Zones tab lists dungeons too: each dungeon for your level (or a few levels ahead) opens into its quests to pick up, each with its map pin, like a zone. A dungeon's wings are one row (Scarlet Monastery, with Hearts of Zeal).
 - Skyborne characters now see quests open to their race. Quests open to several races (Hearts of Zeal for Scarlet Monastery, for one) were left out for Skyborne Horde and Alliance: their race is past what WoW's bit math can hold.
 - A quest chain moves on as soon as you hand a step in. Before, the step you'd just handed in could stay as the one to do, with its old location, until you picked up another quest (Test of Lore).
 
