@@ -181,7 +181,7 @@ r = wr[1] if wr and len(wr) > 0 else None
 print("   worth row:", r and str(r.title)[-80:], "|", r and repr(str(r.sub)))
 both = (str(r.title) + str(r.sub)) if r else ""
 check("worth row: the track once (5 marks in all)", r is not None and both.count("|T") == 5 and str(r.sub).count("|T") == 0)
-check("  under it: what it's worth, then the next step", r is not None and str(r.sub).find("a handy item") < str(r.sub).find("Step 4 of 5: Hand in Blood in the Streets"))
+check("  under it: what it's worth, then the next step", r is not None and str(r.sub).find("a handy item") < str(r.sub).find("Next: Hand in Blood in the Streets"))
 check("  no 'Pick up' while an earlier step is open", r is not None and not str(r.title).startswith("Pick up"))
 # Two rewards along one chain (Blood in the Streets, then Heart of Disruption):
 # one row, the earlier one, saying what comes after it.
@@ -201,7 +201,7 @@ print("   one chain:", [str(x.title)[:40] for x in rows], "|", rows and repr(str
 check("one chain, two rewards: one row (the earlier step's)", len(rows) == 1 and "Blood in the Streets" in str(rows[0].title))
 both = str(rows[0].title) + str(rows[0].sub) if rows else ""
 check("  and it shows it's a chain: the whole track (5 marks) once, after the title", len(rows) == 1 and both.count("|T") == 5 and str(rows[0].sub).count("|T") == 0)
-check("  with where you are on it", len(rows) == 1 and "Step 4 of 5: Hand in Blood in the Streets" in plain(str(rows[0].sub)))
+check("  with where you are on it", len(rows) == 1 and "Next: Hand in Blood in the Streets" in plain(str(rows[0].sub)))
 check("  short: '+1 reward'", len(rows) == 1 and "+1 reward" in plain(str(rows[0].sub)) and "Heart of Disruption" not in plain(str(rows[0].sub)).split("Step")[0])
 # (No dropdown: a tap shows it on the map. Its tooltip names the rewards.)
 ml = plain(str(rows[0].tip)) if rows else ""

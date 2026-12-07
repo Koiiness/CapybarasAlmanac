@@ -152,7 +152,7 @@ L.execute("_NOTES = {} local P = _NS.PageKit local note = P.Note P.Note = functi
 notes = [G._NOTES[i] for i in range(1, len(G._NOTES)+1)]
 check("says to open a flight map in Eastern Kingdoms once", any("Open a flight map in Eastern Kingdoms once to check its 1 flight path." in n for n in notes))
 check("Quests, Flight paths: 1 of 4, then the rows with distance", any(d.startswith("1 of 4 flight paths") for d in drawn)
-      and any(d.startswith("Flight path: Devrak") and "right here" in d for d in drawn))
+      and any(d.startswith("Devrak ||") and "right here" in d for d in drawn))
 # A flight path row has nothing to open but the map: a tap pins it, with the
 # map pin icon, no dropdown and no "Show on map" button (2026-12-06:
 # "flight paths should also use the pin thing").

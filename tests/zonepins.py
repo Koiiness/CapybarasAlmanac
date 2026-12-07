@@ -137,7 +137,7 @@ L.eval(r'''function(ns)
 end''')(ns)
 hb = G._HB
 print("   hillsbrad:", hb and hb.sub)
-check("Hillsbrad: '2 in your log', and it opens", hb is not None and "2 in your log" in str(hb.sub) and hb.children is not None)
+check("Hillsbrad: '2 in your log' (named on hover), and it opens", hb is not None and "2 in your log" in str(hb.tip) and "IncompleteQuestIcon" in str(hb.sub) and hb.children is not None)
 check("  opened: your two quests there", len(G._ROWS) == 2)
 check("  tapping one opens the map at it (no Show on map button)", len(G._ROWS) == 2 and G._ROWS[1].onClick is not None and G._ROWS[1].actions is None)
 check("  and shows a map pin, not the arrow that expands", len(G._ROWS) == 2 and G._ROWS[1].pin == True)

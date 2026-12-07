@@ -204,7 +204,7 @@ ns.OpenPage(ns, "Quests"); T.advance(0.3); ns.OpenPage(ns, "Overview"); T.advanc
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 rk = [d for d in drawn if d.startswith("Run Razorfen Kraul")]
 print("   ", rk[:1])
-check("a dungeon suggested now says how many quests to pick up", rk and "2 quests to pick up" in rk[0])
+check("a dungeon suggested now says how many quests to pick up (icon, named on hover)", rk and "AvailableQuestIcon" in rk[0] and "2 to pick up" in rk[0])
 # Its buttons: Gear, and Quests (its quests on the Quests page, its row opened).
 L.execute("""
 _RK = nil

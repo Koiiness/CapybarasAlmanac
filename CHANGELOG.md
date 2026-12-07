@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+**Cleaner rows everywhere (a layout pass over every page)**
+- Right-hand labels end at the same edge on every row, with or without an arrow. Numbers have thousands separators everywhere ("8,200 XP").
+- "Bring a group" is a small group icon after the title instead of orange words on every dungeon item and quest row (the words stay in chat and shared notes).
+- Dungeon and zone rows look like the Dungeons tab everywhere (Overview, Coming up, Zones): the level range on the right, quests as quest icons with counts, named on hover.
+- No repeated prefixes: "Library book:" on the Library tab, "Flight path:" on Flights, "Turn in to" on Turn in. No "yellow" / "orange" after a recipe already in that color.
+- A quest chain's next step is one short line: "Next: hand in Test of Lore to Braug Dimspirit in Stonetalon Mountains (79, 46)". Coming up says which dungeon a quest is for, without repeating the level.
+- Overview: a quest's reward without brackets; "Sell what's in your bags" says the amount once, with where it goes underneath; a craft to sell shows its profit on the right.
+- Gear: where an item comes from is brief on the row ("Scarlet Monastery - Armory", "Blacksmithing 165"); the boss, drop chance, levels and where a pattern drops are in its details.
+- Money: saving goals read "At level 40: ~116g in all", prices marked "~" when they're estimates; characters on Make money show what they could sell, and another character's craft names them on the second line.
+- Professions: Favor rewards use the Big / Good / Small label column, as on Gear. Bags: "mail to Peaches Inacastle: they use it".
+- Quests: Rewards shows a chain on one line ("Blacksmithing 155 recipe · +2 rewards"), and a quest in your log doesn't say "in your quest log" under "Finish". The XP rate shows once there is one. Library and Flights keep their top row to one line; the rest is in its details or hover.
+
 **Shorter tabs, fewer of them**
 - Every tab name is a word or two now, and four tabs folded into others: Gear's "In your bags" is the top of **Upgrades**; Bags' "Keep list" is part of **Keep**, and "Make room" is a "Bags almost full" card at the top of Bags when you're low on space; Money's "Cash in", "Mail to enchanter" and "Make money" are one **Make money** tab (sell what you have, mail to your enchanter, craft and gather to sell).
 - Renamed: Gear's **Stats** and **Soon**; Money's **Gold**; Professions' **Favor** and **Alts**; Quests' **Active**, **Rewards** (was Worth doing) and **Flights**; Settings' **Play** and **Display**. The Overview's "See all quests for you" opens the Zones tab.

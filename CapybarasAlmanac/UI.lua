@@ -72,7 +72,11 @@ local function color(hex, s) return "|cff" .. hex .. tostring(s) .. "|r" end
 -- Text colors by meaning. GOLD is the "highlight" color for names in text:
 -- plain bright white, since gold is kept for money (ns.Money colors it).
 local GREEN, RED, GOLD, GRAY, PURPLE, BLUE = "7fd35a", "ff8a7a", "ffffff", "9a9ca3", "b9a3ff", "c9d6ee"
-local WARN = "f0a040"   -- one muted orange for "bring a group", "can't afford" and other cautions
+local WARN = "f0a040"   -- one muted orange for "can't afford" and other cautions
+-- "Bring a group" as a small icon after a title: the orange words were the
+-- loudest thing on every dungeon row (audit, 2026-12-06).
+local GROUP_ICON = "|TInterface\\Icons\\INV_Misc_GroupNeedMore:14:14:0:0:64:64:5:59:5:59|t"
+ns.GROUP_ICON = GROUP_ICON
 
 local function rgb(t) return t[1], t[2], t[3], t[4] or 1 end
 local function fontOf(kind) return TH.Font(kind) end
@@ -605,7 +609,9 @@ function P.Row(opts)
     -- zigzagged; labels out of line; then the pin sat on top of the >.)
     local hasSide = opts.onClick ~= nil or opts.pinAt ~= nil
     local rightPad = hasSide and 44 or 10
-    local labelPad = opts.rightCol and 44 or rightPad
+    -- (Every row's label ends at the same edge, arrow or not: Money's
+    -- "19g 72s" and "4g 95s" didn't line up. Audit, 2026-12-06.)
+    local labelPad = 44
     w.right:ClearAllPoints()
     w.right:SetText(opts.right or "")
     local rightW = opts.right and math.min(200, w.right:GetStringWidth() + 4) or 0
@@ -1396,7 +1402,11 @@ end
 -- "Step 4 of 5: Hand in Blood in the Streets to ..." (orange: what's next).
 local function chainNextLine(cv)
     if not (cv and cv.pending and cv.nextText) then return end
-    return color("f0a040", cv.step:gsub("^%l", string.upper) .. ": " .. cv.nextText)
+    -- Short: "Next: hand in Test of Lore to Braug Dimspirit in Stonetalon
+    -- (79, 46)". The track already shows which step; what comes after is in
+    -- the details. (Audit, 2026-12-06: it wrapped onto three lines.)
+    local text = cv.nextText:gsub(" %(in your quest log%)", ""):gsub(", who then gives you .*$", "")
+    return color("f0a040", "Next: " .. text)
 end
 
 -- A quest (QuestDB.Info) as a row: what to do and where to start (the
@@ -1456,7 +1466,8 @@ questStartRow = function(info, o)
     -- (One to hand in keeps it: it says who to, and where.)
     if nextLine and info.inLog and cv.stepName == info.name and cv.stepState == "active" then nextLine = nil end
     -- (The chain's next step says where to go; no second "where".)
-    local where = (not nextLine) and ns.Quests.WhereToStart(info) or nil
+    -- (In your log: the title says "Finish"; no "in your quest log" under it.)
+    local where = (not nextLine and not info.inLog) and ns.Quests.WhereToStart(info) or nil
     local spot = function() return not info.inLog and ns.Pins.ForQuest(info.id) or nil end
     local level = UnitLevel("player")
     -- One you can't take yet (it, or the start of its chain, needs a higher
@@ -1505,7 +1516,8 @@ local function worthRow(w)
             for _, f in ipairs(w.then_) do list[#list + 1] = f.quest.name .. color(GRAY, " (" .. f.why .. ")") end
             return table.concat(list, ", ")
         end)() or nil,
-        lead = color(GREEN, w.why) .. (more and ("\n" .. more) or ""),
+        -- (One line: "Blacksmithing 155 recipe · +2 rewards". Audit, 2026-12-06.)
+        lead = color(GREEN, w.why) .. (more and (color(GRAY, "  ·  ") .. more) or ""),
         why = (w.link or "") .. color(GRAY, "  (the reward)") })
 end
 -- A section that uses AtlasLoot or Questie says when it can't (Research.
@@ -1569,7 +1581,8 @@ local function flightRow(f, title)
     local icon = UnitFactionGroup("player") == "Alliance" and "Interface\\Icons\\Ability_Mount_Gryphon_01"
         or "Interface\\Icons\\Ability_Mount_Wyvern_01"
     local away = awayText(f)
-    return { key = "fp:" .. f.name, icon = icon, title = title or ("Flight path: " .. f.name),
+    -- (On the Flights tab just its name: the tab says what it is.)
+    return { key = "fp:" .. f.name, icon = icon, title = title or f.name,
              -- (How far, or "other continent", on a line of its own: 2026-12-06.)
              sub = color(GRAY, (f.zone or "?") .. string.format(" (%.0f, %.0f)", f.spot.x, f.spot.y)),
              sub2 = away and color(GRAY, away) or nil,
@@ -1583,7 +1596,7 @@ end
 -- A library book (QuestDB.LibraryBooks) as a row: one to hand in, or where
 -- one lies, with a map pin.
 local BOOK_ICON = "Interface\\Icons\\INV_Misc_Book_09"
-local function bookRow(b, lib)
+local function bookRow(b, lib, short)
     local who = lib.librarian
     local whoText = who and who.name or "your librarian"
     local city = who and who.spot and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(who.spot.area)
@@ -1597,7 +1610,8 @@ local function bookRow(b, lib)
     local where = (b.zone or "?") .. string.format(" (%.0f, %.0f)", b.spot.x, b.spot.y)
         .. ((b.hint and b.hint ~= "") and (": " .. b.hint) or "")
     local away = awayText(b)
-    return { key = "book:" .. b.id, icon = BOOK_ICON, title = "Library book: " .. b.name,
+    -- (On the Library tab just its name: the tab says what it is.)
+    return { key = "book:" .. b.id, icon = BOOK_ICON, title = short and b.name or ("Library book: " .. b.name),
              -- (How far, or "other continent", on a line of its own: 2026-12-06.)
              sub = color(GRAY, where),
              sub2 = (away or b.enemy) and color(GRAY, (away or "") .. ((away and b.enemy) and "  ·  " or "") .. (b.enemy and "enemy territory" or "")) or nil,
@@ -1609,6 +1623,24 @@ end
 -- A dungeon's quests you can still do, one line each, for its row's details.
 -- Dungeon names compared loosely: "The Deadmines" / "Deadmines", and a
 -- wing ("Scarlet Monastery - Library") / the whole dungeon.
+-- Quests at a place as WoW's quest icons with counts (! to pick up, ? in
+-- your log, a check done), and the same in words for hover. One look for
+-- dungeons and zones everywhere (audit, 2026-12-06).
+local function questMarks(pick, have, done)
+    local QI = ns.QuestDB.ChainIcons or {}
+    local function ic(state) return QI[state] and ("|T" .. QI[state] .. ":14:14|t") or "" end
+    local marks, words = {}, {}
+    if (pick or 0) > 0 then marks[#marks + 1] = ic("next") .. color("ffd100", pick) words[#words + 1] = pick .. " to pick up" end
+    if (have or 0) > 0 then marks[#marks + 1] = ic("active") .. color("ffd100", have) words[#words + 1] = have .. " in your log" end
+    if (done or 0) > 0 then marks[#marks + 1] = ic("done") .. color(GREEN, done) words[#words + 1] = done .. " done" end
+    return table.concat(marks, "    "), table.concat(words, ", ")
+end
+-- A level range for the right-hand column: "29–38".
+local function rangeText(lo, hi)
+    if not lo then return nil end
+    return color(GRAY, (hi and hi ~= lo) and string.format("%d–%d", lo, hi) or tostring(lo))
+end
+
 -- Dungeons for your level (and up to 8 levels ahead) for your faction, as
 -- places: a dungeon's wings ("Scarlet Monastery - Library") are one, by the
 -- dungeon's name, with their levels together. In the game's order.
@@ -1782,7 +1814,7 @@ pages.Overview = function()
         local parts = {}
         for j = 1, math.min(2, #q.items) do
             local it = q.items[j]
-            parts[#parts + 1] = (it.f.link or "?") .. color(GREEN, " " .. ns.Gear.UpText(it.f.cmp)) .. (it.choice and color(GRAY, " (choose it)") or "")
+            parts[#parts + 1] = ((it.f.link or "?"):gsub("%[(.-)%]", "%1")) .. color(GREEN, " " .. ns.Gear.UpText(it.f.cmp)) .. (it.choice and color(GRAY, " (choose it)") or "")
         end
         local where = q.pickup and ((q.starter and ("from " .. q.starter) or "") .. (q.zone and (" in " .. q.zone) or "")) or nil
         -- Can't pick it up yet: the chain's track and its next step (live),
@@ -1799,7 +1831,7 @@ pages.Overview = function()
         if q.dungeon and q.pickup then where = (where and (where .. ", ") or "") .. "done in " .. q.dungeon end
         return { key = "q:" .. q.name, icon = ICONS.Quest, title = verb .. q.name
                      .. ((cv and ("  " .. cv.track)) or (q.needs and color("f0a040", "  (" .. (q.nextStep or ("do " .. q.needs .. " first")) .. ")")) or "")
-                     .. (group and color("f0a040", "  ·  " .. group) or ""),
+                     .. (group and ("  " .. GROUP_ICON) or ""),
                  -- (The best reward; where it starts is a tap away: the map.)
                  sub = nextLine or ((parts[1] or "") .. ((q.pickup and q.needs and where) and color(GRAY, "  ·  " .. where) or "")),
                  -- A tap shows it on the map (as every quest row); the reward's
@@ -1813,16 +1845,16 @@ pages.Overview = function()
                  right = q.when == "soon" and color(GRAY, "at level " .. (q.req or "?")) or (q.complete and color(GREEN, "ready") or nil) }
     end
     local function dungeonRow(d, sub)
-        local bits = {}
-        if d.lo then bits[#bits + 1] = ns.LevelRange(d.lo, d.hi) end
-        if d.below then bits[#bits + 1] = "quick run, no XP" end
-        -- Its quests: picked up before you go in (the details say where).
+        -- As on the Dungeons tab: what's in it for you, then its quests as
+        -- icons with counts; the level range (or how far off) on the right.
         local qLines, qList = dungeonQuestLines(d.name)
-        if #qList > 0 then bits[#bits + 1] = color("ffd100", string.format("%d quest%s to pick up", #qList, #qList > 1 and "s" or "")) end
+        local marks, words = questMarks(#qList, 0, 0)
+        local first = sub or upgradeList(d.items, 2)
+        if d.below then first = first .. color(GRAY, "  ·  quick run, no XP") end
         return { key = "d:" .. d.name, icon = ICONS.Dungeon, title = "Run " .. d.name,
-                 sub = (sub and (sub .. (#qList > 0 and ("  ·  " .. bits[#bits]) or "")))
-                     or (upgradeList(d.items, 2) .. (#bits > 0 and color(GRAY, "  ·  " .. table.concat(bits, "  ·  ")) or "")),
-                 right = d.when == "soon" and color(GRAY, "in " .. d.inLevels .. " level" .. (d.inLevels > 1 and "s" or "")) or nil,
+                 sub = first .. (marks ~= "" and ("    " .. marks) or ""),
+                 tip = words ~= "" and (d.name .. ": " .. words) or nil,
+                 right = d.when == "soon" and color(GRAY, "in " .. d.inLevels .. " level" .. (d.inLevels > 1 and "s" or "")) or rangeText(d.lo, d.hi),
                  more = function()
                      local sp = ns.Pins.ForDungeon(d.name)
                      local lines = itemLines(d.items, 3)
@@ -1853,7 +1885,7 @@ pages.Overview = function()
         for i = 1, math.min(3, #tri.complete) do names[#names + 1] = tri.complete[i].title end
         adv[#adv + 1] = { icon = ICONS.Quest, title = string.format("Turn in %d finished quest%s", #tri.complete, #tri.complete > 1 and "s" or ""),
                           sub = table.concat(names, ", ") .. (#tri.complete > 3 and ", ..." or ""),
-                          right = tri.completeXP > 0 and color(GREEN, tri.completeXP .. " XP") or nil, onClick = go("Quests", "Turn in") }
+                          right = tri.completeXP > 0 and color(GREEN, ns.Num(tri.completeXP) .. " XP") or nil, onClick = go("Quests", "Turn in") }
     end
     -- Spells you can train now and haven't: for your spec (or brand new)
     -- they come early; ranks only for your other specs never nag.
@@ -1895,7 +1927,7 @@ pages.Overview = function()
             -- Tapping it opens its quests right here, each with its own pin
             -- (as on the Zones tab): one tap, not a trip to another page.
             local zr = { key = "z:" .. z.name, icon = ICONS.Zone, title = "Quest in " .. z.name,
-                         sub = z.count .. " to pick up" .. (z.lo and ("  ·  " .. ns.LevelRange(z.lo, z.hi)) or ""),
+                         sub = (questMarks(z.count, 0, 0)), right = rangeText(z.lo, z.hi),
                          children = z.qz and function() return zoneQuestRows(z) end or nil }
             -- (Opened from Next up: first, so it's never past the five shown.)
             if z.name == ns.heroZone then table.insert(adv, 1, zr) else adv[#adv + 1] = zr end
@@ -1936,7 +1968,7 @@ pages.Overview = function()
         if shownD >= maxD and extra >= 1 then break end
         if not d.raid and not shownNames[d.name] and (not d.faction or d.faction == faction)
             and d.lo and ns.Research.DungeonNow(d.lo, d.hi, false, level) then
-            local bits = { ns.LevelRange(d.lo, d.hi) }
+            local bits = {}
             if d.source == "forever" then bits[#bits + 1] = "new in Forever" end
             -- (Its loot is known but nothing in it beats what you wear: say
             -- that. Shadowfang Keep at level 32.)
@@ -1989,7 +2021,7 @@ pages.Overview = function()
                         -- Scarlet Monastery wing, not just the Cathedral.
                         local dname = (q.area and #q.area < #d.name and d.name:lower():find(q.area:lower(), 1, true) == 1) and q.area or d.name
                         soon[#soon + 1] = questStartRow(q, { key = "early:" .. q.id,
-                            lead = color(GRAY, "For " .. dname .. ", in " .. ahead .. " level" .. (ahead > 1 and "s" or "")) })
+                            lead = color(GRAY, "For " .. dname) })
                     end
                 end
             end
@@ -2052,7 +2084,8 @@ pages.Overview = function()
         local ok, mp = ns.Try("MoneyPlan.Peek", ns.MoneyPlan.Peek)
         if ok and mp and mp.crafts and mp.crafts[1] then
             town[#town + 1] = { icon = ICONS.Money, title = "Craft " .. mp.crafts[1].recipe .. " to sell",
-                                sub = "~" .. M(mp.crafts[1].profit) .. " profit each", onClick = go("Money", "Craft") }
+                                -- (Its profit on the right, as on Make money.)
+                                right = color(GREEN, "+" .. M(mp.crafts[1].profit)), onClick = go("Money", "Craft") }
         end
         if ok and mp and mp.mail and #mp.mail > 0 then
             town[#town + 1] = { icon = ICONS.Money, title = "Mail green gear to your enchanter",
@@ -2090,11 +2123,13 @@ pages.Overview = function()
     end
     -- (Skipped when the safety-net row above already says to sell them.)
     if totals.AH + totals.DE + totals.VENDOR > 0 and not (GetMoney() < ns.Gold.Reserve()) then
+        -- (The amount once, on the right; underneath, where it goes. It
+        -- said "~6s" and "vendor 6s". Audit, 2026-12-06.)
         local parts = {}
-        if totals.AH > 0 then parts[#parts + 1] = "auction ~" .. M(totals.AH) end
-        if totals.DE > 0 then parts[#parts + 1] = "disenchant ~" .. M(totals.DE) end
-        if totals.VENDOR > 0 then parts[#parts + 1] = "vendor " .. M(totals.VENDOR) end
-        town[#town + 1] = { icon = ICONS.Bags, title = "Sell what's in your bags", sub = table.concat(parts, ", "),
+        if totals.AH > 0 then parts[#parts + 1] = "auction house" end
+        if totals.DE > 0 then parts[#parts + 1] = "disenchant" end
+        if totals.VENDOR > 0 then parts[#parts + 1] = "vendor" end
+        town[#town + 1] = { icon = ICONS.Bags, title = "Sell what's in your bags", sub = color(GRAY, table.concat(parts, "  ·  ")),
                             right = "~" .. M(totals.AH + totals.DE + totals.VENDOR), onClick = go("Bags") }
     end
 
@@ -2173,7 +2208,9 @@ pages.Gear = function()
     end
     -- Where to get it, as one plain line: "Uldaman · Ironaya · 38% · Lvl 41-51"
     -- (Research.Describe's short form, the wording every page uses).
-    local function where(f) return R.Describe(f, "short", { noBoss = docked ~= nil }) end
+    -- (Brief on the rows: the place, or the craft and its skill; the boss,
+    -- drop chance, levels and where a pattern drops are in the details.)
+    local function where(f) return R.Describe(f, "short", { noBoss = docked ~= nil, brief = true }) end
 
     -- Upgrades in your bags -------------------------------------------
     local function upgradeRows()
@@ -2755,13 +2792,13 @@ pages.Professions = function()
                 P.SubHeader(gathering and string.format("Bonus: crafting to %d", path.reached)
                     or (opens and path.reached >= target and string.format("Then, to %d: learn %s", path.reached, opens[1] .. (#opens > 1 and (" and " .. (#opens - 1) .. " more") or "")))
                     or string.format("Then, to %d", path.reached))
-                local CHANCE_WORD = { optimal = "orange", medium = "yellow", easy = "green" }
                 for i = first, math.min(first + 2, #steps) do
                     local s = steps[i]
                     local link = s.r.item and select(2, ns.C.GetItemInfo(s.r.item))
                     P.Row({ link = link, icon = (not link) and ICONS.Professions or nil,
                             title = string.format("%d.  Make %d x %s", i, s.crafts, color(PR.DiffColor[s.color] or "ffffff", s.name)),
-                            sub = string.format("Skill %d to %d  ·  %s", s.from, s.to, CHANCE_WORD[s.color] or s.color),
+                            -- (Its name is already in its color: no "yellow" after it.)
+                            sub = string.format("Skill %d to %d", s.from, s.to),
                             right = color(GRAY, "+" .. (s.to - s.from)) })
                 end
                 if #steps > first + 2 then
@@ -2962,12 +2999,14 @@ pages.Professions = function()
             local needs = {}
             if w.train then needs[#needs + 1] = color(w.train.gap > 0 and WARN or GRAY, w.prof .. " " .. w.train.skill) end
             if w.reqLevel and w.reqLevel > 1 then needs[#needs + 1] = color(w.reqLevel > UnitLevel("player") and WARN or GRAY, "level " .. w.reqLevel) end
-            local verdict = w.upgrade and color(GREEN, (ns.Gear.SizeWord(w.cmp) and ns.Gear.UpPhrase(w.cmp) or "an upgrade"))
-                or (w.far and color(GRAY, "for later") or color(GRAY, "not an upgrade for you"))
-            needs[#needs + 1] = verdict
+            -- (Big / Good / Small in the label column, as on Gear; the cost
+            -- on the second line. Audit, 2026-12-06.)
+            if w.cost then needs[#needs + 1] = color(GRAY, w.cost .. " Favor") end
+            if not w.upgrade then needs[#needs + 1] = w.far and color(GRAY, "for later") or color(GRAY, "not an upgrade for you") end
             P.Row({ link = w.link, icon = (not w.link) and ICONS.Trainer or nil, title = w.name,
                     sub = table.concat(needs, color(GRAY, "  ·  ")),
-                    right = w.cost and (w.cost .. " Favor") or nil })
+                    right = w.upgrade and ("|TInterface\\Buttons\\Arrow-Up-Up:14:14:0:2:32:32:0:32:0:32:90:230:90|t " .. color(GREEN, ns.Gear.UpText(w.cmp))) or nil,
+                    rightCol = w.upgrade and 76 or nil })
         end
     end
 
@@ -3061,7 +3100,9 @@ pages.Money = function()
             if g.key == "dualSpec" then
                 when = level >= g.level and "From your class trainer" or ("At level " .. g.level .. ", from your class trainer")
             elseif g.level and level < g.level then
-                when = "At level " .. g.level .. (g.training and (": you'll need " .. (g.about and "~" or "") .. M(g.total) .. " in all (with class training)") or "")
+                -- (Short: "At level 40: ~116g in all"; the breakdown, class
+                -- training included, is a tap away. Audit, 2026-12-06.)
+                when = "At level " .. g.level .. (g.training and (": " .. (g.about and "~" or "") .. M(g.total) .. " in all") or "")
             elseif g.level then
                 when = "Ready to learn now"
             end
@@ -3077,7 +3118,7 @@ pages.Money = function()
             end
             P.Row({ key = tbl and ("ms:" .. g.key) or nil, icon = ICON[g.key] or ICONS.Money, title = g.name,
                     sub = when and color(GRAY, when) or nil, sub2 = have,
-                    right = (g.about and color(GRAY, "about ") or "") .. M(g.cost),
+                    right = (g.about and color(GRAY, "~") or "") .. M(g.cost),
                     moreTable = tbl,
                     onClick = g.own and function() StaticPopup_Show("CAPYBARASALMANAC_GOAL") end or nil })
         end
@@ -3104,7 +3145,8 @@ pages.Money = function()
             if row.junk > 0 then parts[#parts + 1] = "gray junk " .. M(row.junk) end
             local me = row.char == ns.char
             P.Row({ icon = ICONS.Coin, title = row.label .. (me and color(GRAY, "  (you)") or ""),
-                    sub = table.concat(parts, ", ") .. color(GRAY, "  ·  " .. M(row.gold) .. " on hand"),
+                    -- (What it could sell; gold on hand is the last row's job. Audit.)
+                    sub = table.concat(parts, ", "),
                     right = color(GREEN, M(row.total)), onClick = me and go("Bags") or nil })
         end
     end
@@ -3135,8 +3177,9 @@ pages.Money = function()
         local cr = plan.crafts[i]
         local link = select(2, ns.C.GetItemInfo(cr.item))
         -- (Only another character's name: yours was on every row.)
-        P.Row({ key = "craft:" .. cr.recipe .. cr.who, link = link, title = cr.recipe .. (cr.mine and "" or color(GRAY, "  ·  " .. cr.who)),
-                sub = string.format("Sells ~%s, materials ~%s", M(cr.value), M(cr.cost)),
+        P.Row({ key = "craft:" .. cr.recipe .. cr.who, link = link, title = cr.recipe,
+                sub = string.format("Sells ~%s, materials ~%s", M(cr.value), M(cr.cost))
+                    .. (cr.mine and "" or color(GRAY, "  ·  " .. cr.who:gsub(" %(.-%)$", ""))),
                 right = color(GREEN, "+" .. M(cr.profit)),
                 more = { cr.mp and ns.Mats.Line(cr.mp) or nil, cr.mp and ns.Mats.Summary(cr.mp) or nil, color(GRAY, cr.prof .. ", after the auction house's 5% fee") } })
     end
@@ -3542,8 +3585,9 @@ pages.Quests = function()
     local s = ns.Quests.XPStats()
     local t = ns.Quests.Triage()
     -- One line instead of tiles.
+    -- (The rate once there is one; nothing about it before. Audit, 2026-12-06.)
     P.Note(color(PURPLE, ns.Num(s.toGo) .. " XP") .. color(GRAY, " to the next level")
-        .. ((s.perHour and s.perHour > 0 and s.eta) and color(GRAY, "  ·  " .. math.floor(s.perHour) .. " XP an hour  ·  about " .. ns.Duration(s.eta)) or color(GRAY, "  ·  your XP rate shows after a few minutes of play")))
+        .. ((s.perHour and s.perHour > 0 and s.eta) and color(GRAY, "  ·  " .. ns.Num(math.floor(s.perHour)) .. " XP an hour  ·  about " .. ns.Duration(s.eta)) or ""))
     y = y + 4
     if #t.complete > 0 then
         P.Section("Turn in", "Turn in (" .. #t.complete .. ")", 1)
@@ -3553,7 +3597,7 @@ pages.Quests = function()
             if q.turnInDungeon then insideXP, insideName = insideXP + (q.xp or 0), q.turnInDungeon
             else openXP = openXP + (q.xp or 0) end
         end
-        local inside = insideXP > 0 and color(GRAY, "  ·  " .. ns.Num(insideXP) .. " more inside " .. insideName .. " (bring a group)") or ""
+        local inside = insideXP > 0 and (color(GRAY, "  ·  " .. ns.Num(insideXP) .. " more inside " .. insideName .. " ") .. GROUP_ICON) or ""
         if toLevel and toLevel > 0 and openXP >= toLevel then
             P.Note(color(GREEN, ns.Num(openXP) .. " XP") .. color(GRAY, " you can turn in now: levels you up.") .. inside)
         else
@@ -3570,8 +3614,9 @@ pages.Quests = function()
                             local ok, t = ns.Try("Pins.TurnInText", ns.Pins.TurnInText, q.questID)
                             who = ok and t or nil
                         end
-                        local inside = q.turnInDungeon and color("f0a040", "  ·  inside " .. q.turnInDungeon .. ": bring a group") or ""
-                        return who and (color(GRAY, "Turn in to " .. who) .. inside) or (inside ~= "" and inside:gsub("^  ·  ", "") or nil)
+                        local inside = q.turnInDungeon and (color(GRAY, "  ·  inside " .. q.turnInDungeon .. " ") .. GROUP_ICON) or ""
+                        -- (Who and where: the tab already says "Turn in".)
+                        return who and (color(GRAY, who) .. inside) or (inside ~= "" and inside:gsub("^  ·  ", "") or nil)
                     end)(),
                     -- (Tap: the map, at whoever takes it in.)
                     tip = q.questID and "Show who takes it in on the map" or nil, pin = true,
@@ -3583,15 +3628,14 @@ pages.Quests = function()
     if #t.active == 0 then P.Note("Your quest log is empty. The Zones tab shows good places to pick some up.", GRAY) end
     for _, q in ipairs(t.active) do
         local hex = ns.Quests.DiffHex[q.diff]
-        local sub = q.advice
-        if (q.group or 0) >= 2 and sub then sub = color(WARN, sub) end
-        -- Yellow quests show where they are, unless a group warning matters more.
-        if q.diff == "yellow" and q.zone and (q.group or 0) < 2 then sub = q.zone end
+        -- A group quest: the group icon after its name; the zone underneath.
+        local grouped = q.dungeon or q.raid or (q.group or 0) >= 2
+        local sub = q.zone or (not grouped and q.advice) or nil
         -- Tapping a quest opens the map at it, as clicking one in WoW's quest
         -- log does (a guildmate, 2026-12-06: "instead of Show on map,
         -- clicking on the quest automatically pulls the map").
-        P.Row({ title = color(hex, q.title) .. color(GRAY, "  ·  Lvl " .. (q.level or 0)), sub = sub,
-                right = q.xp > 0 and (q.xp .. " XP") or nil,
+        P.Row({ title = color(hex, q.title) .. color(GRAY, "  ·  Lvl " .. (q.level or 0)) .. (grouped and ("  " .. GROUP_ICON) or ""), sub = sub,
+                right = q.xp > 0 and (ns.Num(q.xp) .. " XP") or nil,
                 tip = q.questID and "Show it on the map" or nil, pin = true,
                 onClick = q.questID and function() ns.Pins.TrackQuest(q.questID, q.complete) end or nil })
     end
@@ -3674,8 +3718,6 @@ pages.Quests = function()
         -- there but not flowing well"): the level range in the right-hand
         -- column, and its quests as WoW's quest icons with counts (! to pick
         -- up, ? in your log, a check done), named on hover.
-        local QI = ns.QuestDB.ChainIcons or {}
-        local function qicon(state) return QI[state] and ("|T" .. QI[state] .. ":14:14|t") or "" end
         -- (Yours now first, then the ones ahead, nearest first.)
         for i, pl in ipairs(places) do pl.order = i end
         table.sort(places, function(a, b)
@@ -3706,13 +3748,10 @@ pages.Quests = function()
                     have = have + 1 seen[q.title] = true logged[#logged + 1] = q
                 end
             end
-            local marks, words = {}, {}
-            if pick > 0 then marks[#marks + 1] = qicon("next") .. color("ffd100", pick) words[#words + 1] = pick .. " to pick up" end
-            if have > 0 then marks[#marks + 1] = qicon("active") .. color("ffd100", have) words[#words + 1] = have .. " in your log" end
-            if done > 0 then marks[#marks + 1] = qicon("done") .. color(GREEN, done) words[#words + 1] = done .. " done" end
+            local marks, words = questMarks(pick, have, done)
             local sub
-            if #marks > 0 then
-                sub = table.concat(marks, "    ")
+            if marks ~= "" then
+                sub = marks
             elseif not noQuestie then
                 -- None near your level: say why (2026-12-06: "no quests left for
                 -- your level" didn't say whether they were done, later or too low).
@@ -3721,8 +3760,8 @@ pages.Quests = function()
                 sub = color(GRAY, (not range and "no quests known") or (range.lo > level and ("quests from level " .. range.lo)) or "its quests are below your level")
             end
             P.Row({ key = "wd:" .. pl.name, icon = ICONS.Dungeon, title = pl.name, sub = sub,
-                    tip = #words > 0 and (pl.name .. ": " .. table.concat(words, ", ")) or nil,
-                    right = color(GRAY, string.format("%d–%d", pl.lo, pl.hi)),
+                    tip = words ~= "" and (pl.name .. ": " .. words) or nil,
+                    right = rangeText(pl.lo, pl.hi),
                     pinAt = ns.Pins.ForDungeon(pl.name),
                     children = (#list + #logged > 0) and function()
                         local rows = {}
@@ -3752,11 +3791,11 @@ pages.Quests = function()
             local nextStep = libraryNext(lib.handed)
             P.Row({ key = "lib:sum", icon = BOOK_ICON,
                     title = lib.handed .. " of " .. lib.total .. " library books handed in",
-                    sub = (nextStep and (color("ffd100", (nextStep[1] - lib.handed) .. " more for " .. nextStep[3]
-                            .. " (" .. nextStep[4] .. ")") .. "\n") or "")
-                        .. color(GRAY, "Books, scrolls and tomes lie out in the world. Bring them to " .. bring .. "."),
+                    -- (One line: the next reward. Where books are and who takes
+                    -- them is in its details. Audit, 2026-12-06.)
+                    sub = nextStep and color("ffd100", (nextStep[1] - lib.handed) .. " more for " .. nextStep[3] .. " (" .. nextStep[4] .. ")") or nil,
                     more = function()
-                        local lines = {}
+                        local lines = { color(GRAY, "Books, scrolls and tomes lie out in the world. Bring them to " .. bring .. ".") }
                         for _, st in ipairs(ns.QuestDB.LIBRARY_STEPS) do
                             lines[#lines + 1] = color(lib.handed >= st[1] and GREEN or "ffd100", st[1] .. " books: ")
                                 .. st[3] .. ", " .. st[4]
@@ -3776,7 +3815,7 @@ pages.Quests = function()
                 for _, b in ipairs(lib.books) do
                     if b.rank == rank then
                         if not any then P.SubHeader(header) any = true end
-                        P.Row(bookRow(b, lib))
+                        P.Row(bookRow(b, lib, true))
                         shown = shown + 1
                     end
                 end
@@ -3800,8 +3839,10 @@ pages.Quests = function()
                         or color(WARN, "Talk to any flight master once"),
                     sub = color(GRAY, (not fp.seen) and ("Then this lists only the flight paths this character is missing. Until then, all "
                             .. fp.total .. " " .. UnitFactionGroup("player") .. " flight masters are below.")
-                        or (#fp.list > 0 and "Learning one is free: talk to its flight master. Nearest first; tap one for a map pin.")
-                        or "You have every one.") })
+                        or (#fp.list > 0 and "Nearest first")
+                        or "You have every one."),
+                    -- (How it works on hover, not a sentence on the row. Audit.)
+                    tip = "Learning a flight path is free: talk to its flight master. Tap one below for a map pin." })
             -- A flight map shows only its own continent: the others are unchecked.
             for _, u in ipairs(fp.unchecked or {}) do
                 P.Note("Open a flight map in " .. u.name .. " once to check its " .. u.count .. " flight path"
@@ -3841,12 +3882,9 @@ pages.Quests = function()
     end
     for i, z in ipairs(zones) do
         if i > 8 then break end
-        local bits = {}
-        if z.lo then bits[#bits + 1] = ns.LevelRange(z.lo, z.hi) end
         local mine = logByZone[z.name] or {}
-        if z.count > 0 then bits[#bits + 1] = z.count .. " to pick up" end
-        if #mine > 0 then bits[#bits + 1] = color("ffd100", #mine .. " in your log") end
-        if z.count == 0 and #mine == 0 then bits[#bits + 1] = "no new quests for you" end
+        -- As on the Dungeons tab: its quests as icons, the levels on the right.
+        local marks, words = questMarks(z.count, #mine, 0)
         -- Opens into its quests to pick up, then yours there (Hillsbrad had
         -- none new and didn't open, with two of yours there: 2026-12-04).
         local kids = (z.count > 0 or #mine > 0) and function()
@@ -3859,7 +3897,8 @@ pages.Quests = function()
             end
             return rows
         end or nil
-        P.Row({ key = "zone:" .. z.name, icon = ICONS.Zone, title = z.name, sub = table.concat(bits, "  ·  "), children = kids })
+        P.Row({ key = "zone:" .. z.name, icon = ICONS.Zone, title = z.name, sub = marks ~= "" and marks or color(GRAY, "no new quests for you"),
+                tip = words ~= "" and (z.name .. ": " .. words) or nil, right = rangeText(z.lo, z.hi), children = kids })
     end
 end
 

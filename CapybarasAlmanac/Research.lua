@@ -1809,6 +1809,13 @@ end
 -- opts (short form): noBoss (narrow docked page), here (the dungeon you're in:
 -- just boss and drop chance), plain (no colors, for item tooltips).
 local function hue(hex, text, opts) if opts and opts.plain then return text end return "|cff" .. hex .. text .. "|r" end
+-- "Bring a group" as a small icon on screen (words in plain text: chat,
+-- shared notes). The orange words were the loudest thing on every dungeon
+-- row (audit, 2026-12-06).
+local function groupMark(opts)
+    if opts and opts.plain then return "bring a group" end
+    return ns.GROUP_ICON or "|TInterface\\Icons\\INV_Misc_GroupNeedMore:14:14:0:0:64:64:5:59:5:59|t"
+end
 -- A quest source's chain right now: its track and what to do next ("hand
 -- in Blood in the Streets to ..."). Live, not the text saved with the
 -- research (that was right when the research ran). nil: no chain.
@@ -1904,11 +1911,13 @@ local function shortForm(f, opts)
     local function add(x) if x and x ~= "" then parts[#parts + 1] = x end end
     if src.kind == "dungeon" then
         if not opts.here then add(src.instance or "Dungeon") end
-        if not opts.noBoss then add(src.boss) end
-        add(src.rate and (R.FormatRate(src.rate) .. " drop") or (opts.here and "drop chance unknown" or nil))
+        -- (brief: the place and its group icon only; the boss, drop chance
+        -- and levels are in the row's details. Audit, 2026-12-06.)
+        if not opts.noBoss and not opts.brief then add(src.boss) end
+        if not opts.brief then add(src.rate and (R.FormatRate(src.rate) .. " drop") or (opts.here and "drop chance unknown" or nil)) end
         if not opts.here then
-            add((src.lo and src.hi) and ("Lvl\194\160" .. src.lo .. "-" .. src.hi) or nil)
-            add(hue("f0a040", src.raid and "raid" or "bring a group", opts))
+            if not opts.brief then add((src.lo and src.hi) and ("Lvl\194\160" .. src.lo .. "-" .. src.hi) or nil) end
+            add(src.raid and hue("f0a040", "raid", opts) or groupMark(opts))
         end
     elseif src.kind == "quest" then
         if src.pickup and (src.books or 0) > 0 then
@@ -1922,7 +1931,7 @@ local function shortForm(f, opts)
         elseif src.pickup then add("Quest: " .. (src.quest or "?") .. (src.qlevel and (" [" .. src.qlevel .. "]") or "")) add(src.zone)
         else add((src.quest or "Quest") .. (src.complete and " (ready to turn in)" or " (in your log)")) end
         if src.raid then add(hue("f0a040", "raid", opts))
-        elseif src.dungeon or (src.group or 0) >= 5 then add(hue("f0a040", "bring a group", opts)) end
+        elseif src.dungeon or (src.group or 0) >= 5 then add(groupMark(opts)) end
     elseif src.kind == "ah" then
         local price = ns.Prices.Market(f.id)
         local _, days = ns.Prices.Demand(f.id)
@@ -1945,7 +1954,11 @@ local function shortForm(f, opts)
             add(src.mine and "you know it" or ((src.who or "an alt") .. " knows it"))
         else
             local ok, how = ns.Try("Research.CraftHow", R.CraftHow, src, f.id)
-            add(ok and how or (src.prof or "Craft"))
+            how = ok and how or nil
+            -- (brief: just "Blacksmithing 165"; where the pattern drops is in
+            -- the details. Audit, 2026-12-06.)
+            if how and opts.brief then how = how:match("^(.-) · ") or how end
+            add(how or (src.prof or "Craft"))
         end
     end
     local text = table.concat(parts, "  ·  ")
