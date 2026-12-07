@@ -1,58 +1,35 @@
 # Changelog
 
-## Unreleased
+## 0.6.0-beta.7
 
-**Cleaner rows everywhere (a layout pass over every page)**
-- Right-hand labels end at the same edge on every row, with or without an arrow. Numbers have thousands separators everywhere ("8,200 XP").
-- "Bring a group" is a small group icon after the title instead of orange words on every dungeon item and quest row (the words stay in chat and shared notes).
-- Dungeon and zone rows look like the Dungeons tab everywhere (Overview, Coming up, Zones): the level range on the right, quests as quest icons with counts, named on hover.
-- No repeated prefixes: "Library book:" on the Library tab, "Flight path:" on Flights, "Turn in to" on Turn in. No "yellow" / "orange" after a recipe already in that color.
-- A quest chain's next step is one short line: "Next: hand in Test of Lore to Braug Dimspirit in Stonetalon Mountains (79, 46)". Coming up says which dungeon a quest is for, without repeating the level.
-- Overview: a quest's reward without brackets; "Sell what's in your bags" says the amount once, with where it goes underneath; a craft to sell shows its profit on the right.
-- Gear: where an item comes from is brief on the row ("Scarlet Monastery - Armory", "Blacksmithing 165"); the boss, drop chance, levels and where a pattern drops are in its details.
-- Money: saving goals read "At level 40: ~116g in all", prices marked "~" when they're estimates; characters on Make money show what they could sell, and another character's craft names them on the second line.
-- Professions: Favor rewards use the Big / Good / Small label column, as on Gear. Bags: "mail to Peaches Inacastle: they use it".
-- Beside a WoW window (narrow), Gear's Big / Good / Small moves to the start of the second line, so item names aren't squeezed onto a word per line. Active quests put the level under the title with the zone ("Lvl 33 · Hillsbrad Foothills"); beside the map it wrapped "Lvl / 33". "Your weakest gear" just says "nothing better found yet".
-- Every row's label, map pin and arrow sit on the title line, level with each other (on two-line rows the pin and arrow sat between the lines). The page uses the full width: the hidden scrollbar's empty gutter on the right is gone.
-- The group icon stays with the dungeon's name instead of wrapping onto a line of its own. Beside the Character window, Upgrades rows show Big / Good / Small again.
-- Make money's characters show their amount once (on the right), with how underneath ("auction 6 items"). Library and Flights show levels like Dungeons and Zones ("35–43").
-- Quests: Rewards shows a chain on one line ("Blacksmithing 155 recipe · +2 rewards"), and a quest in your log doesn't say "in your quest log" under "Finish". The XP rate shows once there is one. Library and Flights keep their top row to one line; the rest is in its details or hover.
-
-**Shorter tabs, fewer of them**
-- Every tab name is a word or two now, and four tabs folded into others: Gear's "In your bags" is the top of **Upgrades**; Bags' "Keep list" is part of **Keep**, and "Make room" is a "Bags almost full" card at the top of Bags when you're low on space; Money's "Cash in", "Mail to enchanter" and "Make money" are one **Make money** tab (sell what you have, mail to your enchanter, craft and gather to sell).
-- Renamed: Gear's **Stats** and **Soon**; Money's **Gold**; Professions' **Favor** and **Alts**; Quests' **Active**, **Rewards** (was Worth doing) and **Flights**; Settings' **Play** and **Display**. The Overview's "See all quests for you" opens the Zones tab.
-- The counts on the map's side tabs are bigger, outlined and on a dark badge, so they're easy to read.
-- Flight paths and library books show how far away they are (or "other continent") on a line of their own, under where they are.
-- Map pins and arrows line up down every list: two columns at the right, the pin then the arrow, the same on every row, with the labels beside them ending at the same spot. Gear's Big / Good / Small labels line up too, their arrows in one column.
-- No more "Item details" buttons: hovering a row shows the item with the compare, its details say why, and Shift-click links it. Next up's map pin is just the pin, not a big dark button.
-- After the map closed, the full window's Quests page had no tabs (it still thought it was beside the map). Fixed.
-
-**Overview**
-- Less text: each row is a title and one short line, and the rest is a tap away. Dungeons show their top two upgrades, level and quest count on one line, with drop rates and the level an item needs moved into the row's details; "bring a group" is gone. A quest shows its best reward, or its next step when there's one to do first. Class training names two spells and counts the rest. Next up, repairs, weapon training and the setup steps are a few words each.
-- A dungeon with quests to pick up has a Quests button beside Gear. It opens the Quests page's Dungeons tab with that dungeon's quests showing (Hearts of Zeal for Scarlet Monastery, for one). The gear button is just "Gear" now.
-
-**Bags**
-- A guild tabard (or any tabard) is never suggested for the vendor: it's kept.
-
-**Professions**
-- An upgrade you can make comes first: when a recipe gives a point now (orange) and makes something better than you wear, Next up says to make one and equip it, then goes on with the cheapest way (Crimson Silk Pantaloons before 10 Crimson Silk Vests).
-- The path aims at the next skill where your trainer has a recipe you don't know yet ("Then, to 165: learn Long Silken Cloak"), not a flat 25 points; with none known, about 25 on at a multiple of 5 (185 from 161, not 186).
-
-**Gear**
-- What to chase is now called Upgrades, and the tab for gear already in your bags is In your bags.
-- Without AtlasLoot, Upgrades says so in one line at the top: it only knows gear you've come across (what you and your alts can craft, the auction house, drops you've seen), so it's mostly your weakest gear; AtlasLoot knows every item in the game. Your own gear sits under "Your weakest gear", so it no longer reads like something to go get.
-- Next up cards with an item (the top upgrade on the Gear page and beside the Character window, the Overview's "Upgrade in your bags", a profession's next craft) show the item on hover, with the compare to what you wear (no Shift needed) and why it's better. Tap to pin it.
+**Easier to read at a glance**
+- A layout pass over every page. Each row is a title and one short line, the rest is a tap away. The number to compare down a list sits in one right-hand column, and every row's label, map pin and arrow sit level on the title line, pins in one column and arrows in the next.
+- Shorter tabs, and four fewer: Gear's bag upgrades are the top of **Upgrades**; Bags' keep list is part of **Keep**, and "Make room" is a "Bags almost full" card when you're low on space; Money's three ways to more gold are one **Make money** tab. Renamed: Gear's Upgrades, Soon and Stats; Money's Gold; Professions' Favor and Alts; Quests' Active, Rewards and Flights; Settings' Play and Display.
+- "Bring a group" is a small group icon after the name. Numbers have thousands separators everywhere. No "Item details" buttons: hovering a row shows the item with the compare, its details say why, and Shift-click links it.
+- Beside a WoW window (narrow), Big / Good / Small moves to the second line so item names aren't squeezed.
 
 **Quests**
-- A dungeon with no quests near your level says why: "no quests known for it" (none in Questie's data, like Forever's new dungeons), "quests from level 44", or "its quests are below your level", instead of "no quests left for your level".
-- A quest whose reward is a recipe says the profession and the skill it needs, green when you're there and red when not yet ("Blacksmithing 155"), instead of "a Blacksmithing recipe (needs 155, you're 166)".
-- The world map has side tabs down its right edge, like modern WoW's: Turn in, In progress, Zones, Dungeons, Worth doing, Library and Flight paths (Turn in and In progress show their counts). Tapping one slides the Quests page out beside the map on that tab, with the tabs on its outer edge; tapping the one showing puts it away. WoW's own quest list is never covered, and the page has no tab bar of its own there. The full-screen map keeps the capybara button on top.
-- The Dungeons tab reads at a glance: "For your level" first, then "In a few levels"; each dungeon's level range sits in the right-hand column, and its quests show as WoW's quest icons with counts (! to pick up, ? in your log, a check for done), named on hover.
-- A quest chain with more rewards along it says just "+2 rewards" (the tooltip names them).
-- Dungeons have their own tab on the Quests page. Each dungeon for your level (or a few levels ahead) shows its level range and how many quests are to pick up, in your log and done, with a map pin to its entrance. Tap it for its quests, each with its own map pin. A dungeon's wings are one row (Scarlet Monastery, with Hearts of Zeal). Worth doing no longer lists dungeons or library books (the Library tab has them), and the Overview's link to it is "See all quests for you".
-- The Quests page's tabs are in a clearer order: your quest log (Turn in, In progress), where to go next (Zones, Dungeons), then the extras (Worth doing, Library, Flight paths).
-- Skyborne characters now see quests open to their race. Quests open to several races (Hearts of Zeal for Scarlet Monastery, for one) were left out for Skyborne Horde and Alliance: their race is past what WoW's bit math can hold.
-- A quest chain moves on as soon as you hand a step in. Before, the step you'd just handed in could stay as the one to do, with its old location, until you picked up another quest (Test of Lore).
+- **Dungeons** have their own tab: "For your level", then "In a few levels". Each dungeon shows its level range and its quests as quest icons with counts (! to pick up, ? in your log, a check done), with a map pin to its entrance; tap it for its quests. A dungeon's wings are one row (Scarlet Monastery, with Hearts of Zeal). One with none near your level says why: "no quests known", "quests from level 44" or "its quests are below your level".
+- The same layout for dungeon and zone rows everywhere (Overview, Coming up, Zones). The Overview's dungeon rows have Gear and Quests buttons.
+- **The world map has side tabs** like modern WoW's: Turn in, Active (with counts), Zones, Dungeons, Rewards, Library and Flights. Tapping one slides the Quests page out beside the map; tapping it again puts it away. WoW's own quest list is never covered.
+- Tabs in a clearer order: Turn in, Active, Zones, Dungeons, Rewards, Library, Flights. Rewards no longer repeats dungeons or library books.
+- A chain's next step is one short line ("Next: hand in Test of Lore to Braug Dimspirit in Stonetalon Mountains (79, 46)"), and a chain moves on as soon as you hand a step in (it could keep the old step until you picked up another quest).
+- A recipe reward says the profession and skill, green when you're there, red when not yet ("Blacksmithing 155"); more rewards along a chain read "+2 rewards".
+- Skyborne characters see quests open to their race (Forever's Skyborne race bits were past what WoW's bit math holds).
+
+**Gear**
+- Without AtlasLoot, Upgrades says in one line what it can know (gear you've come across), and your own gear sits under "Your weakest gear" so it doesn't read as something to go get.
+- Next up cards with an item show it on hover, with the compare to what you wear (no Shift needed).
+- Where an item comes from is brief on the row ("Scarlet Monastery - Armory", "Blacksmithing 165"); the boss, drop chance and where a pattern drops are in its details.
+
+**Professions**
+- An upgrade you can make comes first: an orange recipe that makes something better than you wear is step 1 (make one, equip it), then the cheapest way.
+- The path aims at the next skill where your trainer has a recipe you don't know ("Then, to 165: learn Long Silken Cloak"), else about 25 on at a multiple of 5.
+- Favor rewards use the Big / Good / Small column, as on Gear.
+
+**Bags and Money**
+- A guild tabard (or any tabard) is never suggested for the vendor.
+- Saving goals read "At level 40: ~116g in all", with "~" on estimates. Make money shows each character's amount once, and names another character's craft on the second line.
 
 ## 0.6.0-beta.6
 
