@@ -599,14 +599,13 @@ function P.Row(opts)
     -- Text wraps instead of trailing off; the row grows to fit.
     local indent = opts.indent or 0
     local rowW = CONTENT_W - indent
-    local rightPad = (opts.onClick and 22 or 10) + (opts.pinAt and 22 or 0)
-    -- The map pin sits beside the arrow, centered like it. In a list whose
-    -- labels form a column (rightCol: Gear's Big / Good / Small) every row
-    -- keeps the pin's space, so the labels line up whether a row has a pin
-    -- or not. (2026-12-06: the labels didn't line up; then a pin moved under
-    -- the label looked misplaced next to the arrow.)
-    local labelPad = rightPad
-    if opts.rightCol and not opts.pinAt then labelPad = rightPad + 22 end
+    -- One column at the right for every row: the map pin in its top corner
+    -- (on the title line, as a quest row's pin), the arrow below it, or the
+    -- arrow alone. Pins line up down a list whatever the row, and so do the
+    -- labels beside them (2026-12-06: pins zigzagged, labels out of line).
+    local hasSide = opts.onClick ~= nil or opts.pinAt ~= nil
+    local rightPad = hasSide and 24 or 10
+    local labelPad = opts.rightCol and 24 or rightPad   -- (a label column: the same spot on every row)
     w.right:ClearAllPoints()
     w.right:SetText(opts.right or "")
     local rightW = opts.right and math.min(200, w.right:GetStringWidth() + 4) or 0
@@ -680,7 +679,18 @@ function P.Row(opts)
     w.arrow:SetShown(opts.onClick ~= nil)
     w.pinBtn.spot = opts.pinAt
     w.pinBtn:SetShown(opts.pinAt ~= nil)
-    if opts.pinAt then w.pinBtn:ClearAllPoints() w.pinBtn:SetPoint("RIGHT", opts.onClick and -22 or -4, 0) end
+    if opts.pinAt then
+        -- (Its icon where a quest row's pin is: the top-right corner.)
+        w.pinBtn:ClearAllPoints()
+        w.pinBtn:SetPoint("TOPRIGHT", 0, -2)
+        if opts.onClick and not w.pin then
+            -- Two lines: the arrow under the pin, same column. One line: no
+            -- room below, so beside it.
+            w.arrow:ClearAllPoints()
+            if opts.sub and opts.sub ~= "" then w.arrow:SetPoint("BOTTOMRIGHT", -5, 6)
+            else w.arrow:SetPoint("RIGHT", -26, 0) end
+        end
+    end
     place(w, h, indent)
     y = y + 2
     if opts.open then
