@@ -1001,6 +1001,37 @@ function P.Hero(opts)
         f.skip:SetLabel("Not now")
         f.skip:FitWidth(60)
         f.skip:SetScript("OnClick", function(self) if self.fn then self.fn() end end)
+        -- An item card: hover its icon and text for the item's tooltip (with
+        -- the game's compare to what you wear) and its details; tap to pin it
+        -- (touch screens). (Character tab, 2026-12-06: the top upgrade had no
+        -- hover to compare, and no way to see more.)
+        f.hit = CreateFrame("Button", nil, f)
+        f.hit:SetPoint("TOPLEFT", 0, 0)
+        f.hit:SetPoint("BOTTOMLEFT", 0, 0)
+        f.hit:RegisterForClicks("LeftButtonUp")
+        f.hit:SetScript("OnEnter", function(self)
+            if not self.link then return end
+            tipBeside(self)
+            GameTooltip:SetHyperlink(self.link)
+            if self.tip then
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine(self.tip, 1, 1, 1, true)
+            end
+            GameTooltip:Show()
+            placeComparisons()
+        end)
+        f.hit:SetScript("OnLeave", GameTooltip_Hide)
+        f.hit:SetScript("OnClick", function(self)
+            GameTooltip:Hide()
+            if not self.link then return end
+            if IsModifiedClick() and HandleModifiedItemClick then HandleModifiedItemClick(self.link) return end
+            pcall(function()
+                if not ItemRefTooltip:IsShown() then ItemRefTooltip:SetOwner(UIParent, "ANCHOR_PRESERVE") end
+                ItemRefTooltip:SetHyperlink(self.link)
+                if self.tip then ItemRefTooltip:AddLine(" ") ItemRefTooltip:AddLine(self.tip, 1, 1, 1, true) end
+                ItemRefTooltip:Show()
+            end)
+        end)
         return f
     end)
     TH.SkinTooltip(w, 0.75)
@@ -1053,6 +1084,10 @@ function P.Hero(opts)
     w.title:SetPoint("TOPLEFT", w.kicker, "BOTTOMLEFT", 0, -2)
     w.sub:SetPoint("TOPLEFT", w.title, "BOTTOMLEFT", 0, -2)
     w.sub:SetShown(opts.sub ~= nil and opts.sub ~= "")
+    -- (The item's hover area: icon and text, not the buttons.)
+    w.hit.link, w.hit.tip = opts.link, opts.tip
+    w.hit:SetShown(opts.link ~= nil)
+    w.hit:SetWidth(textX + textW)
     place(w, h)
     y = y + 10
     return w
@@ -1468,6 +1503,29 @@ local function missingNote(sentence, only, joiner)
     return true
 end
 
+-- Gear page, Upgrades, without AtlasLoot or Questie: what the list can know,
+-- in a line, and how to get the rest. Returns true when it said so.
+local function limitedNote()
+    local ok, missing = ns.Try("Research.MissingSources", ns.Research.MissingSources)
+    local atlas, quests, fixes = false, false, {}
+    for _, m in ipairs(ok and missing or {}) do
+        -- (Installed but its dungeon module off: "AtlasLoot's dungeon loot".)
+        if m.what == "dungeon drops" then atlas = m.fix:find("^install") and "AtlasLoot" or "AtlasLoot's dungeon loot"
+        elseif m.what == "quest rewards" then quests = true end
+        fixes[#fixes + 1] = m.fix
+    end
+    if not (atlas or quests) then return false end
+    local text
+    if atlas then
+        text = "Without " .. atlas .. ", this only knows gear you've come across (what you and your alts can craft, the auction house, drops you've seen), so it's mostly your weakest gear. AtlasLoot knows every item in the game"
+            .. (quests and " and Questie every quest reward" or "") .. ", for real upgrades."
+    else
+        text = "Without Questie, quest rewards aren't included."
+    end
+    P.Note(text .. " To fix it: " .. table.concat(fixes, "; ") .. " (free on CurseForge). Then /reload.", WARN)
+    return true
+end
+
 -- The next librarian reward you haven't reached: { books, quest, name, reward }.
 local function libraryNext(handed)
     for _, st in ipairs(ns.QuestDB.LIBRARY_STEPS or {}) do if handed < st[1] then return st end end
@@ -1573,7 +1631,7 @@ pages.Overview = function()
         for _, u in ipairs(ns.Gear.BagUpgrades()) do
             local req = select(5, ns.C.GetItemInfo(u.link)) or 0
             if req <= level and not skipped["up:" .. u.link] then
-                hero = { key = "up:" .. u.link, icon = itemIcon(u.link), title = "Upgrade in your bags: " .. u.link,
+                hero = { key = "up:" .. u.link, icon = itemIcon(u.link), link = u.link, tip = ns.Gear.Why(u.link, u.cmp, 5), title = "Upgrade in your bags: " .. u.link,
                          sub = (ns.Gear.SlotLabel(u.cmp.slot, u.link) or "") .. ": " .. (ns.Gear.Why(u.link, u.cmp, 3) or ns.Gear.UpPhrase(u.cmp)),
                          button = "Equip", onSkip = skip("up:" .. u.link),
                          action = function()
@@ -2090,16 +2148,17 @@ pages.Gear = function()
     end
     -- Beside the Character window, upgrades already show as green arrows on
     -- your gear slots, so they don't get a tab: any you have sit at the top
-    -- of What to chase.
+    -- of Upgrades.
     if not docked and #ups > 0 then
-        P.Section("Upgrades", "Upgrades (" .. #ups .. ")", 1)
+        P.Section("Upgrades", "In your bags (" .. #ups .. ")", 1)
         P.Tip("upgrades", "The green arrow says how big an upgrade is for your spec: Big, Good or Small. Tap a row for the exact stats; the Spec and stats tab shows which stats help you most.")
         if #ups == 0 then P.Note("None right now. Gear you pick up is checked automatically, and you'll get a card when it's an upgrade.", GRAY) end
         upgradeRows()
     end
 
-    -- What to chase: every slot's best find, biggest upgrade first --------
-    P.Section("Chase", "What to chase", 1.2)
+    -- Upgrades: every slot's best find, biggest upgrade first ------------
+    -- (Its key stays "Chase": links and saved tabs use it.)
+    P.Section("Chase", "Upgrades", 1.2)
     if docked and #ups > 0 then
         P.Header("In your bags now")
         upgradeRows()
@@ -2196,19 +2255,15 @@ pages.Gear = function()
     elseif #entries == 0 then
         -- Never "good shape" when whole sources are missing: say what the
         -- addon can't see (not a tip: tips can be dismissed or hidden).
-        saidMissing = missingNote("Nothing to chase found, because the addon can't see %s.")
+        saidMissing = limitedNote()
         if not saidMissing then
             P.Note("Nothing better for your level from dungeons, quests, crafting or the auction house right now.", GRAY)
         end
     end
     -- Without AtlasLoot or Questie the list is mostly what you wear now (your
-    -- weakest pieces): say so first, plainly, so they don't read as things to
-    -- go get (a guildmate's Azure Silk Hood, "6 levels behind", 2026-12-06).
-    local anyWeak = false
-    for _, e in ipairs(entries) do if not e.best then anyWeak = true end end
-    if ready and anyWeak and not saidMissing then
-        saidMissing = missingNote("Without %s the addon can't find upgrades to chase. For now it shows your weakest pieces (what you wear now, to replace first), and item tooltips compare what you find.", nil, " or ")
-    end
+    -- weakest gear): say what it knows first, so those rows don't read as
+    -- things to go get (a guildmate's Azure Silk Hood, "6 levels behind", 2026-12-06).
+    if ready and not saidMissing then saidMissing = limitedNote() end
     -- Next up: the single best thing to chase, with a map pin when there's a place.
     local start = 1
     local top = entries[1] and entries[1].best
@@ -2218,7 +2273,11 @@ pages.Gear = function()
     if top then
         local src = top.source or {}
         local sp = (src.kind == "dungeon" and ns.Pins.ForDungeon(src.instance)) or (src.kind == "quest" and src.questID and ns.Pins.ForQuest(src.questID)) or nil
-        P.Hero({ icon = itemIcon(top.link), title = plain(top.link) .. color(GRAY, "  for your " .. (ns.Gear.SlotLabel(entries[1].slot, top.link) or "gear"):lower()),
+        local _, topDetail = R.Describe(top)
+        local why = ns.Gear.Why(top.link, top.cmp, 5)
+        P.Hero({ icon = itemIcon(top.link), link = top.link,
+                 tip = (why and topDetail) and (why .. "\n" .. topDetail) or why or topDetail,
+                 title = plain(top.link) .. color(GRAY, "  for your " .. (ns.Gear.SlotLabel(entries[1].slot, top.link) or "gear"):lower()),
                  -- Size word first so a narrow (docked) card never cuts it off.
                  sub = upWord(top.cmp) .. "  ·  " .. where(top),
                  -- Beside a window the card is narrow: no button (the full window has it).
@@ -2254,7 +2313,7 @@ pages.Gear = function()
                     end })
         else
             -- (Your own gear: its own heading, so it's not read as a find.)
-            if not saidWeak then saidWeak = true P.SubHeader("Your weakest pieces (what you wear now)") end
+            if not saidWeak then saidWeak = true P.SubHeader("Your weakest gear") end
             P.Row({ icon = (not e.w.link) and "Interface\\PaperDoll\\UI-Backpack-EmptySlot" or nil, link = e.w.link,
                     title = e.w.link and plain(e.w.link) or "Empty slot",
                     sub = color(GRAY, (D.SlotNames[e.slot] or "") .. "  ·  " .. (saidMissing and "replace it when you find better"
@@ -3693,7 +3752,7 @@ pages.Quests = function()
     if #zones == 0 then
         if not missingNote("Questing zones need Questie: the addon can't see which zones fit your level.", { ["quest rewards"] = true }) then
             P.Note((ns.db.zoneLevels and ns.db.zoneLevels[UnitFactionGroup("player")])
-                and "You've outgrown the questing zones here. Try a dungeon (Overview, Now) or Gear, What to chase."
+                and "You've outgrown the questing zones here. Try a dungeon (Overview, Now) or Gear, Upgrades."
                 or "Working out Forever zone levels from Questie's quests; check back in a minute.", GRAY)
         end
     end

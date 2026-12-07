@@ -135,7 +135,7 @@ def gear_page(with_sources, hide_tips=False):
         if R.Settled() and R.Ready(): break
     T.advance(70)
     for _ in range(100): T.tickWorker(2); T.advance(0.1)
-    # The Gear page's tabs: What to chase, then Coming soon (one draws at a time).
+    # The Gear page's tabs: Upgrades, then Coming soon (one draws at a time).
     def tab(name):
         L.execute("_SHOWN = {} _NS.SetPageSection('Gear', '%s') _NS.RenderUI()" % name)
         T.advance(1)
@@ -155,13 +155,13 @@ ns, shown, chase, soon, errs = gear_page(True)
 for t in chase: print("    chase:", t[:170])
 for t in soon: print("    soon: ", t[:170])
 now, later = named(chase), named(soon)
-check("the Gear page has What to chase and Coming soon tabs", "What to chase" in shown and "Coming soon" in shown, shown[:30])
+check("the Gear page has Upgrades and Coming soon tabs", "Upgrades" in shown and "Coming soon" in shown, shown[:30])
 check("research read AtlasLoot's drops (%s)" % ns.Research.atlasStatus, ns.Research.atlas is not None and len(ns.Research.atlas) > 0)
 # Her Forever gear is good: against these Classic stats only her head has an
 # upgrade she can wear now (Embalmed Shroud +31%, or the Gnomeregan
 # headpiece, whose Use: effect isn't counted). Corpseshroud (level 35) and
 # Mantle of Lady Falther'ess (36) follow in a level or two.
-check("What to chase: an upgrade to get now (%s)" % now, len(now) >= 1, chase)
+check("Upgrades: an upgrade to get now (%s)" % now, len(now) >= 1, chase)
 check("... for her head, from a dungeon near her level",
       ("Embalmed Shroud" in now or "Electromagnetic Gigaflux Reactivator" in now)
       and any("head" in t for t in chase) and any("Scarlet Monastery" in t or "Gnomeregan" in t for t in chase), chase)
