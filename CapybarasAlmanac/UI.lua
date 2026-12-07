@@ -19,6 +19,9 @@ local ROUNDED = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface
 local WIDTH, HEIGHT, SIDEBAR = 780, 560, 160
 local CONTENT_W = WIDTH - SIDEBAR - 46
 local docked   -- the WoW window Capybaras' Almanac is attached to, if any
+-- Over the world map's quest list (the map's side tabs switch between WoW's
+-- quest log and our Quests tabs): { w, h } in the window's units, else nil.
+local mapPanel
 local MAKE_ROOM_AT = 3   -- free bag slots or fewer: the Bags page's Make room tab says how many
 local function sizeMode()
     if docked then return "docked" end
@@ -28,6 +31,7 @@ local function applySizeVars()
     local mode = sizeMode()
     if mode == "docked" and docked and (docked:GetName() or ""):find("^ContainerFrame") then mode = "dockedBags" end
     local sz = SIZES[mode]
+    if mode == "docked" and mapPanel then sz = { mapPanel.w, mapPanel.h, 0 } end
     WIDTH, HEIGHT, SIDEBAR = sz[1], sz[2], sz[3]
     CONTENT_W = WIDTH - SIDEBAR - 56
 end
@@ -3860,6 +3864,7 @@ end
 -- The tab bar for the current page's sections.
 local function drawSectionTabs()
     if not sec.tabsY then return end
+    if mapPanel and current == "Quests" then return 0 end   -- (over the map: its side tabs are the tabs)
     if #sec.list < 2 then return 0 end   -- one section: no tab bar needed
     local list = {}
     for _, s in ipairs(sec.list) do list[#list + 1] = s end
@@ -3983,6 +3988,7 @@ renderPage = function()
     content:SetHeight(math.max(y + 10, 10))
     if ns.UpdateScrollFade then C_Timer.After(0, ns.UpdateScrollFade) end
     for name, b in pairs(navButtons) do b:SetActive(name == current) end
+    if ns.UpdateMapTabs then ns.UpdateMapTabs() end
     local c = ns.char
     subtitle:SetText(string.format("%s, level %d %s", c.name or "", UnitLevel("player"), UnitClass("player") or ""))
     updateFooter()
@@ -4105,18 +4111,24 @@ local function fitTabIcon(b)
     place(b, b.icon, geo.icon, function(r, w, h) r:SetSize(w * 50 / 55, h * 50 / 60) r:SetPoint("CENTER") end)
 end
 function ns.FitTabIcons() for _, b in ipairs(tabButtons) do fitTabIcon(b) end end
-local function navButton(parent, name, index)
+-- A side tab (not yet placed): its icon, its name on hover. Used for the
+-- window's page tabs and the world map's quest tabs.
+local function makeSideTab(parent, name, iconPath)
     local b = CreateFrame("Button", nil, parent)
+    -- (A count in its corner: quests to turn in, quests in your log.)
+    local function addCount()
+        b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+        b.count:SetPoint("BOTTOMRIGHT", -4, 4)
+        b.count:SetTextColor(1, 0.82, 0)
+    end
     if MODERN_TAB then
         -- 55 x 60 in WoW's own windows; a little smaller here, same shape.
         b:SetSize(44, 48)
-        -- At the window's edge (further in, its glow spilled onto the border).
-        b:SetPoint("TOPLEFT", parent, "TOPRIGHT", -1, -44 - (index - 1) * 50)
         b.tab = b:CreateTexture(nil, "BACKGROUND")
         b.tab:SetAllPoints()
         b.tab:SetAtlas("common-sidetab")
         b.icon = b:CreateTexture(nil, "ARTWORK")
-        b.icon:SetTexture(ICONS[name])
+        b.icon:SetTexture(iconPath)
         b.icon:SetTexCoord(0.04, 0.96, 0.04, 0.96)   -- (the item icon's dark border trimmed)
         if b.CreateMaskTexture and b.icon.AddMaskTexture then
             b.mask = b:CreateMaskTexture()
@@ -4142,12 +4154,11 @@ local function navButton(parent, name, index)
         end)
         b:SetScript("OnLeave", GameTooltip_Hide)
         function b:SetActive(on) self.checked:SetShown(on) end
-        b:SetScript("OnClick", function() current = name scroll:SetVerticalScroll(0) ns.RenderUI() end)
+        addCount()
         fitTabIcon(b)
         return b
     end
     b:SetSize(32, 32)
-    b:SetPoint("TOPLEFT", parent, "TOPRIGHT", -4, -48 - (index - 1) * 42)
     b.tab = b:CreateTexture(nil, "BACKGROUND")
     b.tab:SetSize(64, 64)
     b.tab:SetPoint("TOPLEFT", -3, 11)
@@ -4156,7 +4167,7 @@ local function navButton(parent, name, index)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetSize(22, 22)
     b.icon:SetPoint("CENTER", 0, 0)
-    b.icon:SetTexture(ICONS[name])
+    b.icon:SetTexture(iconPath)
     b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetSize(22, 22)
@@ -4180,6 +4191,14 @@ local function navButton(parent, name, index)
         self.checked:SetShown(on)
         self.icon:SetDesaturated(false)
     end
+    addCount()
+    return b
+end
+local function navButton(parent, name, index)
+    local b = makeSideTab(parent, name, ICONS[name])
+    -- At the window's edge (further in, its glow spilled onto the border).
+    if MODERN_TAB then b:SetPoint("TOPLEFT", parent, "TOPRIGHT", -1, -44 - (index - 1) * 50)
+    else b:SetPoint("TOPLEFT", parent, "TOPRIGHT", -4, -48 - (index - 1) * 42) end
     b:SetScript("OnClick", function() current = name scroll:SetVerticalScroll(0) ns.RenderUI() end)
     return b
 end
@@ -4555,6 +4574,41 @@ local function isFullMap(host)
     local sw = UIParent:GetWidth() or 0
     return sw > 0 and (host:GetWidth() or 0) * host:GetEffectiveScale() >= sw * UIParent:GetEffectiveScale() * 0.9
 end
+-- The windowed map's quest list (the panel at its right with the quest log
+-- search and the zone headers): left, right, top, bottom in the map's
+-- units, or nil when it can't be found. WoW's own frame when there is one;
+-- else the panel at the map's right edge, a third of its width or so.
+local function questPanelRect(host)
+    local hl, hr, ht, hb = host:GetLeft(), host:GetRight(), host:GetTop(), host:GetBottom()
+    if not (hl and hr and ht and hb) then return end
+    local hw, hh = hr - hl, ht - hb
+    if hw < 200 or hh < 200 then return end
+    local best, bestArea
+    local function consider(f)
+        if not (f and f.IsShown and f:IsShown() and f ~= frame) then return end
+        local k = f:GetEffectiveScale() / host:GetEffectiveScale()
+        local l, r, t, b = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
+        if not (l and r and t and b) then return end
+        l, r, t, b = l * k, r * k, t * k, b * k
+        local w, h = r - l, t - b
+        if math.abs(r - hr) < 40 and w > hw * 0.2 and w < hw * 0.5 and h > hh * 0.5 then
+            if not best or w * h > bestArea then best, bestArea = { l, r, t, b }, w * h end
+        end
+    end
+    consider(_G.QuestMapFrame)
+    if not best then
+        local function scan(f, depth)
+            for _, c in ipairs({ f:GetChildren() }) do
+                consider(c)
+                if depth < 2 then scan(c, depth + 1) end
+            end
+        end
+        pcall(scan, host, 1)
+    end
+    if best then return best[1], best[2], best[3], best[4] end
+    -- (Not found: the right third, below the map's title bar.)
+    return hr - hw * 0.33, hr - 6, ht - 64, hb + 6
+end
 local dockClosed = {}   -- WoW windows you closed Capybaras' Almanac beside (until they close)
 local savedPoint
 
@@ -4621,6 +4675,23 @@ local function placeDocked(host)
     elseif low then frame:SetHeight(math.max(h or 0, 520))
     elseif h and h > 300 then frame:SetHeight(h) end
     frame:ClearAllPoints()
+    -- The windowed map: right over its quest list (the map's side tabs switch
+    -- between that and our Quests tabs). No third window beside the map
+    -- (2026-12-06: "the map and quests side bar looks really crowded").
+    if host == _G.WorldMapFrame and not isFullMap(host) then
+        local k = host:GetEffectiveScale() / frame:GetEffectiveScale()
+        local l, r, t, b = questPanelRect(host)
+        local size = l and { w = (r - l) * k, h = (t - b) * k } or { w = SIZES.docked[1], h = math.max(300, (h or 500) - 70) * k }
+        if not mapPanel or math.abs(mapPanel.w - size.w) > 1 or math.abs(mapPanel.h - size.h) > 1 then
+            mapPanel = size
+            if relayout then relayout() end
+        end
+        frame:ClearAllPoints()
+        if l then frame:SetPoint("TOPLEFT", host, "TOPLEFT", (l - host:GetLeft()) * k, (t - host:GetTop()) * k)
+        else frame:SetPoint("TOPRIGHT", host, "TOPRIGHT", -6, -64) end
+        return
+    end
+    if mapPanel then mapPanel = nil if relayout then relayout() end end
     if isFullMap(host) then
         frame:SetHeight(math.min(h or 600, 620))
         frame:SetPoint("TOPRIGHT", host, "TOPRIGHT", -16, -70)
@@ -4698,6 +4769,7 @@ end
 
 function ns.Undock()
     docked = nil
+    mapPanel = nil
     if not frame then return end
     if relayout then relayout() end
     frame:ClearAllPoints()
@@ -4990,6 +5062,12 @@ local function dockTab(host, page, tab)
     end
     setTabSelected(t, docked == host and frame and frame:IsShown())
     t:SetShown(ns.db.settings.dock ~= false)
+    -- The windowed map has its side tabs (ns.UpdateMapTabs); the capybara on
+    -- top is for the full-screen map.
+    if host == _G.WorldMapFrame then
+        if not isFullMap(host) then t:Hide() end
+        if ns.UpdateMapTabs then ns.UpdateMapTabs() end
+    end
     -- Where it ended up, for checking from the saved file (developer builds only).
     if not ns.dev then return name end
     ns.db.diag = ns.db.diag or {}
@@ -5042,6 +5120,92 @@ local function dockTo(host, page, tab)
     if remembered then openDock(host, page, tab) end
 end
 
+-- The windowed map's side tabs, down its right edge like modern WoW's map:
+-- WoW's quest log first, then the Quests page's tabs. Ours lay the Quests
+-- page over the quest list (placeDocked); the quest log tab puts it away.
+-- (2026-12-06: "maybe we should have them on the side".)
+local MAP_TABS = {
+    { key = "log", label = "Quest log", icon = "Interface\\Icons\\INV_Misc_Book_08" },
+    { key = "Turn in", label = "Turn in", icon = "Interface\\Icons\\INV_Scroll_03", count = "complete", onlyWith = true },
+    { key = "Active", label = "In progress", icon = ICONS.Quest, count = "active" },
+    { key = "Zones", label = "Zones", icon = ICONS.Zone },
+    { key = "Dungeons", label = "Dungeons", icon = ICONS.Dungeon },
+    { key = "Worth", label = "Worth doing", icon = "Interface\\Icons\\INV_Misc_Bag_10" },
+    { key = "Library", label = "Library", icon = BOOK_ICON },
+    { key = "Flights", label = "Flight paths", icon = "Interface\\Icons\\Ability_Mount_Wyvern_01" },
+}
+local mapTabs = {}
+function ns.MapTabs() return mapTabs end   -- (for tests)
+local function overMap()
+    local host = _G.WorldMapFrame
+    return host and docked == host and mapPanel ~= nil and frame and frame:IsShown()
+end
+local function mapTabClick(key)
+    local host = _G.WorldMapFrame
+    if not host then return end
+    ns.db.ui = ns.db.ui or {}
+    ns.db.ui.dockOpen = ns.db.ui.dockOpen or {}
+    if key == "log" then
+        ns.db.ui.dockOpen.WorldMapFrame = false
+        if overMap() then frame:Hide() end
+    else
+        ns.db.ui.dockOpen.WorldMapFrame = true
+        dockClosed[host] = nil
+        if overMap() then
+            current = "Quests"
+            sectionState.Quests = key
+            scroll:SetVerticalScroll(0)
+            ns.RenderUI()
+        else
+            openDock(host, "Quests", key)
+        end
+    end
+    if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then pcall(PlaySound, SOUNDKIT.IG_CHARACTER_INFO_TAB) end
+    ns.UpdateMapTabs()
+end
+function ns.UpdateMapTabs()
+    local host = _G.WorldMapFrame
+    local show = host and host:IsShown() and not isFullMap(host) and ns.db and ns.db.settings.dock ~= false
+    if not show then
+        for _, b in pairs(mapTabs) do b:Hide() end
+        return
+    end
+    local okT, tri = ns.Try("Quests.Triage", ns.Quests.Triage)
+    tri = okT and tri or { complete = {}, active = {} }
+    local selected = (overMap() and current == "Quests") and sectionState.Quests or "log"
+    local scale = host:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local step = MODERN_TAB and 50 or 42
+    local i = 0
+    for _, def in ipairs(MAP_TABS) do
+        local b = mapTabs[def.key]
+        if not b then
+            -- (The faction's flying mount for Flight paths.)
+            local icon = def.icon
+            if def.key == "Flights" and UnitFactionGroup("player") == "Alliance" then icon = "Interface\\Icons\\Ability_Mount_Gryphon_01" end
+            -- Parented to the screen: the map clips what's drawn past its edge.
+            b = makeSideTab(UIParent, def.label, icon)
+            b:SetScript("OnClick", function() if not wasDrag() then mapTabClick(def.key) end end)
+            b:SetClampedToScreen(true)
+            mapTabs[def.key] = b
+        end
+        local n = def.count and #(tri[def.count] or {}) or 0
+        local visible = not (def.onlyWith and n == 0)
+        b:SetShown(visible)
+        if visible then
+            i = i + 1
+            b:SetScale(scale)
+            b:SetFrameStrata(host:GetFrameStrata())
+            b:SetFrameLevel(host:GetFrameLevel() + 30)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", host, "TOPRIGHT", MODERN_TAB and -1 or -4, -44 - (i - 1) * step)
+            b.count:SetText(n > 0 and n or "")
+            b:SetActive(def.key == selected)
+        end
+    end
+end
+-- (Quests turned in or picked up: the counts on the tabs.)
+ns:Listen("QUESTS_CHANGED", function() if mapTabs.log then ns.UpdateMapTabs() end end)
+
 local lastShot
 local pausedFor, pausing   -- a WoW window the page stepped aside for
 openDock = function(host, page, tab)
@@ -5069,6 +5233,8 @@ openDock = function(host, page, tab)
     end
     docked = host
     current = page
+    -- (Another window, or the full-screen map: not over the map's quest list.)
+    if host ~= _G.WorldMapFrame or isFullMap(host) then mapPanel = nil end
     if frame:IsShown() then ns.StartDockTicker() end   -- (already open: OnShow won't start it)
     if type(tab) == "function" then tab = tab() end
     if tab then sectionState[page] = tab end
@@ -5099,6 +5265,7 @@ end
 local function onHostHide(host)
     dockClosed[host] = nil
     if tabs[host] then tabs[host]:Hide() end
+    if host == _G.WorldMapFrame and ns.UpdateMapTabs then ns.UpdateMapTabs() end
     -- The window that pushed the page aside closed: bring it back.
     if pausedFor == host then
         pausedFor = nil
@@ -5248,8 +5415,10 @@ onWindowHide = function()
         if name then ns.db.ui = ns.db.ui or {} ns.db.ui.dockOpen = ns.db.ui.dockOpen or {} ns.db.ui.dockOpen[name] = false end
         dockClosed[docked] = true
         docked = nil
+        mapPanel = nil
         if relayout then relayout() end
     end
+    if ns.UpdateMapTabs then ns.UpdateMapTabs() end
 end
 
 -- Redraw the page on screen when something it shows changed (PAGE_NEEDS).
