@@ -144,7 +144,7 @@ L.execute('''
 _DRAWN = {}
 local P = _NS.PageKit
 local row = P.Row
-P.Row = function(o, ...) if type(o) == "table" then _DRAWN[#_DRAWN + 1] = tostring(o.title) .. " || " .. tostring(o.sub) end return row(o, ...) end
+P.Row = function(o, ...) if type(o) == "table" then _DRAWN[#_DRAWN + 1] = tostring(o.title) .. " || " .. tostring(o.sub) .. (o.tip and (" || " .. tostring(o.tip)) or "") end return row(o, ...) end
 ''')
 L.execute("_NS.Disposition.SmallestEquippedBag = function() return 10, false end _NS.QuestDB.ClearQuestCaches()")
 ns.OpenPage(ns, "Quests"); T.advance(0.3)
@@ -248,12 +248,18 @@ zr = [G._ZR[i] for i in range(1, len(G._ZR) + 1)]
 heads = [str(G._HEADS[i]) for i in range(1, len(G._HEADS) + 1)]
 dz = {str(r.title): r for r in zr if str(r.key or "").startswith("wd:")}
 print("    dungeons tab:", list(dz.keys()))
-check("Dungeons tab: Razorfen Kraul is a place there, with its quests to pick up", "Razorfen Kraul" in dz and "to pick up" in str(dz["Razorfen Kraul"].sub))
+check("Dungeons tab: Razorfen Kraul is a place there, with its quests to pick up", "Razorfen Kraul" in dz and "to pick up" in str(dz["Razorfen Kraul"].tip))
 kids = dz["Razorfen Kraul"].children() if "Razorfen Kraul" in dz else None
 names = [str(kids[i].title) for i in range(1, len(kids) + 1)] if kids is not None else []
 print("    its quests:", names)
 check("  it opens into its quests (Blueleaf Tubers, Mortality Wanes)", any("Blueleaf Tubers" in n for n in names) and any("Mortality Wanes" in n for n in names))
 check("  Scarlet Monastery's wings are one row, by the dungeon's name", "Scarlet Monastery" in dz and not any(" - " in t for t in dz))
+# Two groups, the level range in the right column, quests as icons with
+# counts (2026-12-06 mockup: "yes love the proposed").
+print("    headings:", heads)
+check("  grouped: 'For your level', then 'In a few levels'", "For your level" in heads and "In a few levels" in heads and heads.index("For your level") < heads.index("In a few levels"))
+check("  the level range on the right ('29–38'), no 'Lvl' on the second line", "Razorfen Kraul" in dz and "–" in str(dz["Razorfen Kraul"].right) and "Lvl" not in str(dz["Razorfen Kraul"].sub))
+check("  its quests as WoW's quest icons with counts", "Razorfen Kraul" in dz and "AvailableQuestIcon" in str(dz["Razorfen Kraul"].sub))
 # None near your level: why (2026-12-06: "no quests left for your level:
 # some in the future, I did them all, or too low?").
 L.execute("""
@@ -267,7 +273,7 @@ P.Row = row
 """)
 subs = {str(G._ZR[i].title): str(G._ZR[i].sub) for i in range(1, len(G._ZR) + 1) if str(G._ZR[i].key or "").startswith("wd:")}
 for k in ("The Drowned City", "Krol'dok Stronghold", "City of Dalaran"): print("    %s: %s" % (k, subs.get(k, "?")[-60:]))
-check("  none in Questie's data: 'no quests known for it'", "no quests known for it" in subs.get("The Drowned City", ""))
+check("  none in Questie's data: 'no quests known'", "no quests known" in subs.get("The Drowned City", ""))
 check("  all higher: 'quests from level 44'", "quests from level 44" in subs.get("Krol'dok Stronghold", ""))
 check("  all lower: 'its quests are below your level'", "its quests are below your level" in subs.get("City of Dalaran", ""))
 # Next up and Adventure's zone row: never the same zone, even when QuestDB's
