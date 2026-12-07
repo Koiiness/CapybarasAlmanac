@@ -103,6 +103,31 @@ for x in n: print("   ", x[:200])
 check("no AtlasLoot or Questie: never 'good shape'", not any("good shape" in x for x in n))
 check("says what it can't see, as a note even with tips hidden", any(x.startswith("NOTE Nothing to chase found, because the addon can't see dungeon drops or quest rewards. To fix it: install AtlasLoot Classic Forever; install Questie") for x in n))
 check("said once, not repeated by the old install hints", not any(x.startswith("NOTE Dungeon loot: install") or x.startswith("NOTE Quests you haven") for x in n))
+# Without them, the list is your own weakest pieces (a guildmate read her
+# Azure Silk Hood, "6 levels behind", as something to go get): the note says
+# so first, and the rows sit under their own heading.
+L.execute("""
+_ORDER = {}
+local P = _NS.PageKit
+local note, sub, row = P.Note, P.SubHeader, P.Row
+P.Note = function(t, ...) _ORDER[#_ORDER + 1] = "NOTE " .. tostring(t) return note(t, ...) end
+P.SubHeader = function(t, ...) _ORDER[#_ORDER + 1] = "HEAD " .. tostring(t) return sub(t, ...) end
+P.Row = function(o, ...) if type(o) == 'table' then _ORDER[#_ORDER + 1] = "ROW " .. tostring(o.title) .. " || " .. tostring(o.sub) end return row(o, ...) end
+_NS.Gear.WeakSlots = function() return { { slot = 1, gap = 6, ilvl = 29, link = "|cff0070dd|Hitem:4313::::::::35|h[Azure Silk Hood]|h|r" } } end
+_NS.SetPageSection('Gear', 'Chase') _NS.RenderUI()
+_NS.Gear.WeakSlots = function() return {} end
+P.Note, P.SubHeader, P.Row = note, sub, row
+""")
+order = [str(G._ORDER[i]) for i in range(1, len(G._ORDER) + 1)]
+for x in order: print("   ", x[:160])
+iNote = next((i for i, x in enumerate(order) if x.startswith("NOTE Without dungeon drops or quest rewards")), None)
+iHead = next((i for i, x in enumerate(order) if x == "HEAD Your weakest pieces (what you wear now)"), None)
+iRow = next((i for i, x in enumerate(order) if x.startswith("ROW ") and "Azure Silk Hood" in x), None)
+check("no AtlasLoot or Questie, weak pieces: the note says what the list is, first", iNote is not None and iRow is not None and iNote < iRow and "weakest pieces" in order[iNote] and "install AtlasLoot" in order[iNote])
+check("  your gear sits under 'Your weakest pieces (what you wear now)'", iHead is not None and iHead < iRow)
+check("  its row says to replace it, not where to find it", iRow is not None and "replace it when you find better" in order[iRow] and "check the auction house" not in order[iRow])
+chase = order[:next((i for i, x in enumerate(order) if "next few levels" in x), len(order))]   # (What to chase; Coming soon is its own tab)
+check("  the missing add-ons are named once on What to chase", sum("install AtlasLoot" in x for x in chase) == 1)
 L.execute("_DRAWN = {} local P = _NS.PageKit local row = P.Row P.Row = function(o, ...) if type(o) == 'table' then _DRAWN[#_DRAWN + 1] = tostring(o.title) .. ' || ' .. tostring(o.sub) end return row(o, ...) end _NS.char.setupHidden = nil")
 ns.OpenPage(ns, "Overview"); T.advance(0.3)
 dr = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]

@@ -2201,6 +2201,14 @@ pages.Gear = function()
             P.Note("Nothing better for your level from dungeons, quests, crafting or the auction house right now.", GRAY)
         end
     end
+    -- Without AtlasLoot or Questie the list is mostly what you wear now (your
+    -- weakest pieces): say so first, plainly, so they don't read as things to
+    -- go get (a guildmate's Azure Silk Hood, "6 levels behind", 2026-12-06).
+    local anyWeak = false
+    for _, e in ipairs(entries) do if not e.best then anyWeak = true end end
+    if ready and anyWeak and not saidMissing then
+        saidMissing = missingNote("Without %s the addon can't find upgrades to chase. For now it shows your weakest pieces (what you wear now, to replace first), and item tooltips compare what you find.", nil, " or ")
+    end
     -- Next up: the single best thing to chase, with a map pin when there's a place.
     local start = 1
     local top = entries[1] and entries[1].best
@@ -2220,6 +2228,7 @@ pages.Gear = function()
     -- Beside the Character window the page is as tall as it, so show more.
     local first = docked and 5 or 3
     local limit = gearShowAll and #entries or math.min(first + start - 1, #entries)
+    local saidWeak = false
     for i = start, limit do
         local e = entries[i]
         local cur = c.gear and c.gear[e.slot]
@@ -2244,9 +2253,12 @@ pages.Gear = function()
                         return { { label = "Item details", kind = "secondary", onClick = function() showItem(link) end } }
                     end })
         else
+            -- (Your own gear: its own heading, so it's not read as a find.)
+            if not saidWeak then saidWeak = true P.SubHeader("Your weakest pieces (what you wear now)") end
             P.Row({ icon = (not e.w.link) and "Interface\\PaperDoll\\UI-Backpack-EmptySlot" or nil, link = e.w.link,
                     title = e.w.link and plain(e.w.link) or "Empty slot",
-                    sub = color(GRAY, (D.SlotNames[e.slot] or "") .. "  ·  no upgrade found yet; check the auction house or dungeons for your level"),
+                    sub = color(GRAY, (D.SlotNames[e.slot] or "") .. "  ·  " .. (saidMissing and "replace it when you find better"
+                        or "nothing better found yet: check the auction house or dungeons for your level")),
                     right = e.w.link and color(GRAY, e.w.gap .. " levels behind") or nil })
         end
     end

@@ -5,6 +5,9 @@
 **Overview**
 - Less text: each row is a title and one short line, and the rest is a tap away. Dungeons show their top two upgrades, level and quest count on one line, with drop rates and the level an item needs moved into the row's details; "bring a group" is gone. A quest shows its best reward, or its next step when there's one to do first. Class training names two spells and counts the rest. Next up, repairs, weapon training and the setup steps are a few words each.
 
+**Gear**
+- Without AtlasLoot or Questie, What to chase says first what it can show: your weakest pieces (what you wear now, to replace first), with item tooltips comparing what you find. Those pieces sit under their own "Your weakest pieces" heading, so your own hood no longer reads like something to go get.
+
 **Quests**
 - Skyborne characters now see quests open to their race. Quests open to several races (Hearts of Zeal for Scarlet Monastery, for one) were left out for Skyborne Horde and Alliance: their race is past what WoW's bit math can hold.
 - A quest chain moves on as soon as you hand a step in. Before, the step you'd just handed in could stay as the one to do, with its old location, until you picked up another quest (Test of Lore).
