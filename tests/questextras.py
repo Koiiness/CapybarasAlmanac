@@ -205,6 +205,21 @@ drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 rk = [d for d in drawn if d.startswith("Run Razorfen Kraul")]
 print("   ", rk[:1])
 check("a dungeon suggested now says how many quests to pick up (icon, named on hover)", rk and "AvailableQuestIcon" in rk[0] and "2 to pick up" in rk[0])
+# One of them in your log: "1 to pick up, 1 in your log", as the Dungeons tab
+# says (it counted both as to pick up: "! 2". Review, 2026-12-06).
+L.execute("""
+_LOGQ = { [700] = 1 }
+local logIdx = C_QuestLog.GetLogIndexForQuestID
+C_QuestLog.GetLogIndexForQuestID = function(q) return _LOGQ[q] or (logIdx and logIdx(q)) end
+""")
+T.fire("QUEST_ACCEPTED", 0, 700)
+L.execute("_DRAWN = {} _NS.RenderUI()")
+drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
+rk = [d for d in drawn if d.startswith("Run Razorfen Kraul")]
+print("   ", rk[:1])
+check("  one of them in your log: 1 to pick up, 1 in your log", rk and "1 to pick up" in rk[0] and "1 in your log" in rk[0])
+L.execute("_LOGQ = {}")
+T.fire("QUEST_ACCEPTED", 0, 0)
 # Its buttons: Gear, and Quests (its quests on the Quests page, its row opened).
 L.execute("""
 _RK = nil
@@ -328,6 +343,20 @@ T.advance(0.3)
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 for d in drawn[:6]: print("   after click:", d[:150])
 check("it opens the Quests page's Zones tab", str(L.eval("_NS.CurrentPage()")) == "Quests" and any(d.startswith("Thousand Needles") or d.startswith("Hillsbrad") for d in drawn))
+# An elite quest (no player count from the game): the group icon on the
+# Active tab, as dungeon quests have (review, 2026-12-06: it lost its warning).
+L.execute("""
+_ACT = nil
+local P = _NS.PageKit
+local row, tri = P.Row, _NS.Quests.Triage
+_NS.Quests.Triage = function(...) local t = tri(...) t.active = { { title = "The Vile Reef", level = 37, diff = "orange", zone = "Stranglethorn Vale", group = 0, groupKind = "group", xp = 2850, questID = 629 } } return t end
+P.Row = function(o, ...) if type(o) == "table" and tostring(o.title):find("The Vile Reef") then _ACT = o end return row(o, ...) end
+_NS.OpenPage(_NS, "Quests") _NS.SetPageSection("Quests", "Active") _NS.RenderUI()
+P.Row, _NS.Quests.Triage = row, tri
+""")
+act = G._ACT
+print("   elite:", act and str(act.title), "|", act and str(act.sub))
+check("an elite quest keeps its group mark on the Active tab", act is not None and "INV_Misc_GroupNeedMore" in str(act.title))
 # The Quests page's tabs in order: your log, where to go next, then the extras.
 L.execute("""
 _TABS = {}
