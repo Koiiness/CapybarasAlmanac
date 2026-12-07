@@ -599,13 +599,13 @@ function P.Row(opts)
     -- Text wraps instead of trailing off; the row grows to fit.
     local indent = opts.indent or 0
     local rowW = CONTENT_W - indent
-    -- One column at the right for every row: the map pin in its top corner
-    -- (on the title line, as a quest row's pin), the arrow below it, or the
-    -- arrow alone. Pins line up down a list whatever the row, and so do the
-    -- labels beside them (2026-12-06: pins zigzagged, labels out of line).
+    -- Two columns at the right, the same on every row: the map pin, then the
+    -- arrow (pin then >). Pins line up with pins, arrows with arrows, and
+    -- the labels beside them end at the same spot. (2026-12-06: pins
+    -- zigzagged; labels out of line; then the pin sat on top of the >.)
     local hasSide = opts.onClick ~= nil or opts.pinAt ~= nil
-    local rightPad = hasSide and 24 or 10
-    local labelPad = opts.rightCol and 24 or rightPad   -- (a label column: the same spot on every row)
+    local rightPad = hasSide and 44 or 10
+    local labelPad = opts.rightCol and 44 or rightPad
     w.right:ClearAllPoints()
     w.right:SetText(opts.right or "")
     local rightW = opts.right and math.min(200, w.right:GetStringWidth() + 4) or 0
@@ -664,10 +664,9 @@ function P.Row(opts)
         w.arrow:SetSize(14, 14)
         w.arrow:SetVertexColor(1, 1, 1)
         if w.arrow.SetRotation then w.arrow:SetRotation(0) end
-        -- On the title line, beside the XP, not the middle of a two-line row
-        -- (2026-12-06: it sat below the XP and looked off).
+        -- In the pin column (the arrow column stays empty: a tap shows the map).
         w.arrow:ClearAllPoints()
-        w.arrow:SetPoint("TOPRIGHT", -4, -6)
+        w.arrow:SetPoint("RIGHT", -23, 0)
     else
         w.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
         w.arrow:SetSize(12, 12)
@@ -680,16 +679,9 @@ function P.Row(opts)
     w.pinBtn.spot = opts.pinAt
     w.pinBtn:SetShown(opts.pinAt ~= nil)
     if opts.pinAt then
-        -- (Its icon where a quest row's pin is: the top-right corner.)
+        -- (The pin column, left of the arrow's.)
         w.pinBtn:ClearAllPoints()
-        w.pinBtn:SetPoint("TOPRIGHT", 0, -2)
-        if opts.onClick and not w.pin then
-            -- Two lines: the arrow under the pin, same column. One line: no
-            -- room below, so beside it.
-            w.arrow:ClearAllPoints()
-            if opts.sub and opts.sub ~= "" then w.arrow:SetPoint("BOTTOMRIGHT", -5, 6)
-            else w.arrow:SetPoint("RIGHT", -26, 0) end
-        end
+        w.pinBtn:SetPoint("RIGHT", -19, 0)
     end
     place(w, h, indent)
     y = y + 2
@@ -1578,7 +1570,9 @@ local function flightRow(f, title)
         or "Interface\\Icons\\Ability_Mount_Wyvern_01"
     local away = awayText(f)
     return { key = "fp:" .. f.name, icon = icon, title = title or ("Flight path: " .. f.name),
-             sub = color(GRAY, (f.zone or "?") .. string.format(" (%.0f, %.0f)", f.spot.x, f.spot.y) .. (away and ("  ·  " .. away) or "")),
+             -- (How far, or "other continent", on a line of its own: 2026-12-06.)
+             sub = color(GRAY, (f.zone or "?") .. string.format(" (%.0f, %.0f)", f.spot.x, f.spot.y)),
+             sub2 = away and color(GRAY, away) or nil,
              right = (f.rank == 2 and color(GREEN, "in this zone")) or (f.lo and color(f.rank == 4 and WARN or GRAY, ns.LevelRange(f.lo, f.hi))) or nil,
              -- A tap pins it (2026-12-06: "flight paths should also use the pin thing").
              pin = true,
@@ -1604,7 +1598,9 @@ local function bookRow(b, lib)
         .. ((b.hint and b.hint ~= "") and (": " .. b.hint) or "")
     local away = awayText(b)
     return { key = "book:" .. b.id, icon = BOOK_ICON, title = "Library book: " .. b.name,
-             sub = color(GRAY, where .. (away and ("  ·  " .. away) or "") .. (b.enemy and "  ·  enemy territory" or "")),
+             -- (How far, or "other continent", on a line of its own: 2026-12-06.)
+             sub = color(GRAY, where),
+             sub2 = (away or b.enemy) and color(GRAY, (away or "") .. ((away and b.enemy) and "  ·  " or "") .. (b.enemy and "enemy territory" or "")) or nil,
              right = b.here and color(GREEN, "in this zone") or (b.lo and color(GRAY, ns.LevelRange(b.lo, b.hi))) or nil,
              pin = true, tip = "Show it on the map. Click the book to pick it up: that starts a quest to bring it to " .. bring .. ".",
              onClick = function() ns.Pins.Show(b.spot) end }
