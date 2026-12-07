@@ -13,6 +13,8 @@
 - Money: saving goals read "At level 40: ~116g in all", prices marked "~" when they're estimates; characters on Make money show what they could sell, and another character's craft names them on the second line.
 - Professions: Favor rewards use the Big / Good / Small label column, as on Gear. Bags: "mail to Peaches Inacastle: they use it".
 - Beside a WoW window (narrow), Gear's Big / Good / Small moves to the start of the second line, so item names aren't squeezed onto a word per line. Active quests put the level under the title with the zone ("Lvl 33 · Hillsbrad Foothills"); beside the map it wrapped "Lvl / 33". "Your weakest gear" just says "nothing better found yet".
+- Every row's label, map pin and arrow sit on the title line, level with each other (on two-line rows the pin and arrow sat between the lines). The page uses the full width: the hidden scrollbar's empty gutter on the right is gone.
+- The group icon stays with the dungeon's name instead of wrapping onto a line of its own. Beside the Character window, Upgrades rows show Big / Good / Small again.
 - Make money's characters show their amount once (on the right), with how underneath ("auction 6 items"). Library and Flights show levels like Dungeons and Zones ("35–43").
 - Quests: Rewards shows a chain on one line ("Blacksmithing 155 recipe · +2 rewards"), and a quest in your log doesn't say "in your quest log" under "Finish". The XP rate shows once there is one. Library and Flights keep their top row to one line; the rest is in its details or hover.
 

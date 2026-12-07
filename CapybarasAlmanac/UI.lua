@@ -17,7 +17,7 @@ local SIZES = { full = { 680, 560, 0 }, compact = { 440, 560, 0 }, docked = { 34
 local ROUNDED = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
                   edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } }
 local WIDTH, HEIGHT, SIDEBAR = 780, 560, 160
-local CONTENT_W = WIDTH - SIDEBAR - 46
+local CONTENT_W = WIDTH - SIDEBAR - 38
 local docked   -- the WoW window Capybaras' Almanac is attached to, if any
 -- Beside the windowed world map, with the map's side tabs as its tabs
 -- (no tab bar of its own).
@@ -32,7 +32,7 @@ local function applySizeVars()
     if mode == "docked" and docked and (docked:GetName() or ""):find("^ContainerFrame") then mode = "dockedBags" end
     local sz = SIZES[mode]
     WIDTH, HEIGHT, SIDEBAR = sz[1], sz[2], sz[3]
-    CONTENT_W = WIDTH - SIDEBAR - 56
+    CONTENT_W = WIDTH - SIDEBAR - 38   -- (16 each side: the scrollbar is hidden, no gutter for it)
 end
 local TH = ns.Theme
 
@@ -670,14 +670,17 @@ function P.Row(opts)
         w.arrow:SetSize(14, 14)
         w.arrow:SetVertexColor(1, 1, 1)
         if w.arrow.SetRotation then w.arrow:SetRotation(0) end
-        -- In the pin column (the arrow column stays empty: a tap shows the map).
+        -- In the pin column, on the title line with the label (the arrow
+        -- column stays empty: a tap shows the map).
         w.arrow:ClearAllPoints()
-        w.arrow:SetPoint("RIGHT", -23, 0)
+        w.arrow:SetPoint("TOPRIGHT", -23, -7)
     else
         w.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
         w.arrow:SetSize(12, 12)
         w.arrow:ClearAllPoints()
-        w.arrow:SetPoint("RIGHT", -6, 0)
+        -- (On the title line, level with the label and the pin: centered on
+        -- a two-line row, they sat between the lines. Tour, 2026-12-06.)
+        w.arrow:SetPoint("TOPRIGHT", -6, -8)
         w.arrow:SetVertexColor(0.55, 0.56, 0.6)
         if w.arrow.SetRotation then w.arrow:SetRotation(opts.open and -math.pi / 2 or 0) end
     end
@@ -687,7 +690,7 @@ function P.Row(opts)
     if opts.pinAt then
         -- (The pin column, left of the arrow's.)
         w.pinBtn:ClearAllPoints()
-        w.pinBtn:SetPoint("RIGHT", -19, 0)
+        w.pinBtn:SetPoint("TOPRIGHT", -19, -3)
     end
     place(w, h, indent)
     y = y + 2
@@ -2399,7 +2402,7 @@ pages.Gear = function()
                         local sp = spot()
                         return { ns.Gear.Why(link, e.best.cmp, 5), detail, sp and ns.Pins.Directions(sp) or nil, alsoLine(e.finds, e.best, e.slot), now }
                     end,
-                    pinAt = spot() })
+                    pinAt = spot() }, e.best.cmp)
         else
             -- (Your own gear: its own heading, so it's not read as a find.)
             if not saidWeak then saidWeak = true P.SubHeader("Your weakest gear") end
@@ -3951,7 +3954,7 @@ local function updateFooter()
     -- keep theirs, with the list ending above them.
     footerText:SetShown(not isDocked)   -- beside a window the disabled buttons say it on hover
     if isDocked then
-        scroll:SetPoint("BOTTOMRIGHT", -34, (isBags and atVendor) and 46 or 24)
+        scroll:SetPoint("BOTTOMRIGHT", -16, (isBags and atVendor) and 46 or 24)
     end
 end
 
@@ -4381,7 +4384,7 @@ local function build()
     -- Scrollable content with WoW's scrollbar.
     scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 18, -36)
-    scroll:SetPoint("BOTTOMRIGHT", -36, 46)
+    scroll:SetPoint("BOTTOMRIGHT", -16, 46)
     -- The template's scrollbar drew as odd loose buttons on this client; drag
     -- or the mouse wheel scrolls, and a fade says when there's more below.
     local bar = scroll.ScrollBar or (scroll:GetName() and _G[scroll:GetName() .. "ScrollBar"])
@@ -4552,7 +4555,7 @@ local function build()
         sizeBtn:SetShown(not isDocked)
         scroll:ClearAllPoints()
         scroll:SetPoint("TOPLEFT", 16, (isDocked or chrome) and -30 or -36)
-        scroll:SetPoint("BOTTOMRIGHT", -34, isDocked and 24 or 46)
+        scroll:SetPoint("BOTTOMRIGHT", -16, isDocked and 24 or 46)
         content:SetWidth(CONTENT_W)
         for i, fb in ipairs(footerButtons) do fb:SetWidth(compact and 118 or 140) end
         if chrome then chrome:Show() chrome.bg:Show() frame:SetBackdrop(nil)
