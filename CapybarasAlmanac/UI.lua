@@ -5141,7 +5141,7 @@ local function dockTab(host, page, tab)
     -- top is for the full-screen map.
     if host == _G.WorldMapFrame then
         if not isFullMap(host) then t:Hide() end
-        if ns.UpdateMapTabs then ns.UpdateMapTabs() end
+        if ns.UpdateMapTabs then ns.UpdateMapTabs(true) end   -- (the map opened: fresh counts)
     end
     -- Where it ended up, for checking from the saved file (developer builds only).
     if not ns.dev then return name end
@@ -5236,15 +5236,21 @@ local function mapTabClick(key)
     if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then pcall(PlaySound, SOUNDKIT.IG_CHARACTER_INFO_TAB) end
     ns.UpdateMapTabs()
 end
-function ns.UpdateMapTabs()
+-- The tabs' counts, read from the quest log only when it changes or the map
+-- opens (recount), not on every page redraw. (Review, 2026-12-06.)
+local mapCounts
+function ns.UpdateMapTabs(recount)
     local host = _G.WorldMapFrame
     local show = host and host:IsShown() and not isFullMap(host) and ns.db and ns.db.settings.dock ~= false
     if not show then
         for _, b in pairs(mapTabs) do b:Hide() end
         return
     end
-    local okT, tri = ns.Try("Quests.Triage", ns.Quests.Triage)
-    tri = okT and tri or { complete = {}, active = {} }
+    if recount or not mapCounts then
+        local okT, tri = ns.Try("Quests.Triage", ns.Quests.Triage)
+        tri = okT and tri or { complete = {}, active = {} }
+        mapCounts = { complete = #(tri.complete or {}), active = #(tri.active or {}) }
+    end
     local open = besideMap()
     local selected = (open and current == "Quests") and sectionState.Quests or nil
     -- On the outer edge: the page's when it's open on the map's right, else the map's.
@@ -5269,7 +5275,7 @@ function ns.UpdateMapTabs()
             b:SetClampedToScreen(true)
             mapTabs[def.key] = b
         end
-        local n = def.count and #(tri[def.count] or {}) or 0
+        local n = def.count and (mapCounts[def.count] or 0) or 0
         local visible = not (def.onlyWith and n == 0)
         b:SetShown(visible)
         if visible then
@@ -5285,7 +5291,7 @@ function ns.UpdateMapTabs()
     end
 end
 -- (Quests turned in or picked up: the counts on the tabs.)
-ns:Listen("QUESTS_CHANGED", function() if mapTabs.Active then ns.UpdateMapTabs() end end)
+ns:Listen("QUESTS_CHANGED", function() if mapTabs.Active then ns.UpdateMapTabs(true) end end)
 
 local lastShot
 local pausedFor, pausing   -- a WoW window the page stepped aside for
