@@ -6,6 +6,9 @@
 - Less text: each row is a title and one short line, and the rest is a tap away. Dungeons show their top two upgrades, level and quest count on one line, with drop rates and the level an item needs moved into the row's details; "bring a group" is gone. A quest shows its best reward, or its next step when there's one to do first. Class training names two spells and counts the rest. Next up, repairs, weapon training and the setup steps are a few words each.
 - A dungeon with quests to pick up has a Quests button beside Gear. It opens the Quests page's Dungeons tab with that dungeon's quests showing (Hearts of Zeal for Scarlet Monastery, for one). The gear button is just "Gear" now.
 
+**Bags**
+- A guild tabard (or any tabard) is never suggested for the vendor: it's kept.
+
 **Gear**
 - What to chase is now called Upgrades, and the tab for gear already in your bags is In your bags.
 - Without AtlasLoot, Upgrades says so in one line at the top: it only knows gear you've come across (what you and your alts can craft, the auction house, drops you've seen), so it's mostly your weakest gear; AtlasLoot knows every item in the game. Your own gear sits under "Your weakest gear", so it no longer reads like something to go get.
