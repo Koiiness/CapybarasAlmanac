@@ -1581,6 +1581,28 @@ end
 -- A dungeon's quests you can still do, one line each, for its row's details.
 -- Dungeon names compared loosely: "The Deadmines" / "Deadmines", and a
 -- wing ("Scarlet Monastery - Library") / the whole dungeon.
+-- Dungeons for your level (and up to 8 levels ahead) for your faction, as
+-- places: a dungeon's wings ("Scarlet Monastery - Library") are one, by the
+-- dungeon's name, with their levels together. In the game's order.
+local function dungeonPlaces(level)
+    local faction = UnitFactionGroup("player")
+    local byName, out = {}, {}
+    for _, d in ipairs(ns.Research.Dungeons()) do
+        if not d.raid and d.lo and (not d.faction or d.faction == faction)
+            and (ns.Research.DungeonNow(d.lo, d.hi, false, level) or (d.lo > level and d.lo - level <= 8)) then
+            local name = d.name:match("^(.-)%s+%-%s+.+$") or d.name
+            local pl = byName[name]
+            if not pl then
+                pl = { name = name, lo = d.lo, hi = d.hi or d.lo }
+                byName[name] = pl
+                out[#out + 1] = pl
+            else
+                pl.lo, pl.hi = math.min(pl.lo, d.lo), math.max(pl.hi, d.hi or d.lo)
+            end
+        end
+    end
+    return out
+end
 local function normDungeon(n) return (n or ""):lower():gsub("^the ", ""):gsub("[^%a]", "") end
 local function sameDungeon(a, b)
     return a ~= "" and b ~= "" and (a == b or (#b > 4 and a:find(b, 1, true) == 1) or (#a > 4 and b:find(a, 1, true) == 1))
@@ -1598,7 +1620,7 @@ local function dungeonQuestLines(name, max)
             .. (((q.req or 0) > UnitLevel("player")) and (" at level " .. q.req) or "") .. ": " .. (ns.Quests.WhereToStart(q) or ""))
             .. (low and color(WARN, "  (low level: its ! is hidden unless low-level quests are on)") or "")
     end
-    if #list > max then lines[#lines + 1] = color(GRAY, "and " .. (#list - max) .. " more on the Quests page, Worth doing") end
+    if #list > max then lines[#lines + 1] = color(GRAY, "and " .. (#list - max) .. " more on the Quests page, Dungeons") end
     return lines, list
 end
 
@@ -1799,8 +1821,8 @@ pages.Overview = function()
                      if d.items then a[#a + 1] = { label = "Gear", kind = "secondary", onClick = go("Gear", "Chase") } end
                      if #qList > 0 then
                          a[#a + 1] = { label = "Quests (" .. #qList .. ")", kind = "secondary", onClick = function()
-                             P.SetRowOpen("Quests", "wd:" .. d.name, true)
-                             go("Quests", "Worth")()
+                             P.SetRowOpen("Quests", "wd:" .. (d.name:match("^(.-)%s+%-%s+.+$") or d.name), true)
+                             go("Quests", "Dungeons")()
                          end }
                      end
                      return a
@@ -2098,7 +2120,7 @@ pages.Overview = function()
     if #adv == 0 then
         P.Note("Nothing specific yet. Keep questing; this fills in as data loads.", GRAY)
     else
-        P.Row({ title = color(GRAY, "See all quests and dungeons for you"), onClick = go("Quests", "Worth") })
+        P.Row({ title = color(GRAY, "See all quests for you"), onClick = go("Quests", "Worth") })
     end
 
     P.Section("Town", #town > 0 and ("In town (" .. #town .. ")") or "In town", 2)
@@ -3619,59 +3641,60 @@ pages.Quests = function()
                         or "Where the rest are"),
                     onClick = go("Quests", "Library") })
         end
-        local level = UnitLevel("player")
-        local faction = UnitFactionGroup("player")
-        -- Every dungeon for your level (and a few levels ahead), each with
-        -- its quests to pick up before you go.
-        local any = false
-        for _, d in ipairs(ns.Research.Dungeons()) do
-            if not d.raid and d.lo and (not d.faction or d.faction == faction)
-                and (ns.Research.DungeonNow(d.lo, d.hi, false, level) or (d.lo > level and d.lo - level <= 8)) then
-                if not any then P.SubHeader("Dungeons for your level") any = true end
-                local _, list = dungeonQuestLines(d.name)
-                local done = ns.QuestDB.DungeonQuestsDone and ns.QuestDB.DungeonQuestsDone(d.name) or 0
-                local ahead = d.lo > level and (d.lo - level) or nil
-                -- Its quests: in your log, to pick up, and done. (In your log
-                -- also from the quest log itself: Rig Wars was in it while
-                -- Gnomeregan said "no quests known", 2026-12-04.)
-                local dk = normDungeon(d.name)
-                local have, pick, seen = 0, 0, {}
-                for _, q in ipairs(list) do
-                    if q.inLog then have = have + 1 seen[q.name] = true else pick = pick + 1 end
-                end
-                for _, q in ipairs(t.active) do
-                    if q.dungeon and not seen[q.title] and sameDungeon(normDungeon(q.dungeon), dk) then have = have + 1 seen[q.title] = true end
-                end
-                local bits = {}
-                if have > 0 then bits[#bits + 1] = color("ffd100", have .. " in your log") end
-                if pick > 0 then bits[#bits + 1] = color("ffd100", pick .. " to pick up (tap for them)") end
-                if done > 0 then bits[#bits + 1] = color(GREEN, done .. " done") end
-                local questsText
-                if #bits > 0 then
-                    questsText = "  ·  " .. table.concat(bits, color(GRAY, "  ·  "))
-                elseif not noQuestie then
-                    -- (Its quests are all below your level, or there are none.)
-                    questsText = color(GRAY, "  ·  no quests left for your level")
-                end
-                P.Row({ key = "wd:" .. d.name, icon = ICONS.Dungeon, title = d.name,
-                        sub = color(GRAY, ns.LevelRange(d.lo, d.hi) .. "  ·  bring a group") .. (questsText or ""),
-                        right = ahead and color(GRAY, "in " .. ahead .. " level" .. (ahead > 1 and "s" or "")) or nil,
-                        -- Its quests are in its details (tap the row): where each starts.
-                        more = function()
-                            local sp = ns.Pins.ForDungeon(d.name)
-                            local lines = { sp and ns.Pins.Directions(sp) or "Entrance location not known yet." }
-                            local qLines = dungeonQuestLines(d.name, 8)
-                            if #qLines > 0 then lines[#lines + 1] = color("ffd100", "Its quests, to pick up before you go:") end
-                            for _, l in ipairs(qLines) do lines[#lines + 1] = l end
-                            return lines
-                        end,
-                        pinAt = ns.Pins.ForDungeon(d.name) })
-            end
-        end
-        if not any then P.Note("No dungeon is at your level right now.", GRAY) end
         -- Gear rewards and drops are their own list.
         P.Row({ icon = ICONS.Gear, title = "Gear from quests and dungeons",
                 sub = color(GRAY, "Upgrades for you, where to get each one"), onClick = go("Gear", "Chase") })
+    end
+
+    -- Dungeons: every one for your level (and a few levels ahead), each
+    -- opening into its quests to pick up before you go, each with its map
+    -- pin; the entrance pin on the row. Its own tab (2026-12-06: Hearts of
+    -- Zeal was only in Worth doing's dungeon details, and looked missing).
+    -- A dungeon's wings share its quests: one row, by the dungeon's name.
+    if P.Section("Dungeons", "Dungeons", 2.6) then
+        local noQuestie = missingNote("Dungeon quests need Questie: the addon can't see %s.", { ["quest rewards"] = true })
+        local level = UnitLevel("player")
+        local places = dungeonPlaces(level)
+        if #places == 0 then P.Note("No dungeon is at your level right now.", GRAY) end
+        for _, pl in ipairs(places) do
+            local okQ, list = ns.Try("QuestDB.DungeonQuests", ns.QuestDB.DungeonQuests, pl.name)
+            list = okQ and list or {}
+            local done = ns.QuestDB.DungeonQuestsDone and ns.QuestDB.DungeonQuestsDone(pl.name) or 0
+            -- Its quests: in your log, to pick up, and done. (In your log
+            -- also from the quest log itself: Rig Wars was in it while
+            -- Gnomeregan said "no quests known", 2026-12-04.)
+            local dk = normDungeon(pl.name)
+            local have, pick, seen = 0, 0, {}
+            for _, q in ipairs(list) do
+                if q.inLog then have = have + 1 seen[q.name] = true else pick = pick + 1 end
+            end
+            local logged = {}
+            for _, q in ipairs(t.active) do
+                if q.dungeon and not seen[q.title] and sameDungeon(normDungeon(q.dungeon), dk) then
+                    have = have + 1 seen[q.title] = true logged[#logged + 1] = q
+                end
+            end
+            local bits = { ns.LevelRange(pl.lo, pl.hi) }
+            if pick > 0 then bits[#bits + 1] = color("ffd100", pick .. " to pick up") end
+            if have > 0 then bits[#bits + 1] = color("ffd100", have .. " in your log") end
+            if done > 0 then bits[#bits + 1] = color(GREEN, done .. " done") end
+            if pick + have + done == 0 and not noQuestie then bits[#bits + 1] = "no quests left for your level" end
+            local ahead = pl.lo > level and (pl.lo - level) or nil
+            P.Row({ key = "wd:" .. pl.name, icon = ICONS.Dungeon, title = pl.name,
+                    sub = color(GRAY, table.concat(bits, color(GRAY, "  ·  "))),
+                    right = ahead and color(GRAY, "in " .. ahead .. " level" .. (ahead > 1 and "s" or "")) or nil,
+                    pinAt = ns.Pins.ForDungeon(pl.name),
+                    children = (#list + #logged > 0) and function()
+                        local rows = {}
+                        for _, q in ipairs(list) do rows[#rows + 1] = questStartRow(q, { key = "dq:" .. q.id }) end
+                        for _, q in ipairs(logged) do
+                            rows[#rows + 1] = { key = "dl:" .. tostring(q.questID or q.title), icon = ICONS.Quest,
+                                                title = "Finish " .. q.title, tip = q.questID and "Show it on the map" or nil, pin = true,
+                                                onClick = q.questID and function() ns.Pins.TrackQuest(q.questID, q.complete) end or nil }
+                        end
+                        return rows
+                    end or nil })
+        end
     end
 
     -- Library books: a collection you fill over many levels. Books lie out
@@ -3763,7 +3786,7 @@ pages.Quests = function()
     if #zones == 0 then
         if not missingNote("Questing zones need Questie: the addon can't see which zones fit your level.", { ["quest rewards"] = true }) then
             P.Note((ns.db.zoneLevels and ns.db.zoneLevels[UnitFactionGroup("player")])
-                and "You've outgrown the questing zones here. Try a dungeon (Overview, Now) or Gear, Upgrades."
+                and "You've outgrown the questing zones here. Try a dungeon (the Dungeons tab) or Gear, Upgrades."
                 or "Working out Forever zone levels from Questie's quests; check back in a minute.", GRAY)
         end
     end
@@ -3795,48 +3818,6 @@ pages.Quests = function()
             return rows
         end or nil
         P.Row({ key = "zone:" .. z.name, icon = ICONS.Zone, title = z.name, sub = table.concat(bits, "  ·  "), children = kids })
-    end
-    -- Dungeons are places with quests too: each one for your level (or a
-    -- few levels ahead) opens into the quests to pick up for it, like a zone
-    -- ("I think it's because we have Zones but that should include
-    -- dungeons", 2026-12-06: Hearts of Zeal was only under Worth doing).
-    -- A dungeon's wings share its quests: one row, by the dungeon's name.
-    local level = UnitLevel("player")
-    local faction = UnitFactionGroup("player")
-    local places, order = {}, {}
-    for _, d in ipairs(ns.Research.Dungeons()) do
-        if not d.raid and d.lo and (not d.faction or d.faction == faction)
-            and (ns.Research.DungeonNow(d.lo, d.hi, false, level) or (d.lo > level and d.lo - level <= 8)) then
-            local name = d.name:match("^(.-)%s+%-%s+.+$") or d.name
-            local pl = places[name]
-            if not pl then
-                pl = { name = name, lo = d.lo, hi = d.hi or d.lo }
-                places[name] = pl
-                order[#order + 1] = pl
-            else
-                pl.lo, pl.hi = math.min(pl.lo, d.lo), math.max(pl.hi, d.hi or d.lo)
-            end
-        end
-    end
-    local saidHead = false
-    for _, pl in ipairs(order) do
-        local okQ, list = ns.Try("QuestDB.DungeonQuests", ns.QuestDB.DungeonQuests, pl.name)
-        list = okQ and list or {}
-        if #list > 0 then
-            if not saidHead then saidHead = true P.SubHeader("Dungeons") end
-            local pick = 0
-            for _, q in ipairs(list) do if not q.inLog then pick = pick + 1 end end
-            local bits = { ns.LevelRange(pl.lo, pl.hi) }
-            if pick > 0 then bits[#bits + 1] = pick .. " to pick up" end
-            if #list > pick then bits[#bits + 1] = color("ffd100", (#list - pick) .. " in your log") end
-            P.Row({ key = "zone:" .. pl.name, icon = ICONS.Dungeon, title = pl.name, sub = table.concat(bits, "  ·  "),
-                    right = pl.lo > level and color(GRAY, "in " .. (pl.lo - level) .. " level" .. (pl.lo - level > 1 and "s" or "")) or nil,
-                    children = function()
-                        local rows = {}
-                        for _, q in ipairs(list) do rows[#rows + 1] = questStartRow(q, { key = "zdq:" .. q.id }) end
-                        return rows
-                    end })
-        end
     end
 end
 
