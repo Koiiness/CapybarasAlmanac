@@ -402,7 +402,11 @@ function Q.WorthDoing()
                     local skill = once("skill", link, function() return recipeSkill(link, prof) end)
                     -- Within reach of your skill (you'll get there by the time it's done).
                     if not skill or skill <= rank + 50 then
-                        why = string.format("a %s recipe%s", prof, skill and string.format(" (needs %d, you're %d)", skill, rank) or "")
+                        -- "Blacksmithing 155", green when you can learn it now,
+                        -- red when your skill isn't there yet (2026-12-06:
+                        -- "a Blacksmithing recipe (needs 155, you're 166)").
+                        why = skill and string.format("|cff%s%s %d|r recipe", skill <= rank and "4cff4c" or "ff5050", prof, skill)
+                            or string.format("a %s recipe", prof)
                         score = 20 - math.max(0, (skill or rank) - rank) / 10
                     end
                 end

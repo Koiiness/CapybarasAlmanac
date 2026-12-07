@@ -115,6 +115,9 @@ rows = [(w[i].kind, w[i].why, w[i].soon, ns.Quests.WhereToStart(w[i].quest)) for
 for r in rows: print("   ", r)
 check("the bag: bigger than your 10-slot one", any(r[0] == "bag" and "14-slot" in r[1] for r in rows))
 check("the recipe: your Blacksmithing, within reach", any(r[0] == "recipe" and "Blacksmithing" in r[1] and "160" in r[1] for r in rows))
+# "Blacksmithing 160": green when your skill is there, red when not yet
+# (2026-12-06: it read "a Blacksmithing recipe (needs 160, you're ...)").
+check("  shown as 'Blacksmithing 160', red: your skill isn't there yet", any(r[0] == "recipe" and "|cffff5050Blacksmithing 160|r" in r[1] and "needs" not in r[1] for r in rows))
 check("the recipe's quest is for later (level 32)", any(r[0] == "recipe" and r[2] for r in rows))
 check("the sleeping bag: its own Use line, chain start named", any(r[0] == "handy" and "sleeping bag" in r[1] and "The First Step" in r[3] for r in rows))
 check("ones you can do now come first", rows and not rows[0][2])
