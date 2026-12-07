@@ -1495,7 +1495,7 @@ local function worthRow(w)
     if w.then_ and #w.then_ > 0 then
         -- (Short: the track already shows it's a chain; the details name them.)
         local n = #w.then_
-        more = color(GRAY, "+" .. n .. " more reward" .. (n > 1 and "s" or "") .. " along this chain")
+        more = color(GRAY, "+" .. n .. " reward" .. (n > 1 and "s" or ""))   -- (brief: the tooltip names them)
     end
     return questStartRow(w.quest, { key = "worth:" .. w.item .. ":" .. w.quest.id, link = w.link,
         -- (The track runs to the chain's last reward: it's one chain.)
@@ -3670,7 +3670,25 @@ pages.Quests = function()
         local level = UnitLevel("player")
         local places = dungeonPlaces(level)
         if #places == 0 then P.Note("No dungeon is at your level right now.", GRAY) end
+        -- Two groups, each row the same shape (2026-12-06: "all data I want
+        -- there but not flowing well"): the level range in the right-hand
+        -- column, and its quests as WoW's quest icons with counts (! to pick
+        -- up, ? in your log, a check done), named on hover.
+        local QI = ns.QuestDB.ChainIcons or {}
+        local function qicon(state) return QI[state] and ("|T" .. QI[state] .. ":14:14|t") or "" end
+        -- (Yours now first, then the ones ahead, nearest first.)
+        for i, pl in ipairs(places) do pl.order = i end
+        table.sort(places, function(a, b)
+            local aa, ba = a.lo > level, b.lo > level
+            if aa ~= ba then return not aa end
+            if aa and a.lo ~= b.lo then return a.lo < b.lo end
+            return a.order < b.order
+        end)
+        local saidNow, saidSoon = false, false
         for _, pl in ipairs(places) do
+            local ahead = pl.lo > level
+            if ahead and not saidSoon then saidSoon = true P.SubHeader("In a few levels")
+            elseif not ahead and not saidNow then saidNow = true P.SubHeader("For your level") end
             local okQ, list = ns.Try("QuestDB.DungeonQuests", ns.QuestDB.DungeonQuests, pl.name)
             list = okQ and list or {}
             local done = ns.QuestDB.DungeonQuestsDone and ns.QuestDB.DungeonQuestsDone(pl.name) or 0
@@ -3688,23 +3706,23 @@ pages.Quests = function()
                     have = have + 1 seen[q.title] = true logged[#logged + 1] = q
                 end
             end
-            local bits = { ns.LevelRange(pl.lo, pl.hi) }
-            if pick > 0 then bits[#bits + 1] = color("ffd100", pick .. " to pick up") end
-            if have > 0 then bits[#bits + 1] = color("ffd100", have .. " in your log") end
-            if done > 0 then bits[#bits + 1] = color(GREEN, done .. " done") end
-            -- None near your level: say why (2026-12-06: "no quests left for
-            -- your level" didn't say whether they were done, later or too low).
-            if pick + have + done == 0 and not noQuestie then
+            local marks, words = {}, {}
+            if pick > 0 then marks[#marks + 1] = qicon("next") .. color("ffd100", pick) words[#words + 1] = pick .. " to pick up" end
+            if have > 0 then marks[#marks + 1] = qicon("active") .. color("ffd100", have) words[#words + 1] = have .. " in your log" end
+            if done > 0 then marks[#marks + 1] = qicon("done") .. color(GREEN, done) words[#words + 1] = done .. " done" end
+            local sub
+            if #marks > 0 then
+                sub = table.concat(marks, "    ")
+            elseif not noQuestie then
+                -- None near your level: say why (2026-12-06: "no quests left for
+                -- your level" didn't say whether they were done, later or too low).
                 local okR, range = ns.Try("QuestDB.DungeonQuestRange", ns.QuestDB.DungeonQuestRange, pl.name)
                 range = okR and range or nil
-                if not range then bits[#bits + 1] = "no quests known for it"
-                elseif range.lo > level then bits[#bits + 1] = "quests from level " .. range.lo
-                else bits[#bits + 1] = "its quests are below your level" end
+                sub = color(GRAY, (not range and "no quests known") or (range.lo > level and ("quests from level " .. range.lo)) or "its quests are below your level")
             end
-            local ahead = pl.lo > level and (pl.lo - level) or nil
-            P.Row({ key = "wd:" .. pl.name, icon = ICONS.Dungeon, title = pl.name,
-                    sub = color(GRAY, table.concat(bits, color(GRAY, "  ·  "))),
-                    right = ahead and color(GRAY, "in " .. ahead .. " level" .. (ahead > 1 and "s" or "")) or nil,
+            P.Row({ key = "wd:" .. pl.name, icon = ICONS.Dungeon, title = pl.name, sub = sub,
+                    tip = #words > 0 and (pl.name .. ": " .. table.concat(words, ", ")) or nil,
+                    right = color(GRAY, string.format("%d–%d", pl.lo, pl.hi)),
                     pinAt = ns.Pins.ForDungeon(pl.name),
                     children = (#list + #logged > 0) and function()
                         local rows = {}
