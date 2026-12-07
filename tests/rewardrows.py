@@ -1,6 +1,6 @@
 # Overview quest and dungeon rows: their details show the reward items
-# themselves (not the Gear page's pick for that slot), and 'Item details' opens
-# the reward's tooltip. Made-up save + stubs; --nodev = player build.
+# themselves (not the Gear page's pick for that slot); the reward is the row's
+# own icon and tooltip. Made-up save + stubs; --nodev = player build.
 import sys
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lupa import lua51

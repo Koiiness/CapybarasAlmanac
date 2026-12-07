@@ -600,11 +600,13 @@ function P.Row(opts)
     local indent = opts.indent or 0
     local rowW = CONTENT_W - indent
     local rightPad = (opts.onClick and 22 or 10) + (opts.pinAt and 22 or 0)
-    -- The map pin sits on the second line, under the right label, so the
-    -- labels ("Big", "Good") line up down the list whether a row has a pin
-    -- or not (2026-12-06: they didn't). One-line rows keep it beside the label.
-    local pinLow = opts.pinAt and opts.sub and opts.sub ~= ""
-    local labelPad = pinLow and (opts.onClick and 22 or 10) or rightPad
+    -- The map pin sits beside the arrow, centered like it. In a list whose
+    -- labels form a column (rightCol: Gear's Big / Good / Small) every row
+    -- keeps the pin's space, so the labels line up whether a row has a pin
+    -- or not. (2026-12-06: the labels didn't line up; then a pin moved under
+    -- the label looked misplaced next to the arrow.)
+    local labelPad = rightPad
+    if opts.rightCol and not opts.pinAt then labelPad = rightPad + 22 end
     w.right:ClearAllPoints()
     w.right:SetText(opts.right or "")
     local rightW = opts.right and math.min(200, w.right:GetStringWidth() + 4) or 0
@@ -678,7 +680,7 @@ function P.Row(opts)
     w.arrow:SetShown(opts.onClick ~= nil)
     w.pinBtn.spot = opts.pinAt
     w.pinBtn:SetShown(opts.pinAt ~= nil)
-    if opts.pinAt then w.pinBtn:ClearAllPoints() w.pinBtn:SetPoint("TOPRIGHT", opts.onClick and -22 or -4, pinLow and -22 or -2) end
+    if opts.pinAt then w.pinBtn:ClearAllPoints() w.pinBtn:SetPoint("RIGHT", opts.onClick and -22 or -4, 0) end
     place(w, h, indent)
     y = y + 2
     if opts.open then
@@ -1644,16 +1646,6 @@ local function dungeonQuestLines(name, max)
     return lines, list
 end
 
--- Item tooltip, pinned (works on touch screens, where there's no hover).
-local function showItem(link)
-    if not (link and ItemRefTooltip) then return end
-    pcall(function()
-        if not ItemRefTooltip:IsShown() then ItemRefTooltip:SetOwner(UIParent, "ANCHOR_PRESERVE") end
-        ItemRefTooltip:SetHyperlink(link)
-        ItemRefTooltip:Show()
-    end)
-end
-
 pages.Overview = function()
     local c = ns.char
     local s = ns.Quests.XPStats()
@@ -2190,7 +2182,8 @@ pages.Gear = function()
                 if equip then equip(u.link, u.cmp.slot) end
             end }
         end
-        actions[#actions + 1] = { label = "Item details", kind = "secondary", onClick = function() showItem(u.link) end }
+        -- (No "Item details" button: hovering the row shows the item and the
+        -- compare, its details say why, and Shift-click links it. 2026-12-06.)
         P.Row({ key = "up:" .. u.link, link = u.link, title = plain(u.link),
                 sub = color(GRAY, (ns.Gear.SlotLabel(u.cmp.slot, u.link) or "") .. "  ·  ") .. (canNow and color(GRAY, "replaces " .. (u.cmp.current and plain(u.cmp.current) or "an empty slot"))
                     or color("f0a040", "wear it at level " .. req)),
@@ -2354,10 +2347,7 @@ pages.Gear = function()
                         local sp = spot()
                         return { ns.Gear.Why(link, e.best.cmp, 5), detail, sp and ns.Pins.Directions(sp) or nil, alsoLine(e.finds, e.best, e.slot), now }
                     end,
-                    pinAt = spot(),
-                    actions = function()
-                        return { { label = "Item details", kind = "secondary", onClick = function() showItem(link) end } }
-                    end })
+                    pinAt = spot() })
         else
             -- (Your own gear: its own heading, so it's not read as a find.)
             if not saidWeak then saidWeak = true P.SubHeader("Your weakest gear") end
@@ -2410,8 +2400,7 @@ pages.Gear = function()
         local _, detail = R.Describe(f)
         P.Row({ key = "soon:" .. tostring(f.id or f.link), link = f.link, title = plain(f.link),
                 sub = color(GRAY, (ns.Gear.SlotLabel(f.slot, f.link) or "") .. "  ·  " .. where(f)), right = upWord(f.cmp), rightCol = UP_COL,
-                more = function() return { ns.Gear.Why(f.link, f.cmp), detail } end,
-                actions = { { label = "Item details", kind = "secondary", onClick = function() showItem(f.link) end } } })
+                more = function() return { ns.Gear.Why(f.link, f.cmp), detail } end })
     end
 
     -- Equipped ------------------------------------------------------------
@@ -2492,7 +2481,6 @@ local function keepActions(id, link, reason)
         { label = onList and "Remove from keep list" or "Always keep", kind = onList and "danger" or "primary",
           onClick = function() ns.Disposition.SetKept(id, not onList) end },
     }
-    if link then acts[#acts + 1] = { label = "Item details", kind = "secondary", onClick = function() showItem(link) end } end
     return acts
 end
 
@@ -3698,7 +3686,15 @@ pages.Quests = function()
             if pick > 0 then bits[#bits + 1] = color("ffd100", pick .. " to pick up") end
             if have > 0 then bits[#bits + 1] = color("ffd100", have .. " in your log") end
             if done > 0 then bits[#bits + 1] = color(GREEN, done .. " done") end
-            if pick + have + done == 0 and not noQuestie then bits[#bits + 1] = "no quests left for your level" end
+            -- None near your level: say why (2026-12-06: "no quests left for
+            -- your level" didn't say whether they were done, later or too low).
+            if pick + have + done == 0 and not noQuestie then
+                local okR, range = ns.Try("QuestDB.DungeonQuestRange", ns.QuestDB.DungeonQuestRange, pl.name)
+                range = okR and range or nil
+                if not range then bits[#bits + 1] = "no quests known for it"
+                elseif range.lo > level then bits[#bits + 1] = "quests from level " .. range.lo
+                else bits[#bits + 1] = "its quests are below your level" end
+            end
             local ahead = pl.lo > level and (pl.lo - level) or nil
             P.Row({ key = "wd:" .. pl.name, icon = ICONS.Dungeon, title = pl.name,
                     sub = color(GRAY, table.concat(bits, color(GRAY, "  ·  "))),
