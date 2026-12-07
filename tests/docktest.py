@@ -214,6 +214,17 @@ check("closed there last time: doesn't open", not open_map(False))
 L.execute("_NS.db.ui.dockOpen.WorldMapFrame = true")
 check("the map: opens beside it where you left it open", open_map(False))
 check("  on the Quests page", str(L.eval("_NS.CurrentPage()")) == "Quests")
+# After the map closes, the full window's Quests page has its tab bar again
+# (tour, 2026-12-06: no tabs at all, as if still beside the map).
+check("  beside the map: no tab bar of its own (the side tabs are its tabs)", L.eval("_NS.lastTabRows") == 0)
+L.execute("WorldMapFrame:Hide()")
+T.advance(1)
+L.execute("_NS.OpenFull('Quests', 'Zones')")
+T.advance(0.5)
+print("   full window after the map: tab rows", L.eval("_NS.lastTabRows"))
+check("  map closed, full window on Quests: its tab bar is back", (L.eval("_NS.lastTabRows") or 0) >= 1)
+L.execute("CapybarasAlmanacFrame:Hide()")
+T.advance(0.5)
 check("the full-screen map: doesn't open by itself over it", not open_map(True))
 check("  the full-screen map: no side tabs, the capybara button on top instead",
       str(map_tabs()) == "" and bool(L.eval("(function() local t = _NS.DockTabFor(WorldMapFrame) return t:IsShown() and t.topButton == true end)()")))

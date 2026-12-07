@@ -3882,7 +3882,10 @@ end
 -- The tab bar for the current page's sections.
 local function drawSectionTabs()
     if not sec.tabsY then return end
-    if mapDock and current == "Quests" then return 0 end   -- (beside the map: its side tabs are the tabs)
+    -- (Beside the map: its side tabs are the tabs. Only while it's there:
+    -- after the map closed, the full window's Quests page had no tabs at
+    -- all. Tour, 2026-12-06.)
+    if mapDock and docked == _G.WorldMapFrame and current == "Quests" then return 0 end
     if #sec.list < 2 then return 0 end   -- one section: no tab bar needed
     local list = {}
     for _, s in ipairs(sec.list) do list[#list + 1] = s end
@@ -3993,6 +3996,7 @@ renderPage = function()
     end
     sec.skipping = false
     local rows = drawSectionTabs()
+    ns.lastTabRows = rows   -- (for tests: the tab bar's rows, 0 when none)
     -- Tabs wrapped onto more rows than space was left for: draw again with room.
     -- (Part of the same draw: it's counted once.)
     if rows and rows ~= (tabRows[current] or 1) then
@@ -5265,6 +5269,7 @@ local function onHostHide(host)
     end
     if docked ~= host then return end
     docked = nil
+    mapDock = false
     -- Another docked window still open? Move there; otherwise close.
     for _, d in ipairs(DOCK) do
         local f = _G[d[1]]
