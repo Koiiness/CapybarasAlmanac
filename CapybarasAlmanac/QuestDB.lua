@@ -1150,7 +1150,7 @@ function QD.StartZoneScan()
     local dungeonRange = {}
     local function consider(q, ql, req, zone)
         local dzone = dungeonName(zone)
-        if dzone and QD.Available(q, cm, rm, true) then
+        if dzone and QD.Available(q, cm, rm, true) and friendlyStart(q) then
             local r = dungeonRange[dzone]
             if not r then r = { lo = ql, hi = ql } dungeonRange[dzone] = r end
             r.lo, r.hi = math.min(r.lo, ql), math.max(r.hi, ql)
@@ -1621,7 +1621,15 @@ ns:On("PLAYER_LEVEL_UP", function()
     if QD.zones then QD.zonesStale = true end
     wipe(infoCache)
 end)
-ns:On("QUEST_TURNED_IN", function(_, qid) if qid then turnedIn[qid] = true end wipe(infoCache) QD.ClearQuestCaches() end)
+ns:On("QUEST_TURNED_IN", function(_, qid)
+    if qid then
+        turnedIn[qid] = true
+        -- (Only until the game says so itself: a repeatable quest is offered
+        -- again, and stayed hidden all session. Review, 2026-12-06.)
+        C_Timer.After(10, function() turnedIn[qid] = nil wipe(infoCache) QD.ClearQuestCaches() end)
+    end
+    wipe(infoCache) QD.ClearQuestCaches()
+end)
 ns:On("QUEST_ACCEPTED", function() wipe(infoCache) QD.ClearQuestCaches() end)
 -- (And whenever the quest log itself changed: a quest that left it or came
 -- into it a moment after the event above, read again.)

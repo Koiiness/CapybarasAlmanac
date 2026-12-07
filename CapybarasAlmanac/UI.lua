@@ -611,7 +611,9 @@ function P.Row(opts)
     local rightPad = hasSide and 44 or 10
     -- (Every row's label ends at the same edge, arrow or not: Money's
     -- "19g 72s" and "4g 95s" didn't line up. Audit, 2026-12-06.)
-    local labelPad = 44
+    -- (Beside a WoW window (narrow) a row with no pin or arrow doesn't keep
+    -- their space: titles wrapped a word per line. Review, 2026-12-06.)
+    local labelPad = (docked and not hasSide and not opts.rightCol) and 10 or 44
     w.right:ClearAllPoints()
     w.right:SetText(opts.right or "")
     local rightW = opts.right and math.min(200, w.right:GetStringWidth() + 4) or 0
@@ -624,7 +626,7 @@ function P.Row(opts)
     -- Centered vertically, in line with the arrow.
     w.right:SetPoint("TOPRIGHT", -labelPad, -7)   -- beside the title, so lines below can use the full width
     local textW = rowW - x - rightPad - 6
-    local titleW = rowW - x - labelPad - 6 - (rightW > 0 and (rightW + 10) or 0)
+    local titleW = rowW - x - (opts.right and labelPad or rightPad) - 6 - (rightW > 0 and (rightW + 10) or 0)
 
     w.title:ClearAllPoints()
     w.title:SetPoint("TOPLEFT", x, -7)
@@ -1408,7 +1410,9 @@ local function chainNextLine(cv)
     -- Short: "Next: hand in Test of Lore to Braug Dimspirit in Stonetalon
     -- (79, 46)". The track already shows which step; what comes after is in
     -- the details. (Audit, 2026-12-06: it wrapped onto three lines.)
-    local text = cv.nextText:gsub(" %(in your quest log%)", ""):gsub(", who then gives you .*$", "")
+    -- (Only the "who then gives you X" part: a second action after it stays.)
+    local text = cv.nextText:gsub(" %(in your quest log%)", "")
+    text = text:gsub(", who then gives you [^;]-; ", "; "):gsub(", who then gives you .- and ", " and "):gsub(", who then gives you [^;]*$", "")
     return color("f0a040", "Next: " .. text)
 end
 
@@ -1851,7 +1855,11 @@ pages.Overview = function()
         -- As on the Dungeons tab: what's in it for you, then its quests as
         -- icons with counts; the level range (or how far off) on the right.
         local qLines, qList = dungeonQuestLines(d.name)
-        local marks, words = questMarks(#qList, 0, 0)
+        -- (To pick up and in your log apart, as on the Dungeons tab: it said
+        -- "! 8" where the tab said "! 6 ? 2". Review, 2026-12-06.)
+        local pick, have = 0, 0
+        for _, q in ipairs(qList) do if q.inLog then have = have + 1 else pick = pick + 1 end end
+        local marks, words = questMarks(pick, have, 0)
         local first = sub or upgradeList(d.items, 2)
         if d.below then first = first .. color(GRAY, "  ·  quick run, no XP") end
         return { key = "d:" .. d.name, icon = ICONS.Dungeon, title = "Run " .. d.name,
@@ -3642,7 +3650,8 @@ pages.Quests = function()
     for _, q in ipairs(t.active) do
         local hex = ns.Quests.DiffHex[q.diff]
         -- A group quest: the group icon after its name; the zone underneath.
-        local grouped = q.dungeon or q.raid or (q.group or 0) >= 2
+        -- (Elite quests too: the game gives no player count for them. Review, 2026-12-06.)
+        local grouped = q.dungeon or q.raid or (q.group or 0) >= 2 or q.groupKind == "group"
         local sub = q.zone or (not grouped and q.advice) or nil
         sub = color(GRAY, "Lvl " .. (q.level or 0)) .. (sub and color(GRAY, "  ·  " .. sub) or "")
         -- Tapping a quest opens the map at it, as clicking one in WoW's quest

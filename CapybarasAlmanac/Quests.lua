@@ -124,6 +124,7 @@ function Q.Triage()
             q.advice = ADVICE[q.diff]
             -- Dungeon quests (a 5-player group): say so whatever your play style.
             local kind, size, where = Q.GroupInfo(q.questID, q.zone, q.group)
+            q.groupKind = kind   -- ("group": elite or a group quest, even with no player count)
             if kind == "dungeon" or kind == "raid" then q.group, q.dungeon = math.max(q.group or 0, size), where or q.dungeon end
             -- Handed in inside a dungeon: not a quick turn-in.
             if q.complete and ns.QuestDB and ns.QuestDB.TurnInArea and ns.Research and ns.Research.IsDungeon then
