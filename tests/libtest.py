@@ -136,12 +136,12 @@ P.Row = function(o, ...) if type(o) == "table" then _DRAWN[#_DRAWN + 1] = tostri
 ns.OpenPage(ns, "Quests"); T.advance(0.3)
 L.execute("_NS.SetPageSection('Quests', 'Worth') _NS.RenderUI()")
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
-check("Worth doing: one line pointing to the Library tab", any(d.startswith("Library books: 1 of 3 handed in") and "9 more for Friend of the Library" in d for d in drawn))
+check("Worth doing doesn't repeat the Library tab", not any(d.startswith("Library books:") for d in drawn))
 L.execute("_DRAWN = {} _NS.SetPageSection('Quests', 'Library') _NS.RenderUI()")
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 for d in drawn:
     if "ibrary" in d or "Hand in" in d: print("   row:", d[:220])
-check("Quests, Worth doing: books handed in", any("1 of 3 library books handed in" in d and "9 more for Friend of the Library (a neck)" in d for d in drawn))
+check("Quests, Library: books handed in", any("1 of 3 library books handed in" in d and "9 more for Friend of the Library (a neck)" in d for d in drawn))
 check("Quests: hand in the one you carry to Owen Thadd in Undercity", any(d.startswith("Hand in Nar'thalas Almanac") and "Owen Thadd in Undercity" in d for d in drawn))
 check("Quests: where the next one lies", any("Library book: Goaz Scrolls" in d and "Wetlands (34, 48)" in d for d in drawn))
 L.execute("_DRAWN = {}")

@@ -3632,15 +3632,7 @@ pages.Quests = function()
             P.SubHeader("In a few levels")
             for _, w in ipairs(later) do P.Row(worthRow(w)) end
         end
-        -- Library books: one line here; the Library tab has the rest.
-        local okL, lib = ns.Try("QuestDB.LibraryBooks", ns.QuestDB.LibraryBooks)
-        if okL and lib and lib.total > 0 then
-            local nextStep = libraryNext(lib.handed)
-            P.Row({ icon = BOOK_ICON, title = "Library books: " .. lib.handed .. " of " .. lib.total .. " handed in",
-                    sub = color(GRAY, nextStep and ((nextStep[1] - lib.handed) .. " more for " .. nextStep[3] .. " (" .. nextStep[4] .. ")  ·  where to find them")
-                        or "Where the rest are"),
-                    onClick = go("Quests", "Library") })
-        end
+        -- (Library books are the Library tab's, right beside it: not repeated here.)
         -- Gear rewards and drops are their own list.
         P.Row({ icon = ICONS.Gear, title = "Gear from quests and dungeons",
                 sub = color(GRAY, "Upgrades for you, where to get each one"), onClick = go("Gear", "Chase") })
@@ -3651,7 +3643,7 @@ pages.Quests = function()
     -- pin; the entrance pin on the row. Its own tab (2026-12-06: Hearts of
     -- Zeal was only in Worth doing's dungeon details, and looked missing).
     -- A dungeon's wings share its quests: one row, by the dungeon's name.
-    if P.Section("Dungeons", "Dungeons", 2.6) then
+    if P.Section("Dungeons", "Dungeons", 2.4) then
         local noQuestie = missingNote("Dungeon quests need Questie: the addon can't see %s.", { ["quest rewards"] = true })
         local level = UnitLevel("player")
         local places = dungeonPlaces(level)
@@ -3781,7 +3773,9 @@ pages.Quests = function()
     end
 
     -- (Each tab above works out its contents only while it's showing.)
-    if not P.Section("Zones", "Zones", 3) then return end
+    -- (Tabs in order: your log (Turn in, In progress), where to go next
+    -- (Zones, Dungeons), then the extras (Worth doing, Library, Flight paths).)
+    if not P.Section("Zones", "Zones", 2.3) then return end
     local zones = ns.Quests.ZoneList()
     if #zones == 0 then
         if not missingNote("Questing zones need Questie: the addon can't see which zones fit your level.", { ["quest rewards"] = true }) then
