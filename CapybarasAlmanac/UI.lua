@@ -1270,8 +1270,7 @@ function P.SetupChecklist()
         { done = #missing == 0,
           title = #missing > 0 and (fixes[1]:gsub("^%l", string.upper) .. (fixes[2] and (" and " .. fixes[2]:gsub("^install ", "")) or ""))
               or "Install AtlasLoot Classic Forever and Questie",
-          sub = "Without " .. (#missing > 1 and "them" or "it") .. " the addon can't see " .. table.concat(whats, " or ")
-              .. ", so it can't suggest gear from dungeons or quests. Both are free on CurseForge; then /reload." },
+          sub = "For " .. table.concat(whats, " and ") .. ". Free on CurseForge; then /reload." },
         { done = (ns.db.lastFullScan ~= nil) or next(ns.db.prices or {}) ~= nil,
           title = "Open the auction house once",
           sub = "It scans prices for you (all your characters share them)." },
@@ -1575,8 +1574,7 @@ pages.Overview = function()
             local req = select(5, ns.C.GetItemInfo(u.link)) or 0
             if req <= level and not skipped["up:" .. u.link] then
                 hero = { key = "up:" .. u.link, icon = itemIcon(u.link), title = "Upgrade in your bags: " .. u.link,
-                         sub = (ns.Gear.SlotLabel(u.cmp.slot, u.link) or "") .. ", " .. ns.Gear.UpPhrase(u.cmp) .. " for " .. ns:SpecLabel()
-                             .. (ns.Gear.Why(u.link, u.cmp, 3) and ("\n" .. ns.Gear.Why(u.link, u.cmp, 3)) or ""),
+                         sub = (ns.Gear.SlotLabel(u.cmp.slot, u.link) or "") .. ": " .. (ns.Gear.Why(u.link, u.cmp, 3) or ns.Gear.UpPhrase(u.cmp)),
                          button = "Equip", onSkip = skip("up:" .. u.link),
                          action = function()
                              if InCombatLockdown() then ns:Print("you can equip it after combat.") return end
@@ -1597,16 +1595,14 @@ pages.Overview = function()
         -- 3. Finished quests that would level you up.
         local tri = ns.Quests.Triage()
         -- Only quests you hand in out in the world (not inside a dungeon).
-        local open, openXP, inside = {}, 0, {}
+        local open, openXP = {}, 0
         for _, q in ipairs(tri.complete) do
-            if q.turnInDungeon then inside[#inside + 1] = q
-            else open[#open + 1] = q openXP = openXP + (q.xp or 0) end
+            if not q.turnInDungeon then open[#open + 1] = q openXP = openXP + (q.xp or 0) end
         end
         if not hero and #open > 0 and not skipped.turnin then
             local levels = xpLeftNow and openXP >= xpLeftNow
             hero = { key = "turnin", icon = ICONS.Quest, title = string.format("Turn in %d finished quest%s", #open, #open > 1 and "s" or ""),
-                     sub = (openXP > 0 and (openXP .. " XP") or "Free rewards") .. (levels and ", enough to level up!" or " waiting for you.")
-                         .. (#inside > 0 and color(GRAY, string.format("  (%d more inside %s: bring a group)", #inside, inside[1].turnInDungeon)) or ""),
+                     sub = (openXP > 0 and (ns.Num(openXP) .. " XP") or "Free rewards") .. (levels and ": enough to level up" or ""),
                      onSkip = skip("turnin"),
                      pinAt = open[1].questID and ns.Pins.ForQuest(open[1].questID, true) or nil,
                      button = "Quests", action = go("Quests", "Turn in") }
@@ -1618,7 +1614,7 @@ pages.Overview = function()
             for _, x in ipairs(ns.Quests.ZoneList()) do if x.count > 0 and x.qz then z = x break end end
             if z then
                 hero = { key = "zone", zone = z.name, icon = ICONS.Zone, title = "Good place to quest: " .. z.name,
-                         sub = string.format("%d quests at your level you haven't done yet.", z.count),
+                         sub = string.format("%d quests at your level", z.count),
                          -- Its quests open right under it, in Adventure (each with its
                          -- own pin): which quest, and where, in one tap.
                          button = "See the quests", onSkip = skip("zone"),
@@ -1651,20 +1647,17 @@ pages.Overview = function()
     local adv, town, soon = {}, {}, {}
 
     local function upgradeList(items, n)
-        -- One entry per slot (the best item for it), with how many choices there are.
+        -- One entry per slot: the best item for it.
         local parts, bySlot, order = {}, {}, {}
         for _, it in ipairs(items) do
             local e = bySlot[it.slot]
-            if not e then e = { it = it, n = 0 } bySlot[it.slot] = e order[#order + 1] = e
+            if not e then e = { it = it } bySlot[it.slot] = e order[#order + 1] = e
             elseif it.f.cmp.delta > e.it.f.cmp.delta then e.it = it end
-            e.n = e.n + 1
         end
         for j = 1, math.min(n, #order) do
-            local it, count = order[j].it, order[j].n
+            local it = order[j].it
+            -- (How many choices, the level and the drop rate are in its details.)
             parts[#parts + 1] = (ns.Gear.SlotLabel(it.slot, it.f and it.f.link) or "?") .. color(GREEN, " " .. ns.Gear.UpText(it.f.cmp))
-                .. (count > 1 and color(GRAY, " (" .. count .. " choices)") or "")
-                .. (((it.f.reqLevel or 0) > UnitLevel("player")) and color(GRAY, " (at " .. it.f.reqLevel .. ")") or "")
-                .. ((it.f.source.rate and it.f.source.kind == "dungeon") and color(GRAY, ", " .. ns.Research.FormatRate(it.f.source.rate) .. " drop") or "")
         end
         return table.concat(parts, ", ")
     end
@@ -1678,6 +1671,9 @@ pages.Overview = function()
                 local why = ns.Gear.Why(f.link, f.cmp, 4)
                 lines[#lines + 1] = f.link .. " " .. color(GREEN, ns.Gear.UpPhrase(f.cmp)) .. color(GRAY, " for your "
                     .. ((ns.Gear.SlotLabel(items[j].slot, f.link) or "gear"):lower())) .. (why and (color(GRAY, ": ") .. why) or "")
+                    -- (Its drop rate and the level it needs: off the row, here.)
+                    .. ((f.source and f.source.rate and f.source.kind == "dungeon") and color(GRAY, "  ·  " .. ns.Research.FormatRate(f.source.rate) .. " drop") or "")
+                    .. (((f.reqLevel or 0) > UnitLevel("player")) and color(GRAY, "  ·  at level " .. f.reqLevel) or "")
             end
         end
         return lines
@@ -1706,7 +1702,8 @@ pages.Overview = function()
         return { key = "q:" .. q.name, icon = ICONS.Quest, title = verb .. q.name
                      .. ((cv and ("  " .. cv.track)) or (q.needs and color("f0a040", "  (" .. (q.nextStep or ("do " .. q.needs .. " first")) .. ")")) or "")
                      .. (group and color("f0a040", "  ·  " .. group) or ""),
-                 sub = (nextLine and (nextLine .. "\n") or "") .. "Reward: " .. table.concat(parts, ", ") .. (where and color(GRAY, "  ·  " .. where) or ""),
+                 -- (The best reward; where it starts is a tap away: the map.)
+                 sub = nextLine or ((parts[1] or "") .. ((q.pickup and q.needs and where) and color(GRAY, "  ·  " .. where) or "")),
                  -- A tap shows it on the map (as every quest row); the reward's
                  -- icon and tooltip are the row's own.
                  link = q.items[1] and q.items[1].f and q.items[1].f.link or nil,
@@ -1723,10 +1720,10 @@ pages.Overview = function()
         if d.below then bits[#bits + 1] = "quick run, no XP" end
         -- Its quests: picked up before you go in (the details say where).
         local qLines, qList = dungeonQuestLines(d.name)
-        local qBit = #qList > 0 and color("ffd100", string.format("\n%d quest%s for it: pick %s up first", #qList, #qList > 1 and "s" or "", #qList > 1 and "them" or "it")) or ""
+        if #qList > 0 then bits[#bits + 1] = color("ffd100", string.format("%d quest%s to pick up", #qList, #qList > 1 and "s" or "")) end
         return { key = "d:" .. d.name, icon = ICONS.Dungeon, title = "Run " .. d.name,
-                 sub = (sub or (string.format("%d upgrade%s: ", #d.items, #d.items > 1 and "s" or "") .. upgradeList(d.items, 3)
-                     .. (#bits > 0 and color(GRAY, "  ·  " .. table.concat(bits, " · ")) or "") .. color(WARN, "  ·  bring a group"))) .. qBit,
+                 sub = (sub and (sub .. (#qList > 0 and ("  ·  " .. bits[#bits]) or "")))
+                     or (upgradeList(d.items, 2) .. (#bits > 0 and color(GRAY, "  ·  " .. table.concat(bits, "  ·  ")) or "")),
                  right = d.when == "soon" and color(GRAY, "in " .. d.inLevels .. " level" .. (d.inLevels > 1 and "s" or "")) or nil,
                  more = function()
                      local sp = ns.Pins.ForDungeon(d.name)
@@ -1756,16 +1753,11 @@ pages.Overview = function()
         if okT and tn and tn.forSpec > 0 then
             local names = {}
             for _, e in ipairs(tn.list) do
-                if e.forSpec and #names < 3 then
-                    names[#names + 1] = e.name .. ((e.new and " (new)") or (e.rank and e.rank ~= "" and (" (" .. e.rank .. ")")) or "")
-                end
+                if e.forSpec and #names < 2 then names[#names + 1] = e.name .. (e.new and " (new)" or "") end
             end
-            local others = #tn.list - tn.forSpec
             local more = tn.forSpec - #names
             adv[#adv + 1] = { key = "trainnow", icon = "Interface\\Icons\\INV_Misc_Book_11", title = "Train at your class trainer",
-                sub = color(GRAY, (tn.spec and ("For " .. tn.spec .. ": ") or "") .. table.concat(names, ", ")
-                    .. (more > 0 and (", and " .. more .. " more") or "")
-                    .. (others > 0 and ("  ·  " .. others .. " for other specs") or "")),
+                sub = color(GRAY, table.concat(names, ", ") .. (more > 0 and (" and " .. more .. " more") or "")),
                 right = color(GOLD, M(tn.specCost or tn.cost)),
                 more = function()
                     local lines = {}
@@ -1836,13 +1828,11 @@ pages.Overview = function()
         if not d.raid and not shownNames[d.name] and (not d.faction or d.faction == faction)
             and d.lo and ns.Research.DungeonNow(d.lo, d.hi, false, level) then
             local bits = { ns.LevelRange(d.lo, d.hi) }
-            if d.source == "forever" then table.insert(bits, 1, "New in Forever") end
+            if d.source == "forever" then bits[#bits + 1] = "new in Forever" end
             -- (Its loot is known but nothing in it beats what you wear: say
-            -- that, not "not recorded": Shadowfang Keep at level 32.)
-            bits[#bits + 1] = (not settled and "checking its loot...")
-                or (ns.Research.HasLoot and ns.Research.HasLoot(d.name) and "no upgrades for you")
-                or "loot not recorded yet"
-            adv[#adv + 1] = dungeonRow(d, table.concat(bits, "  ·  ") .. color(WARN, "  ·  bring a group"))
+            -- that. Shadowfang Keep at level 32.)
+            if settled and ns.Research.HasLoot and ns.Research.HasLoot(d.name) then bits[#bits + 1] = "no upgrades for you" end
+            adv[#adv + 1] = dungeonRow(d, color(GRAY, table.concat(bits, "  ·  ")))
             if shownD >= maxD then extra = extra + 1 else shownD = shownD + 1 end
         end
     end
@@ -1936,7 +1926,7 @@ pages.Overview = function()
     end
     if worst and worst.dura < 0.25 then
         town[#town + 1] = { icon = ICONS.Repair, title = "Repair your gear",
-                            sub = string.format("%s is at %d%%. Any vendor with an anvil icon repairs.", D.SlotNames[worst.slot] or "An item", worst.dura * 100),
+                            sub = string.format("%s at %d%%", D.SlotNames[worst.slot] or "An item", worst.dura * 100),
                             onClick = go("Gear", "Equipped") }
     end
     local sealed, fillable = ns.Crates.Todo()
@@ -1953,11 +1943,11 @@ pages.Overview = function()
         local ok, mp = ns.Try("MoneyPlan.Peek", ns.MoneyPlan.Peek)
         if ok and mp and mp.crafts and mp.crafts[1] then
             town[#town + 1] = { icon = ICONS.Money, title = "Craft " .. mp.crafts[1].recipe .. " to sell",
-                                sub = "About " .. M(mp.crafts[1].profit) .. " profit each", onClick = go("Money", "Craft") }
+                                sub = "~" .. M(mp.crafts[1].profit) .. " profit each", onClick = go("Money", "Craft") }
         end
         if ok and mp and mp.mail and #mp.mail > 0 then
             town[#town + 1] = { icon = ICONS.Money, title = "Mail green gear to your enchanter",
-                                sub = "Disenchanting it is worth more than selling", onClick = go("Money", "Mail") }
+                                sub = "Worth more disenchanted", onClick = go("Money", "Mail") }
         end
     end
     -- Weapon training: a weapon upgrade worth chasing needs a skill you
@@ -1983,8 +1973,8 @@ pages.Overview = function()
             local names = {}
             for _, w in ipairs(why) do names[#names + 1] = w.skill end
             town[#town + 1] = { icon = ICONS.Trainer, title = "Learn " .. table.concat(names, " and ") .. " at a weapon master",
-                                sub = "So you can use " .. ((why[1].link or ""):gsub("%[(.-)%]", "%1")) .. (#why > 1 and " and other upgrades" or "") .. ". "
-                                    .. (why[1].where and ("Learn it from " .. why[1].where .. ".") or "Weapon masters in capital cities teach it."),
+                                sub = "For " .. ((why[1].link or ""):gsub("%[(.-)%]", "%1")) .. (#why > 1 and " and more" or "")
+                                    .. (why[1].where and color(GRAY, "  ·  " .. why[1].where) or ""),
                                 right = why[1].cost and why[1].cost > 0 and M(why[1].cost) or nil,
                                 onClick = go("Gear", "Spec") }
         end
