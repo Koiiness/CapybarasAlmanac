@@ -1586,7 +1586,7 @@ local function flightRow(f, title)
              -- (How far, or "other continent", on a line of its own: 2026-12-06.)
              sub = color(GRAY, (f.zone or "?") .. string.format(" (%.0f, %.0f)", f.spot.x, f.spot.y)),
              sub2 = away and color(GRAY, away) or nil,
-             right = (f.rank == 2 and color(GREEN, "in this zone")) or (f.lo and color(f.rank == 4 and WARN or GRAY, ns.LevelRange(f.lo, f.hi))) or nil,
+             right = (f.rank == 2 and color(GREEN, "in this zone")) or (f.lo and color(f.rank == 4 and WARN or GRAY, (f.hi and f.hi ~= f.lo) and string.format("%d–%d", f.lo, f.hi) or tostring(f.lo))) or nil,
              -- A tap pins it (2026-12-06: "flight paths should also use the pin thing").
              pin = true,
              tip = "Show it on the map\nTalk to the flight master to learn the path: it's free, and you can fly there from then on.",
@@ -1615,7 +1615,7 @@ local function bookRow(b, lib, short)
              -- (How far, or "other continent", on a line of its own: 2026-12-06.)
              sub = color(GRAY, where),
              sub2 = (away or b.enemy) and color(GRAY, (away or "") .. ((away and b.enemy) and "  ·  " or "") .. (b.enemy and "enemy territory" or "")) or nil,
-             right = b.here and color(GREEN, "in this zone") or (b.lo and color(GRAY, ns.LevelRange(b.lo, b.hi))) or nil,
+             right = b.here and color(GREEN, "in this zone") or (b.lo and color(GRAY, (b.hi and b.hi ~= b.lo) and string.format("%d–%d", b.lo, b.hi) or tostring(b.lo))) or nil,
              pin = true, tip = "Show it on the map. Click the book to pick it up: that starts a quest to bring it to " .. bring .. ".",
              onClick = function() ns.Pins.Show(b.spot) end }
 end
@@ -2206,6 +2206,17 @@ pages.Gear = function()
         if not cmp then return "" end
         return UP_ICON .. " " .. color(GREEN, ns.Gear.UpText(cmp))
     end
+    -- An upgrade row: Big / Good / Small in the label column; beside a WoW
+    -- window (narrow) at the start of the second line instead, so the item's
+    -- name isn't squeezed into a word per line (tour, 2026-12-06).
+    local function upRow(o, cmp)
+        if docked then
+            o.sub = upWord(cmp) .. color(GRAY, "  ·  ") .. (o.sub or "")
+        else
+            o.right, o.rightCol = upWord(cmp), UP_COL
+        end
+        return P.Row(o)
+    end
     -- Where to get it, as one plain line: "Uldaman · Ironaya · 38% · Lvl 41-51"
     -- (Research.Describe's short form, the wording every page uses).
     -- (Brief on the rows: the place, or the craft and its skill; the boss,
@@ -2227,13 +2238,12 @@ pages.Gear = function()
         end
         -- (No "Item details" button: hovering the row shows the item and the
         -- compare, its details say why, and Shift-click links it. 2026-12-06.)
-        P.Row({ key = "up:" .. u.link, link = u.link, title = plain(u.link),
+        upRow({ key = "up:" .. u.link, link = u.link, title = plain(u.link),
                 sub = color(GRAY, (ns.Gear.SlotLabel(u.cmp.slot, u.link) or "") .. "  ·  ") .. (canNow and color(GRAY, "replaces " .. (u.cmp.current and plain(u.cmp.current) or "an empty slot"))
                     or color("f0a040", "wear it at level " .. req)),
-                right = upWord(u.cmp), rightCol = UP_COL,
                 -- Worked out when opened: reading an item's stats can mean a
                 -- tooltip read, too slow to do for every row in one draw.
-                more = function() return { ns.Gear.Why(u.link, u.cmp, 5), u.cmp.note and color(GRAY, u.cmp.note) or nil } end, actions = actions })
+                more = function() return { ns.Gear.Why(u.link, u.cmp, 5), u.cmp.note and color(GRAY, u.cmp.note) or nil } end, actions = actions }, u.cmp)
     end
     end
     -- Upgrades: any in your bags first (equip now), then every slot's best
@@ -2383,9 +2393,8 @@ pages.Gear = function()
                 if src.kind == "dungeon" then return ns.Pins.ForDungeon(src.instance) end
                 if src.kind == "quest" and src.questID then return ns.Pins.ForQuest(src.questID) end
             end
-            P.Row({ key = "chase:" .. e.slot, link = link, title = plain(link),
+            upRow({ key = "chase:" .. e.slot, link = link, title = plain(link),
                     sub = color(GRAY, (ns.Gear.SlotLabel(e.slot, e.best and e.best.link) or "") .. "  ·  " .. where(e.best)),
-                    right = upWord(e.best.cmp), rightCol = UP_COL,
                     more = function()
                         local sp = spot()
                         return { ns.Gear.Why(link, e.best.cmp, 5), detail, sp and ns.Pins.Directions(sp) or nil, alsoLine(e.finds, e.best, e.slot), now }
@@ -2397,7 +2406,7 @@ pages.Gear = function()
             P.Row({ icon = (not e.w.link) and "Interface\\PaperDoll\\UI-Backpack-EmptySlot" or nil, link = e.w.link,
                     title = e.w.link and plain(e.w.link) or "Empty slot",
                     sub = color(GRAY, (D.SlotNames[e.slot] or "") .. "  ·  " .. (saidMissing and "replace it when you find better"
-                        or "nothing better found yet: check the auction house or dungeons for your level")),
+                        or "nothing better found yet")),
                     right = e.w.link and color(GRAY, e.w.gap .. " levels behind") or nil })
         end
     end
@@ -2441,9 +2450,9 @@ pages.Gear = function()
             P.Header("Level " .. lastLvl .. (lastLvl == level + 1 and color(GRAY, "  ·  next level") or ""), color(GRAY, n .. (n == 1 and " upgrade" or " upgrades")))
         end
         local _, detail = R.Describe(f)
-        P.Row({ key = "soon:" .. tostring(f.id or f.link), link = f.link, title = plain(f.link),
-                sub = color(GRAY, (ns.Gear.SlotLabel(f.slot, f.link) or "") .. "  ·  " .. where(f)), right = upWord(f.cmp), rightCol = UP_COL,
-                more = function() return { ns.Gear.Why(f.link, f.cmp), detail } end })
+        upRow({ key = "soon:" .. tostring(f.id or f.link), link = f.link, title = plain(f.link),
+                sub = color(GRAY, (ns.Gear.SlotLabel(f.slot, f.link) or "") .. "  ·  " .. where(f)),
+                more = function() return { ns.Gear.Why(f.link, f.cmp), detail } end }, f.cmp)
     end
 
     -- Equipped ------------------------------------------------------------
@@ -3140,9 +3149,10 @@ pages.Money = function()
         if row.total > 0 then
             any = true
             local parts = {}
-            if row.ah > 0 then parts[#parts + 1] = string.format("auction %d item%s ~%s", row.ahItems, row.ahItems > 1 and "s" or "", M(row.ah)) end
-            if row.mailDE > 0 then parts[#parts + 1] = "mail to enchanter ~" .. M(row.mailDE) end
-            if row.junk > 0 then parts[#parts + 1] = "gray junk " .. M(row.junk) end
+            -- (The amount once, on the right; underneath, how. Tour, 2026-12-06.)
+            if row.ah > 0 then parts[#parts + 1] = string.format("auction %d item%s", row.ahItems, row.ahItems > 1 and "s" or "") end
+            if row.mailDE > 0 then parts[#parts + 1] = "mail to enchanter" end
+            if row.junk > 0 then parts[#parts + 1] = "gray junk" end
             local me = row.char == ns.char
             P.Row({ icon = ICONS.Coin, title = row.label .. (me and color(GRAY, "  (you)") or ""),
                     -- (What it could sell; gold on hand is the last row's job. Audit.)
@@ -3631,10 +3641,11 @@ pages.Quests = function()
         -- A group quest: the group icon after its name; the zone underneath.
         local grouped = q.dungeon or q.raid or (q.group or 0) >= 2
         local sub = q.zone or (not grouped and q.advice) or nil
+        sub = color(GRAY, "Lvl " .. (q.level or 0)) .. (sub and color(GRAY, "  ·  " .. sub) or "")
         -- Tapping a quest opens the map at it, as clicking one in WoW's quest
         -- log does (a guildmate, 2026-12-06: "instead of Show on map,
         -- clicking on the quest automatically pulls the map").
-        P.Row({ title = color(hex, q.title) .. color(GRAY, "  ·  Lvl " .. (q.level or 0)) .. (grouped and ("  " .. GROUP_ICON) or ""), sub = sub,
+        P.Row({ title = color(hex, q.title) .. (grouped and ("  " .. GROUP_ICON) or ""), sub = sub,
                 right = q.xp > 0 and (ns.Num(q.xp) .. " XP") or nil,
                 tip = q.questID and "Show it on the map" or nil, pin = true,
                 onClick = q.questID and function() ns.Pins.TrackQuest(q.questID, q.complete) end or nil })
