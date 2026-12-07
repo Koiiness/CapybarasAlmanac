@@ -1457,7 +1457,7 @@ end
 
 -- Where the leveling path aims: the next skill where your trainer has a
 -- recipe for you that you don't know (they come every 5 or 10 points), if
--- that's within 25; else 25 points on, or your cap. (2026-12-06: "new
+-- that's within 25; else about 25 on at a multiple of 5, or your cap. (2026-12-06: "new
 -- recipes are at 5/10s so the goal should be those or the increasing skill".)
 -- Returns the target skill, and the recipe names that open there (or nil).
 function PR.NextGoal(profName)
@@ -1480,7 +1480,11 @@ function PR.NextGoal(profName)
         table.sort(names)
         return best, names
     end
-    return math.min(max, rank + 25)
+    -- (About 25 on, at a multiple of 5: patterns and recipes open at 5s.
+    -- "Then, to 186" from 161 was wrong; 185. 2026-12-06.)
+    local goal = math.floor((rank + 25) / 5) * 5
+    if goal <= rank then goal = rank + 25 end
+    return math.min(max, goal)
 end
 
 -- Trainer tiers you've seen (Apprentice/Journeyman/Expert/Artisan), cheapest first.
