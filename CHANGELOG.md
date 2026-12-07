@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+**Quests**
+- The map's side tabs have a capybara on top: tap it to fold the tabs (and the page beside the map) away, and again to bring them back. It remembers which way you left it.
+
 ## 0.6.0-beta.7
 
 **Easier to read at a glance**

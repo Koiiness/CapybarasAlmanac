@@ -5202,6 +5202,9 @@ end
 -- is never covered. (2026-12-06: "maybe we should have them on the side";
 -- "our map/quest shouldn't cover the default blizzard".)
 local MAP_TABS = {
+    -- (The capybara on top folds the strip away and back: 2026-12-06, "map /
+    -- quest doesn't have a collapse option for the cappy menu". Remembered.)
+    { key = "cappy", label = "Capybaras' Almanac: show or hide these tabs", icon = "Interface\\AddOns\\CapybarasAlmanac\\icon", toggle = true },
     { key = "Turn in", label = "Turn in", icon = "Interface\\Icons\\INV_Scroll_03", count = "complete", onlyWith = true },
     { key = "Active", label = "Active", icon = ICONS.Quest, count = "active" },
     { key = "Zones", label = "Zones", icon = ICONS.Zone },
@@ -5221,7 +5224,11 @@ local function mapTabClick(key)
     if not host then return end
     ns.db.ui = ns.db.ui or {}
     ns.db.ui.dockOpen = ns.db.ui.dockOpen or {}
-    if besideMap() and current == "Quests" and sectionState.Quests == key then
+    if key == "cappy" then
+        -- Fold the tabs away (and put the page away with them), or back.
+        ns.db.ui.mapTabsCollapsed = not ns.db.ui.mapTabsCollapsed or nil
+        if ns.db.ui.mapTabsCollapsed and besideMap() then frame:Hide() end
+    elseif besideMap() and current == "Quests" and sectionState.Quests == key then
         frame:Hide()   -- (the one showing: put it away; remembered as closed)
     elseif besideMap() then
         current = "Quests"
@@ -5276,7 +5283,8 @@ function ns.UpdateMapTabs(recount)
             mapTabs[def.key] = b
         end
         local n = def.count and (mapCounts[def.count] or 0) or 0
-        local visible = not (def.onlyWith and n == 0)
+        local collapsed = ns.db.ui and ns.db.ui.mapTabsCollapsed
+        local visible = not (def.onlyWith and n == 0) and (def.toggle or not collapsed)
         b:SetShown(visible)
         if visible then
             i = i + 1
