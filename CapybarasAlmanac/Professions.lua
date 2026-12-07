@@ -1319,7 +1319,8 @@ end
 -- path costed with materials still loading isn't kept.
 local pathCache = {}
 function PR.ForgetPaths() for _, hit in pairs(pathCache) do hit.stale = true end end
-for _, msg in ipairs({ "PROFESSIONS_CHANGED", "RECIPES_CHANGED", "PRICES_CHANGED" }) do
+-- (GEAR_CHANGED: an upgrade you can craft goes first in the path, until you wear it.)
+for _, msg in ipairs({ "PROFESSIONS_CHANGED", "RECIPES_CHANGED", "PRICES_CHANGED", "GEAR_CHANGED" }) do
     ns:Listen(msg, PR.ForgetPaths)
 end
 ns:Listen("BAGS_CHANGED", function(changed)
@@ -1391,6 +1392,33 @@ path = function(profName, target)
     end
     local steps, cur = {}, rank
     local last
+    -- An upgrade you can make that gives a point now (orange): make one first.
+    -- You get the skill point and something better to wear. (2026-12-06:
+    -- "if Crimson Silk Pantaloons are upgrades I can make, why is that not
+    -- what I should make now?")
+    if cur < target and ns.Gear and ns.Gear.Compare then
+        local level = UnitLevel("player")
+        local upg, upgDelta
+        for _, c in ipairs(cands) do
+            local chance, colorNow = PR.Chance(c.r, cur)
+            local id = c.r.item
+            local count = (C_Item and C_Item.GetItemCount) or GetItemCount
+            if chance >= 1 and id and not ((count and count(id, true) or 0) > 0) then
+                local _, link, _, _, req = C.GetItemInfo(id)
+                if link and (req or 0) <= level then
+                    local okC, cmp = pcall(ns.Gear.Compare, link)
+                    if okC and cmp and ns.Gear.IsUpgrade(cmp, true) and (not upg or (cmp.delta or 0) > upgDelta) then
+                        upg, upgDelta = { c = c, color = colorNow }, cmp.delta or 0
+                    end
+                end
+            end
+        end
+        if upg then
+            steps[1] = { c = upg.c, name = upg.c.name, r = upg.c.r, from = cur, to = cur + 1, crafts = 1, color = upg.color, upgrade = true }
+            upg.c.uses = upg.c.uses + 1
+            cur = cur + 1
+        end
+    end
     local n = 0
     while cur < target do
         n = n + 1
@@ -1425,6 +1453,34 @@ path = function(profName, target)
         for _, m in ipairs(PR.Mats(s.r)) do mats[m.id] = (mats[m.id] or 0) + m.qty * s.crafts end
     end
     return { steps = steps, mats = mats, reached = cur, target = target, from = rank, stuck = cur < target }, sure
+end
+
+-- Where the leveling path aims: the next skill where your trainer has a
+-- recipe for you that you don't know (they come every 5 or 10 points), if
+-- that's within 25; else 25 points on, or your cap. (2026-12-06: "new
+-- recipes are at 5/10s so the goal should be those or the increasing skill".)
+-- Returns the target skill, and the recipe names that open there (or nil).
+function PR.NextGoal(profName)
+    local rank, max = PR.Rank(profName)
+    if not rank then return end
+    max = max or rank
+    local list = ns.char and ns.char.recipes[profName] and ns.char.recipes[profName].list or {}
+    local level = UnitLevel("player")
+    local best, names = nil, {}
+    for name, t in pairs(ns.db.trainer or {}) do
+        local sk = tonumber(t.skill)
+        local r = list[name]
+        if t.prof == profName and sk and sk > rank and sk <= math.min(max, rank + 25) and (t.level or 0) <= level
+            and not (r and r.learned ~= false) then
+            if not best or sk < best then best, names = sk, { name }
+            elseif sk == best then names[#names + 1] = name end
+        end
+    end
+    if best then
+        table.sort(names)
+        return best, names
+    end
+    return math.min(max, rank + 25)
 end
 
 -- Trainer tiers you've seen (Apprentice/Journeyman/Expert/Artisan), cheapest first.

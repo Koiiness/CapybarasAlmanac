@@ -101,12 +101,13 @@ local function content(profName, recipeName)
     if rank >= (max or rank) then
         lines[#lines + 1] = gray("At your limit (" .. rank .. "). Visit your trainer to raise it.")
     else
-        local path = PR.Path(profName, math.min(max or rank, rank + 25))
+        local goal = PR.NextGoal and PR.NextGoal(profName) or math.min(max or rank, rank + 25)
+        local path = PR.Path(profName, goal)
         local s1 = path and path.steps and path.steps[1]
         if s1 then
             lines[#lines + 1] = string.format("Make %d x |cff%s%s|r", s1.crafts, CHANCE_COLOR[s1.color] or "ffffff", s1.name)
-            lines[#lines + 1] = gray(string.format("skill %d to %d", s1.from, s1.to))
-        elseif PR.PathPending and PR.PathPending(profName, math.min(max or rank, rank + 25)) then
+            lines[#lines + 1] = gray(string.format("skill %d to %d", s1.from, s1.to)) .. (s1.upgrade and "  |cff4cff4can upgrade for you: equip it|r" or "")
+        elseif PR.PathPending and PR.PathPending(profName, goal) then
             lines[#lines + 1] = gray("Working it out...")   -- (redrawn when it's ready: PATH_READY)
         else
             lines[#lines + 1] = gray("Nothing you know gives skill points. Learn new recipes.")
