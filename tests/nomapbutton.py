@@ -61,10 +61,13 @@ P.Row = function(o, ...)
     local lines = {}
     local add = GameTooltip.AddLine
     GameTooltip.AddLine = function(self, t, ...) lines[#lines + 1] = t end
+    local cmpShown = GameTooltip_ShowCompareItem
+    GameTooltip_ShowCompareItem = function() _R.compared = true end
     local ih = hero({ title = "Azure Silk Hood", link = "|Hitem:4313|h[Azure Silk Hood]|h", tip = "+12 Intellect\nDrops in Scarlet Monastery" })
     _R.itemHit = ih and ih.hit:IsShown()
     if ih then ih.hit:GetScript("OnEnter")(ih.hit) end
     _R.itemTip = table.concat(lines, "|")
+    GameTooltip_ShowCompareItem = cmpShown
     GameTooltip.SetHyperlink, GameTooltip.AddLine = set, add
     local ph = hero({ title = "Turn in 2 finished quests", onSkip = function() end })
     _R.plainHit = ph and ph.hit:IsShown()
@@ -86,6 +89,7 @@ check("Next up with a place: its button is the map pin", R.heroPin and "map" in 
 check("  tapping it shows the place", str(R.heroLabel) == "Crossroads", R.heroLabel)
 check("an item card: hover shows the item (the game's compare comes with it)", R.itemHit and "Azure Silk Hood" in str(R.hovered or ""), R.hovered)
 check("  and its details", "Scarlet Monastery" in str(R.itemTip or ""), R.itemTip)
+check("  and the compare with what you wear, without Shift", R.compared == True)
 check("  a card with no item has no item hover", not R.plainHit)
 
 e = ns.db.errors

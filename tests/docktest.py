@@ -175,9 +175,10 @@ def open_map(maxed):
     T.advance(1)
     return bool(L.eval("CapybarasAlmanacFrame ~= nil and CapybarasAlmanacFrame:IsShown()"))
 L.execute("_NS.db.ui.dockOpen.WorldMapFrame = nil")
-check("the map, the first time: opens over its quest list (so you see it's there)", open_map(False))
-# The windowed map: side tabs down its right edge (2026-12-06: "maybe we
-# should have them on the side"): WoW's quest log first, then our Quests tabs.
+check("the map, the first time: opens beside it (so you see it's there)", open_map(False))
+# The windowed map: side tabs (2026-12-06: "maybe we should have them on the
+# side"), the Quests page's tabs. The page opens beside the map, never over
+# WoW's quest list ("our map/quest shouldn't cover the default blizzard").
 def map_tabs():
     return L.eval("""(function()
       local out = {}
@@ -191,8 +192,8 @@ def map_tabs():
     end)()""")
 tabs = str(map_tabs())
 print("   map tabs:", tabs)
-check("  side tabs: quest log, then In progress, Zones, Dungeons, Worth doing, Library, Flight paths",
-      tabs.replace("*", "") in ("log,Active,Zones,Dungeons,Worth,Library,Flights", "log,Turn in,Active,Zones,Dungeons,Worth,Library,Flights"))
+check("  side tabs: In progress, Zones, Dungeons, Worth doing, Library, Flight paths (no quest log tab: WoW's list stays)",
+      tabs.replace("*", "") in ("Active,Zones,Dungeons,Worth,Library,Flights", "Turn in,Active,Zones,Dungeons,Worth,Library,Flights"))
 check("  In progress is the one showing", "Active*" in tabs)
 check("  no capybara button on top of the windowed map",
       bool(L.eval("(function() local t = _NS.DockTabFor and _NS.DockTabFor(WorldMapFrame) return t ~= nil and not t:IsShown() end)()")))
@@ -200,18 +201,18 @@ L.execute("_NS.MapTabs().Dungeons:GetScript('OnClick')(_NS.MapTabs().Dungeons)")
 T.advance(0.3)
 check("  tapping Dungeons shows the Dungeons tab", str(L.eval("_NS.CurrentPage()")) == "Quests" and "Dungeons*" in str(map_tabs())
       and bool(L.eval("CapybarasAlmanacFrame:IsShown()")))
-L.execute("_NS.MapTabs().log:GetScript('OnClick')(_NS.MapTabs().log)")
+L.execute("_NS.MapTabs().Dungeons:GetScript('OnClick')(_NS.MapTabs().Dungeons)")
 T.advance(0.3)
-check("  tapping the quest log puts ours away (WoW's quest list again)", not bool(L.eval("CapybarasAlmanacFrame:IsShown()")) and "log*" in str(map_tabs()))
+check("  tapping the one showing puts it away (no tab selected)", not bool(L.eval("CapybarasAlmanacFrame:IsShown()")) and "*" not in str(map_tabs()))
 L.execute("_NS.MapTabs().Zones:GetScript('OnClick')(_NS.MapTabs().Zones)")
 T.advance(0.3)
-check("  and a tab of ours brings it back, on that tab", bool(L.eval("CapybarasAlmanacFrame:IsShown()")) and "Zones*" in str(map_tabs()))
-L.execute("_NS.MapTabs().log:GetScript('OnClick')(_NS.MapTabs().log)")
+check("  and a tab brings it back, on that tab", bool(L.eval("CapybarasAlmanacFrame:IsShown()")) and "Zones*" in str(map_tabs()))
+L.execute("_NS.MapTabs().Zones:GetScript('OnClick')(_NS.MapTabs().Zones)")
 T.advance(0.3)
 L.execute("_NS.db.ui.dockOpen.WorldMapFrame = false")
 check("closed there last time: doesn't open", not open_map(False))
 L.execute("_NS.db.ui.dockOpen.WorldMapFrame = true")
-check("the map: opens over its quest list where you left it open", open_map(False))
+check("the map: opens beside it where you left it open", open_map(False))
 check("  on the Quests page", str(L.eval("_NS.CurrentPage()")) == "Quests")
 check("the full-screen map: doesn't open by itself over it", not open_map(True))
 check("  the full-screen map: no side tabs, the capybara button on top instead",
