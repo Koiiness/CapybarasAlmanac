@@ -101,7 +101,7 @@ L.execute("_SAVED_ATLAS, _SAVED_QDB = AtlasLoot, LibQuestieDB AtlasLoot = nil Li
 n = notes()
 for x in n: print("   ", x[:200])
 check("no AtlasLoot or Questie: never 'good shape'", not any("good shape" in x for x in n))
-check("says what it can't see, as a note even with tips hidden", any(x.startswith("NOTE Nothing to chase found, because the addon can't see dungeon drops or quest rewards. To fix it: install AtlasLoot Classic Forever; install Questie") for x in n))
+check("says what it can't see, as a note even with tips hidden", any(x.startswith("NOTE Without AtlasLoot, this only knows gear you've come across") and "Questie every quest reward" in x and "To fix it: install AtlasLoot Classic Forever; install Questie" in x for x in n))
 check("said once, not repeated by the old install hints", not any(x.startswith("NOTE Dungeon loot: install") or x.startswith("NOTE Quests you haven") for x in n))
 # Without them, the list is your own weakest pieces (a guildmate read her
 # Azure Silk Hood, "6 levels behind", as something to go get): the note says
@@ -120,14 +120,14 @@ P.Note, P.SubHeader, P.Row = note, sub, row
 """)
 order = [str(G._ORDER[i]) for i in range(1, len(G._ORDER) + 1)]
 for x in order: print("   ", x[:160])
-iNote = next((i for i, x in enumerate(order) if x.startswith("NOTE Without dungeon drops or quest rewards")), None)
-iHead = next((i for i, x in enumerate(order) if x == "HEAD Your weakest pieces (what you wear now)"), None)
+iNote = next((i for i, x in enumerate(order) if x.startswith("NOTE Without AtlasLoot, this only knows gear you've come across")), None)
+iHead = next((i for i, x in enumerate(order) if x == "HEAD Your weakest gear"), None)
 iRow = next((i for i, x in enumerate(order) if x.startswith("ROW ") and "Azure Silk Hood" in x), None)
-check("no AtlasLoot or Questie, weak pieces: the note says what the list is, first", iNote is not None and iRow is not None and iNote < iRow and "weakest pieces" in order[iNote] and "install AtlasLoot" in order[iNote])
-check("  your gear sits under 'Your weakest pieces (what you wear now)'", iHead is not None and iHead < iRow)
+check("no AtlasLoot or Questie, weak pieces: the note says what the list is, first", iNote is not None and iRow is not None and iNote < iRow and "weakest gear" in order[iNote] and "every item in the game" in order[iNote] and "install AtlasLoot" in order[iNote])
+check("  your gear sits under 'Your weakest gear'", iHead is not None and iHead < iRow)
 check("  its row says to replace it, not where to find it", iRow is not None and "replace it when you find better" in order[iRow] and "check the auction house" not in order[iRow])
-chase = order[:next((i for i, x in enumerate(order) if "next few levels" in x), len(order))]   # (What to chase; Coming soon is its own tab)
-check("  the missing add-ons are named once on What to chase", sum("install AtlasLoot" in x for x in chase) == 1)
+chase = order[:next((i for i, x in enumerate(order) if "next few levels" in x), len(order))]   # (Upgrades; Coming soon is its own tab)
+check("  the missing add-ons are named once on Upgrades", sum("install AtlasLoot" in x for x in chase) == 1)
 L.execute("_DRAWN = {} local P = _NS.PageKit local row = P.Row P.Row = function(o, ...) if type(o) == 'table' then _DRAWN[#_DRAWN + 1] = tostring(o.title) .. ' || ' .. tostring(o.sub) end return row(o, ...) end _NS.char.setupHidden = nil")
 ns.OpenPage(ns, "Overview"); T.advance(0.3)
 dr = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
@@ -137,7 +137,7 @@ check("Overview setup step names what's missing and why", any("Install AtlasLoot
 L.execute("AtlasLoot = { ItemDB = {} } LibQuestieDB = _SAVED_QDB _NS.Research.atlasStatus = 'its Dungeons and Raids module is disabled' _NS.QuestDB.rewards = {}")
 n = notes()
 for x in n: print("   ", x[:200])
-check("AtlasLoot installed but its dungeon module off: says so, not 'nothing better'", any("AtlasLoot: not installed" in x or "AtlasLoot:" in x for x in n if x.startswith("NOTE Nothing to chase")))
+check("AtlasLoot installed but its dungeon module off: says so, not 'nothing better'", any("AtlasLoot:" in x for x in n if x.startswith("NOTE Without AtlasLoot's dungeon loot, this only knows")))
 L.execute("_NS.Research.atlas = {} ")
 n = notes()
 for x in n: print("   ", x[:200])

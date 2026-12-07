@@ -54,6 +54,20 @@ P.Row = function(o, ...)
     _R.heroTip = h and h.main.tip
     if h then h.main:GetScript("OnClick")(h.main) end
     _R.heroLabel = _SHOWN and _SHOWN.label
+    -- An item card (Gear page's top upgrade, Character tab): hover shows the
+    -- item with the game's compare, plus its details; a plain card has none.
+    local set = GameTooltip.SetHyperlink
+    GameTooltip.SetHyperlink = function(self, l) _R.hovered = l end
+    local lines = {}
+    local add = GameTooltip.AddLine
+    GameTooltip.AddLine = function(self, t, ...) lines[#lines + 1] = t end
+    local ih = hero({ title = "Azure Silk Hood", link = "|Hitem:4313|h[Azure Silk Hood]|h", tip = "+12 Intellect\nDrops in Scarlet Monastery" })
+    _R.itemHit = ih and ih.hit:IsShown()
+    if ih then ih.hit:GetScript("OnEnter")(ih.hit) end
+    _R.itemTip = table.concat(lines, "|")
+    GameTooltip.SetHyperlink, GameTooltip.AddLine = set, add
+    local ph = hero({ title = "Turn in 2 finished quests", onSkip = function() end })
+    _R.plainHit = ph and ph.hit:IsShown()
   end
   return w
 end
@@ -70,6 +84,9 @@ check("a row with no place: no pin button (rows are reused)", R.noPin)
 # 3. A Next up card with a place: its button is the map pin.
 check("Next up with a place: its button is the map pin", R.heroPin and "map" in str(R.heroTip or "").lower())
 check("  tapping it shows the place", str(R.heroLabel) == "Crossroads", R.heroLabel)
+check("an item card: hover shows the item (the game's compare comes with it)", R.itemHit and "Azure Silk Hood" in str(R.hovered or ""), R.hovered)
+check("  and its details", "Scarlet Monastery" in str(R.itemTip or ""), R.itemTip)
+check("  a card with no item has no item hover", not R.plainHit)
 
 e = ns.db.errors
 errs = [str(e[i].where) + ": " + str(e[i].msg)[:200] for i in range(nErr0 + 1, len(e) + 1)] if e else []

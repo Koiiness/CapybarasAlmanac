@@ -168,7 +168,7 @@ function DG.Refresh(announce)
         r:Show()
     end
     for i = shown + 1, #rows do rows[i]:Hide() end
-    f.empty:SetText(#list > shown and gray("and " .. (#list - shown) .. " more; see Gear, What to chase") or "")
+    f.empty:SetText(#list > shown and gray("and " .. (#list - shown) .. " more; see Gear, Upgrades") or "")
     f:SetHeight(28 + shown * 32 + (#list > shown and 22 or 6))
     if #list > shown then
         f.empty:ClearAllPoints()
