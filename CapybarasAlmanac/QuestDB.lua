@@ -762,6 +762,22 @@ local function dungeonIDs(key)
     end
     return out
 end
+-- A dungeon's quests for you at any level, as { lo, hi } quest levels (its
+-- wings together), or nil when Questie knows none. From the zone scan.
+function QD.DungeonQuestRange(dungeon)
+    if not (dungeon and QD.dungeonQuestRange) then return end
+    local key = normName(dungeon)
+    local out
+    for name, r in pairs(QD.dungeonQuestRange) do
+        local k = normName(name)
+        if k == key or (#key > 4 and k:find(key, 1, true) == 1) or (#k > 4 and key:find(k, 1, true) == 1) then
+            out = out or { lo = r.lo, hi = r.hi }
+            out.lo, out.hi = math.min(out.lo, r.lo), math.max(out.hi, r.hi)
+        end
+    end
+    return out
+end
+
 -- How many of a dungeon's quests you've done (each name once: QuestieDB has
 -- copies of some for each place you can take them; repeatables left out).
 function QD.DungeonQuestsDone(dungeon)
@@ -1126,8 +1142,20 @@ function QD.StartZoneScan()
     end
     -- Worth doing now: not gray, not more than 3 levels above you, one you
     -- can take and haven't done, and not already in your log.
+    -- Every dungeon's quests for you at any level, as a level range: so a
+    -- dungeon with none near your level can say why (none known, all below
+    -- you, or from a higher level). (2026-12-06: "no quests left for your
+    -- level: does that mean some in the future, I did them all, or they're
+    -- too low?")
+    local dungeonRange = {}
     local function consider(q, ql, req, zone)
-        local dn = ql >= level - 5 and ql <= level + 12 and dungeonName(zone)
+        local dzone = dungeonName(zone)
+        if dzone and QD.Available(q, cm, rm, true) then
+            local r = dungeonRange[dzone]
+            if not r then r = { lo = ql, hi = ql } dungeonRange[dzone] = r end
+            r.lo, r.hi = math.min(r.lo, ql), math.max(r.hi, ql)
+        end
+        local dn = ql >= level - 5 and ql <= level + 12 and dzone
         -- (Ones you've done too: the dungeon says how many you did.)
         if dn and QD.Available(q, cm, rm, true) then
             byDungeon[dn] = byDungeon[dn] or {}
@@ -1160,6 +1188,7 @@ function QD.StartZoneScan()
         end)
         QD.zones, QD.zonesStale = list, nil
         QD.dungeonQuestIDs = byDungeon
+        QD.dungeonQuestRange = dungeonRange
         if (ns.Research and ns.Research.atlasDungeons) ~= atlasAtStart then QD.zonesStale = true end
         -- (Developer builds: which dungeons the scan found quests for, to
         -- check one that says "no quests left" in game.)

@@ -254,6 +254,22 @@ names = [str(kids[i].title) for i in range(1, len(kids) + 1)] if kids is not Non
 print("    its quests:", names)
 check("  it opens into its quests (Blueleaf Tubers, Mortality Wanes)", any("Blueleaf Tubers" in n for n in names) and any("Mortality Wanes" in n for n in names))
 check("  Scarlet Monastery's wings are one row, by the dungeon's name", "Scarlet Monastery" in dz and not any(" - " in t for t in dz))
+# None near your level: why (2026-12-06: "no quests left for your level:
+# some in the future, I did them all, or too low?").
+L.execute("""
+_NS.QuestDB.dungeonQuestRange = { ["Krol'dok Stronghold"] = { lo = 44, hi = 46 }, ["City of Dalaran"] = { lo = 18, hi = 24 } }
+_ZR = {}
+local P = _NS.PageKit
+local row = P.Row
+P.Row = function(o, ...) if type(o) == "table" then _ZR[#_ZR + 1] = o end return row(o, ...) end
+_NS.RenderUI()
+P.Row = row
+""")
+subs = {str(G._ZR[i].title): str(G._ZR[i].sub) for i in range(1, len(G._ZR) + 1) if str(G._ZR[i].key or "").startswith("wd:")}
+for k in ("The Drowned City", "Krol'dok Stronghold", "City of Dalaran"): print("    %s: %s" % (k, subs.get(k, "?")[-60:]))
+check("  none in Questie's data: 'no quests known for it'", "no quests known for it" in subs.get("The Drowned City", ""))
+check("  all higher: 'quests from level 44'", "quests from level 44" in subs.get("Krol'dok Stronghold", ""))
+check("  all lower: 'its quests are below your level'", "its quests are below your level" in subs.get("City of Dalaran", ""))
 # Next up and Adventure's zone row: never the same zone, even when QuestDB's
 # scan order and the zone list Adventure uses disagree.
 L.execute('''

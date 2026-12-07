@@ -20,6 +20,15 @@ for fn in sorted(os.listdir(root)):
         if re.search(r'["\']Show on map["\']', code) or "Pins.Action" in code or "PN.Action" in code:
             hits.append("%s:%d %s" % (fn, i, line.strip()[:100]))
 check("no Show on map button anywhere in the code", not hits, hits[:5])
+# No "Item details" button either (2026-12-06: hover shows the item and the
+# compare, the row's details say why, and Shift-click links it).
+hits2 = []
+for fn in sorted(os.listdir(root)):
+    if not fn.endswith(".lua"): continue
+    for i, line in enumerate(open(os.path.join(root, fn), encoding="utf-8"), 1):
+        if re.search(r'["\']Item details["\']', line.split("--", 1)[0]):
+            hits2.append("%s:%d" % (fn, i))
+check("no Item details button anywhere in the code", not hits2, hits2[:5])
 
 L, ns, T = new_runtime(setup="SetPortraitTexture = function() end")
 start(L, ns, T)

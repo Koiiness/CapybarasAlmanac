@@ -6,7 +6,8 @@
 - Every tab name is a word or two now, and four tabs folded into others: Gear's "In your bags" is the top of **Upgrades**; Bags' "Keep list" is part of **Keep**, and "Make room" is a "Bags almost full" card at the top of Bags when you're low on space; Money's "Cash in", "Mail to enchanter" and "Make money" are one **Make money** tab (sell what you have, mail to your enchanter, craft and gather to sell).
 - Renamed: Gear's **Stats** and **Soon**; Money's **Gold**; Professions' **Favor** and **Alts**; Quests' **Active**, **Rewards** (was Worth doing) and **Flights**; Settings' **Play** and **Display**. The Overview's "See all quests for you" opens the Zones tab.
 - The counts on the map's side tabs are bigger, outlined and on a dark badge, so they're easy to read.
-- Gear's Big / Good / Small labels line up down the list: the arrows sit in one column, and a row's map pin sits under its label (it pushed the label out of line). Next up's map pin is just the pin, not a big dark button.
+- Gear's Big / Good / Small labels line up down the list: the arrows sit in one column, and the map pin sits beside the row's arrow, centered like it, without pushing the label out of line.
+- No more "Item details" buttons: hovering a row shows the item with the compare, its details say why, and Shift-click links it. Next up's map pin is just the pin, not a big dark button.
 - After the map closed, the full window's Quests page had no tabs (it still thought it was beside the map). Fixed.
 
 **Overview**
@@ -26,6 +27,7 @@
 - Next up cards with an item (the top upgrade on the Gear page and beside the Character window, the Overview's "Upgrade in your bags", a profession's next craft) show the item on hover, with the compare to what you wear (no Shift needed) and why it's better. Tap to pin it.
 
 **Quests**
+- A dungeon with no quests near your level says why: "no quests known for it" (none in Questie's data, like Forever's new dungeons), "quests from level 44", or "its quests are below your level", instead of "no quests left for your level".
 - A quest whose reward is a recipe says the profession and the skill it needs, green when you're there and red when not yet ("Blacksmithing 155"), instead of "a Blacksmithing recipe (needs 155, you're 166)".
 - The world map has side tabs down its right edge, like modern WoW's: Turn in, In progress, Zones, Dungeons, Worth doing, Library and Flight paths (Turn in and In progress show their counts). Tapping one slides the Quests page out beside the map on that tab, with the tabs on its outer edge; tapping the one showing puts it away. WoW's own quest list is never covered, and the page has no tab bar of its own there. The full-screen map keeps the capybara button on top.
 - Dungeons have their own tab on the Quests page. Each dungeon for your level (or a few levels ahead) shows its level range and how many quests are to pick up, in your log and done, with a map pin to its entrance. Tap it for its quests, each with its own map pin. A dungeon's wings are one row (Scarlet Monastery, with Hearts of Zeal). Worth doing no longer lists dungeons or library books (the Library tab has them), and the Overview's link to it is "See all quests for you".
