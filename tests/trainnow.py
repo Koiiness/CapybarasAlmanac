@@ -113,7 +113,9 @@ ns.OpenPage(ns, "Overview"); T.advance(0.3)
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 row = [d for d in drawn if d.startswith("Train at your class trainer")]
 print("   ", row[:1])
-check("Overview: go train, for your spec, with the others counted", row and "For Retribution: " in row[0] and "Seal of Command (Rank 3)" in row[0] and "Lay on Hands (new)" in row[0] and "2 for other specs" in row[0])
+# (Short: your spec's spells by name; ranks and other specs are in its details.)
+check("Overview: go train, your spec's spells by name", row and "Seal of Command" in row[0] and "Lay on Hands (new)" in row[0])
+check("  short: no ranks, no other specs on the row", row and "Rank" not in row[0] and "other specs" not in row[0] and "Holy Light" not in row[0])
 tn = ns.Training.TrainNow()
 check("cost for your spec's spells kept apart from the total", tn.specCost == 26000 and tn.cost == 52000)
 # Spellbook unreadable: nothing called "(new)".

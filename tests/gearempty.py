@@ -108,7 +108,7 @@ ns.OpenPage(ns, "Overview"); T.advance(0.3)
 dr = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 st = [d for d in dr if "AtlasLoot" in d]
 print("   setup:", st[:1])
-check("Overview setup step names what's missing and why", any("Install AtlasLoot Classic Forever and Questie" in d and "can't see dungeon drops or quest rewards" in d and "CurseForge" in d for d in st))
+check("Overview setup step names what's missing and why", any("Install AtlasLoot Classic Forever and Questie" in d and "For dungeon drops and quest rewards" in d and "CurseForge" in d for d in st))
 L.execute("AtlasLoot = { ItemDB = {} } LibQuestieDB = _SAVED_QDB _NS.Research.atlasStatus = 'its Dungeons and Raids module is disabled' _NS.QuestDB.rewards = {}")
 n = notes()
 for x in n: print("   ", x[:200])

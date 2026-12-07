@@ -197,7 +197,7 @@ ns.OpenPage(ns, "Quests"); T.advance(0.3); ns.OpenPage(ns, "Overview"); T.advanc
 drawn = [G._DRAWN[i] for i in range(1, len(G._DRAWN)+1)]
 rk = [d for d in drawn if d.startswith("Run Razorfen Kraul")]
 print("   ", rk[:1])
-check("a dungeon suggested now says how many quests to pick up first", rk and "2 quests for it" in rk[0])
+check("a dungeon suggested now says how many quests to pick up", rk and "2 quests to pick up" in rk[0])
 # Scarlet Monastery: QuestieDB files its quests under the dungeon's own
 # name; the research knows its wings. A zone that's the end of a dungeon's
 # name isn't one ("Wetlands", "Excavation Site: Wetlands").
