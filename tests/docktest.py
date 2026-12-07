@@ -182,7 +182,7 @@ check("the map, the first time: opens beside it (so you see it's there)", open_m
 def map_tabs():
     return L.eval("""(function()
       local out = {}
-      local order = { "log", "Turn in", "Active", "Zones", "Dungeons", "Worth", "Library", "Flights" }
+      local order = { "cappy", "Turn in", "Active", "Zones", "Dungeons", "Worth", "Library", "Flights" }
       local t = _NS.MapTabs and _NS.MapTabs() or {}
       for _, k in ipairs(order) do
         local b = t[k]
@@ -193,7 +193,7 @@ def map_tabs():
 tabs = str(map_tabs())
 print("   map tabs:", tabs)
 check("  side tabs: In progress, Zones, Dungeons, Worth doing, Library, Flight paths (no quest log tab: WoW's list stays)",
-      tabs.replace("*", "") in ("Active,Zones,Dungeons,Worth,Library,Flights", "Turn in,Active,Zones,Dungeons,Worth,Library,Flights"))
+      tabs.replace("*", "") in ("cappy,Active,Zones,Dungeons,Worth,Library,Flights", "cappy,Turn in,Active,Zones,Dungeons,Worth,Library,Flights"))
 check("  In progress is the one showing", "Active*" in tabs)
 check("  no capybara button on top of the windowed map",
       bool(L.eval("(function() local t = _NS.DockTabFor and _NS.DockTabFor(WorldMapFrame) return t ~= nil and not t:IsShown() end)()")))
@@ -209,6 +209,18 @@ T.advance(0.3)
 check("  and a tab brings it back, on that tab", bool(L.eval("CapybarasAlmanacFrame:IsShown()")) and "Zones*" in str(map_tabs()))
 L.execute("_NS.MapTabs().Zones:GetScript('OnClick')(_NS.MapTabs().Zones)")
 T.advance(0.3)
+# The capybara on top folds the strip (and the page) away, and back
+# (2026-12-06: "map / quest doesn't have a collapse option for the cappy menu").
+L.execute("_NS.MapTabs().Zones:GetScript('OnClick')(_NS.MapTabs().Zones)")
+T.advance(0.3)
+L.execute("_NS.MapTabs().cappy:GetScript('OnClick')(_NS.MapTabs().cappy)")
+T.advance(0.3)
+check("  the capybara folds the tabs away (and puts the page away)", str(map_tabs()) == "cappy" and not bool(L.eval("CapybarasAlmanacFrame:IsShown()")))
+L.execute("WorldMapFrame:Hide()") ; T.advance(0.5) ; L.execute("WorldMapFrame:Show()") ; T.advance(0.5)
+check("  folded is remembered when the map opens again", str(map_tabs()) == "cappy")
+L.execute("_NS.MapTabs().cappy:GetScript('OnClick')(_NS.MapTabs().cappy)")
+T.advance(0.3)
+check("  tap it again: the tabs are back", "Zones" in str(map_tabs()) and "Dungeons" in str(map_tabs()))
 L.execute("_NS.db.ui.dockOpen.WorldMapFrame = false")
 check("closed there last time: doesn't open", not open_map(False))
 L.execute("_NS.db.ui.dockOpen.WorldMapFrame = true")
