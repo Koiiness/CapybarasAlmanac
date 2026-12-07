@@ -4605,7 +4605,9 @@ local function questPanelRect(host)
         end
         pcall(scan, host, 1)
     end
-    if best then return best[1], best[2], best[3], best[4] end
+    -- (Inside the map's frame: Forever's quest panel reaches a little past
+    -- its bottom edge, and the page hung below the map. Screenshot, 2026-12-06.)
+    if best then return math.max(best[1], hl), math.min(best[2], hr), math.min(best[3], ht), math.max(best[4], hb + 4) end
     -- (Not found: the right third, below the map's title bar.)
     return hr - hw * 0.33, hr - 6, ht - 64, hb + 6
 end

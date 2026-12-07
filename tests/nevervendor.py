@@ -19,6 +19,8 @@ _ITEMS = {
   [5656] = { "Brown Horse Bridle", 1, 2000, 15, 5, { "Brown Horse Bridle", "Requires Riding (75)", "Use: Summons and dismisses a rideable Brown Horse." }, "" },
   [5175] = { "Earth Totem", 1, 0, 15, 0, { "Earth Totem", "Tools for Earth totem spells" }, "" },
   [6265] = { "Soul Shard", 1, 0, 15, 0, { "Soul Shard" }, "" },
+  [5976] = { "Guild Tabard", 1, 250, 4, 0, { "Guild Tabard", "Tabard" }, "INVTYPE_TABARD" },
+  [15196] = { "Private's Tabard", 1, 0, 4, 0, { "Private's Tabard", "Tabard" }, "INVTYPE_TABARD" },
 }
 GetItemInfo = function(x)
   local id = type(x) == "number" and x or tonumber(tostring(x):match("item:(%d+)"))
@@ -51,6 +53,8 @@ cases = [
     ("a mount (Brown Horse Bridle)", 5656, "PALADIN", 1),
     ("a shaman's Earth Totem", 5175, "SHAMAN", 1),
     ("a warlock's Soul Shard", 6265, "WARLOCK", 3),
+    ("a guild tabard", 5976, "PRIEST", 1),
+    ("another tabard (Private's Tabard)", 15196, "PRIEST", 1),
 ]
 for label, id, cls, n in cases:
     act, why = advice(id, cls, n)

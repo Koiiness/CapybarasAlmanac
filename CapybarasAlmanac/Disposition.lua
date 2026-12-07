@@ -682,6 +682,12 @@ evaluate = function(item)
         end
         if opens and not item.notOwned then return decide("KEEP", "open it: right-click it in your bags") end
     end
+    -- Tabards: never sold. Your guild's (Guild Tabard) or a faction's you're
+    -- with; a vendor pays next to nothing (2026-12-06: the guild tabard was
+    -- suggested for the vendor).
+    if equipLoc == "INVTYPE_TABARD" or id == 5976 then
+        return decide("KEEP", (id == 5976 or name == "Guild Tabard") and "your guild's tabard" or "a tabard: wear it to show who you're with")
+    end
     if quality == 0 then return decide("VENDOR", "junk") end
     -- Bags: bigger than one you're carrying (or a free bag slot)? Equip it.
     -- Otherwise an unbound bag usually sells for more on the auction house.
