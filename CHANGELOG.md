@@ -6,7 +6,7 @@
 - Every tab name is a word or two now, and four tabs folded into others: Gear's "In your bags" is the top of **Upgrades**; Bags' "Keep list" is part of **Keep**, and "Make room" is a "Bags almost full" card at the top of Bags when you're low on space; Money's "Cash in", "Mail to enchanter" and "Make money" are one **Make money** tab (sell what you have, mail to your enchanter, craft and gather to sell).
 - Renamed: Gear's **Stats** and **Soon**; Money's **Gold**; Professions' **Favor** and **Alts**; Quests' **Active**, **Rewards** (was Worth doing) and **Flights**; Settings' **Play** and **Display**. The Overview's "See all quests for you" opens the Zones tab.
 - The counts on the map's side tabs are bigger, outlined and on a dark badge, so they're easy to read.
-- Rows with a map pin keep their right-hand label (Big, Good...) in line with the rows above and below: the pin sits under it, on the second line. Next up's map pin is just the pin, not a big dark button.
+- Gear's Big / Good / Small labels line up down the list: the arrows sit in one column, and a row's map pin sits under its label (it pushed the label out of line). Next up's map pin is just the pin, not a big dark button.
 - After the map closed, the full window's Quests page had no tabs (it still thought it was beside the map). Fixed.
 
 **Overview**

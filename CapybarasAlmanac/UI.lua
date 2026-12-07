@@ -608,6 +608,11 @@ function P.Row(opts)
     w.right:ClearAllPoints()
     w.right:SetText(opts.right or "")
     local rightW = opts.right and math.min(200, w.right:GetStringWidth() + 4) or 0
+    -- A column (rightCol: its width): left-aligned at the same spot on every
+    -- row, so the Big / Good / Small arrows line up down a list (they were
+    -- right-aligned, each arrow at a different spot; 2026-12-06).
+    if opts.rightCol and opts.right then rightW = math.max(rightW, opts.rightCol) end
+    w.right:SetJustifyH(opts.rightCol and "LEFT" or "RIGHT")
     w.right:SetWidth(math.max(rightW, 1))
     -- Centered vertically, in line with the arrow.
     w.right:SetPoint("TOPRIGHT", -labelPad, -7)   -- beside the title, so lines below can use the full width
@@ -2163,6 +2168,7 @@ pages.Gear = function()
     -- How big an upgrade is, in a word (the exact stats are in the row's details).
     -- WoW's up arrow, tinted green (the earlier green stream icon pointed down).
     local UP_ICON = "|TInterface\\Buttons\\Arrow-Up-Up:14:14:0:2:32:32:0:32:0:32:90:230:90|t"
+    local UP_COL = 76   -- (the widest: "▲ Upgrade")
     local function upWord(cmp)
         if not cmp then return "" end
         return UP_ICON .. " " .. color(GREEN, ns.Gear.UpText(cmp))
@@ -2188,7 +2194,7 @@ pages.Gear = function()
         P.Row({ key = "up:" .. u.link, link = u.link, title = plain(u.link),
                 sub = color(GRAY, (ns.Gear.SlotLabel(u.cmp.slot, u.link) or "") .. "  ·  ") .. (canNow and color(GRAY, "replaces " .. (u.cmp.current and plain(u.cmp.current) or "an empty slot"))
                     or color("f0a040", "wear it at level " .. req)),
-                right = upWord(u.cmp),
+                right = upWord(u.cmp), rightCol = UP_COL,
                 -- Worked out when opened: reading an item's stats can mean a
                 -- tooltip read, too slow to do for every row in one draw.
                 more = function() return { ns.Gear.Why(u.link, u.cmp, 5), u.cmp.note and color(GRAY, u.cmp.note) or nil } end, actions = actions })
@@ -2343,7 +2349,7 @@ pages.Gear = function()
             end
             P.Row({ key = "chase:" .. e.slot, link = link, title = plain(link),
                     sub = color(GRAY, (ns.Gear.SlotLabel(e.slot, e.best and e.best.link) or "") .. "  ·  " .. where(e.best)),
-                    right = upWord(e.best.cmp),
+                    right = upWord(e.best.cmp), rightCol = UP_COL,
                     more = function()
                         local sp = spot()
                         return { ns.Gear.Why(link, e.best.cmp, 5), detail, sp and ns.Pins.Directions(sp) or nil, alsoLine(e.finds, e.best, e.slot), now }
@@ -2403,7 +2409,7 @@ pages.Gear = function()
         end
         local _, detail = R.Describe(f)
         P.Row({ key = "soon:" .. tostring(f.id or f.link), link = f.link, title = plain(f.link),
-                sub = color(GRAY, (ns.Gear.SlotLabel(f.slot, f.link) or "") .. "  ·  " .. where(f)), right = upWord(f.cmp),
+                sub = color(GRAY, (ns.Gear.SlotLabel(f.slot, f.link) or "") .. "  ·  " .. where(f)), right = upWord(f.cmp), rightCol = UP_COL,
                 more = function() return { ns.Gear.Why(f.link, f.cmp), detail } end,
                 actions = { { label = "Item details", kind = "secondary", onClick = function() showItem(f.link) end } } })
     end
